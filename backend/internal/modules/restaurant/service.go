@@ -1015,8 +1015,24 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if len(req.Allergens) > 0 {
 		product.Allergens = models.StringArr(req.Allergens)
 	}
-	if req.ImageURL != "" {
-		product.ImageURLs = models.StringArr{req.ImageURL}
+	if len(req.ImageURLs) > 0 {
+		cleanImgs := make([]string, 0, len(req.ImageURLs))
+		seen := make(map[string]struct{}, len(req.ImageURLs))
+		for _, u := range req.ImageURLs {
+			u = strings.TrimSpace(u)
+			if u == "" {
+				continue
+			}
+			if _, ok := seen[u]; !ok {
+				seen[u] = struct{}{}
+				cleanImgs = append(cleanImgs, u)
+			}
+		}
+		if len(cleanImgs) > 0 {
+			product.ImageURLs = models.StringArr(cleanImgs)
+		}
+	} else if strings.TrimSpace(req.ImageURL) != "" {
+		product.ImageURLs = models.StringArr{strings.TrimSpace(req.ImageURL)}
 	}
 	if req.SKU != "" {
 		sku := strings.TrimSpace(req.SKU)
@@ -1165,8 +1181,26 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	if len(transFields) > 0 || len(req.Translations) > 0 {
 		product.Translations = models.JSON(localize.MergeTranslation([]byte(product.Translations), transFields, req.Translations))
 	}
-	if req.ImageURL != nil && *req.ImageURL != "" {
-		product.ImageURLs = models.StringArr{*req.ImageURL}
+	if req.ImageURLs != nil {
+		cleanImgs := make([]string, 0, len(*req.ImageURLs))
+		seen := make(map[string]struct{}, len(*req.ImageURLs))
+		for _, u := range *req.ImageURLs {
+			u = strings.TrimSpace(u)
+			if u == "" {
+				continue
+			}
+			if _, ok := seen[u]; !ok {
+				seen[u] = struct{}{}
+				cleanImgs = append(cleanImgs, u)
+			}
+		}
+		product.ImageURLs = models.StringArr(cleanImgs)
+	} else if req.ImageURL != nil {
+		if trimmed := strings.TrimSpace(*req.ImageURL); trimmed != "" {
+			product.ImageURLs = models.StringArr{trimmed}
+		} else {
+			product.ImageURLs = models.StringArr{}
+		}
 	}
 	if req.Price != nil && restoFixValidBDT(*req.Price) {
 		product.Price = restoFixToPaisa(*req.Price)

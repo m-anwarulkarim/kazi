@@ -142,7 +142,7 @@
 			const chain: string[] = [];
 			let cur: NormalizedNode | undefined = treeData.flatById.get(primaryId);
 			let guard = 0;
-			while (cur && guard < 10) {
+			while (cur && guard < 50) {
 				chain.unshift(cur.id);
 				cur = cur.parentId ? treeData.flatById.get(cur.parentId) : undefined;
 				guard++;
@@ -191,12 +191,14 @@
 		}
 	}
 
-	const desktopGridClass = $derived(
-		columns.length <= 1
-			? 'md:grid-cols-1'
-			: columns.length === 2
-				? 'md:grid-cols-2'
-				: 'md:grid-cols-3'
+	const desktopContainerClass = $derived(
+		columns.length > 3
+			? 'hidden md:flex md:overflow-x-auto gap-2.5 pb-1'
+			: columns.length <= 1
+				? 'hidden md:grid md:grid-cols-1 gap-2.5'
+				: columns.length === 2
+					? 'hidden md:grid md:grid-cols-2 gap-2.5'
+					: 'hidden md:grid md:grid-cols-3 gap-2.5'
 	);
 
 	const activeMobileCol = $derived(columns[columns.length - 1] ?? columns[0]);
@@ -398,10 +400,10 @@
 			{/if}
 		</div>
 
-		<!-- Desktop (md+): Adaptive Cascading Multi-Level Columns (1 → 2 → 3 cols) -->
-		<div class="hidden md:grid {desktopGridClass} gap-2.5">
+		<!-- Desktop (md+): Adaptive Cascading Multi-Level Columns (1 → 2 → 3 cols, horizontal scroll for 4+ levels) -->
+		<div class={desktopContainerClass}>
 			{#each columns as col (col.level)}
-				<div class="min-w-0 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden flex flex-col">
+				<div class="min-w-0 {columns.length > 3 ? 'min-w-[220px] flex-1 shrink-0' : ''} rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden flex flex-col">
 					<div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900 flex items-center justify-between gap-2">
 						<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 truncate">
 							{col.level === 0 ? 'Level 1 · Parent' : `Level ${col.level + 1} · ${col.parentName}`}

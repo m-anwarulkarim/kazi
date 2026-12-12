@@ -105,6 +105,29 @@
 		return undefined;
 	}
 
+	function findAncestorChain(id: string, list: GlobalCategoryItem[] = allCategories, trail: GlobalCategoryItem[] = []): GlobalCategoryItem[] | undefined {
+		for (const n of list) {
+			const next = [...trail, n];
+			if (n.id === id) return next;
+			const hit = findAncestorChain(id, n.children ?? [], next);
+			if (hit) return hit;
+		}
+		return undefined;
+	}
+
+	function resolveInheritedMeta(nodeId: string): { verticalId: string; serviceId: string; legacyVertical: string } {
+		const chain = findAncestorChain(nodeId) ?? [];
+		let vId = '';
+		let sId = '';
+		let leg = '';
+		for (let i = chain.length - 1; i >= 0; i--) {
+			if (!vId && chain[i].vertical_id) vId = chain[i].vertical_id || '';
+			if (!sId && chain[i].service_id) sId = chain[i].service_id || '';
+			if (!leg && chain[i].vertical) leg = chain[i].vertical || '';
+		}
+		return { verticalId: vId, serviceId: sId, legacyVertical: leg };
+	}
+
 	function nextOrder(parent?: GlobalCategoryItem): number {
 		const siblings = parent ? (parent.children ?? []) : allCategories;
 		return siblings.reduce((max, s) => Math.max(max, s.sort_order ?? 0), 0) + 1;
@@ -128,6 +151,9 @@
 	let countryId = $state('');
 	let uploadingIcon = $state(false);
 	let initializedKey = $state('');
+	let lastCreateParentKey = $state('');
+	let parentSearch = $state('');
+	let parentDropdownOpen = $state(false);
 	let fieldErrors = $state<FieldErrors>({});
 
 	function clearFieldError(field: string) {
@@ -169,7 +195,8 @@
 			initializedKey = key;
 		} else if (mode === 'create') {
 			const parent = initialParentId ? findNode(initialParentId) : undefined;
-			if (!initializedKey.startsWith('create:')) {
+			const createParentKey = `create:${initialParentId}`;
+			if (lastCreateParentKey !== createParentKey) {
 				parentId = parent?.id || initialParentId || '';
 				sortOrder = nextOrder(parent);
 				isActive = true;
@@ -182,11 +209,13 @@
 					scope = 'global';
 					countryId = '';
 				}
+				lastCreateParentKey = createParentKey;
 			}
 			if (parent) {
-				if (!verticalId && parent.vertical_id) verticalId = parent.vertical_id;
-				if (!serviceId && parent.service_id) serviceId = parent.service_id;
-				if (parent.vertical) legacyVertical = parent.vertical;
+				const inherited = resolveInheritedMeta(parent.id);
+				if (inherited.verticalId) verticalId = inherited.verticalId;
+				if (inherited.serviceId) serviceId = inherited.serviceId;
+				if (inherited.legacyVertical) legacyVertical = inherited.legacyVertical;
 			} else if (!verticalId && verticalsTree.length > 0) {
 				verticalId = verticalsTree[0].id;
 				legacyVertical = mapVerticalSlugToLegacy(verticalsTree[0].slug);
@@ -198,20 +227,34 @@
 	const parentOptions = $derived.by(() => {
 		const blocked = descendantIds(mode === 'edit' && initial ? findNode(initial.id) : undefined);
 		const labels = pathLabels(allCategories, (n) => n.name);
-		const out: Array<{ id: string; label: string }> = [];
-		const walk = (list: GlobalCategoryItem[]) => {
+		const out: Array<{ id: string; name: string; label: string; depth: number }> = [];
+		const walk = (list: GlobalCategoryItem[], depth = 0) => {
 			for (const n of list) {
 				if (blocked.has(n.id)) continue;
-				out.push({ id: n.id, label: labels.get(n.id) ?? n.name });
-				walk(n.children ?? []);
+				out.push({ id: n.id, name: n.name, label: labels.get(n.id) ?? n.name, depth });
+				walk(n.children ?? [], depth + 1);
 			}
 		};
-		walk(allCategories);
+		walk(allCategories, 0);
 		return out;
 	});
 
+	const filteredParentOptions = $derived.by(() => {
+		const q = parentSearch.trim().toLowerCase();
+		if (!q) return parentOptions;
+		return parentOptions.filter(
+			(opt) => opt.name.toLowerCase().includes(q) || opt.label.toLowerCase().includes(q)
+		);
+	});
+
+	const selectedParentLabel = $derived.by(() => {
+		if (!parentId) return 'Root Level (No Parent)';
+		return parentOptions.find((o) => o.id === parentId)?.label ?? 'Root Level (No Parent)';
+	});
+
 	const parentNode = $derived(parentId ? findNode(parentId) : undefined);
-	const effectiveVerticalId = $derived(parentNode?.vertical_id || verticalId);
+	const parentInherited = $derived(parentId ? resolveInheritedMeta(parentId) : null);
+	const effectiveVerticalId = $derived(parentInherited?.verticalId || verticalId);
 	const selectedVerticalObj = $derived(
 		verticalsTree.find((v) => v.id === effectiveVerticalId) ?? null
 	);
@@ -458,22 +501,79 @@
 			</div>
 
 			<div class="space-y-4">
-				<div>
-					<label for="gc-parent" class="mb-1.5 block text-xs font-bold text-slate-700">
+				<div class="relative">
+					<label for="gc-parent-search" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Parent Master Category
 					</label>
-					<select
-						id="gc-parent"
-						bind:value={parentId}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+					<button
+						type="button"
+						onclick={() => (parentDropdownOpen = !parentDropdownOpen)}
+						class="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-left text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 cursor-pointer"
 					>
-						<option value="">Root Level (No Parent)</option>
-						{#each parentOptions as opt (opt.id)}
-							<option value={opt.id}>{opt.label}</option>
-						{/each}
-					</select>
+						<span class="truncate">{selectedParentLabel}</span>
+						<span class="text-[10px] font-bold text-slate-400 shrink-0">
+							{parentDropdownOpen ? 'Close' : 'Choose'}
+						</span>
+					</button>
+
+					{#if parentDropdownOpen}
+						<div class="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+							<div class="p-2 border-b border-slate-100 bg-slate-50/70">
+								<input
+									id="gc-parent-search"
+									type="text"
+									bind:value={parentSearch}
+									placeholder="Search parent category (any level)..."
+									class="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+								/>
+							</div>
+							<div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
+								<button
+									type="button"
+									onclick={() => {
+										parentId = '';
+										parentDropdownOpen = false;
+										parentSearch = '';
+									}}
+									class="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer {!parentId
+										? 'bg-indigo-50 text-[#5B4DFF]'
+										: 'text-slate-700 hover:bg-slate-50'}"
+								>
+									<span>Root Level (No Parent)</span>
+									<span class="text-[10px] font-semibold text-slate-400">Level 1</span>
+								</button>
+								{#each filteredParentOptions as opt (opt.id)}
+									<button
+										type="button"
+										onclick={() => {
+											parentId = opt.id;
+											parentDropdownOpen = false;
+											parentSearch = '';
+										}}
+										class="flex w-full flex-col gap-0.5 px-3 py-2 text-left transition-colors cursor-pointer {parentId === opt.id
+											? 'bg-indigo-50 text-[#5B4DFF]'
+											: 'text-slate-700 hover:bg-slate-50'}"
+									>
+										<div class="flex items-center justify-between gap-2">
+											<span class="text-xs font-semibold truncate">
+												{'— '.repeat(opt.depth)}{opt.name}
+											</span>
+											<span class="text-[10px] font-mono text-slate-400 shrink-0">L{opt.depth + 1}</span>
+										</div>
+										{#if opt.depth > 0}
+											<span class="text-[10px] text-slate-400 truncate">{opt.label}</span>
+										{/if}
+									</button>
+								{:else}
+									<div class="px-3 py-4 text-center text-xs text-slate-400">
+										No matching categories found.
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/if}
 					<p class="mt-1 text-[11px] text-slate-400">
-						Leave at Root Level for a top-level category, or pick a parent to nest as a sub-category.
+						Leave at Root Level for a top-level category, or pick any parent/sub-category to nest arbitrarily deep.
 					</p>
 				</div>
 

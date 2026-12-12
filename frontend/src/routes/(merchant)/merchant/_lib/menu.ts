@@ -152,6 +152,7 @@ export interface MenuItem {
 	unit_value?: number | null;
 	allergens?: string[];
 	image_url: string;
+	image_urls?: string[];
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
 	cost_price?: number | null;
@@ -273,6 +274,7 @@ export interface ProductFormState {
 	discount_reason: string;
 	category_id: string;
 	image_url: string;
+	image_urls?: string[];
 	prep_time_min: number | '';
 	/** optional ISO country code of origin; empty = not set */
 	country_of_origin: string;
@@ -332,6 +334,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		discount_reason: '',
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
 		image_url: '',
+		image_urls: [],
 		prep_time_min: 20,
 		country_of_origin: '',
 		sku: '',
@@ -371,7 +374,13 @@ export function productToForm(item: MenuItem): ProductFormState {
 		cost_price: item.cost_price != null && item.cost_price > 0 ? item.cost_price : '',
 		discount_reason: item.discount_reason || '',
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
-		image_url: item.image_url || '',
+		image_url: item.image_url || (item.image_urls?.[0] ?? ''),
+		image_urls:
+			Array.isArray(item.image_urls) && item.image_urls.length > 0
+				? [...item.image_urls]
+				: item.image_url
+					? [item.image_url]
+					: [],
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
 		country_of_origin: item.country_of_origin || '',
 		sku: item.sku || '',
@@ -445,7 +454,24 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 			: {}),
 		allergens: Array.isArray(form.allergens) ? form.allergens : [],
 		price: priceVal,
-		image_url: form.image_url.trim(),
+		...(() => {
+			const cleanImages = Array.from(
+				new Set(
+					(Array.isArray(form.image_urls) && form.image_urls.length > 0
+						? form.image_urls
+						: form.image_url.trim()
+							? [form.image_url.trim()]
+							: []
+					)
+						.map((u) => String(u || '').trim())
+						.filter(Boolean)
+				)
+			);
+			return {
+				image_url: cleanImages[0] ?? '',
+				image_urls: cleanImages
+			};
+		})(),
 		dietary_tags: dietaryTypeToTags(form.dietary_type),
 		...(form.is_available !== undefined ? { is_available: form.is_available } : {})
 	};
@@ -690,6 +716,12 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 							p.image_url ||
 							(Array.isArray(p.image_urls) && p.image_urls.length > 0 ? p.image_urls[0] : '') ||
 							'',
+						image_urls:
+							Array.isArray(p.image_urls) && p.image_urls.length > 0
+								? p.image_urls.map((u) => String(u || '').trim()).filter(Boolean)
+								: p.image_url
+									? [p.image_url]
+									: [],
 						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
 						cost_price: costPriceBdt,

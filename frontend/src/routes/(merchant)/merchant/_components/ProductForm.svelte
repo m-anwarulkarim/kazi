@@ -107,8 +107,48 @@
 
 	let currentStep = $state<1 | 2 | 3>(untrack(() => (initial.name ? 3 : showFoodFields ? 1 : 2)));
 	let availableCuisines = $state<CuisineTag[]>([]);
+	let cuisineSearch = $state('');
+	let filteredCuisines = $derived.by(() => {
+		const q = cuisineSearch.trim().toLowerCase();
+		if (!q) return availableCuisines;
+		return availableCuisines.filter(
+			(c) =>
+				(c.name || '').toLowerCase().includes(q) ||
+				(c.name_bn || '').toLowerCase().includes(q)
+		);
+	});
 	let cuisinesLoading = $state(true);
 	let selectedCuisineIds = $state<string[]>(untrack(() => [...initialCuisineIds]));
+	let imageUrlInput = $state('');
+	let galleryUrls = $derived.by(() => {
+		const list = Array.isArray(form.image_urls) ? form.image_urls.filter((u) => u && u.trim()) : [];
+		if (list.length > 0) return list;
+		return form.image_url?.trim() ? [form.image_url.trim()] : [];
+	});
+
+	function setGalleryUrls(next: string[]) {
+		const clean = Array.from(new Set(next.map((u) => u.trim()).filter(Boolean)));
+		form.image_urls = clean;
+		form.image_url = clean[0] ?? '';
+	}
+
+	function addImageUrlFromInput() {
+		const u = imageUrlInput.trim();
+		if (!u) return;
+		setGalleryUrls([...galleryUrls, u]);
+		imageUrlInput = '';
+	}
+
+	function setCoverImage(idx: number) {
+		if (idx <= 0 || idx >= galleryUrls.length) return;
+		const copy = [...galleryUrls];
+		const [picked] = copy.splice(idx, 1);
+		setGalleryUrls([picked, ...copy]);
+	}
+
+	function removeGalleryImage(idx: number) {
+		setGalleryUrls(galleryUrls.filter((_, i) => i !== idx));
+	}
 	let selectedCategoryIds = $state<string[]>(
 		untrack(() =>
 			initialCategoryIds.length > 0
@@ -578,25 +618,42 @@
 
 	async function handleImageUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
-		const file = input.files?.[0];
-		if (!file) return;
+		const files = Array.from(input.files ?? []);
+		if (files.length === 0) return;
 
-		if (file.size > 5 * 1024 * 1024) {
-			toast.error(t('p4_image_size_cannot_exceed_5mb'));
+		const validFiles: File[] = [];
+		for (const file of files) {
+			if (file.size > 5 * 1024 * 1024) {
+				toast.error(`${file.name}: ${t('p4_image_size_cannot_exceed_5mb')}`);
+				continue;
+			}
+			validFiles.push(file);
+		}
+		if (validFiles.length === 0) {
 			input.value = '';
 			return;
 		}
 
 		try {
 			uploading = true;
-			const formData = new FormData();
-			formData.append('file', file);
-			const res = await api.upload<{ url: string }>('/upload?folder=menu', formData);
-			if (res.success && res.data?.url) {
-				form.image_url = res.data.url;
-				toast.success(t('ui_image_uploaded_successfully_2'));
-			} else {
-				toast.error(res.error || (t('p4_image_upload_failed')));
+			const uploaded: string[] = [];
+			for (const file of validFiles) {
+				const formData = new FormData();
+				formData.append('file', file);
+				const res = await api.upload<{ url: string }>('/upload?folder=menu', formData);
+				if (res.success && res.data?.url) {
+					uploaded.push(res.data.url);
+				} else {
+					toast.error(res.error || t('p4_image_upload_failed'));
+				}
+			}
+			if (uploaded.length > 0) {
+				setGalleryUrls([...galleryUrls, ...uploaded]);
+				toast.success(
+					uploaded.length === 1
+						? t('ui_image_uploaded_successfully_2')
+						: `${uploaded.length} images uploaded`
+				);
 			}
 		} catch {
 			toast.error(t('ui_server_error_while_uploading_image'));
@@ -616,11 +673,13 @@
 			compare_at_price: '',
 			discount_reason: '',
 			image_url: '',
+			image_urls: [],
 			prep_time_min: '',
 			country_of_origin: '',
 			stock_quantity: '',
 			low_stock_threshold: ''
 		};
+		imageUrlInput = '';
 		toast.info(t('ui_form_cleared'));
 	}
 
@@ -749,8 +808,27 @@
 		{#if cuisinesLoading}
 			<div class="py-10 text-center text-xs text-slate-400">{t('ui_loading_cuisines_2')}</div>
 		{:else}
+			<div class="relative max-w-sm">
+				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				<input
+					type="text"
+					bind:value={cuisineSearch}
+					placeholder="Search cuisines..."
+					class="w-full h-9 pl-8 pr-8 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#5B4DFF] focus:outline-none"
+				/>
+				{#if cuisineSearch}
+					<button
+						type="button"
+						onclick={() => (cuisineSearch = '')}
+						aria-label="Clear cuisine search"
+						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+					>
+						<X class="w-3.5 h-3.5" />
+					</button>
+				{/if}
+			</div>
 			<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-				{#each availableCuisines as c (c.id)}
+				{#each filteredCuisines as c (c.id)}
 					{@const active = selectedCuisineIds.includes(c.id)}
 					<button
 						type="button"
@@ -1395,23 +1473,63 @@
 		</section>
 	</div>
 
-	<!-- Image -->
+	<!-- Multi-Image Gallery -->
 	<div class="space-y-6">
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{t('ui_dish_photo')}</h2>
-
-			<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
-				{#if form.image_url}
-					<img
-						src={mediaUrl(form.image_url)}
-						alt={t('ui_preview')}
-						onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
-						class="w-full h-full object-cover"
-					/>
-				{:else}
-					<span class="text-xs text-slate-400">{t('ui_no_photo_uploaded')}</span>
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="text-sm font-black text-slate-900">
+					{showFoodFields ? 'Dish Photos' : 'Product Images'} ({galleryUrls.length})
+				</h2>
+				{#if galleryUrls.length > 0}
+					<button
+						type="button"
+						onclick={() => setGalleryUrls([])}
+						class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+					>
+						Clear all
+					</button>
 				{/if}
 			</div>
+
+			{#if galleryUrls.length > 0}
+				<div class="grid grid-cols-2 gap-2.5">
+					{#each galleryUrls as url, idx (url + idx)}
+						<div class="group relative aspect-square rounded-xl border border-slate-200 bg-slate-50 overflow-hidden {idx === 0 ? 'col-span-2 aspect-[4/3]' : ''}">
+							<img
+								src={mediaUrl(url)}
+								alt={t('ui_preview')}
+								onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+								class="w-full h-full object-cover"
+							/>
+							{#if idx === 0}
+								<span class="absolute top-2 left-2 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+									Cover
+								</span>
+							{:else}
+								<button
+									type="button"
+									onclick={() => setCoverImage(idx)}
+									class="absolute top-2 left-2 rounded-md bg-slate-900/75 hover:bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+								>
+									Set Cover
+								</button>
+							{/if}
+							<button
+								type="button"
+								onclick={() => removeGalleryImage(idx)}
+								aria-label="Remove image"
+								class="absolute top-2 right-2 w-6 h-6 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs cursor-pointer"
+							>
+								<X class="w-3.5 h-3.5" />
+							</button>
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
+					<span class="text-xs text-slate-400">{t('ui_no_photo_uploaded')}</span>
+				</div>
+			{/if}
 
 			<label
 				class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-violet-200 bg-violet-50 text-[#5B4DFF] hover:bg-violet-100 text-xs font-bold cursor-pointer transition-colors"
@@ -1419,6 +1537,7 @@
 				<input
 					type="file"
 					accept="image/jpeg,image/png,image/webp,image/gif"
+					multiple
 					class="hidden"
 					disabled={uploading}
 					onchange={handleImageUpload}
@@ -1428,24 +1547,34 @@
 					<span>{t('uploading')}</span>
 				{:else}
 					<Upload class="w-3.5 h-3.5" />
-					<span>{t('ui_upload_file')}</span>
+					<span>Upload Images</span>
 				{/if}
 			</label>
 
 			<div>
 				<label for="pf-img" class={labelCls}>{t('ui_or_photo_image_url')}</label>
-				<input id="pf-img" bind:value={form.image_url} placeholder="https://..." class={inputCls} />
+				<div class="flex gap-1.5">
+					<input
+						id="pf-img"
+						bind:value={imageUrlInput}
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addImageUrlFromInput();
+							}
+						}}
+						placeholder="https://..."
+						class={inputCls}
+					/>
+					<button
+						type="button"
+						onclick={addImageUrlFromInput}
+						class="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 shrink-0 cursor-pointer"
+					>
+						Add
+					</button>
+				</div>
 			</div>
-
-			{#if form.image_url}
-				<button
-					type="button"
-					onclick={() => (form.image_url = '')}
-					class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-				>
-					{t('ui_remove_photo')}
-				</button>
-			{/if}
 		</section>
 	</div>
 

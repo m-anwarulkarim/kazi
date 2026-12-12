@@ -120,6 +120,16 @@
 	let globalCategories = $state<CategoryItem[]>([]);
 	let unitGroups = $state<UnitGroup[]>([]);
 	let allCuisines = $state<{ id: string; name: string; name_bn?: string }[]>([]);
+	let cuisineSearch = $state('');
+	const filteredCuisines = $derived.by(() => {
+		const q = cuisineSearch.trim().toLowerCase();
+		if (!q) return allCuisines;
+		return allCuisines.filter(
+			(c) =>
+				(c.name || '').toLowerCase().includes(q) ||
+				(c.name_bn || '').toLowerCase().includes(q)
+		);
+	});
 
 	// Core fields
 	let name = $state('');
@@ -1763,8 +1773,26 @@
 									{#if fieldErrors.cuisines}
 										<p class="mb-2 text-xs font-medium text-red-600">{fieldErrors.cuisines}</p>
 									{/if}
+									<div class="relative mb-2">
+										<input
+											type="text"
+											bind:value={cuisineSearch}
+											placeholder="Search cuisines..."
+											class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 pr-7 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-[#5B4DFF]"
+										/>
+										{#if cuisineSearch}
+											<button
+												type="button"
+												onclick={() => (cuisineSearch = '')}
+												aria-label="Clear cuisine search"
+												class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+											>
+												<X class="h-3.5 w-3.5" />
+											</button>
+										{/if}
+									</div>
 									<div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-										{#each allCuisines as cui (cui.id)}
+										{#each filteredCuisines as cui (cui.id)}
 											{@const active = selectedCuisineIds.includes(cui.id)}
 											<button
 												type="button"
@@ -1775,6 +1803,8 @@
 											>
 												{isBn ? cui.name_bn || cui.name : cui.name}
 											</button>
+										{:else}
+											<p class="text-[11px] text-slate-400 py-1">No matching cuisines</p>
 										{/each}
 									</div>
 								</div>

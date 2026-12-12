@@ -45,6 +45,8 @@
 	let stores = $state<StoreItem[]>([]);
 	let allCategories = $state<CategoryRecord[]>([]);
 	let storeSearch = $state('');
+	let parentSearch = $state('');
+	let parentDropdownOpen = $state(false);
 
 	// Form values
 	let name = $state('');
@@ -67,7 +69,29 @@
 		const scoped = allCategories.filter((c) => c.merchant_id === merchantId);
 		const tree = buildTree(scoped);
 		const labels = pathLabels(tree, (n) => (i18n.isBangla ? n.name_bn || n.name : n.name));
-		return Array.from(labels.entries()).map(([id, label]) => ({ id, label }));
+		const out: Array<{ id: string; name: string; label: string; depth: number }> = [];
+		const walk = (nodes: typeof tree, depth = 0) => {
+			for (const n of nodes) {
+				const displayName = i18n.isBangla ? n.name_bn || n.name : n.name;
+				out.push({ id: n.id, name: displayName, label: labels.get(n.id) ?? displayName, depth });
+				if (n.children?.length) walk(n.children, depth + 1);
+			}
+		};
+		walk(tree, 0);
+		return out;
+	});
+
+	let filteredStoreParentOptions = $derived.by(() => {
+		const q = parentSearch.trim().toLowerCase();
+		if (!q) return storeParentOptions;
+		return storeParentOptions.filter(
+			(opt) => opt.name.toLowerCase().includes(q) || opt.label.toLowerCase().includes(q)
+		);
+	});
+
+	let selectedStoreParentLabel = $derived.by(() => {
+		if (!parentId) return '— Root Category (Top Level) —';
+		return storeParentOptions.find((o) => o.id === parentId)?.label ?? '— Root Category (Top Level) —';
 	});
 
 	async function loadInitial() {
@@ -75,7 +99,7 @@
 			loading = true;
 			const params = new URLSearchParams(window.location.search);
 			const qMerchant = params.get('merchant') || '';
-			const qParent = params.get('parent') || '';
+			const qParent = params.get('parent') || params.get('parent_id') || '';
 
 			const [storeRes, catRes] = await Promise.all([
 				api.get<StoreItem[]>('/admin/stores'),
@@ -308,27 +332,94 @@
 						</select>
 					</div>
 
-					<div>
+					<div class="relative">
 						<label
-							for="parent-select"
+							for="parent-search"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"
 						>
 							<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
 							<span>Parent Category (Optional)</span>
 						</label>
-						<select
-							id="parent-select"
-							bind:value={parentId}
+						<button
+							type="button"
 							disabled={loading || !merchantId}
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60"
+							onclick={() => (parentDropdownOpen = !parentDropdownOpen)}
+							class="flex w-full h-11 px-3 items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60 cursor-pointer"
 						>
-							<option value="">— Root Category (Top Level) —</option>
-							{#each storeParentOptions as opt (opt.id)}
-								<option value={opt.id}>{opt.label}</option>
-							{/each}
-						</select>
+							<span class="truncate">{selectedStoreParentLabel}</span>
+							<span class="text-[10px] font-bold text-slate-400 shrink-0">
+								{parentDropdownOpen ? 'Close' : 'Choose'}
+							</span>
+						</button>
+
+						{#if parentDropdownOpen && merchantId}
+							<div class="mt-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden">
+								<div class="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 relative">
+									<Search class="w-3.5 h-3.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+									<input
+										id="parent-search"
+										type="text"
+										bind:value={parentSearch}
+										placeholder="Search parent or sub-category..."
+										class="h-8 w-full pl-8 pr-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-[#5B4DFF]"
+									/>
+									{#if parentSearch}
+										<button
+											type="button"
+											onclick={() => (parentSearch = '')}
+											class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+										>
+											<X class="w-3.5 h-3.5" />
+										</button>
+									{/if}
+								</div>
+								<div class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+									<button
+										type="button"
+										onclick={() => {
+											parentId = '';
+											parentDropdownOpen = false;
+											parentSearch = '';
+										}}
+										class="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-bold cursor-pointer {!parentId
+											? 'bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300'
+											: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'}"
+									>
+										<span>— Root Category (Top Level) —</span>
+										<span class="text-[10px] font-mono text-slate-400">L1</span>
+									</button>
+									{#each filteredStoreParentOptions as opt (opt.id)}
+										<button
+											type="button"
+											onclick={() => {
+												parentId = opt.id;
+												parentDropdownOpen = false;
+												parentSearch = '';
+											}}
+											class="flex w-full flex-col gap-0.5 px-3 py-2 text-left cursor-pointer {parentId === opt.id
+												? 'bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300'
+												: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'}"
+										>
+											<div class="flex items-center justify-between gap-2">
+												<span class="text-xs font-semibold truncate">
+													{'— '.repeat(opt.depth)}{opt.name}
+												</span>
+												<span class="text-[10px] font-mono text-slate-400 shrink-0">L{opt.depth + 1}</span>
+											</div>
+											{#if opt.depth > 0}
+												<span class="text-[10px] text-slate-400 truncate">{opt.label}</span>
+											{/if}
+										</button>
+									{:else}
+										<div class="px-3 py-4 text-center text-xs text-slate-400">
+											No matching categories found.
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-							Select any category in this store to create a sub-category
+							Select any category or sub-category in this store to nest arbitrarily deep
 						</span>
 					</div>
 
