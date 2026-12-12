@@ -19,7 +19,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-w -s" \
-    -o /app/bin/server ./cmd/api
+    -o /app/bin/server ./cmd/api && \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    -ldflags="-w -s" \
+    -o /app/bin/seed-master-images ./cmd/seed-master-images
 
 # Production Stage
 FROM alpine:3.21
@@ -30,6 +33,7 @@ RUN addgroup -S kazi && adduser -S kazi -G kazi
 WORKDIR /home/kazi
 
 COPY --from=builder /app/bin/server .
+COPY --from=builder /app/bin/seed-master-images .
 COPY --from=builder /app/migrations ./migrations
 
 RUN chown -R kazi:kazi /home/kazi
