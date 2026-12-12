@@ -276,6 +276,13 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 		if err := tx.Create(&created).Error; err != nil {
 			return err
 		}
+		if !isAvail {
+			// Product.IsAvailable has gorm:"default:true", so GORM omits false on Create.
+			if err := tx.Model(&created).Update("is_available", false).Error; err != nil {
+				return err
+			}
+			created.IsAvailable = false
+		}
 		if catID != nil {
 			if lErr := tx.Exec(`
 				INSERT INTO product_category_links (product_id, category_id, is_primary)

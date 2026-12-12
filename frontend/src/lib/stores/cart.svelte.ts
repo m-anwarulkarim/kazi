@@ -165,8 +165,18 @@ class CartStore {
 
 	get itemsTotal(): number {
 		return this.items.reduce((sum, item) => {
-			const addonTotal = item.addons.reduce((a, b) => a + b.price * (b.quantity ?? 1), 0);
-			return sum + (item.price + addonTotal) * item.quantity;
+			const addonIds = new Set((item.addons || []).map((a) => a.id));
+			const addonTotal = (item.addons || []).reduce((a, b) => a + (Number(b.price) || 0) * (b.quantity ?? 1), 0);
+			const modTotal = (item.modifiers || []).reduce(
+				(ms, g) =>
+					ms +
+					(g.options || []).reduce(
+						(os, o) => os + (addonIds.has(o.id) ? 0 : Number(o.price) || 0),
+						0
+					),
+				0
+			);
+			return sum + (item.price + addonTotal + modTotal) * item.quantity;
 		}, 0);
 	}
 

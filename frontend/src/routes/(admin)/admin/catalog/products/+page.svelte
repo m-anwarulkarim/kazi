@@ -132,11 +132,50 @@
     }
   }
 
+  const CURRENCY_SYMBOLS: Record<string, string> = {
+    GBP: "£",
+    USD: "$",
+    EUR: "€",
+    BDT: "৳",
+    INR: "₹",
+    CAD: "CA$",
+    AUD: "A$",
+    AED: "AED ",
+    SAR: "SAR ",
+    PKR: "Rs ",
+  };
+
+  function formatNativeMinorPrice(minor: number, currency?: string | null): string {
+    const major = (minor || 0) / 100;
+    const code = (currency || "").trim().toUpperCase();
+    if (code) {
+      const sym = CURRENCY_SYMBOLS[code] ?? `${code} `;
+      return `${sym}${major.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    return formatMinorPrice(minor, currency || "BDT");
+  }
+
   // Dynamic store name lookup helper
   function getStoreName(merchantId: string): string {
     const s = stores.find((item) => item.id === merchantId);
     return s?.business_name || "Store not found";
   }
+
+  let storeScopedProducts = $derived(
+    selectedStore !== "ALL"
+      ? products.filter((p) => p.merchant_id === selectedStore)
+      : products,
+  );
+
+  let selectedStoreCurrency = $derived.by(() => {
+    if (selectedStore === "ALL") return "";
+    const currencies = new Set(
+      storeScopedProducts
+        .map((p) => (p.currency || "").trim().toUpperCase())
+        .filter(Boolean),
+    );
+    return currencies.size === 1 ? Array.from(currencies)[0] : "";
+  });
 
   // Filtered list
   let filteredProducts = $derived.by(() => {
@@ -293,7 +332,7 @@
     bind:value={searchQuery}
     placeholder={t("admin_prod_search_ph")}
     resultCount={filteredProducts.length}
-    totalCount={products.length}
+    totalCount={storeScopedProducts.length}
   >
     {#snippet filters()}
       <!-- Store Filter Dropdown -->
@@ -380,7 +419,7 @@
               >{t("admin_col_category")}</Table.Head
             >
             <Table.Head class="font-bold text-slate-700 text-xs"
-              >{t("admin_col_price")}</Table.Head
+              >{selectedStoreCurrency ? `Price (${selectedStoreCurrency})` : "Price"}</Table.Head
             >
             <Table.Head class="font-bold text-slate-700 text-xs"
               >{t("admin_col_cost_price")}</Table.Head
@@ -498,15 +537,15 @@
                   </Badge>
                 </Table.Cell>
 
-                <!-- 4. Selling Price (minor units -> major units, preserving decimals) -->
+                <!-- 4. Selling Price (minor units -> major units, preserving native currency) -->
                 <Table.Cell class="text-xs">
                   <div class="font-black text-slate-900 text-sm">
-                    {formatMinorPrice(prod.price, prod.currency)}
+                    {formatNativeMinorPrice(prod.price, prod.currency)}
                   </div>
                   {#if prod.compare_at_price && prod.compare_at_price > prod.price}
                     <div class="flex items-center gap-1 text-[10px]">
                       <span class="text-slate-400 line-through">
-                        {formatMinorPrice(prod.compare_at_price, prod.currency)}
+                        {formatNativeMinorPrice(prod.compare_at_price, prod.currency)}
                       </span>
                       <span class="text-[#E21A70] font-black">
                         -{formatNumber(
@@ -522,7 +561,7 @@
                 <!-- 5. Cost Price -->
                 <Table.Cell class="text-xs text-slate-600 font-medium">
                   {#if prod.cost_price && prod.cost_price > 0}
-                    {formatMinorPrice(prod.cost_price, prod.currency)}
+                    {formatNativeMinorPrice(prod.cost_price, prod.currency)}
                   {:else}
                     <span class="text-slate-300">—</span>
                   {/if}

@@ -69,6 +69,7 @@
 	let items = $state<MasterProduct[]>([]);
 	let loading = $state(true);
 	let search = $state('');
+	let searchInputEl = $state<HTMLInputElement | null>(null);
 	let verticalFilter = $state('all');
 
 	let stores = $state<StoreSummary[]>([]);
@@ -224,6 +225,7 @@
 		search = '';
 		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 		void loadMasterProducts();
+		searchInputEl?.focus();
 	}
 
 	async function loadMasterProducts() {
@@ -445,6 +447,7 @@
 			<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 			<input
 				type="text"
+				bind:this={searchInputEl}
 				bind:value={search}
 				oninput={scheduleSearchLoad}
 				onkeydown={(e) => e.key === 'Enter' && loadMasterProducts()}
@@ -523,7 +526,7 @@
 				<thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
 					<tr>
 						{#if canEdit}
-							<th class="w-10 px-4 py-3">
+							<th class="w-10 px-3 py-3">
 								<input
 									type="checkbox"
 									checked={allVisibleSelected}
@@ -533,19 +536,19 @@
 								/>
 							</th>
 						{/if}
-						<th class="px-4 py-3">Product</th>
-						<th class="px-4 py-3">Vertical &amp; Category</th>
-						<th class="px-4 py-3">SKU / Barcode</th>
-						<th class="px-4 py-3">Suggested Price</th>
-						<th class="px-4 py-3">Assigned Stores</th>
-						<th class="px-4 py-3 text-right">Actions</th>
+						<th class="px-3 py-3">Product</th>
+						<th class="px-3 py-3">Vertical &amp; Category</th>
+						<th class="px-3 py-3">SKU / Barcode</th>
+						<th class="px-3 py-3">Suggested Price</th>
+						<th class="px-3 py-3">Assigned Stores</th>
+						<th class="px-3 py-3 text-right whitespace-nowrap">Actions</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100">
 					{#each items as item (item.id)}
 						<tr class="hover:bg-slate-50/70 {selectedMasterIds.includes(item.id) ? 'bg-emerald-50/40' : ''}">
 							{#if canEdit}
-								<td class="px-4 py-3">
+								<td class="px-3 py-3">
 									<input
 										type="checkbox"
 										checked={selectedMasterIds.includes(item.id)}
@@ -555,7 +558,7 @@
 									/>
 								</td>
 							{/if}
-							<td class="px-4 py-3">
+							<td class="px-3 py-3">
 								<div class="flex items-center gap-3">
 									{#if item.images?.[0]}
 										<img
@@ -568,15 +571,15 @@
 											<Package class="h-5 w-5" />
 										</div>
 									{/if}
-									<div class="min-w-0">
+									<div class="min-w-0 max-w-[200px] xl:max-w-[260px]">
 										<p class="truncate font-semibold text-slate-900">{item.name}</p>
 										{#if item.brand}
-											<p class="text-xs text-slate-500">{item.brand}</p>
+											<p class="truncate text-xs text-slate-500">{item.brand}</p>
 										{/if}
 									</div>
 								</div>
 							</td>
-							<td class="px-4 py-3">
+							<td class="px-3 py-3">
 								<span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
 									{verticalBadgeLabel(item.vertical)}
 								</span>
@@ -584,7 +587,7 @@
 									<p class="mt-1 text-xs text-slate-500">{item.category_name}</p>
 								{/if}
 							</td>
-							<td class="px-4 py-3 text-xs text-slate-600">
+							<td class="px-3 py-3 text-xs text-slate-600">
 								{#if item.sku}
 									<div class="flex items-center gap-1"><Tag class="h-3 w-3 text-slate-400" /> {item.sku}</div>
 								{/if}
@@ -595,7 +598,7 @@
 									<span class="text-slate-400">—</span>
 								{/if}
 							</td>
-							<td class="px-4 py-3 font-semibold text-slate-900">
+							<td class="px-3 py-3 font-semibold text-slate-900">
 								{formatMasterPrice(item.default_price, item.currency)}
 								{#if item.unit}
 									<span class="block text-xs font-normal text-slate-500">
@@ -603,7 +606,7 @@
 									</span>
 								{/if}
 							</td>
-							<td class="px-4 py-3">
+							<td class="px-3 py-3">
 								<button
 									type="button"
 									onclick={() => openStoresModal(item)}
@@ -616,8 +619,8 @@
 									{item.assigned_store_count} store{item.assigned_store_count === 1 ? '' : 's'}
 								</button>
 							</td>
-							<td class="px-4 py-3 text-right">
-								<div class="inline-flex items-center gap-1.5">
+							<td class="px-3 py-3 text-right whitespace-nowrap">
+								<div class="inline-flex items-center gap-1.5 whitespace-nowrap">
 									{#if canEdit}
 										<button
 											type="button"

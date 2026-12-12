@@ -74,6 +74,7 @@
 	let form = $state<ProductFormState>(
 		untrack(() => ({
 			...initial,
+			is_available: initial.is_available ?? true,
 			brand: initial.brand ?? '',
 			brand_id: initial.brand_id ?? null,
 			country_of_origin: initial.country_of_origin ?? '',
@@ -567,6 +568,15 @@
 			void scrollToFirstError(fieldErrors);
 			return;
 		}
+		if (form.is_available !== false && (!form.price || Number(form.price) <= 0)) {
+			currentStep = 3;
+			fieldErrors = {
+				price: `Selling price must be greater than 0 for an available product (or mark it Unavailable/Draft to save at ${currSymbol}0).`
+			};
+			toast.error(fieldErrors.price);
+			void scrollToFirstError(fieldErrors);
+			return;
+		}
 		if (merchantLossPerItem > 0) {
 			toast.warning(
 				`Selling price is below Cost Price — you will lose ${formatCurrency(merchantLossPerItem, country.current)} per item.`
@@ -966,23 +976,34 @@
 				{showFoodFields ? 'Pricing, Stock & Preparation' : 'Pricing, Stock & Packaging'}
 			</h2>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-				<div>
+				<div data-field="price">
 					<label for="pf-price" class={labelCls}>{t('ui_selling_price', { p0: currSymbol, p1: currCode })}</label>
 					<input
 						id="pf-price"
 						type="number"
-						min="0.01"
+						min="0"
 						step="0.01"
 						inputmode="decimal"
 						bind:value={form.price}
+						aria-invalid={Boolean(fieldErrors.price)}
 						oninput={() => {
+							if (fieldErrors.price && Number(form.price) > 0) {
+								const { price: _ignored, ...rest } = fieldErrors;
+								fieldErrors = rest;
+							}
 							if (offerMode === 'percent' && Number(offerPercentInput) > 0 && Number(form.price) > 0) {
 								form.compare_at_price = Number((Number(form.price) / (1 - Number(offerPercentInput) / 100)).toFixed(2));
 							}
 						}}
-						class="{inputCls} font-mono"
+						class="{inputCls} font-mono {fieldErrors.price ? 'border-rose-500 ring-1 ring-rose-500/30 focus:border-rose-500' : ''}"
 					/>
-					<span class="text-[10px] text-slate-400 mt-1 block">Final net price customer pays</span>
+					{#if fieldErrors.price}
+						<p class="text-[11px] font-bold text-rose-600 mt-1" role="alert">{fieldErrors.price}</p>
+					{:else}
+						<span class="text-[10px] text-slate-400 mt-1 block">
+							Required (&gt; 0) when available; set Unavailable to save as {currSymbol}0 draft
+						</span>
+					{/if}
 				</div>
 				<div>
 					<div class="flex items-center justify-between gap-2 mb-1">

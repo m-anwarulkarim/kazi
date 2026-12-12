@@ -44,8 +44,10 @@ interface RawProduct {
 	category_id?: string | null;
 	name?: string;
 	name_bn?: string;
+	short_name?: string;
 	description?: string;
 	description_bn?: string;
+	ai_description?: string;
 	country_of_origin?: string;
 	sku?: string;
 	barcode?: string;
@@ -53,13 +55,20 @@ interface RawProduct {
 	brand_id?: string | null;
 	price?: number;
 	compare_at_price?: number | null;
+	cost_price?: number | null;
 	discount_reason?: string;
 	image_url?: string;
 	image_urls?: string[];
 	stock_quantity?: number | null;
 	prep_time_min?: number | null;
 	dietary_tags?: string[];
+	spice_level?: string;
 	spicy_level?: string;
+	unit?: string;
+	unit_id?: string | null;
+	unit_value?: number | null;
+	allergens?: string[];
+	vat_rate_override?: number | null;
 	is_available?: boolean;
 	modifier_groups?: Array<{
 		id?: string;
@@ -89,7 +98,9 @@ interface RawProduct {
 		}>;
 	}>;
 	addons?: Array<{
+		id?: string;
 		name: string;
+		image_url?: string;
 		price: number;
 		is_available?: boolean;
 	}>;
@@ -137,18 +148,27 @@ export interface MenuItem {
 	ai_description?: string;
 	spice_level?: string;
 	unit?: string;
+	unit_id?: string;
+	unit_value?: number | null;
 	allergens?: string[];
 	image_url: string;
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
+	cost_price?: number | null;
 	discount_reason: string;
 	prep_time_min: number | null;
 	country_of_origin?: string;
+	sku?: string;
+	barcode?: string;
+	brand?: string;
+	brand_id?: string | null;
+	vat_rate_override?: number | null;
 	stock_quantity: number | null;
 	dietary_tags: string[];
 	food_type: DietaryType;
 	spicy_level: string;
 	is_available: boolean;
+	addons?: Array<{ id?: string; name: string; image_url?: string; price: number }>;
 	modifier_groups?: ModifierGroup[];
 	sku_variants?: SkuVariantRow[];
 }
@@ -280,6 +300,8 @@ export interface ProductFormState {
 	service_slug?: string;
 	/** Product-level VAT% override: null = inherit the store's VAT setting, 0 = exempt, otherwise a custom %. */
 	vat_rate_override?: number | null;
+	/** Whether the product is live/available for customers; false allows saving as a 0-price draft. */
+	is_available?: boolean;
 }
 
 export function detectDietaryType(tags: string[]): DietaryType {
@@ -318,6 +340,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		brand_id: null,
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
+		addons: [],
 		modifier_groups: [],
 		sku_variants: [],
 		is_global_shippable: false,
@@ -326,7 +349,8 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		shelf_life_days: '',
 		global_price: '',
 		global_currency: 'USD',
-		vat_rate_override: null
+		vat_rate_override: null,
+		is_available: true
 	};
 }
 
@@ -334,28 +358,35 @@ export function productToForm(item: MenuItem): ProductFormState {
 	return {
 		name: item.name,
 		name_bn: item.name_bn || '',
-		short_name: (item as any).short_name || '',
+		short_name: item.short_name || '',
 		description: item.description || '',
-		ai_description: (item as any).ai_description || '',
-		spice_level: (item as any).spice_level || '',
-		unit: (item as any).unit || '',
-		unit_id: (item as any).unit_id || '',
-		unit_value: (item as any).unit_value ?? '',
-		allergens: Array.isArray((item as any).allergens) ? [...(item as any).allergens] : [],
+		ai_description: item.ai_description || '',
+		spice_level: item.spice_level || item.spicy_level || '',
+		unit: item.unit || '',
+		unit_id: item.unit_id || '',
+		unit_value: item.unit_value ?? '',
+		allergens: Array.isArray(item.allergens) ? [...item.allergens] : [],
 		price: item.base_price,
 		compare_at_price: item.compare_at_price ?? '',
-		cost_price: (item as any).cost_price ? Number((Number((item as any).cost_price) / 100).toFixed(2)) : '',
+		cost_price: item.cost_price != null && item.cost_price > 0 ? item.cost_price : '',
 		discount_reason: item.discount_reason || '',
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
 		image_url: item.image_url || '',
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
 		country_of_origin: item.country_of_origin || '',
-		sku: (item as any).sku || '',
-		barcode: (item as any).barcode || '',
-		brand: (item as any).brand || '',
-		brand_id: (item as any).brand_id ?? null,
+		sku: item.sku || '',
+		barcode: item.barcode || '',
+		brand: item.brand || '',
+		brand_id: item.brand_id ?? null,
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
 		dietary_type: item.food_type,
+		addons: Array.isArray(item.addons)
+			? item.addons.map((a) => ({
+					name: a.name,
+					image_url: a.image_url || '',
+					price: a.price
+				}))
+			: [],
 		modifier_groups: Array.isArray(item.modifier_groups)
 			? item.modifier_groups.map((g) => ({
 					...g,
@@ -374,7 +405,8 @@ export function productToForm(item: MenuItem): ProductFormState {
 		// Left unset on edit (rather than guessed) so an untouched selector never overwrites
 		// whatever service this product is already assigned to server-side.
 		service_slug: '',
-		vat_rate_override: (item as any).vat_rate_override ?? null
+		vat_rate_override: item.vat_rate_override ?? null,
+		is_available: item.is_available ?? true
 	};
 }
 
@@ -390,6 +422,12 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 	const rawPrice = form.price === '' || form.price === null || form.price === undefined ? 0 : Number(form.price);
 	if (!Number.isFinite(rawPrice) || rawPrice < 0) {
 		return { ok: false, error: 'Price must be 0 or greater' };
+	}
+	if (form.is_available !== false && rawPrice <= 0) {
+		return {
+			ok: false,
+			error: 'Selling price must be greater than 0 for an available product (or mark it Unavailable/Draft to save at 0).'
+		};
 	}
 	const priceVal = rawPrice;
 
@@ -408,7 +446,8 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		allergens: Array.isArray(form.allergens) ? form.allergens : [],
 		price: priceVal,
 		image_url: form.image_url.trim(),
-		dietary_tags: dietaryTypeToTags(form.dietary_type)
+		dietary_tags: dietaryTypeToTags(form.dietary_type),
+		...(form.is_available !== undefined ? { is_available: form.is_available } : {})
 	};
 
 	if (form.cost_price !== '' && form.cost_price !== null && form.cost_price !== undefined) {
@@ -626,6 +665,12 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						compareAtPaisa != null && Number(compareAtPaisa) > 0
 							? Number((Number(compareAtPaisa) / 100).toFixed(2))
 							: null;
+					const costPricePaisa = p.cost_price;
+					const costPriceBdt =
+						costPricePaisa != null && Number(costPricePaisa) > 0
+							? Number((Number(costPricePaisa) / 100).toFixed(2))
+							: null;
+					const resolvedSpiceLevel = p.spice_level || p.spicy_level || '';
 					return {
 						id: p.id,
 						restaurant_id: p.merchant_id || merchantId || '',
@@ -633,21 +678,42 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						category_name: catId === UNCATEGORIZED_ID ? '' : catName,
 						name: p.name || p.name_bn || '',
 						name_bn: p.name_bn || '',
+						short_name: p.short_name || '',
 						description: p.description_bn || p.description || '',
+						ai_description: p.ai_description || '',
+						spice_level: resolvedSpiceLevel,
+						unit: p.unit || '',
+						unit_id: p.unit_id || '',
+						unit_value: p.unit_value != null ? Number(p.unit_value) : null,
+						allergens: Array.isArray(p.allergens) ? p.allergens.map((a) => String(a)) : [],
 						image_url:
 							p.image_url ||
 							(Array.isArray(p.image_urls) && p.image_urls.length > 0 ? p.image_urls[0] : '') ||
 							'',
 						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
+						cost_price: costPriceBdt,
 						discount_reason: p.discount_reason || '',
 						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
 						country_of_origin: p.country_of_origin || '',
+						sku: p.sku || '',
+						barcode: p.barcode || '',
+						brand: p.brand || '',
+						brand_id: p.brand_id ?? null,
+						vat_rate_override: p.vat_rate_override ?? null,
 						stock_quantity: p.stock_quantity != null ? Number(p.stock_quantity) : null,
 						dietary_tags: tags,
 						food_type: foodType,
-						spicy_level: p.spicy_level || (foodType === 'SPICY' ? 'SPICY' : ''),
+						spicy_level: resolvedSpiceLevel || (foodType === 'SPICY' ? 'SPICY' : ''),
 						is_available: p.is_available ?? true,
+						addons: Array.isArray(p.addons)
+							? p.addons.map((a) => ({
+									id: a.id,
+									name: a.name || '',
+									image_url: a.image_url || '',
+									price: Number(((a.price || 0) / 100).toFixed(2))
+								}))
+							: [],
 						sku_variants: Array.isArray(p.sku_variants)
 							? p.sku_variants.map((sv) => ({
 									id: sv.id,

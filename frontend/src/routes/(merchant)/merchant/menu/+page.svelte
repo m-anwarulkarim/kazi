@@ -128,9 +128,13 @@
 		categoryFilter = '';
 	}
 
+	let loadSeq = 0;
+
 	async function loadMenu() {
+		const seq = ++loadSeq;
 		loading = true;
 		const data = await fetchMenu(merchantId);
+		if (seq !== loadSeq) return;
 		if (data) {
 			categories = data;
 			items = data.flatMap((c) => c.items);
@@ -189,6 +193,11 @@
 		try {
 			const res = await api.delete(`/restaurants/my/products/${item.id}`);
 			if (res.success) {
+				items = items.filter((i) => i.id !== item.id);
+				categories = categories.map((c) => ({
+					...c,
+					items: c.items.filter((i) => i.id !== item.id)
+				}));
 				toast.success(t('p4_p0_deleted_successfully', { p0: item.name }));
 				await loadMenu();
 			} else {
@@ -663,7 +672,7 @@
 		</div>
 
 		<p class="text-[11px] text-slate-500">
-			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (out of ${totalDishes})` : '', p2: rows.length === 1 ? 'dish' : 'dishes', p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
+			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (out of ${totalDishes})` : '', p2: (rows.length === 1 ? terms.itemSingular : terms.itemPlural).toLowerCase(), p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
 		</p>
 	{/if}
 </div>

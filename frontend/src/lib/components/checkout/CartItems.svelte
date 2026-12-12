@@ -241,8 +241,20 @@
 
 			<div class="divide-y divide-slate-100 dark:divide-slate-800 p-5 sm:p-6 space-y-4">
 				{#each basket.items as item (item.id)}
-					{@const addonTotal = item.addons.reduce((a, b) => a + b.price, 0)}
-					{@const itemSubtotal = (item.price + addonTotal) * item.quantity}
+					{@const addonIds = new Set((item.addons || []).map((a) => a.id))}
+					{@const addonTotal = (item.addons || []).reduce((a, b) => a + (Number(b.price) || 0) * (b.quantity ?? 1), 0)}
+					{@const modTotal = (item.modifiers || []).reduce(
+						(ms, g) =>
+							ms +
+							(g.options || []).reduce(
+								(os, o) => os + (addonIds.has(o.id) ? 0 : Number(o.price) || 0),
+								0
+							),
+						0
+					)}
+					{@const modOptionIds = new Set((item.modifiers || []).flatMap((m) => (m.options || []).map((o) => o.id)))}
+					{@const extraAddons = (item.addons || []).filter((ad) => !modOptionIds.has(ad.id))}
+					{@const itemSubtotal = (item.price + addonTotal + modTotal) * item.quantity}
 					{@const err = !cart.isMultiMerchant ? itemErrors.get(item.menuItemId) : undefined}
 					<div class="flex items-start justify-between gap-3 sm:gap-4 pt-4 first:pt-0">
 						{#if item.image}
@@ -268,11 +280,12 @@
 										{/if}
 									{/each}
 								</div>
-							{:else if item.addons.length > 0}
+							{/if}
+							{#if extraAddons.length > 0}
 								<div class="text-[11px] mt-1 flex flex-wrap gap-1">
-									{#each item.addons as ad}
+									{#each extraAddons as ad}
 										<span class="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md font-semibold">
-											+ {ad.name}{#if ad.price > 0} ({formatPrice(ad.price, quote?.currency)}){/if}
+											+ {ad.name}{#if (ad.quantity ?? 1) > 1} ×{ad.quantity}{/if}{#if ad.price > 0} ({formatPrice(ad.price, quote?.currency)}){/if}
 										</span>
 									{/each}
 								</div>

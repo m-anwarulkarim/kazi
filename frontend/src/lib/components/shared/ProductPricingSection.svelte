@@ -95,6 +95,15 @@
 				<span class="text-[11px] font-semibold text-rose-600 mt-1 block">Selling price cannot be negative</span>
 			{:else}
 				<span class="text-[10px] text-slate-400 mt-1 block">Optional (defaults to 0) — final net price the customer pays</span>
+				{#if Number(basePrice) === 0}
+					<div
+						class="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800"
+						role="status"
+					>
+						<AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+						<span>Price is 0 — customers or merchants will see 0 unless updated before publishing.</span>
+					</div>
+				{/if}
 			{/if}
 		</div>
 

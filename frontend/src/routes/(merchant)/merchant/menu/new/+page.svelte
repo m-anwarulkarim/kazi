@@ -16,7 +16,10 @@
 	let saving = $state(false);
 
 	const presetCategory = page.url.searchParams.get('category') ?? '';
-	let initial = $derived(emptyProductForm(presetCategory || categories[0]?.id || ''));
+	const defaultCategoryId = $derived(
+		presetCategory || categories.find((c) => (c.items?.length ?? 0) > 0)?.id || ''
+	);
+	let initial = $derived(emptyProductForm(defaultCategoryId));
 
 	onMount(async () => {
 		const data = await fetchMenu();

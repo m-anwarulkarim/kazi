@@ -3,7 +3,8 @@
 		id: string;
 		name: string;
 		name_bn?: string;
-		price: number;
+		price?: number;
+		price_delta?: number;
 		is_default?: boolean;
 		is_available?: boolean;
 	}
@@ -56,6 +57,13 @@
 	function groupLabel(g: ModifierGroup): string {
 		return i18n.isBangla ? g.name_bn || g.name : g.name;
 	}
+	function optionPrice(opt: ModifierOption): number {
+		return opt.price_delta ?? opt.price ?? 0;
+	}
+	function optionMajorPrice(opt: ModifierOption): number {
+		const raw = optionPrice(opt);
+		return isMinorUnits ? raw / 100 : raw;
+	}
 
 	// Seed defaults once per group set: single groups auto-select their is_default option,
 	// matching how a merchant configures the "normal"/most common choice.
@@ -97,7 +105,7 @@
 			const picked = selections[g.id] ?? [];
 			for (const optId of picked) {
 				const opt = g.options.find((o) => o.id === optId);
-				if (opt) total += opt.price || 0;
+				if (opt) total += optionMajorPrice(opt);
 			}
 		}
 		extraPrice = total;
@@ -135,6 +143,7 @@
 				{#each group.options as opt (opt.id)}
 					{@const active = picked.includes(opt.id)}
 					{@const disabled = opt.is_available === false || (group.selection_type === 'multiple' && atMax && !active)}
+					{@const majorPrice = optionMajorPrice(opt)}
 					<button
 						type="button"
 						disabled={disabled}
@@ -151,7 +160,7 @@
 						<div class="flex-1 min-w-0">
 							<div class="text-xs font-bold truncate">{optionLabel(opt)}</div>
 							<div class="text-[11px] font-mono {active ? 'text-emerald-600 dark:text-[#00EB79] font-bold' : 'text-slate-400'}">
-								{(opt.price || 0) > 0 ? `+${formatCurrency(opt.price, country.current, { isMinorUnits })}` : t('ui_included')}
+								{majorPrice > 0 ? `+${formatCurrency(majorPrice, country.current)}` : t('ui_included')}
 							</div>
 						</div>
 					</button>

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { api, formatApiError } from '$lib/api';
+	import { fetchMenu } from '../../_lib/menu';
 	import { toast } from 'svelte-sonner';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -87,9 +88,30 @@
 	async function loadCatalogProducts() {
 		loadingProducts = true;
 		try {
-			const res = await api.get<{ products: any[] }>('/subscriptions/catalog');
-			if (res.success && Array.isArray(res.data?.products)) {
-				products = res.data.products.slice(0, 50);
+			const menu = await fetchMenu();
+			if (Array.isArray(menu)) {
+				const seen = new Set<string>();
+				const flattened: Array<{
+					id: string;
+					name: string;
+					price: number;
+					image_url: string;
+					category: string;
+				}> = [];
+				for (const cat of menu) {
+					for (const item of cat.items ?? []) {
+						if (!item.id || seen.has(item.id)) continue;
+						seen.add(item.id);
+						flattened.push({
+							id: item.id,
+							name: item.name,
+							price: item.base_price,
+							image_url: item.image_url,
+							category: item.category_name || cat.name || ''
+						});
+					}
+				}
+				products = flattened;
 			}
 		} catch {
 			// Optional catalog lookup

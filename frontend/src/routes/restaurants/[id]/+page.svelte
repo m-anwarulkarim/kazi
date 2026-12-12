@@ -464,7 +464,7 @@
       const options = optionIds
         .map((id) => g.options.find((o) => o.id === id))
         .filter((o): o is NonNullable<typeof o> => Boolean(o))
-        .map((o) => ({ id: o.id, name: o.name, price: o.price || 0 }));
+        .map((o) => ({ id: o.id, name: o.name, price: priceTaka(o.price_delta ?? o.price ?? 0) }));
       out.push({ group_id: g.id, group_name: g.name, option_ids: optionIds, options });
     }
     return out;
@@ -1238,29 +1238,12 @@
           {#if (modalItem.modifier_groups?.length ?? 0) > 0}
             <ItemModifierModal
               groups={modalItem.modifier_groups ?? []}
+              isMinorUnits={true}
               bind:selections={modalModifierSelections}
               bind:isValid={modalModifierValid}
               bind:extraPrice={modalModifierExtraPrice}
             />
-
-            <!-- Optional Special Instructions -->
-            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
-              <label for="modal-special-note-unified" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                {t('ui_special_instructions_optional')}
-              </label>
-              <input
-                id="modal-special-note-unified"
-                type="text"
-                maxlength="160"
-                value={specialNotes[modalItem.id] || ''}
-                oninput={(e) => {
-                  specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
-                }}
-                placeholder={t('ui_e_g_less_spicy_extra_sauce_on_side')}
-                class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
-              />
-            </div>
-          {:else if (modalItem.variants?.length ?? 0) > 0 || (modalItem.addons?.length ?? 0) > 0}
+          {:else if (modalItem.variants?.length ?? 0) > 0}
             <div class="space-y-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
               {#each modalItem.variants ?? [] as vg (vg.id)}
                 <div class="space-y-2">
@@ -1298,90 +1281,92 @@
                   </div>
                 </div>
               {/each}
+            </div>
+          {/if}
 
-              {#if (modalItem.addons?.length ?? 0) > 0}
-                <div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      {t('ui_extra_add_ons')}
-                    </span>
-                    <span class="text-[10px] text-slate-400">
-                      {t('ui_tap_to_add_adjust_qty')}
-                    </span>
-                  </div>
-                  <div class="grid grid-cols-1 gap-2">
-                    {#each modalItem.addons ?? [] as ad (ad.id)}
-                      {@const adQty = getAddonQty(modalItem.id, ad.id)}
-                      {@const active = adQty > 0}
-                      <div
-                        class="flex items-center justify-between gap-2.5 p-2 rounded-xl border transition-all {active
-                          ? 'bg-[#5B4DFF]/15 border-[#5B4DFF] ring-1 ring-[#5B4DFF] text-slate-900 dark:text-white'
-                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
-                      >
-                        <button
-                          type="button"
-                          onclick={() => toggleProductAddon(modalItem.id, ad)}
-                          class="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
-                        >
-                          {#if ad.image_url}
-                            <img src={ad.image_url} alt={ad.name} class="w-10 h-10 rounded-lg object-cover shrink-0 border border-black/10" />
-                          {:else}
-                            <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-xs font-black text-slate-400">
-                              +
-                            </div>
-                          {/if}
-                          <div class="flex-1 min-w-0">
-                            <div class="text-xs font-bold truncate">{i18n.isBangla ? (ad.name_bn || ad.name) : ad.name}</div>
-                            <div class="text-[11px] font-mono {active ? 'text-[#5B4DFF] dark:text-indigo-300 font-bold' : 'text-slate-400'}">
-                              +{formatPrice(priceTaka(ad.price), itemCurrency(modalItem))}
-                            </div>
-                          </div>
-                        </button>
-
-                        <div class="flex items-center gap-1 shrink-0 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
-                          {#if active}
-                            <button
-                              type="button"
-                              onclick={() => changeAddonQty(modalItem.id, ad, -1)}
-                              class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
-                              aria-label="Decrease addon"
-                            >
-                              <Minus class="w-3 h-3" />
-                            </button>
-                            <span class="w-5 text-center text-xs font-black">{toBengaliNum(adQty)}</span>
-                          {/if}
-                          <button
-                            type="button"
-                            onclick={() => changeAddonQty(modalItem.id, ad, 1)}
-                            class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
-                            aria-label="Increase addon"
-                          >
-                            <Plus class="w-3 h-3" />
-                          </button>
+          {#if (modalItem.addons?.length ?? 0) > 0}
+            <div class="space-y-2 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  {t('ui_extra_add_ons')}
+                </span>
+                <span class="text-[10px] text-slate-400">
+                  {t('ui_tap_to_add_adjust_qty')}
+                </span>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                {#each modalItem.addons ?? [] as ad (ad.id)}
+                  {@const adQty = getAddonQty(modalItem.id, ad.id)}
+                  {@const active = adQty > 0}
+                  <div
+                    class="flex items-center justify-between gap-2.5 p-2 rounded-xl border transition-all {active
+                      ? 'bg-[#5B4DFF]/15 border-[#5B4DFF] ring-1 ring-[#5B4DFF] text-slate-900 dark:text-white'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+                  >
+                    <button
+                      type="button"
+                      onclick={() => toggleProductAddon(modalItem.id, ad)}
+                      class="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                    >
+                      {#if ad.image_url}
+                        <img src={ad.image_url} alt={ad.name} class="w-10 h-10 rounded-lg object-cover shrink-0 border border-black/10" />
+                      {:else}
+                        <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-xs font-black text-slate-400">
+                          +
+                        </div>
+                      {/if}
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold truncate">{i18n.isBangla ? (ad.name_bn || ad.name) : ad.name}</div>
+                        <div class="text-[11px] font-mono {active ? 'text-[#5B4DFF] dark:text-indigo-300 font-bold' : 'text-slate-400'}">
+                          +{formatPrice(priceTaka(ad.price), itemCurrency(modalItem))}
                         </div>
                       </div>
-                    {/each}
-                  </div>
-                </div>
-              {/if}
+                    </button>
 
-              <!-- Optional Special Instructions -->
-              <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700">
-                <label for="modal-special-note" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  {t('ui_special_instructions_optional')}
-                </label>
-                <input
-                  id="modal-special-note"
-                  type="text"
-                  maxlength="160"
-                  value={specialNotes[modalItem.id] || ''}
-                  oninput={(e) => {
-                    specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
-                  }}
-                  placeholder={t('ui_e_g_less_spicy_extra_sauce_on_side')}
-                  class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
-                />
+                    <div class="flex items-center gap-1 shrink-0 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                      {#if active}
+                        <button
+                          type="button"
+                          onclick={() => changeAddonQty(modalItem.id, ad, -1)}
+                          class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                          aria-label="Decrease addon"
+                        >
+                          <Minus class="w-3 h-3" />
+                        </button>
+                        <span class="w-5 text-center text-xs font-black">{toBengaliNum(adQty)}</span>
+                      {/if}
+                      <button
+                        type="button"
+                        onclick={() => changeAddonQty(modalItem.id, ad, 1)}
+                        class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                        aria-label="Increase addon"
+                      >
+                        <Plus class="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                {/each}
               </div>
+            </div>
+          {/if}
+
+          {#if (modalItem.modifier_groups?.length ?? 0) > 0 || (modalItem.variants?.length ?? 0) > 0 || (modalItem.addons?.length ?? 0) > 0}
+            <!-- Optional Special Instructions -->
+            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
+              <label for="modal-special-note" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                {t('ui_special_instructions_optional')}
+              </label>
+              <input
+                id="modal-special-note"
+                type="text"
+                maxlength="160"
+                value={specialNotes[modalItem.id] || ''}
+                oninput={(e) => {
+                  specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
+                }}
+                placeholder={t('ui_e_g_less_spicy_extra_sauce_on_side')}
+                class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
+              />
             </div>
           {/if}
 
