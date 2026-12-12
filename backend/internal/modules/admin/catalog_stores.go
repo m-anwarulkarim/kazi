@@ -1183,8 +1183,12 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			switch {
 			case ownerEmail != "" && ownerPhone != "":
 				var emailUserID, phoneUserID uuid.UUID
-				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&emailUserID).Error
-				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&phoneUserID).Error
+				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&emailUserID).Error; qErr != nil {
+					return qErr
+				}
+				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&phoneUserID).Error; qErr != nil {
+					return qErr
+				}
 				if emailUserID != uuid.Nil && phoneUserID != uuid.Nil && emailUserID != phoneUserID {
 					return newAdminUserErr(http.StatusConflict, "owner_account_conflict", "Owner email and phone belong to different existing accounts")
 				}
@@ -1194,9 +1198,13 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 					existingID = phoneUserID
 				}
 			case ownerEmail != "":
-				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&existingID).Error
+				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&existingID).Error; qErr != nil {
+					return qErr
+				}
 			default:
-				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&existingID).Error
+				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&existingID).Error; qErr != nil {
+					return qErr
+				}
 			}
 
 			if existingID != uuid.Nil {

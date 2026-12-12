@@ -734,7 +734,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		item.UnitID = req.UnitID
 		if item.Unit == nil || strings.TrimSpace(*item.Unit) == "" {
 			var unitCode string
-			if err := s.repo.GetDB().WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+			if err := s.repo.GetDB().WithContext(ctx).Table("product_units").Select("COALESCE(NULLIF(code,''), label)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
 				uc := strings.TrimSpace(unitCode)
 				item.Unit = &uc
 			}

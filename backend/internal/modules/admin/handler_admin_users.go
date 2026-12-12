@@ -78,7 +78,7 @@ func (h *AdminHandler) loadAdminUsers(ctx context.Context, singleID *uuid.UUID) 
 		AccessStatus      string         `gorm:"column:access_status"`
 		DirectPermissions []byte         `gorm:"column:direct_permissions"`
 		DeniedPermissions []byte         `gorm:"column:denied_permissions"`
-		ScopedCountryIDs  pq.StringArray `gorm:"column:scoped_country_ids"`
+		ScopedCountryIDs  pq.StringArray `gorm:"column:scoped_country_ids;type:text[]"`
 		IsGlobalScope     bool           `gorm:"column:is_global_scope"`
 	}
 
@@ -645,21 +645,29 @@ func (h *AdminHandler) UpdateAdminUser(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Upsert admin_user_access
-		_ = tx.Exec(`
+		if err := tx.Exec(`
 			INSERT INTO admin_user_access (user_id, status, direct_permissions, denied_permissions, scoped_country_ids, is_global_scope, created_at, updated_at)
 			VALUES (?, 'active', '[]'::jsonb, '[]'::jsonb, '{}'::uuid[], ?, now(), now())
-			ON CONFLICT (user_id) DO NOTHING`, id, newRole == "super_admin").Error
+			ON CONFLICT (user_id) DO NOTHING`, id, newRole == "super_admin").Error; err != nil {
+			return err
+		}
 
 		if newStatus != "" {
-			_ = tx.Exec(`UPDATE admin_user_access SET status = ?, updated_at = now() WHERE user_id = ?`, newStatus, id).Error
+			if err := tx.Exec(`UPDATE admin_user_access SET status = ?, updated_at = now() WHERE user_id = ?`, newStatus, id).Error; err != nil {
+				return err
+			}
 		}
 		if req.DirectPermissions != nil {
 			dj, _ := json.Marshal(req.DirectPermissions)
-			_ = tx.Exec(`UPDATE admin_user_access SET direct_permissions = ?::jsonb, updated_at = now() WHERE user_id = ?`, string(dj), id).Error
+			if err := tx.Exec(`UPDATE admin_user_access SET direct_permissions = ?::jsonb, updated_at = now() WHERE user_id = ?`, string(dj), id).Error; err != nil {
+				return err
+			}
 		}
 		if req.DeniedPermissions != nil {
 			dj, _ := json.Marshal(req.DeniedPermissions)
-			_ = tx.Exec(`UPDATE admin_user_access SET denied_permissions = ?::jsonb, updated_at = now() WHERE user_id = ?`, string(dj), id).Error
+			if err := tx.Exec(`UPDATE admin_user_access SET denied_permissions = ?::jsonb, updated_at = now() WHERE user_id = ?`, string(dj), id).Error; err != nil {
+				return err
+			}
 		}
 		if req.ScopedCountryIDs != nil {
 			var scoped pq.StringArray
@@ -668,23 +676,33 @@ func (h *AdminHandler) UpdateAdminUser(w http.ResponseWriter, r *http.Request) {
 					scoped = append(scoped, cid.String())
 				}
 			}
-			_ = tx.Exec(`UPDATE admin_user_access SET scoped_country_ids = ?, updated_at = now() WHERE user_id = ?`, scoped, id).Error
+			if err := tx.Exec(`UPDATE admin_user_access SET scoped_country_ids = ?, updated_at = now() WHERE user_id = ?`, scoped, id).Error; err != nil {
+				return err
+			}
 		}
 		if req.IsGlobalScope != nil {
 			isGlob := *req.IsGlobalScope || newRole == "super_admin"
-			_ = tx.Exec(`UPDATE admin_user_access SET is_global_scope = ?, updated_at = now() WHERE user_id = ?`, isGlob, id).Error
+			if err := tx.Exec(`UPDATE admin_user_access SET is_global_scope = ?, updated_at = now() WHERE user_id = ?`, isGlob, id).Error; err != nil {
+				return err
+			}
 		}
 		if req.RoleIDs != nil {
-			_ = tx.Exec(`DELETE FROM admin_user_roles WHERE user_id = ?`, id).Error
+			if err := tx.Exec(`DELETE FROM admin_user_roles WHERE user_id = ?`, id).Error; err != nil {
+				return err
+			}
 			for _, rid := range parsedRoleIDs {
-				_ = tx.Exec(`
+				if err := tx.Exec(`
 					INSERT INTO admin_user_roles (id, user_id, role_id, assigned_by, created_at)
 					VALUES (gen_random_uuid(), ?, ?, ?, now())
-					ON CONFLICT DO NOTHING`, id, rid, actorID).Error
+					ON CONFLICT DO NOTHING`, id, rid, actorID).Error; err != nil {
+					return err
+				}
 			}
 		}
 		if newStatus == "suspended" {
-			_ = tx.Exec(`DELETE FROM user_sessions WHERE user_id = ?`, id).Error
+			if err := tx.Exec(`DELETE FROM user_sessions WHERE user_id = ?`, id).Error; err != nil {
+				return err
+			}
 		}
 
 		_ = writeAudit(tx, actorID, "admin.user.update", "user", &id, map[string]any{
@@ -745,9 +763,15 @@ func (h *AdminHandler) DeleteAdminUser(w http.ResponseWriter, r *http.Request) {
 		if err := tx.Exec(`UPDATE users SET role = 'customer', updated_at = now() WHERE id = ?`, id).Error; err != nil {
 			return err
 		}
-		_ = tx.Exec(`DELETE FROM admin_user_roles WHERE user_id = ?`, id).Error
-		_ = tx.Exec(`DELETE FROM admin_user_access WHERE user_id = ?`, id).Error
-		_ = tx.Exec(`DELETE FROM user_sessions WHERE user_id = ?`, id).Error
+		if err := tx.Exec(`DELETE FROM admin_user_roles WHERE user_id = ?`, id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`DELETE FROM admin_user_access WHERE user_id = ?`, id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`DELETE FROM user_sessions WHERE user_id = ?`, id).Error; err != nil {
+			return err
+		}
 		_ = writeAudit(tx, actorID, "admin.user.delete", "user", &id, map[string]any{"previous_role": targetRole})
 		return nil
 	})

@@ -394,7 +394,7 @@ func (h *Handler) AdminSupervisorJoin(w http.ResponseWriter, r *http.Request) {
 	var u struct {
 		Name string `gorm:"column:name"`
 	}
-	if h.db.WithContext(ctx).Raw(`SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), 'Supervisor') AS name FROM users WHERE id = ? LIMIT 1`, uid).Scan(&u).Error == nil && u.Name != "" {
+	if h.db.WithContext(ctx).Raw(`SELECT COALESCE(NULLIF(TRIM(full_name), ''), 'Supervisor') AS name FROM users WHERE id = ? LIMIT 1`, uid).Scan(&u).Error == nil && u.Name != "" {
 		supName = u.Name + " (Supervisor)"
 	}
 

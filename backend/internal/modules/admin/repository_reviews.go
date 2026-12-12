@@ -75,7 +75,7 @@ func (r *adminRepo) ListReviews(ctx context.Context, q ReviewListQuery) (*Review
 		TargetType   *string          `gorm:"column:target_type"`
 		Rating       float64          `gorm:"column:rating"`
 		Comment      *string          `gorm:"column:comment"`
-		ImageURLs    models.StringArr `gorm:"column:image_urls"`
+		ImageURLs    models.StringArr `gorm:"column:image_urls;type:text[]"`
 		IsVerified   bool             `gorm:"column:is_verified"`
 		IsFlagged    bool             `gorm:"column:is_flagged"`
 		Reply        *string          `gorm:"column:reply"`

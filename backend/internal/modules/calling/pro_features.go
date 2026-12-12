@@ -198,7 +198,7 @@ func (h *Handler) GetOrderSLAAlerts(w http.ResponseWriter, r *http.Request) {
 			COALESCE(m.business_name, 'Store') AS merchant_name,
 			COALESCE(m.phone, '') AS merchant_phone,
 			o.user_id AS customer_id,
-			COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Customer') AS customer_name,
+			COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Customer') AS customer_name,
 			o.created_at
 		FROM orders o
 		LEFT JOIN merchants m ON m.id = o.merchant_id

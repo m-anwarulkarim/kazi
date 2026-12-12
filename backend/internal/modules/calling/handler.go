@@ -400,11 +400,11 @@ func (h *Handler) inspectOrderContext(ctx context.Context, orderID uuid.UUID) (*
 		       COALESCE(o.status, '') AS status,
 		       COALESCE(o.total_amount, 0) AS total_amount,
 		       o.user_id,
-		       COALESCE(NULLIF(TRIM(CONCAT(cu.first_name, ' ', cu.last_name)), ''), cu.phone, 'Customer') AS customer_name,
+		       COALESCE(NULLIF(TRIM(cu.full_name), ''), cu.phone, 'Customer') AS customer_name,
 		       o.merchant_id,
 		       COALESCE(m.business_name, '') AS merchant_name,
 		       o.driver_id,
-		       COALESCE(NULLIF(TRIM(CONCAT(du.first_name, ' ', du.last_name)), ''), du.phone, '') AS driver_name
+		       COALESCE(NULLIF(TRIM(du.full_name), ''), du.phone, '') AS driver_name
 		FROM orders o
 		LEFT JOIN users cu ON cu.id = o.user_id
 		LEFT JOIN merchants m ON m.id = o.merchant_id
@@ -465,7 +465,7 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 			Role  string `gorm:"column:role"`
 		}
 		if err := h.db.WithContext(ctx).Raw(`
-			SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, 'User') AS name,
+			SELECT COALESCE(NULLIF(TRIM(full_name), ''), phone, 'User') AS name,
 			       COALESCE(phone, '') AS phone,
 			       COALESCE(role, 'customer') AS role
 			FROM users WHERE id = ? LIMIT 1
@@ -597,7 +597,7 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		}
 		res := h.db.WithContext(ctx).Raw(`
 			SELECT d.id, d.user_id,
-			       COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'KAZI Rider') AS name
+			       COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'KAZI Rider') AS name
 			FROM drivers d
 			JOIN users u ON u.id = d.user_id
 			WHERE d.id = ? OR d.user_id = ?
@@ -625,7 +625,7 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 				Name string `gorm:"column:name"`
 			}
 			_ = h.db.WithContext(ctx).Raw(`
-				SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, 'Customer') AS name
+				SELECT COALESCE(NULLIF(TRIM(full_name), ''), phone, 'Customer') AS name
 				FROM users WHERE id = ? LIMIT 1
 			`, uid).Scan(&u).Error
 			targetName = u.Name

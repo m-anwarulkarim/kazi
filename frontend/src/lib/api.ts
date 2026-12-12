@@ -1,5 +1,6 @@
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
+import { sanitizeErrorMessage } from '$lib/utils/form-errors';
 import { compressFormDataImage } from '$lib/utils/compress-image';
 import {
 	getAccessToken,
@@ -206,13 +207,23 @@ class ApiClient {
 			const extra =
 				rawError && typeof rawError === 'object' ? (rawError as Record<string, unknown>) : undefined;
 			const code = extra && typeof extra.code === 'string' ? extra.code : undefined;
-			const message =
+			const rawMessage =
 				(typeof rawError === 'string' && rawError) ||
 				(typeof body?.message === 'string' && body.message) ||
 				`Request failed (${res.status})`;
+			const message = sanitizeErrorMessage(rawMessage, `Request failed (${res.status})`);
 			throw new ApiError(res.status, message, code, body?.errors, extra);
 		}
-		return res.json();
+		const payload: ApiResponse<T> = await res.json();
+		if (payload && payload.success === false) {
+			if (typeof payload.error === 'string' && payload.error) {
+				payload.error = sanitizeErrorMessage(payload.error);
+			}
+			if (typeof payload.message === 'string' && payload.message) {
+				payload.message = sanitizeErrorMessage(payload.message);
+			}
+		}
+		return payload;
 	}
 
 	private async request<T>(

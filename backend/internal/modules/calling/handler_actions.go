@@ -53,7 +53,7 @@ func (h *Handler) AcceptCall(w http.ResponseWriter, r *http.Request) {
 		Name string `gorm:"column:name"`
 	}
 	if err := h.db.WithContext(ctx).Raw(`
-		SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email, 'User') AS name
+		SELECT COALESCE(NULLIF(TRIM(full_name), ''), email, 'User') AS name
 		FROM users WHERE id = ? LIMIT 1
 	`, uid).Scan(&u).Error; err == nil && u.Name != "" {
 		if existing.TargetType == "admin" && partInvite == nil {
@@ -290,7 +290,7 @@ func (h *Handler) handleParticipantAdd(w http.ResponseWriter, r *http.Request, i
 			Name   string    `gorm:"column:name"`
 		}
 		res := h.db.WithContext(ctx).Raw(`
-			SELECT d.id, d.user_id, COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'KAZI Rider') AS name
+			SELECT d.id, d.user_id, COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'KAZI Rider') AS name
 			FROM drivers d JOIN users u ON u.id = d.user_id
 			WHERE d.id = ? OR d.user_id = ? LIMIT 1
 		`, did, did).Scan(&drv)
@@ -622,7 +622,7 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT d.id AS driver_id, d.user_id,
-			       COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
+			       COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Rider') AS name,
 			       COALESCE(u.phone, '') AS phone,
 			       COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
 			       COALESCE(d.is_online, false) AS is_online,
@@ -630,13 +630,13 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 			FROM drivers d
 			JOIN users u ON u.id = d.user_id
 			WHERE u.deleted_at IS NULL
-			  AND (u.first_name ILIKE ? OR u.last_name ILIKE ? OR u.phone ILIKE ?)
+			  AND (u.full_name ILIKE ? OR u.phone ILIKE ?)
 			ORDER BY d.is_online DESC, u.created_at DESC LIMIT 30
-		`, like, like, like).Scan(&riders).Error
+		`, like, like).Scan(&riders).Error
 	} else {
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT d.id AS driver_id, d.user_id,
-			       COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
+			       COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Rider') AS name,
 			       COALESCE(u.phone, '') AS phone,
 			       COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
 			       COALESCE(d.is_online, false) AS is_online,
@@ -658,19 +658,19 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT id,
-			       COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, email, 'Customer') AS name,
+			       COALESCE(NULLIF(TRIM(full_name), ''), phone, email, 'Customer') AS name,
 			       COALESCE(phone, '') AS phone,
 			       COALESCE(email, '') AS email,
 			       COALESCE(is_call_blocked, false) AS is_call_blocked
 			FROM users
 			WHERE deleted_at IS NULL AND role = 'customer'
-			  AND (first_name ILIKE ? OR last_name ILIKE ? OR phone ILIKE ? OR email ILIKE ?)
+			  AND (full_name ILIKE ? OR phone ILIKE ? OR email ILIKE ?)
 			ORDER BY created_at DESC LIMIT 30
-		`, like, like, like, like).Scan(&customers).Error
+		`, like, like, like).Scan(&customers).Error
 	} else {
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT id,
-			       COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, email, 'Customer') AS name,
+			       COALESCE(NULLIF(TRIM(full_name), ''), phone, email, 'Customer') AS name,
 			       COALESCE(phone, '') AS phone,
 			       COALESCE(email, '') AS email,
 			       COALESCE(is_call_blocked, false) AS is_call_blocked
@@ -706,7 +706,7 @@ func (h *Handler) collectTargetPushTokens(ctx context.Context, call CallSessionD
 			_ = h.db.WithContext(ctx).Raw(`
 				SELECT DISTINCT pt.token
 				FROM push_tokens pt
-				JOIN merchants m ON m.owner_id = pt.user_id
+				JOIN merchants m ON m.user_id = pt.user_id
 				WHERE pt.is_active = true AND m.id = ?
 				LIMIT 20
 			`, *call.TargetMerchantID).Scan(&tokens).Error

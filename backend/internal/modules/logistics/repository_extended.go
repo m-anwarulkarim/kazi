@@ -455,16 +455,19 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			return err
 		}
 
-		// Audit trail logging for force approval
+		// Audit trail logging for force approval (SAVEPOINT prevents non-critical audit failure from aborting tx)
 		if isForceAudit {
+			_ = tx.Exec("SAVEPOINT sp_force_approve_rider_audit").Error
 			var reviewer models.User
-			_ = tx.First(&reviewer, "id = ?", reviewerID).Error
-			_ = tx.Exec(`
+			_ = tx.Limit(1).Find(&reviewer, "id = ?", reviewerID).Error
+			if aErr := tx.Exec(`
 				INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
 				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
 			`, reviewerID, reviewer.FullName, reviewer.Role, "FORCE_APPROVE_ONBOARDING",
 				fmt.Sprintf("Force approved rider application with missing docs: %s. Reason: %s", strings.Join(missing, ", "), strings.TrimSpace(reason)),
-				"driver_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error
+				"driver_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error; aErr != nil {
+				_ = tx.Exec("ROLLBACK TO SAVEPOINT sp_force_approve_rider_audit").Error
+			}
 		}
 
 		return nil
@@ -1097,14 +1100,16 @@ func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotI
 
 		// Prevent duplicate active booking on same slot
 		var dupCnt int64
-		_ = tx.Raw(`SELECT COUNT(*)::bigint FROM rider_shift_bookings WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'`, slotID, driverID).Scan(&dupCnt).Error
+		if err := tx.Raw(`SELECT COUNT(*)::bigint FROM rider_shift_bookings WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'`, slotID, driverID).Scan(&dupCnt).Error; err != nil {
+			return err
+		}
 		if dupCnt > 0 {
 			return errors.New("you have already booked this shift")
 		}
 
 		// Prevent overlapping shift bookings on the same day
 		var overlapCnt int64
-		_ = tx.Raw(`
+		if err := tx.Raw(`
 			SELECT COUNT(*)::bigint
 			FROM rider_shift_bookings b
 			JOIN rider_shift_slots s ON s.id = b.slot_id
@@ -1114,14 +1119,18 @@ func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotI
 			  AND s.start_time < ?::time
 			  AND s.end_time > ?::time`,
 			driverID, slot.ShiftDate, slot.EndTime, slot.StartTime,
-		).Scan(&overlapCnt).Error
+		).Scan(&overlapCnt).Error; err != nil {
+			return err
+		}
 		if overlapCnt > 0 {
 			return errors.New("you already have another shift booked during this time window")
 		}
 
 		// Atomic capacity check
 		var bookedCnt int
-		_ = tx.Raw(`SELECT COUNT(*)::int FROM rider_shift_bookings WHERE slot_id = ? AND status != 'cancelled'`, slotID).Scan(&bookedCnt).Error
+		if err := tx.Raw(`SELECT COUNT(*)::int FROM rider_shift_bookings WHERE slot_id = ? AND status != 'cancelled'`, slotID).Scan(&bookedCnt).Error; err != nil {
+			return err
+		}
 		if bookedCnt >= slot.MaxCapacity {
 			return errors.New("this shift slot is full")
 		}

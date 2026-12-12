@@ -1003,7 +1003,7 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		product.UnitID = req.UnitID
 		if product.Unit == nil || strings.TrimSpace(*product.Unit) == "" {
 			var unitCode string
-			if err := s.db.WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+			if err := s.db.WithContext(ctx).Table("product_units").Select("COALESCE(NULLIF(code,''), label)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
 				uc := strings.TrimSpace(unitCode)
 				product.Unit = &uc
 			}
@@ -1272,7 +1272,7 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 		product.UnitID = req.UnitID
 		if product.Unit == nil || strings.TrimSpace(*product.Unit) == "" {
 			var unitCode string
-			if err := s.db.WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+			if err := s.db.WithContext(ctx).Table("product_units").Select("COALESCE(NULLIF(code,''), label)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
 				uc := strings.TrimSpace(unitCode)
 				product.Unit = &uc
 			}

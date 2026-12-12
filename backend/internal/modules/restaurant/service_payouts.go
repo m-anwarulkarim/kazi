@@ -508,7 +508,9 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 				}
 			}
 			if b, mErr := json.Marshal(saved); mErr == nil {
-				_ = tx.Exec(`UPDATE merchants SET bank_account = ?::jsonb, updated_at = ? WHERE id = ?`, string(b), now, merchantID).Error
+				if uErr := tx.Exec(`UPDATE merchants SET bank_account = ?::jsonb, updated_at = ? WHERE id = ?`, string(b), now, merchantID).Error; uErr != nil {
+					return uErr
+				}
 			}
 		}
 

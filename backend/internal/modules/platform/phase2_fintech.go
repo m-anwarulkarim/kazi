@@ -478,13 +478,19 @@ func (h *Handler) TriggerRoundUpSweep(w http.ResponseWriter, r *http.Request) {
 			rem = minInt64(wRow.Balance, unitPaisa)
 		}
 		newBal := wRow.Balance - rem
-		_ = tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wRow.ID).Error
-		_ = tx.Exec(`UPDATE wallet_savings_pockets SET balance = balance + ?, updated_at = now() WHERE id = ?`, rem, *wRow.PocketID).Error
-		_ = tx.Exec(`
+		if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wRow.ID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE wallet_savings_pockets SET balance = balance + ?, updated_at = now() WHERE id = ?`, rem, *wRow.PocketID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'debit', ?, ?, 'roundup_micro_save', ?, 'Auto Round-Up Micro-Savings Sweep', now())`,
 			wRow.ID, rem, newBal, *wRow.PocketID,
-		).Error
+		).Error; err != nil {
+			return err
+		}
 		sweptBdt = float64(rem) / 100.0
 		return nil
 	})
@@ -735,24 +741,38 @@ func (h *Handler) PayBillSplitShare(w http.ResponseWriter, r *http.Request) {
 		}
 		newPayerBal := payerBal - mem.ShareAmount
 		newCreatorBal := creatorBal + mem.ShareAmount
-		_ = tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newPayerBal, payerWalID).Error
-		_ = tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newCreatorBal, creatorWalID).Error
-		_ = tx.Exec(`
+		if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newPayerBal, payerWalID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newCreatorBal, creatorWalID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'debit', ?, ?, 'bill_split_pay', ?, ?, now())`,
 			payerWalID, mem.ShareAmount, newPayerBal, ge.ID, fmt.Sprintf("Bill Split Paid: %s", ge.Title),
-		).Error
-		_ = tx.Exec(`
+		).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'credit', ?, ?, 'bill_split_receive', ?, ?, now())`,
 			creatorWalID, mem.ShareAmount, newCreatorBal, ge.ID, fmt.Sprintf("Bill Split Received: %s", ge.Title),
-		).Error
-		_ = tx.Exec(`UPDATE group_expense_members SET paid_amount = share_amount, status = 'paid', paid_at = now() WHERE id = ?`, mem.ID).Error
+		).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE group_expense_members SET paid_amount = share_amount, status = 'paid', paid_at = now() WHERE id = ?`, mem.ID).Error; err != nil {
+			return err
+		}
 
 		var pendingCnt int64
-		_ = tx.Raw(`SELECT COUNT(*) FROM group_expense_members WHERE group_expense_id = ? AND status <> 'paid'`, ge.ID).Scan(&pendingCnt)
+		if err := tx.Raw(`SELECT COUNT(*) FROM group_expense_members WHERE group_expense_id = ? AND status <> 'paid'`, ge.ID).Scan(&pendingCnt).Error; err != nil {
+			return err
+		}
 		if pendingCnt == 0 {
-			_ = tx.Exec(`UPDATE group_expenses SET status = 'settled', settled_at = now(), updated_at = now() WHERE id = ?`, ge.ID).Error
+			if err := tx.Exec(`UPDATE group_expenses SET status = 'settled', settled_at = now(), updated_at = now() WHERE id = ?`, ge.ID).Error; err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -936,10 +956,16 @@ func (h *Handler) RepayBNPLInstallment(w http.ResponseWriter, r *http.Request) {
 			newPaid = plan.PrincipalPaisa
 			newStatus = "paid"
 		}
-		_ = tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newWalBal, walID).Error
-		_ = tx.Exec(`UPDATE bnpl_installments SET paid_paisa = ?, paid_installments = ?, status = ?, next_due_at = now() + interval '30 days', updated_at = now() WHERE id = ?`,
-			newPaid, newInst, newStatus, plan.ID).Error
-		_ = tx.Exec(`UPDATE bnpl_accounts SET used_paisa = GREATEST(used_paisa - ?, 0), updated_at = now() WHERE user_id = ?`, dueNow, uid).Error
+		if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newWalBal, walID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE bnpl_installments SET paid_paisa = ?, paid_installments = ?, status = ?, next_due_at = now() + interval '30 days', updated_at = now() WHERE id = ?`,
+			newPaid, newInst, newStatus, plan.ID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE bnpl_accounts SET used_paisa = GREATEST(used_paisa - ?, 0), updated_at = now() WHERE user_id = ?`, dueNow, uid).Error; err != nil {
+			return err
+		}
 		return tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'debit', ?, ?, 'bnpl_repay', ?, ?, now())`,

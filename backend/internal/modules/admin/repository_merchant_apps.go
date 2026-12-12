@@ -511,19 +511,28 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			cleanNID := strings.TrimSpace(*app.NIDNumber)
 
 			var dupMerchantCount int64
-			_ = tx.Model(&models.MerchantOnboardingApplication{}).
+			if err := tx.Model(&models.MerchantOnboardingApplication{}).
 				Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
-				Count(&dupMerchantCount).Error
+				Count(&dupMerchantCount).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
 
 			var dupDriverCount int64
-			_ = tx.Model(&models.Driver{}).
+			if err := tx.Model(&models.Driver{}).
 				Where("nid_number = ? AND is_verified = true AND user_id != ?", cleanNID, app.UserID).
-				Count(&dupDriverCount).Error
+				Count(&dupDriverCount).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
 
 			var dupDriverAppCount int64
-			_ = tx.Model(&models.DriverOnboardingApplication{}).
+			if err := tx.Model(&models.DriverOnboardingApplication{}).
 				Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
-				Count(&dupDriverAppCount).Error
+				Count(&dupDriverAppCount).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
 
 			if dupMerchantCount > 0 || dupDriverCount > 0 || dupDriverAppCount > 0 {
 				tx.Rollback()
@@ -676,11 +685,17 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			if logoURL != nil {
 				updates["logo_url"] = logoURL
 			}
-			_ = tx.Model(&existing).Updates(updates).Error
+			if err := tx.Model(&existing).Updates(updates).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
 			if hasLocation {
 				lat := math.Round(*app.Latitude*1e6) / 1e6
 				lng := math.Round(*app.Longitude*1e6) / 1e6
-				_ = tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error
+				if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error; err != nil {
+					tx.Rollback()
+					return err
+				}
 			}
 		}
 
@@ -730,16 +745,19 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			return err
 		}
 
-		// Audit trail logging for force approval
+		// Audit trail logging for force approval (isolated in SAVEPOINT so non-critical audit failure never aborts tx)
 		if isForceAudit {
+			_ = tx.Exec("SAVEPOINT sp_force_approve_audit").Error
 			var reviewer models.User
-			_ = tx.First(&reviewer, "id = ?", reviewerID).Error
-			_ = tx.Exec(`
+			_ = tx.Limit(1).Find(&reviewer, "id = ?", reviewerID).Error
+			if aErr := tx.Exec(`
 				INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
 				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
 			`, reviewerID, reviewer.FullName, reviewer.Role, "FORCE_APPROVE_ONBOARDING",
 				fmt.Sprintf("Force approved merchant application with missing docs: %s. Reason: %s", strings.Join(missing, ", "), strings.TrimSpace(reason)),
-				"merchant_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error
+				"merchant_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error; aErr != nil {
+				_ = tx.Exec("ROLLBACK TO SAVEPOINT sp_force_approve_audit").Error
+			}
 		}
 
 		if err := tx.Commit().Error; err != nil {

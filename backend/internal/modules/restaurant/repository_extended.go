@@ -265,11 +265,17 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		if logoURL != nil {
 			updates["logo_url"] = logoURL
 		}
-		_ = tx.Model(&existing).Updates(updates).Error
+		if err := tx.Model(&existing).Updates(updates).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
 		if hasLocation {
 			lat := math.Round(*app.Latitude*1e6) / 1e6
 			lng := math.Round(*app.Longitude*1e6) / 1e6
-			_ = tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
 		}
 	}
 
@@ -319,16 +325,19 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		return err
 	}
 
-	// Audit trail logging for force approval
+	// Audit trail logging for force approval (SAVEPOINT prevents non-critical audit failure from aborting tx)
 	if isForceAudit {
+		_ = tx.Exec("SAVEPOINT sp_force_approve_merchant_audit").Error
 		var reviewer models.User
-		_ = tx.First(&reviewer, "id = ?", reviewerID).Error
-		_ = tx.Exec(`
+		_ = tx.Limit(1).Find(&reviewer, "id = ?", reviewerID).Error
+		if aErr := tx.Exec(`
 			INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
 			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
 		`, reviewerID, reviewer.FullName, reviewer.Role, "FORCE_APPROVE_ONBOARDING",
 			fmt.Sprintf("Force approved merchant application with missing docs: %s. Reason: %s", strings.Join(missing, ", "), strings.TrimSpace(reason)),
-			"merchant_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error
+			"merchant_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error; aErr != nil {
+			_ = tx.Exec("ROLLBACK TO SAVEPOINT sp_force_approve_merchant_audit").Error
+		}
 	}
 
 	return tx.Commit().Error
@@ -1301,7 +1310,9 @@ func (r *restaurantRepository) DeleteCategoryTree(ctx context.Context, merchantI
 		).Error; err != nil {
 			return err
 		}
-		_ = tx.Exec(`DELETE FROM product_category_links WHERE category_id = ?`, catID).Error
+		if err := tx.Exec(`DELETE FROM product_category_links WHERE category_id = ?`, catID).Error; err != nil {
+			return err
+		}
 		if err := tx.Exec(
 			`UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ? AND merchant_id = ?`,
 			catID, merchantID,

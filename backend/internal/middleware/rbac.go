@@ -270,7 +270,7 @@ func ResolveAdminAccess(ctx context.Context, db *gorm.DB, rdb *redis.Client, use
 		Status            string         `gorm:"column:status"`
 		DirectPermissions []byte         `gorm:"column:direct_permissions"`
 		DeniedPermissions []byte         `gorm:"column:denied_permissions"`
-		ScopedCountryIDs  pq.StringArray `gorm:"column:scoped_country_ids"`
+		ScopedCountryIDs  pq.StringArray `gorm:"column:scoped_country_ids;type:text[]"`
 		IsGlobalScope     bool           `gorm:"column:is_global_scope"`
 	}
 	_ = db.WithContext(ctx).Raw(`

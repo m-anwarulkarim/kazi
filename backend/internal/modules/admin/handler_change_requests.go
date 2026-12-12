@@ -567,13 +567,17 @@ func (h *AdminHandler) RejectMerchantChangeRequest(w http.ResponseWriter, r *htt
 					merchantID := cr.MerchantID
 					if merchantID == nil && cr.UserID != uuid.Nil {
 						var mid uuid.UUID
-						_ = tx.Raw(`SELECT id FROM merchants WHERE user_id = ?`, cr.UserID).Scan(&mid).Error
+						if err := tx.Raw(`SELECT id FROM merchants WHERE user_id = ?`, cr.UserID).Scan(&mid).Error; err != nil {
+							return err
+						}
 						if mid != uuid.Nil {
 							merchantID = &mid
 						}
 					}
 					if merchantID != nil && *merchantID != uuid.Nil {
-						_ = tx.Exec(`UPDATE merchants SET cod_status = 'rejected', cod_enabled = false, updated_at = now() WHERE id = ?`, *merchantID).Error
+						if err := tx.Exec(`UPDATE merchants SET cod_status = 'rejected', cod_enabled = false, updated_at = now() WHERE id = ?`, *merchantID).Error; err != nil {
+							return err
+						}
 					}
 				}
 			}

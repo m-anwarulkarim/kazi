@@ -606,7 +606,7 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	if len(productIDs) > 0 {
 		var prods []struct {
 			ID        uuid.UUID        `gorm:"column:id"`
-			ImageURLs models.StringArr `gorm:"column:image_urls"`
+			ImageURLs models.StringArr `gorm:"column:image_urls;type:text[]"`
 		}
 		if err := r.db.WithContext(ctx).Table("products").Where("id IN ?", productIDs).Select("id, image_urls").Scan(&prods).Error; err == nil {
 			for _, p := range prods {
