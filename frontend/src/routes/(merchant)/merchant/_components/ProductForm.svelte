@@ -465,6 +465,76 @@
 	});
 
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
+	let dynamicDietaryOptions = $state<Array<{ value: string; label: string }>>([]);
+	let lastDietaryVerticalKey = $state('');
+
+	$effect(() => {
+		const v = (activeVerticalSlug || '').trim().toLowerCase();
+		const key = `pf-dietary:${v}`;
+		if (key === lastDietaryVerticalKey) return;
+		lastDietaryVerticalKey = key;
+		const qs = v ? `?vertical=${encodeURIComponent(v)}` : '';
+		api
+			.get<Array<{ slug: string; label: string; filter_type: string; tag_value: string; is_active?: boolean }>>(`/catalog/filters${qs}`)
+			.then((res) => {
+				if (!res.success || !Array.isArray(res.data)) return;
+				dynamicDietaryOptions = res.data
+					.filter((f) => (f.filter_type || '').toLowerCase() === 'dietary' && f.is_active !== false)
+					.map((f) => ({
+						value: (f.tag_value || f.slug || f.label).trim().toUpperCase(),
+						label: f.label || f.tag_value || f.slug
+					}))
+					.filter((f) => f.value !== '');
+			})
+			.catch(() => {});
+	});
+
+	const FALLBACK_DIETARY_OPTIONS: Array<{ value: string; label: string }> = [
+		{ value: 'HALAL', label: 'Halal' },
+		{ value: 'VEG', label: 'Veg' },
+		{ value: 'NON_VEG', label: 'Non-Veg' },
+		{ value: 'VEGAN', label: 'Vegan' },
+		{ value: 'GLUTEN_FREE', label: 'Gluten-Free' },
+		{ value: 'ORGANIC', label: 'Organic' },
+		{ value: 'SUGAR_FREE', label: 'Sugar-Free' }
+	];
+
+	const merchantDietaryOptions = $derived.by(() => {
+		const base: Array<{ value: string; label: string }> =
+			dynamicDietaryOptions.length > 0
+				? [...dynamicDietaryOptions]
+				: [...FALLBACK_DIETARY_OPTIONS];
+		const seen = new Set(base.map((o) => o.value.toUpperCase()));
+		for (const raw of form.dietary_tags || []) {
+			const norm = (raw || '').trim().toUpperCase();
+			if (norm && !seen.has(norm)) {
+				seen.add(norm);
+				base.push({
+					value: norm,
+					label: norm.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+				});
+			}
+		}
+		return base;
+	});
+
+	function isMerchantDietarySelected(val: string): boolean {
+		const norm = val.trim().toUpperCase();
+		return (form.dietary_tags || []).some((t) => (t || '').trim().toUpperCase() === norm);
+	}
+
+	function toggleMerchantDietary(val: string) {
+		const norm = val.trim().toUpperCase();
+		const next = isMerchantDietarySelected(norm)
+			? (form.dietary_tags || []).filter((t) => (t || '').trim().toUpperCase() !== norm)
+			: [...(form.dietary_tags || []), norm];
+		form.dietary_tags = next;
+		const primary = next[0];
+		if (primary === 'VEG' || primary === 'NON_VEG' || primary === 'SPICY') {
+			form.dietary_type = primary;
+		}
+	}
+
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
 	const currSymbol = $derived(i18n.fxRates[currCode]?.symbol ?? currCode);
@@ -842,13 +912,25 @@
 					<input id="pf-barcode" bind:value={form.barcode} placeholder="e.g. 8941100310123" class="{inputCls} font-mono" />
 				</div>
 				{#if showFoodFields}
-					<div>
-						<label for="pf-dietary" class={labelCls}>{t('ui_dietary_type')}</label>
-						<select id="pf-dietary" bind:value={form.dietary_type} class={inputCls}>
-							<option value="NON_VEG">{t('ui_non_veg_halal')}</option>
-							<option value="VEG">{t('ui_vegetarian_veg')}</option>
-							<option value="SPICY">{t('ui_spicy')}</option>
-						</select>
+					<div class="sm:col-span-2">
+						<span class={labelCls}>
+							Dietary Tags <span class="font-normal text-slate-400">(multi-select)</span>
+						</span>
+						<div class="flex flex-wrap gap-1.5">
+							{#each merchantDietaryOptions as tag (tag.value)}
+								{@const active = isMerchantDietarySelected(tag.value)}
+								<button
+									type="button"
+									onclick={() => toggleMerchantDietary(tag.value)}
+									aria-pressed={active}
+									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {active
+										? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-2xs'
+										: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+								>
+									{tag.label}
+								</button>
+							{/each}
+						</div>
 					</div>
 					<div>
 						<label for="pf-short-name" class={labelCls}>

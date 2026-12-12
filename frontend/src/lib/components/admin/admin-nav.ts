@@ -33,7 +33,8 @@ import {
 	MapPin,
 	LayoutGrid,
 	LayoutTemplate,
-	Globe2
+	Globe2,
+	Tag
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -209,6 +210,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 				{ title: 'Master Catalog', href: '/admin/catalog/master-products', icon: Globe2 },
 				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
 				{ title: t('ui_cuisines'), href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
+				{ title: 'Brands', href: '/admin/catalog/brands', icon: Tag },
 				{ title: t('ui_filters_units'), href: '/admin/catalog/filters-units', icon: Layers },
 				{ title: t('ui_discovery_control'), href: '/admin/catalog/discovery', icon: Sparkles }
 			]

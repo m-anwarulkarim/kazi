@@ -1,5 +1,20 @@
 <script lang="ts">
 	import { AlertTriangle, Plus, X, Check } from 'lucide-svelte';
+	import { api } from '$lib/api';
+
+	interface CatalogFilterRow {
+		id: string;
+		slug: string;
+		label: string;
+		filter_type: string;
+		tag_value: string;
+		is_active?: boolean;
+	}
+
+	interface DietaryOption {
+		value: string;
+		label: string;
+	}
 
 	export const SPICE_LEVELS = [
 		{ value: 'none', label: 'None', chilies: 0, color: '#64748b', tip: 'No spice / suitable for everyone' },
@@ -33,22 +48,75 @@
 		spiceLevel = $bindable<string>('none'),
 		dietaryTags = $bindable<string[]>([]),
 		allergens = $bindable<string[]>([]),
-		showSpiceAndAllergens = true
+		showSpiceAndAllergens = true,
+		verticalSlug = '',
+		manageHref = ''
 	}: {
 		spiceLevel?: string;
 		dietaryTags?: string[];
 		allergens?: string[];
 		showSpiceAndAllergens?: boolean;
+		verticalSlug?: string;
+		manageHref?: string;
 	} = $props();
 
 	let customAllergen = $state('');
+	let dynamicDietaryOptions = $state<DietaryOption[]>([]);
+	let lastFilterKey = $state('');
+
+	$effect(() => {
+		const v = (verticalSlug || '').trim().toLowerCase();
+		const key = `dietary:${v}`;
+		if (key === lastFilterKey) return;
+		lastFilterKey = key;
+		const qs = v ? `?vertical=${encodeURIComponent(v)}` : '';
+		api
+			.get<CatalogFilterRow[]>(`/catalog/filters${qs}`)
+			.then((res) => {
+				if (!res.success || !Array.isArray(res.data)) return;
+				const dietary = res.data
+					.filter((f) => (f.filter_type || '').toLowerCase() === 'dietary' && f.is_active !== false)
+					.map((f) => ({
+						value: (f.tag_value || f.slug || f.label).trim().toUpperCase(),
+						label: f.label || f.tag_value || f.slug
+					}))
+					.filter((f) => f.value !== '');
+				dynamicDietaryOptions = dietary;
+			})
+			.catch(() => {});
+	});
+
+	const dietaryOptions = $derived.by((): DietaryOption[] => {
+		const base: DietaryOption[] =
+			dynamicDietaryOptions.length > 0
+				? [...dynamicDietaryOptions]
+				: DIETARY_TAG_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
+		// Preserve any existing legacy/custom tags on the product so they remain toggleable
+		const seen = new Set(base.map((o) => o.value.toUpperCase()));
+		for (const raw of dietaryTags || []) {
+			const norm = (raw || '').trim().toUpperCase();
+			if (norm && !seen.has(norm)) {
+				seen.add(norm);
+				base.push({
+					value: norm,
+					label: norm.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+				});
+			}
+		}
+		return base;
+	});
+
+	function isTagSelected(val: string): boolean {
+		const norm = val.trim().toUpperCase();
+		return (dietaryTags || []).some((t) => (t || '').trim().toUpperCase() === norm);
+	}
 
 	function toggleTag(val: string) {
-		const norm = val.toUpperCase();
-		if (dietaryTags.includes(norm)) {
-			dietaryTags = dietaryTags.filter((t) => t !== norm);
+		const norm = val.trim().toUpperCase();
+		if (isTagSelected(norm)) {
+			dietaryTags = (dietaryTags || []).filter((t) => (t || '').trim().toUpperCase() !== norm);
 		} else {
-			dietaryTags = [...dietaryTags, norm];
+			dietaryTags = [...(dietaryTags || []), norm];
 		}
 	}
 
@@ -76,19 +144,29 @@
 <div class="space-y-4">
 	<!-- Multi-Select Dietary Tags -->
 	<div>
-		<span class="text-xs font-bold text-slate-700 block mb-1.5">
-			Dietary Tags <span class="font-normal text-slate-400">(multi-select)</span>
-		</span>
+		<div class="flex items-center justify-between gap-2 mb-1.5">
+			<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
+				Dietary Tags <span class="font-normal text-slate-400">(multi-select)</span>
+			</span>
+			{#if manageHref}
+				<a
+					href={manageHref}
+					class="text-[11px] font-semibold text-[#5B4DFF] hover:underline shrink-0"
+				>
+					Manage Dietary Tags →
+				</a>
+			{/if}
+		</div>
 		<div class="flex flex-wrap gap-1.5">
-			{#each DIETARY_TAG_OPTIONS as tag (tag.value)}
-				{@const active = dietaryTags.includes(tag.value)}
+			{#each dietaryOptions as tag (tag.value)}
+				{@const active = isTagSelected(tag.value)}
 				<button
 					type="button"
 					onclick={() => toggleTag(tag.value)}
 					aria-pressed={active}
 					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer {active
 						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-2xs'
-						: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+						: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}"
 				>
 					{#if active}<Check class="w-3 h-3" />{/if}
 					{tag.label}

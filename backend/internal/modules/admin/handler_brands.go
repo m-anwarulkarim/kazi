@@ -19,6 +19,7 @@ type BrandRow struct {
 	LogoURL      *string   `json:"logo_url,omitempty" gorm:"column:logo_url"`
 	VerticalSlug string    `json:"vertical_slug" gorm:"column:vertical_slug"`
 	IsActive     bool      `json:"is_active" gorm:"column:is_active"`
+	ProductCount int64     `json:"product_count" gorm:"column:product_count"`
 	CreatedAt    time.Time `json:"created_at" gorm:"column:created_at"`
 }
 
@@ -47,7 +48,7 @@ func normalizeBrandVertical(raw string) string {
 	}
 }
 
-// ListBrands handles GET /api/v1/admin/catalog/brands?q=...&vertical=...
+// ListBrands handles GET /api/v1/admin/catalog/brands?q=...&vertical=...&include_inactive=1
 func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 	db := h.service.GetDB()
 	if db == nil {
@@ -56,19 +57,26 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	vertical := normalizeBrandVertical(r.URL.Query().Get("vertical"))
+	includeInactive := r.URL.Query().Get("include_inactive") == "1" || strings.EqualFold(r.URL.Query().Get("include_inactive"), "true")
 
 	var rows []BrandRow
-	tx := db.WithContext(r.Context()).Table("brands").Where("is_active = true")
+	tx := db.WithContext(r.Context()).
+		Table("brands b").
+		Select(`b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.is_active, b.created_at,
+			(SELECT COUNT(*)::bigint FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS product_count`)
+	if !includeInactive {
+		tx = tx.Where("b.is_active = true")
+	}
 	if vertical == "global" {
-		tx = tx.Where("COALESCE(vertical_slug, '') = ''")
+		tx = tx.Where("COALESCE(b.vertical_slug, '') = ''")
 	} else if vertical != "" && vertical != "all" {
-		tx = tx.Where("COALESCE(vertical_slug, '') = '' OR LOWER(vertical_slug) = ?", vertical)
+		tx = tx.Where("COALESCE(b.vertical_slug, '') = '' OR LOWER(b.vertical_slug) = ?", vertical)
 	}
 	if q != "" {
 		like := "%" + q + "%"
-		tx = tx.Where("name ILIKE ? OR slug ILIKE ?", like, like)
+		tx = tx.Where("b.name ILIKE ? OR b.slug ILIKE ?", like, like)
 	}
-	if err := tx.Order("name ASC").Limit(200).Find(&rows).Error; err != nil {
+	if err := tx.Order("b.name ASC").Limit(500).Find(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load brands")
 		return
 	}
@@ -76,6 +84,27 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 		rows = []BrandRow{}
 	}
 	response.Success(w, http.StatusOK, "Brands", rows)
+}
+
+// GetBrandByID handles GET /api/v1/admin/catalog/brands/{id}
+func (h *AdminHandler) GetBrandByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid brand ID")
+		return
+	}
+	db := h.service.GetDB()
+	var row BrandRow
+	if err := db.WithContext(r.Context()).
+		Table("brands b").
+		Select(`b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.is_active, b.created_at,
+			(SELECT COUNT(*)::bigint FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS product_count`).
+		Where("b.id = ?", id).
+		First(&row).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Brand not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Brand retrieved", row)
 }
 
 // CreateBrand handles POST /api/v1/admin/catalog/brands
@@ -163,7 +192,12 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		updates["name"] = trimmed
 	}
 	if req.LogoURL != nil {
-		updates["logo_url"] = *req.LogoURL
+		trimmedLogo := strings.TrimSpace(*req.LogoURL)
+		if trimmedLogo == "" {
+			updates["logo_url"] = nil
+		} else {
+			updates["logo_url"] = trimmedLogo
+		}
 	}
 	if req.VerticalSlug != nil {
 		v := normalizeBrandVertical(*req.VerticalSlug)
@@ -176,14 +210,44 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		updates["is_active"] = *req.IsActive
 	}
 	db := h.service.GetDB()
-	if err := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).Updates(updates).Error; err != nil {
+	res := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).Updates(updates)
+	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update brand")
 		return
 	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Brand not found")
+		return
+	}
 	var updated BrandRow
-	if err := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).First(&updated).Error; err != nil {
+	if err := db.WithContext(r.Context()).
+		Table("brands b").
+		Select(`b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.is_active, b.created_at,
+			(SELECT COUNT(*)::bigint FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS product_count`).
+		Where("b.id = ?", id).
+		First(&updated).Error; err != nil {
 		response.Error(w, http.StatusNotFound, "Brand not found")
 		return
 	}
 	response.Success(w, http.StatusOK, "Brand updated", updated)
+}
+
+// DeleteBrand handles DELETE /api/v1/admin/catalog/brands/{id}
+func (h *AdminHandler) DeleteBrand(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid brand ID")
+		return
+	}
+	db := h.service.GetDB()
+	res := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).Delete(nil)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to delete brand")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Brand not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Brand deleted", map[string]string{"id": id.String()})
 }

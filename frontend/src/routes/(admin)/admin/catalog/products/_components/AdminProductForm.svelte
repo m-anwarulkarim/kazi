@@ -1124,9 +1124,17 @@
 							{/if}
 
 							<div class="min-w-0">
-								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-									Brand (optional)
-								</span>
+								<div class="mb-1 flex items-center justify-between gap-2">
+									<span class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+										Brand (optional)
+									</span>
+									<a
+										href="/admin/catalog/brands"
+										class="text-[11px] font-semibold text-[#5B4DFF] hover:underline shrink-0"
+									>
+										Manage Brands →
+									</a>
+								</div>
 								<BrandPicker
 									endpoint="/admin/catalog/brands"
 									verticalSlug={activeVerticalSlug}
@@ -1742,6 +1750,8 @@
 								bind:dietaryTags
 								bind:allergens
 								showSpiceAndAllergens={showFoodFields}
+								verticalSlug={activeVerticalSlug}
+								manageHref="/admin/catalog/filters-units"
 							/>
 
 							{#if !isMasterMode && allCuisines.length > 0}
