@@ -79,6 +79,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 
 		// Global Master Catalog (store-independent templates + multi-store assignment)
 		r.With(h.requirePerm("catalog.view")).Get("/catalog/master-products", h.ListMasterProducts)
+		r.With(h.requirePerm("catalog.view")).Get("/catalog/master-products/{id}", h.GetMasterProduct)
 		r.With(h.requirePerm("catalog.create")).Post("/catalog/master-products", h.CreateMasterProduct)
 		r.With(h.requirePerm("catalog.edit")).Put("/catalog/master-products/{id}", h.UpdateMasterProduct)
 		r.With(h.requirePerm("catalog.delete")).Delete("/catalog/master-products/{id}", h.DeleteMasterProduct)

@@ -71,6 +71,27 @@ func (h *AdminHandler) ListMasterProducts(w http.ResponseWriter, r *http.Request
 	response.Success(w, http.StatusOK, "Master products retrieved", items)
 }
 
+func (h *AdminHandler) GetMasterProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid master product ID")
+		return
+	}
+	db := h.service.GetDB().WithContext(r.Context())
+	var item MasterProductView
+	if err := db.Table("master_products mp").
+		Select(`mp.*,
+			COALESCE(mc.name, '') AS category_name,
+			COALESCE((SELECT COUNT(*) FROM products p WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL), 0) AS assigned_store_count`).
+		Joins("LEFT JOIN merchant_categories mc ON mc.id = mp.master_category_id").
+		Where("mp.id = ?", id).
+		First(&item).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Master product not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Master product retrieved", item)
+}
+
 func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Request) {
 	var req MasterProductInput
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -150,7 +171,7 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if name := strings.TrimSpace(req.Name); len([]rune(name)) >= 2 {
+	if name := strings.TrimSpace(req.Name); len([]rune(name)) >= 1 {
 		mp.Name = name
 	}
 	if req.Vertical != "" {
@@ -169,8 +190,8 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	}
 	mp.Unit = trimStrPtrVal(req.Unit)
 	mp.UnitValue = req.UnitValue
-	if imgs := normalizeMasterImages(req.Images, req.ImageURL); len(imgs) > 0 {
-		mp.Images = models.StringArr(imgs)
+	if req.Images != nil || strings.TrimSpace(req.ImageURL) != "" {
+		mp.Images = models.StringArr(normalizeMasterImages(req.Images, req.ImageURL))
 	}
 	if req.DietaryTags != nil {
 		mp.DietaryTags = models.StringArr(req.DietaryTags)

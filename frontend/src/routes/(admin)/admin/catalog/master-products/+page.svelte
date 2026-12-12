@@ -500,14 +500,13 @@
 											<Store class="h-3.5 w-3.5" />
 											Assign Stores
 										</button>
-										<button
-											type="button"
-											onclick={() => openEditModal(item)}
-											class="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
-											title="Edit"
+										<a
+											href="/admin/catalog/master-products/{item.id}/edit"
+											class="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 inline-flex items-center justify-center"
+											title="Edit Master Product"
 										>
 											<Edit2 class="h-3.5 w-3.5" />
-										</button>
+										</a>
 									{/if}
 									{#if canDelete}
 										<button
