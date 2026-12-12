@@ -201,9 +201,22 @@
 		return 99;
 	}
 
+	const uniqueShortcuts = $derived.by((): CommandShortcut[] => {
+		const byHref = new Map<string, CommandShortcut>();
+		for (const s of shortcuts) {
+			if (!s?.href || !s?.label) continue;
+			const key = s.href.trim();
+			// Prefer the more specific submenu entry over a generic parent group entry sharing the same href
+			if (!byHref.has(key) || (s.group && s.group !== 'Admin' && s.group !== 'Merchant' && s.group !== 'Rider')) {
+				byHref.set(key, s);
+			}
+		}
+		return Array.from(byHref.values());
+	});
+
 	const filteredShortcuts = $derived.by((): SearchResultItem[] => {
 		const q = query.trim().toLowerCase();
-		const list = shortcuts
+		const list = uniqueShortcuts
 			.map((s) => {
 				if (!q) {
 					return { item: s, score: 0 };
@@ -216,15 +229,34 @@
 			.sort((a, b) => a.score - b.score)
 			.slice(0, q ? 6 : 12);
 
-		return list.map(({ item }) => ({
-			id: `page:${item.href}:${item.label}`,
-			category: 'pages',
-			title: item.label,
-			subtitle: item.subtitle || item.group || item.href,
-			href: item.href,
-			meta: item.group
-		}));
+		const seenIds = new Set<string>();
+		const out: SearchResultItem[] = [];
+		for (const { item } of list) {
+			const id = `page:${item.href}`;
+			if (seenIds.has(id)) continue;
+			seenIds.add(id);
+			out.push({
+				id,
+				category: 'pages',
+				title: item.label,
+				subtitle: item.subtitle || item.group || item.href,
+				href: item.href,
+				meta: item.group
+			});
+		}
+		return out;
 	});
+
+	function dedupeById(items: SearchResultItem[]): SearchResultItem[] {
+		const seen = new Set<string>();
+		const out: SearchResultItem[] = [];
+		for (const it of items) {
+			if (!it.id || seen.has(it.id)) continue;
+			seen.add(it.id);
+			out.push(it);
+		}
+		return out;
+	}
 
 	const visibleItems = $derived.by((): SearchResultItem[] => {
 		const q = query.trim();
@@ -239,7 +271,7 @@
 					: entityResults.filter((r) => r.category === activeFilter);
 			out.push(...ents);
 		}
-		return out;
+		return dedupeById(out);
 	});
 
 	const groupedVisible = $derived.by(() => {

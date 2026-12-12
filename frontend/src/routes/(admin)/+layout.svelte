@@ -303,25 +303,18 @@
       <PortalCommandSearch
         portal="admin"
         bind:open={commandSearchOpen}
-        shortcuts={[
-          ...dashboardSubItems.map((s): CommandShortcut => ({
-            label: s.title,
-            href: s.href,
-            group: "Overview",
-          })),
-          ...mainNavItems.flatMap((item): CommandShortcut[] => {
-            const list: CommandShortcut[] = [];
-            if (item.href) {
-              list.push({ label: item.title, href: item.href, group: "Admin" });
-            }
-            if (item.submenu) {
-              for (const sub of item.submenu) {
-                list.push({ label: sub.title, href: sub.href, group: item.title });
-              }
-            }
-            return list;
-          }),
-        ]}
+        shortcuts={mainNavItems.flatMap((item): CommandShortcut[] => {
+          if (item.submenu && item.submenu.length > 0) {
+            return item.submenu.map((sub): CommandShortcut => ({
+              label: sub.title,
+              href: sub.href,
+              group: item.title,
+            }));
+          }
+          return item.href
+            ? [{ label: item.title, href: item.href, group: "Admin" }]
+            : [];
+        })}
       />
 
       <!-- Caller 360° & Phone Lookup Drawer (outside backdrop-blur header + portaled to body) -->

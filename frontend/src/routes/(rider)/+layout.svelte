@@ -650,16 +650,16 @@
       portal="rider"
       bind:open={commandSearchOpen}
       shortcuts={getRiderMainNavItems(0).flatMap((item): CommandShortcut[] => {
-        const list: CommandShortcut[] = [];
-        if (item.href) {
-          list.push({ label: item.title, href: item.href, group: "Rider" });
+        if (item.submenu && item.submenu.length > 0) {
+          return item.submenu.map((sub): CommandShortcut => ({
+            label: sub.title,
+            href: sub.href,
+            group: item.title,
+          }));
         }
-        if (item.submenu) {
-          for (const sub of item.submenu) {
-            list.push({ label: sub.title, href: sub.href, group: item.title });
-          }
-        }
-        return list;
+        return item.href
+          ? [{ label: item.title, href: item.href, group: "Rider" }]
+          : [];
       })}
     />
 
