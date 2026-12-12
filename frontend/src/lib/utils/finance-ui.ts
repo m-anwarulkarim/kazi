@@ -1,13 +1,15 @@
 import { PUBLIC_API_URL } from '$lib/api';
 import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
 import { i18n } from '$lib/i18n/index.svelte';
+import { country } from '$lib/stores/country.svelte';
 
 // Delegates to the currency-aware i18n.formatPrice instead of hardcoding ৳,
-// so admin/finance pages render the right symbol once currency is GBP etc.
-export function bdt(paisa: number | null | undefined): string {
+// so admin/finance pages render the right symbol for the record or active country currency.
+export function bdt(paisa: number | null | undefined, currency?: string): string {
 	const v = (paisa ?? 0) / 100;
 	const abs = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-	return (v < 0 ? '-' : '') + i18n.formatPrice(abs);
+	const cur = (currency || country.currencyCode || i18n.currency || 'BDT').toUpperCase();
+	return (v < 0 ? '-' : '') + i18n.formatPrice(abs, cur);
 }
 
 export function pct(basisPoints: number | null | undefined): string {

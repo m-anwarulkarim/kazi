@@ -4,6 +4,13 @@
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	export interface ClaimableOffer {
 		id: string;
@@ -88,6 +95,14 @@
 	let isActive = $state(true);
 	let sortOrder = $state(0);
 	let initializedId = $state<string | null>(null);
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		if (mode === 'edit' && initial && initializedId !== initial.id) {
@@ -112,24 +127,54 @@
 	);
 
 	async function handleSubmit() {
-		if (!title.trim() || !endsAt) {
-			toast.error('Title and end date are required.');
+		const nextErrors: FieldErrors = {};
+		if (!title.trim()) {
+			nextErrors.title = 'Offer title is required.';
+		}
+		if (Number(maxClaimsPerUser) < 1) {
+			nextErrors.max_claims_per_user = 'Max claims per user must be at least 1.';
+		}
+		if (!endsAt) {
+			nextErrors.ends_at = 'End date & time is required.';
+		}
+
+		const fieldOrder = ['title', 'max_claims_per_user', 'ends_at'];
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, fieldOrder);
 			return;
 		}
-		await onsubmit({
-			title: title.trim(),
-			subtitle: subtitle.trim() || null,
-			badge_text: badgeText.trim() || null,
-			cta_label: ctaLabel.trim() || 'CLAIM NOW',
-			offer_type: offerType,
-			banner_theme: bannerTheme,
-			vertical_id: verticalId || null,
-			max_claims_total: maxClaimsTotal === '' ? null : Number(maxClaimsTotal),
-			max_claims_per_user: Number(maxClaimsPerUser) || 1,
-			ends_at: new Date(endsAt).toISOString(),
-			is_active: isActive,
-			sort_order: Number(sortOrder) || 0
-		});
+
+		fieldErrors = {};
+		try {
+			await onsubmit({
+				title: title.trim(),
+				subtitle: subtitle.trim() || null,
+				badge_text: badgeText.trim() || null,
+				cta_label: ctaLabel.trim() || 'CLAIM NOW',
+				offer_type: offerType,
+				banner_theme: bannerTheme,
+				vertical_id: verticalId || null,
+				max_claims_total: maxClaimsTotal === '' ? null : Number(maxClaimsTotal),
+				max_claims_per_user: Number(maxClaimsPerUser) || 1,
+				ends_at: new Date(endsAt).toISOString(),
+				is_active: isActive,
+				sort_order: Number(sortOrder) || 0
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save offer.');
+			const mapped = mapApiErrorToField(clean, {
+				title: /title|name/i,
+				max_claims_per_user: /claim|limit/i,
+				ends_at: /end|expir|date/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, fieldOrder);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -157,17 +202,21 @@
 			</div>
 
 			<div class="space-y-4">
-				<div>
+				<div data-field="title">
 					<label for="of-title" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Title <span class="text-rose-500">*</span>
 					</label>
 					<input
 						id="of-title"
 						bind:value={title}
+						oninput={() => clearFieldError('title')}
 						required
 						placeholder="e.g. Mystery Reward Box"
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.title))}"
 					/>
+					{#if fieldErrors.title}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.title}</p>
+					{/if}
 				</div>
 
 				<div>
@@ -270,7 +319,7 @@
 					/>
 				</div>
 
-				<div>
+				<div data-field="max_claims_per_user">
 					<label for="of-max-user" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Max Claims / User
 					</label>
@@ -279,8 +328,12 @@
 						type="number"
 						min="1"
 						bind:value={maxClaimsPerUser}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+						oninput={() => clearFieldError('max_claims_per_user')}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.max_claims_per_user))}"
 					/>
+					{#if fieldErrors.max_claims_per_user}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.max_claims_per_user}</p>
+					{/if}
 				</div>
 
 				<div>
@@ -297,7 +350,7 @@
 				</div>
 			</div>
 
-			<div>
+			<div data-field="ends_at">
 				<label for="of-ends" class="mb-1.5 block text-xs font-bold text-slate-700">
 					Ends At <span class="text-rose-500">*</span>
 				</label>
@@ -307,9 +360,13 @@
 						type="datetime-local"
 						required
 						bind:value={endsAt}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+						oninput={() => clearFieldError('ends_at')}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.ends_at))}"
 					/>
 				</div>
+				{#if fieldErrors.ends_at}
+					<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.ends_at}</p>
+				{/if}
 			</div>
 		</section>
 	{/snippet}

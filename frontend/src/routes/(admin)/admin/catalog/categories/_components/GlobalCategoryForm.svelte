@@ -18,6 +18,13 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { resolveLocalized } from '$lib/utils/localized-field';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 	import type { GlobalCategoryItem } from '../_lib/types';
 
 	export interface AdminServiceOption {
@@ -121,6 +128,14 @@
 	let countryId = $state('');
 	let uploadingIcon = $state(false);
 	let initializedKey = $state('');
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		const key =
@@ -208,13 +223,16 @@
 	);
 
 	function handleNameInput() {
+		clearFieldError('name');
 		if (!slugManuallyEdited) {
 			slug = slugify(name);
+			clearFieldError('slug');
 		}
 	}
 
 	function handleSlugInput() {
 		slugManuallyEdited = true;
+		clearFieldError('slug');
 	}
 
 	function handleVerticalChange(e: Event) {
@@ -230,6 +248,7 @@
 	function handleScopeChange(e: Event) {
 		const nextScope = (e.currentTarget as HTMLSelectElement).value as 'global' | 'country';
 		scope = nextScope;
+		clearFieldError('country_id');
 		if (nextScope === 'global') {
 			countryId = '';
 		} else if (!countryId && country.current) {
@@ -251,10 +270,10 @@
 				iconPreviewError = false;
 				toast.success('Icon uploaded');
 			} else {
-				toast.error(res.error || res.message || 'Upload failed');
+				toast.error(sanitizeErrorMessage(res.error || res.message, 'Failed to upload icon.'));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || 'Upload failed');
+			toast.error(sanitizeErrorMessage(err?.message, 'Failed to upload icon.'));
 		} finally {
 			uploadingIcon = false;
 			input.value = '';
@@ -262,37 +281,58 @@
 	}
 
 	async function handleSubmit() {
+		const nextErrors: FieldErrors = {};
 		const trimmedName = name.trim();
 		if (trimmedName.length < 2) {
-			toast.error('Category name must be at least 2 characters.');
-			return;
+			nextErrors.name = 'Category name must be at least 2 characters.';
 		}
 		if (scope === 'country' && !countryId) {
-			toast.error('Select a country or switch Country Scope to All Countries (Global).');
+			nextErrors.country_id = 'Select a country or switch Country Scope to Global.';
+		}
+
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, ['name', 'slug', 'country_id']);
 			return;
 		}
 
-		await onsubmit({
-			name: trimmedName,
-			name_bn: initial?.name_bn ?? '',
-			slug: slug.trim() || slugify(trimmedName),
-			description: description.trim(),
-			description_bn: initial?.description_bn ?? '',
-			icon_url: iconUrl.trim(),
-			cover_url: initial?.cover_url ?? '',
-			color_hex: initial?.color_hex ?? '',
-			is_featured: initial?.is_featured ?? false,
-			sort_order: Math.max(0, Number(sortOrder) || 0),
-			is_active: isActive,
-			parent_id: parentId || null,
-			vertical: effectiveLegacyVertical,
-			vertical_id: effectiveVerticalId || null,
-			service_id: effectiveServiceId || null,
-			allow_merchant_subcategories: allowMerchantSubcategories,
-			is_locked_by_admin: isLockedByAdmin,
-			scope,
-			country_id: scope === 'country' ? countryId : null
-		});
+		fieldErrors = {};
+		try {
+			await onsubmit({
+				name: trimmedName,
+				name_bn: initial?.name_bn ?? '',
+				slug: slug.trim() || slugify(trimmedName),
+				description: description.trim(),
+				description_bn: initial?.description_bn ?? '',
+				icon_url: iconUrl.trim(),
+				cover_url: initial?.cover_url ?? '',
+				color_hex: initial?.color_hex ?? '',
+				is_featured: initial?.is_featured ?? false,
+				sort_order: Math.max(0, Number(sortOrder) || 0),
+				is_active: isActive,
+				parent_id: parentId || null,
+				vertical: effectiveLegacyVertical,
+				vertical_id: effectiveVerticalId || null,
+				service_id: effectiveServiceId || null,
+				allow_merchant_subcategories: allowMerchantSubcategories,
+				is_locked_by_admin: isLockedByAdmin,
+				scope,
+				country_id: scope === 'country' ? countryId : null
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save category.');
+			const mapped = mapApiErrorToField(clean, {
+				slug: /slug|already exists|duplicate/i,
+				name: /name/i,
+				country_id: /country/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, ['name', 'slug', 'country_id']);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -322,7 +362,7 @@
 			</div>
 
 			<div class="space-y-4">
-				<div>
+				<div data-field="name">
 					<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
 						<label for="gc-name" class="text-xs font-bold text-slate-700">
 							Name <span class="text-rose-500">*</span>
@@ -346,13 +386,16 @@
 						bind:value={name}
 						oninput={handleNameInput}
 						placeholder="e.g. Biryani, Fresh Produce, Pharmacy"
-						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 focus-visible:ring-[#5B4DFF]"
+						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 focus-visible:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.name))}"
 						required
 					/>
+					{#if fieldErrors.name}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+					{/if}
 				</div>
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div class="sm:col-span-2">
+					<div class="sm:col-span-2" data-field="slug">
 						<label for="gc-slug" class="mb-1.5 block text-xs font-bold text-slate-700">
 							URL Slug
 						</label>
@@ -361,11 +404,15 @@
 							bind:value={slug}
 							oninput={handleSlugInput}
 							placeholder="e.g. fresh-produce"
-							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-semibold text-slate-900 focus-visible:ring-[#5B4DFF]"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-semibold text-slate-900 focus-visible:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.slug))}"
 						/>
-						<p class="mt-1 text-[11px] text-slate-400">
-							Auto-generated from name; edit if you need a custom slug.
-						</p>
+						{#if fieldErrors.slug}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.slug}</p>
+						{:else}
+							<p class="mt-1 text-[11px] text-slate-400">
+								Auto-generated from name; edit if you need a custom slug.
+							</p>
+						{/if}
 					</div>
 
 					<div>
@@ -496,20 +543,24 @@
 					</div>
 
 					{#if scope === 'country'}
-						<div>
+						<div data-field="country_id">
 							<label for="gc-country" class="mb-1.5 block text-xs font-bold text-slate-700">
 								Country <span class="text-rose-500">*</span>
 							</label>
 							<select
 								id="gc-country"
 								bind:value={countryId}
-								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+								onchange={() => clearFieldError('country_id')}
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 {fieldErrorClass(Boolean(fieldErrors.country_id))}"
 							>
 								<option value="">Select a country</option>
 								{#each country.countries as c (c.id)}
 									<option value={c.id}>{c.name} ({c.code})</option>
 								{/each}
 							</select>
+							{#if fieldErrors.country_id}
+								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.country_id}</p>
+							{/if}
 						</div>
 					{/if}
 				</div>

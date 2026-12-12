@@ -7,6 +7,13 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { BUSINESS_TYPE_ICONS } from '$lib/config/business-types';
 	import { toast } from 'svelte-sonner';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	export interface AdminBusinessType {
 		id: string;
@@ -105,6 +112,14 @@
 	let allowed_countries = $state<string[]>([]);
 	let allowed_cities_csv = $state('');
 	let default_menus = $state<string[]>([...DEFAULT_MENUS]);
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		if (initial) {
@@ -156,28 +171,47 @@
 	}
 
 	async function handleSubmit() {
+		const nextErrors: FieldErrors = {};
 		const trimmedLabel = label.trim();
 		if (trimmedLabel.length < 2) {
-			toast.error('Label must be at least 2 characters');
+			nextErrors.label = 'Business type label must be at least 2 characters.';
+		}
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, ['label']);
 			return;
 		}
+		fieldErrors = {};
 		const trimmedDesc = description.trim();
-		await onsubmit({
-			label: trimmedLabel,
-			label_en: trimmedLabel,
-			label_bn: initial?.label_bn ?? '',
-			description: trimmedDesc,
-			description_en: trimmedDesc,
-			description_bn: initial?.description_bn ?? '',
-			icon,
-			base_type,
-			sort_order: Number(sort_order) || 100,
-			is_active,
-			parent_id: parent_id || '',
-			allowed_countries,
-			allowed_cities: parseCsv(allowed_cities_csv),
-			default_menus
-		});
+		try {
+			await onsubmit({
+				label: trimmedLabel,
+				label_en: trimmedLabel,
+				label_bn: initial?.label_bn ?? '',
+				description: trimmedDesc,
+				description_en: trimmedDesc,
+				description_bn: initial?.description_bn ?? '',
+				icon,
+				base_type,
+				sort_order: Number(sort_order) || 100,
+				is_active,
+				parent_id: parent_id || '',
+				allowed_countries,
+				allowed_cities: parseCsv(allowed_cities_csv),
+				default_menus
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save business type.');
+			const mapped = mapApiErrorToField(clean, {
+				label: /label|name|slug|duplicate|already exists/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, ['label']);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -199,15 +233,19 @@
 				<CardTitle class="text-sm font-bold text-slate-900">General Information</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-4">
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="label">
 					<Label for="bt-label" class="text-xs font-semibold text-slate-700">Label *</Label>
 					<Input
 						id="bt-label"
 						bind:value={label}
+						oninput={() => clearFieldError('label')}
 						maxlength={80}
 						placeholder="e.g. Bakery"
-						class="rounded-xl"
+						class="rounded-xl {fieldErrorClass(Boolean(fieldErrors.label))}"
 					/>
+					{#if fieldErrors.label}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.label}</p>
+					{/if}
 				</div>
 
 				<div class="space-y-1.5">

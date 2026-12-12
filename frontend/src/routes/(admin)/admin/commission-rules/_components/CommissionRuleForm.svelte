@@ -7,6 +7,13 @@
 	import { BadgeDollarSign, Calendar, Plus, SlidersHorizontal, Target, Trash2 } from 'lucide-svelte';
 	import type { CommissionRule, CommissionTier, RuleTargets } from '../types';
 	import { toDateTimeLocal } from '../helpers';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	let {
 		mode,
@@ -63,6 +70,14 @@
 	let startsAt = $state(toDateTimeLocal(initialRule?.starts_at));
 	let endsAt = $state(toDateTimeLocal(initialRule?.ends_at));
 	let isActive = $state(initialRule ? Boolean(initialRule.is_active) : true);
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	let tiers = $state<TierDraft[]>(
 		Array.isArray(initialRule?.tiers) && initialRule.tiers.length > 0
@@ -105,37 +120,31 @@
 	}
 
 	async function handleSubmit() {
+		const nextErrors: FieldErrors = {};
 		const trimmedName = name.trim();
 		if (!trimmedName) {
-			toast.error('Rule name is required');
-			return;
+			nextErrors.name = 'Rule name is required.';
 		}
 		if (ruleType === 'zone' && !zoneId) {
-			toast.error('Please select a target zone');
-			return;
+			nextErrors.zone_id = 'Please select a target zone.';
 		}
 		if (ruleType === 'merchant' && !merchantId) {
-			toast.error('Please select a target store / merchant');
-			return;
+			nextErrors.merchant_id = 'Please select a target store / merchant.';
 		}
 		if (ruleType === 'category' && !categoryId && !productCategoryId) {
-			toast.error('Please select a store menu category or global category');
-			return;
+			nextErrors.category_id = 'Please select a store menu category or global category.';
 		}
 		if (ruleType === 'product' && !productId) {
-			toast.error('Please select a target product');
-			return;
+			nextErrors.product_id = 'Please select a target product.';
 		}
 
 		const pct = Number(commissionPct);
 		if (calcType === 'percentage' && (!Number.isFinite(pct) || pct < 0 || pct > 100)) {
-			toast.error('Commission rate must be between 0 and 100');
-			return;
+			nextErrors.commission_pct = 'Commission rate must be between 0 and 100.';
 		}
 		const flatMajor = Number(flatAmountMajor);
 		if (calcType === 'flat_amount' && (!Number.isFinite(flatMajor) || flatMajor < 0)) {
-			toast.error('Flat amount must be >= 0');
-			return;
+			nextErrors.flat_amount = 'Flat commission amount cannot be negative.';
 		}
 
 		let builtTiers: CommissionTier[] = [];
@@ -146,16 +155,16 @@
 				const maxM = td.max_major.trim() === '' ? null : parseFloat(td.max_major);
 				const rv = parseFloat(td.rate_value);
 				if (!Number.isFinite(minM) || minM < 0) {
-					toast.error(`Tier ${i + 1}: valid Min Amount is required`);
-					return;
+					nextErrors.tiers = `Tier ${i + 1}: valid Min Amount is required.`;
+					break;
 				}
 				if (maxM !== null && (!Number.isFinite(maxM) || maxM <= minM)) {
-					toast.error(`Tier ${i + 1}: Max Amount must be greater than Min Amount`);
-					return;
+					nextErrors.tiers = `Tier ${i + 1}: Max Amount must be greater than Min Amount.`;
+					break;
 				}
 				if (!Number.isFinite(rv) || rv < 0 || (td.rate_type === 'percentage' && rv > 100)) {
-					toast.error(`Tier ${i + 1}: invalid rate value`);
-					return;
+					nextErrors.tiers = `Tier ${i + 1}: invalid rate value.`;
+					break;
 				}
 				builtTiers.push({
 					min_amount: Math.round(minM * 100),
@@ -164,22 +173,52 @@
 					rate_value: td.rate_type === 'flat_amount' ? Math.round(rv * 100) : rv
 				});
 			}
-			builtTiers.sort((a, b) => a.min_amount - b.min_amount);
-			for (let i = 1; i < builtTiers.length; i++) {
-				const prev = builtTiers[i - 1];
-				if (prev.max_amount === null || builtTiers[i].min_amount < prev.max_amount) {
-					toast.error(`Tier ${i + 1} overlaps with Tier ${i}`);
-					return;
+			if (!nextErrors.tiers) {
+				builtTiers.sort((a, b) => a.min_amount - b.min_amount);
+				for (let i = 1; i < builtTiers.length; i++) {
+					const prev = builtTiers[i - 1];
+					if (prev.max_amount === null || builtTiers[i].min_amount < prev.max_amount) {
+						nextErrors.tiers = `Tier ${i + 1} overlaps with Tier ${i}.`;
+						break;
+					}
 				}
 			}
 		}
 
 		const fee = Number(serviceFeeAmount);
 		const minOrder = Number(minOrderAmount);
-		if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(minOrder) || minOrder < 0) {
-			toast.error('Service fee and minimum order amount cannot be negative');
+		if (!Number.isFinite(fee) || fee < 0) {
+			nextErrors.service_fee = 'Service fee cannot be negative.';
+		}
+		if (!Number.isFinite(minOrder) || minOrder < 0) {
+			nextErrors.min_order = 'Minimum order threshold cannot be negative.';
+		}
+		if (startsAt && endsAt && startsAt > endsAt) {
+			nextErrors.ends_at = 'End date/time must be after start date/time.';
+		}
+
+		const fieldOrder = [
+			'name',
+			'zone_id',
+			'merchant_id',
+			'category_id',
+			'product_id',
+			'commission_pct',
+			'flat_amount',
+			'tiers',
+			'service_fee',
+			'min_order',
+			'ends_at'
+		];
+
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, fieldOrder);
 			return;
 		}
+
+		fieldErrors = {};
 
 		const payload: Record<string, unknown> = {
 			name: trimmedName,
@@ -213,7 +252,27 @@
 			payload.clear_schedule = true;
 		}
 
-		await onSave(payload);
+		try {
+			await onSave(payload);
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save commission rule.');
+			const mapped = mapApiErrorToField(clean, {
+				name: /name/i,
+				zone_id: /zone/i,
+				merchant_id: /merchant|store/i,
+				category_id: /category/i,
+				product_id: /product/i,
+				commission_pct: /percentage|rate/i,
+				flat_amount: /flat/i,
+				tiers: /tier|overlap/i,
+				ends_at: /start|end|date|schedule/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, fieldOrder);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -243,7 +302,7 @@
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-				<div class="space-y-1.5 sm:col-span-2">
+				<div class="space-y-1.5 sm:col-span-2" data-field="name">
 					<label for="comm-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
 						Rule Name <span class="text-rose-500">*</span>
 					</label>
@@ -252,9 +311,13 @@
 						type="text"
 						required
 						bind:value={name}
+						oninput={() => clearFieldError('name')}
 						placeholder="e.g. High-Ticket Electronics 2% Cap or Superstore Hot Food 10%"
-						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.name))}"
 					/>
+					{#if fieldErrors.name}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+					{/if}
 				</div>
 
 				<div class="space-y-1.5 sm:col-span-2">
@@ -262,6 +325,12 @@
 					<select
 						id="comm-type"
 						bind:value={ruleType}
+						onchange={() => {
+							clearFieldError('zone_id');
+							clearFieldError('merchant_id');
+							clearFieldError('category_id');
+							clearFieldError('product_id');
+						}}
 						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white"
 					>
 						<option value="product">Individual Product (Highest Priority)</option>
@@ -273,44 +342,73 @@
 				</div>
 
 				{#if ruleType === 'zone'}
-					<div class="space-y-1.5 sm:col-span-2">
+					<div class="space-y-1.5 sm:col-span-2" data-field="zone_id">
 						<label for="comm-zone" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Zone *</label>
-						<select id="comm-zone" bind:value={zoneId} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+						<select
+							id="comm-zone"
+							bind:value={zoneId}
+							onchange={() => clearFieldError('zone_id')}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.zone_id))}"
+						>
 							<option value="">Select Zone...</option>
 							{#each targets.zones as z (z.id)}
 								<option value={z.id}>{z.name}</option>
 							{/each}
 						</select>
+						{#if fieldErrors.zone_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.zone_id}</p>
+						{/if}
 					</div>
 				{/if}
 
 				{#if ruleType === 'merchant' || ruleType === 'category' || ruleType === 'product'}
-					<div class="space-y-1.5 sm:col-span-2">
+					<div class="space-y-1.5 sm:col-span-2" data-field="merchant_id">
 						<label for="comm-merchant" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
 							{ruleType === 'merchant' ? 'Target Store / Merchant *' : 'Restrict to Specific Store (Optional — Hybrid Override)'}
 						</label>
-						<select id="comm-merchant" bind:value={merchantId} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+						<select
+							id="comm-merchant"
+							bind:value={merchantId}
+							onchange={() => clearFieldError('merchant_id')}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
+						>
 							<option value="">{ruleType === 'merchant' ? 'Select Merchant...' : 'All Stores (Global Scope)'}</option>
 							{#each targets.merchants as m (m.id)}
 								<option value={m.id}>{m.name}</option>
 							{/each}
 						</select>
+						{#if fieldErrors.merchant_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
+						{/if}
 					</div>
 				{/if}
 
 				{#if ruleType === 'category'}
-					<div class="space-y-1.5">
+					<div class="space-y-1.5" data-field="category_id">
 						<label for="comm-prod-cat" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Store / Product Category</label>
-						<select id="comm-prod-cat" bind:value={productCategoryId} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+						<select
+							id="comm-prod-cat"
+							bind:value={productCategoryId}
+							onchange={() => clearFieldError('category_id')}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.category_id))}"
+						>
 							<option value="">— None —</option>
 							{#each filteredProductCategories as pc (pc.id)}
 								<option value={pc.id}>{pc.name}</option>
 							{/each}
 						</select>
+						{#if fieldErrors.category_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.category_id}</p>
+						{/if}
 					</div>
 					<div class="space-y-1.5">
 						<label for="comm-cat" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Global Platform Category</label>
-						<select id="comm-cat" bind:value={categoryId} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+						<select
+							id="comm-cat"
+							bind:value={categoryId}
+							onchange={() => clearFieldError('category_id')}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.category_id))}"
+						>
 							<option value="">— None —</option>
 							{#each targets.categories as c (c.id)}
 								<option value={c.id}>{c.name}</option>
@@ -320,14 +418,22 @@
 				{/if}
 
 				{#if ruleType === 'product'}
-					<div class="space-y-1.5 sm:col-span-2">
+					<div class="space-y-1.5 sm:col-span-2" data-field="product_id">
 						<label for="comm-product" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Product *</label>
-						<select id="comm-product" bind:value={productId} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+						<select
+							id="comm-product"
+							bind:value={productId}
+							onchange={() => clearFieldError('product_id')}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.product_id))}"
+						>
 							<option value="">Select Product...</option>
 							{#each filteredProducts as p (p.id)}
 								<option value={p.id}>{p.name} ({activeCurrency} {(p.price / 100).toFixed(2)})</option>
 							{/each}
 						</select>
+						{#if fieldErrors.product_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.product_id}</p>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -366,16 +472,39 @@
 
 			{#if calcType === 'percentage'}
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div>
+					<div data-field="commission_pct">
 						<label for="comm-pct" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Commission Rate (%)</label>
-						<input id="comm-pct" type="number" step="0.01" min={0} max={100} bind:value={commissionPct} class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold" />
+						<input
+							id="comm-pct"
+							type="number"
+							step="0.01"
+							min={0}
+							max={100}
+							bind:value={commissionPct}
+							oninput={() => clearFieldError('commission_pct')}
+							class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold {fieldErrorClass(Boolean(fieldErrors.commission_pct))}"
+						/>
+						{#if fieldErrors.commission_pct}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.commission_pct}</p>
+						{/if}
 					</div>
 				</div>
 			{:else if calcType === 'flat_amount'}
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div>
+					<div data-field="flat_amount">
 						<label for="comm-flat" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Flat Commission ({activeCurrency})</label>
-						<input id="comm-flat" type="number" step="0.01" min={0} bind:value={flatAmountMajor} class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold" />
+						<input
+							id="comm-flat"
+							type="number"
+							step="0.01"
+							min={0}
+							bind:value={flatAmountMajor}
+							oninput={() => clearFieldError('flat_amount')}
+							class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold {fieldErrorClass(Boolean(fieldErrors.flat_amount))}"
+						/>
+						{#if fieldErrors.flat_amount}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.flat_amount}</p>
+						{/if}
 					</div>
 					<div>
 						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Apply Per</span>
@@ -386,40 +515,65 @@
 					</div>
 				</div>
 			{:else}
-				<div class="space-y-3">
+				<div class="space-y-3" data-field="tiers">
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-bold text-slate-600">Range Slabs ({activeCurrency} — Min ≤ Amount &lt; Max; blank Max = ∞)</span>
 						<Button type="button" size="sm" variant="outline" onclick={addTier} class="h-8 text-xs gap-1 cursor-pointer">
 							<Plus class="w-3.5 h-3.5" /> Add Tier
 						</Button>
 					</div>
-					<div class="space-y-2">
+					<div class="space-y-2 rounded-xl {fieldErrors.tiers ? 'p-1.5 border border-red-500 ring-2 ring-red-500/20' : ''}">
 						{#each tiers as tier, idx (idx)}
 							<div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-								<input type="number" step="0.01" min={0} bind:value={tier.min_major} placeholder="Min" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
-								<input type="number" step="0.01" min={0} bind:value={tier.max_major} placeholder="Max (∞)" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
-								<select bind:value={tier.rate_type} class="col-span-3 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
+								<input type="number" step="0.01" min={0} bind:value={tier.min_major} oninput={() => clearFieldError('tiers')} placeholder="Min" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
+								<input type="number" step="0.01" min={0} bind:value={tier.max_major} oninput={() => clearFieldError('tiers')} placeholder="Max (∞)" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
+								<select bind:value={tier.rate_type} onchange={() => clearFieldError('tiers')} class="col-span-3 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
 									<option value="percentage">%</option>
 									<option value="flat_amount">Flat ({activeCurrency})</option>
 								</select>
-								<input type="number" step="0.01" min={0} bind:value={tier.rate_value} placeholder="Rate" class="col-span-2 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold" />
+								<input type="number" step="0.01" min={0} bind:value={tier.rate_value} oninput={() => clearFieldError('tiers')} placeholder="Rate" class="col-span-2 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold" />
 								<button type="button" onclick={() => removeTier(idx)} disabled={tiers.length <= 1} class="col-span-1 h-9 flex items-center justify-center text-rose-500 hover:text-rose-700 disabled:opacity-30 cursor-pointer">
 									<Trash2 class="w-4 h-4" />
 								</button>
 							</div>
 						{/each}
 					</div>
+					{#if fieldErrors.tiers}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.tiers}</p>
+					{/if}
 				</div>
 			{/if}
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-				<div>
+				<div data-field="service_fee">
 					<label for="comm-fee" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Additional Service Fee ({activeCurrency})</label>
-					<input id="comm-fee" type="number" step="0.01" min={0} bind:value={serviceFeeAmount} class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono" />
+					<input
+						id="comm-fee"
+						type="number"
+						step="0.01"
+						min={0}
+						bind:value={serviceFeeAmount}
+						oninput={() => clearFieldError('service_fee')}
+						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono {fieldErrorClass(Boolean(fieldErrors.service_fee))}"
+					/>
+					{#if fieldErrors.service_fee}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.service_fee}</p>
+					{/if}
 				</div>
-				<div>
+				<div data-field="min_order">
 					<label for="comm-min-order" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Min Order Threshold ({activeCurrency})</label>
-					<input id="comm-min-order" type="number" step="0.01" min={0} bind:value={minOrderAmount} class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono" />
+					<input
+						id="comm-min-order"
+						type="number"
+						step="0.01"
+						min={0}
+						bind:value={minOrderAmount}
+						oninput={() => clearFieldError('min_order')}
+						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono {fieldErrorClass(Boolean(fieldErrors.min_order))}"
+					/>
+					{#if fieldErrors.min_order}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.min_order}</p>
+					{/if}
 				</div>
 			</div>
 		</section>
@@ -439,9 +593,18 @@
 				<label for="comm-starts" class="block text-xs font-bold text-slate-700 mb-1"><Calendar class="w-3.5 h-3.5 inline mr-1" />Starts At (Optional)</label>
 				<input id="comm-starts" type="datetime-local" bind:value={startsAt} class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs" />
 			</div>
-			<div>
+			<div data-field="ends_at">
 				<label for="comm-ends" class="block text-xs font-bold text-slate-700 mb-1">Ends At (Optional)</label>
-				<input id="comm-ends" type="datetime-local" bind:value={endsAt} class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs" />
+				<input
+					id="comm-ends"
+					type="datetime-local"
+					bind:value={endsAt}
+					oninput={() => clearFieldError('ends_at')}
+					class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs {fieldErrorClass(Boolean(fieldErrors.ends_at))}"
+				/>
+				{#if fieldErrors.ends_at}
+					<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.ends_at}</p>
+				{/if}
 			</div>
 			<label class="flex items-center justify-between pt-2 border-t border-slate-100 cursor-pointer">
 				<span class="text-xs font-bold text-slate-700">Rule Active</span>

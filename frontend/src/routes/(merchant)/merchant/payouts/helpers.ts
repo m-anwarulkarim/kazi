@@ -1,5 +1,6 @@
 import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 import { country } from '$lib/stores/country.svelte';
+import { merchantStore } from '../_lib/merchant.svelte';
 import { Wallet } from 'lucide-svelte';
 import type { CommissionEntry, MethodConfig, MethodKey } from './types';
 import { METHODS, bnToEnMap } from './constants';
@@ -9,13 +10,15 @@ export function normalizeDigits(raw: string): string {
 }
 
 export function formatMoney(paisa: number | null | undefined, forceDecimals = false, currency?: string): string {
-	const minorFactor = country.current.config?.minor_units_per_major ?? 100;
+	const activeCountry = merchantStore.storeCountry;
+	const minorFactor = activeCountry?.config?.minor_units_per_major ?? 100;
 	const val = (Number(paisa) || 0) / minorFactor;
-	const cur = (currency || country.currencyCode || i18n.currency).toUpperCase();
+	const cur = (currency || merchantStore.currencyCode || country.currencyCode || i18n.currency).toUpperCase();
 	if (!forceDecimals) {
 		return formatPrice(val, cur);
 	}
 	const sym =
+		(cur === merchantStore.currencyCode ? merchantStore.currencySymbol : '') ||
 		(cur === country.currencyCode ? country.currencySymbol : '') ||
 		i18n.fxRates[cur]?.symbol ||
 		cur;

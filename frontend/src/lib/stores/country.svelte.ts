@@ -21,6 +21,8 @@ export interface CountryConfig {
 	currency: string;
 	currency_code: string;
 	currency_symbol: string;
+	currency_decimals?: number;
+	operating_status?: 'live' | 'soft_launch' | 'paused';
 	phone_code: string;
 	distance_unit: 'km' | 'miles';
 	tax_rules: TaxRules;

@@ -260,10 +260,10 @@ func (h *Handler) handleParticipantAdd(w http.ResponseWriter, r *http.Request, i
 		}
 		var m struct {
 			ID           uuid.UUID  `gorm:"column:id"`
-			OwnerID      *uuid.UUID `gorm:"column:owner_id"`
+			OwnerID      *uuid.UUID `gorm:"column:user_id"`
 			BusinessName string     `gorm:"column:business_name"`
 		}
-		res := h.db.WithContext(ctx).Raw(`SELECT id, owner_id, business_name FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`, mid).Scan(&m)
+		res := h.db.WithContext(ctx).Raw(`SELECT id, user_id, business_name FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`, mid).Scan(&m)
 		if res.Error != nil || res.RowsAffected == 0 {
 			response.Error(w, http.StatusNotFound, "Store not found")
 			return
@@ -488,7 +488,7 @@ func (h *Handler) GetMerchantCallAvailability(w http.ResponseWriter, r *http.Req
 		SELECT id, business_name,
 		       COALESCE(accepts_web_calls, true) AS accepts_web_calls,
 		       COALESCE(call_receive_mode, 'inherit') AS call_receive_mode
-		FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
+		FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
 	`, uid).Scan(&row)
 	if res.Error != nil || res.RowsAffected == 0 {
 		response.Success(w, http.StatusOK, "No merchant", map[string]any{"accepts_web_calls": true})
@@ -512,14 +512,14 @@ func (h *Handler) SetMerchantCallAvailability(w http.ResponseWriter, r *http.Req
 	}
 	var mode string
 	_ = h.db.WithContext(r.Context()).Raw(`
-		SELECT COALESCE(call_receive_mode, 'inherit') FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
+		SELECT COALESCE(call_receive_mode, 'inherit') FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
 	`, uid).Scan(&mode).Error
 	if mode == "force_on" || mode == "force_off" {
 		response.Error(w, http.StatusForbidden, "Your store's call status is managed by admin")
 		return
 	}
 	_ = h.db.WithContext(r.Context()).Exec(`
-		UPDATE merchants SET accepts_web_calls = ? WHERE owner_id = ? AND deleted_at IS NULL
+		UPDATE merchants SET accepts_web_calls = ? WHERE user_id = ? AND deleted_at IS NULL
 	`, req.AcceptsWebCalls, uid).Error
 	response.Success(w, http.StatusOK, "Merchant call availability updated", map[string]any{
 		"accepts_web_calls": req.AcceptsWebCalls,

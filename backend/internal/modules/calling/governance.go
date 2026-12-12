@@ -197,7 +197,7 @@ func (h *Handler) GetPublicCallPolicy(w http.ResponseWriter, r *http.Request) {
 				       COALESCE(can_receive_preorder_calls, false) AS can_receive_preorder_calls,
 				       COALESCE(can_call_customers, true) AS can_call_customers,
 				       COALESCE(can_call_riders, true) AS can_call_riders
-				FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
+				FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
 			`, uid).Scan(&m); res.Error == nil && res.RowsAffected > 0 {
 				out["merchant_policy"] = map[string]any{
 					"merchant_id":                m.ID,
@@ -642,7 +642,7 @@ func (h *Handler) validateCallGovernance(
 				SELECT EXISTS(
 					SELECT 1 FROM orders o
 					JOIN merchants m ON m.id = o.merchant_id
-					WHERE m.owner_id = ?
+					WHERE m.user_id = ?
 					  AND COALESCE(m.can_call_riders, true) = true
 					  AND o.driver_id = ?
 					  AND LOWER(o.status) NOT IN ('delivered', 'completed', 'cancelled', 'canceled', 'refunded', 'failed')
@@ -678,7 +678,7 @@ func (h *Handler) validateCallGovernance(
 				SELECT EXISTS(
 					SELECT 1 FROM orders o
 					JOIN merchants m ON m.id = o.merchant_id
-					WHERE m.owner_id = ?
+					WHERE m.user_id = ?
 					  AND COALESCE(m.can_call_customers, true) = true
 					  AND o.user_id = ?
 					  AND LOWER(o.status) NOT IN ('delivered', 'completed', 'cancelled', 'canceled', 'refunded', 'failed')

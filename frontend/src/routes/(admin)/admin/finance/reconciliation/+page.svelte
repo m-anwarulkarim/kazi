@@ -47,6 +47,7 @@
 		entity_ref?: string;
 		detail: string;
 		amount?: number;
+		currency?: string;
 	}
 
 	interface Report {
@@ -56,6 +57,7 @@
 		issue_count: number;
 		truncated: boolean;
 		generated_at: string;
+		currency?: string;
 	}
 
 	interface Run {
@@ -227,7 +229,7 @@
 	function exportReportCSV() {
 		if (!selected?.report) return;
 		const rep = selected.report;
-		const cc = country.current?.currency_code || 'BDT';
+		const cc = rep.currency || country.current?.currency_code || 'BDT';
 		const factor = country.current?.config?.minor_units_per_major ?? 100;
 		const rows = [
 			['Check', 'Severity', 'Entity Kind', 'Entity Ref', 'Internal ID', 'Detail', `Difference (${cc})`, 'Generated At']
@@ -428,7 +430,7 @@
 					</div>
 					<div class="mt-2">
 						<div class="text-lg font-black text-slate-900 dark:text-white">
-							{bdt(totalDiscrepancyPaisa)}
+							{bdt(totalDiscrepancyPaisa, selected.report?.currency || country.currencyCode)}
 						</div>
 						<p class="text-[11px] text-slate-500 mt-0.5">
 							{totalDiscrepancyPaisa === 0
@@ -790,7 +792,7 @@
 													<td class="py-2.5 px-3 text-right">
 														{#if i.amount}
 															<span class="font-bold text-rose-600 dark:text-rose-400">
-																{bdt(Math.abs(i.amount))}
+																{bdt(Math.abs(i.amount), i.currency || selected.report?.currency || country.currencyCode)}
 															</span>
 														{:else}
 															<span class="text-slate-400">—</span>

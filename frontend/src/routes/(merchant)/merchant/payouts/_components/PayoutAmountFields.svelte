@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
-	import { country } from '$lib/stores/country.svelte';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Wallet, ArrowDownToLine, Zap, ArrowRight, X, Landmark, BookmarkCheck, Calculator } from 'lucide-svelte';
 	import { BANK_SUGGESTIONS, PRESET_AMOUNTS } from '../constants';
@@ -15,14 +15,14 @@
 			for="payout-amount-input"
 			class="block text-xs font-bold text-slate-700 dark:text-slate-200"
 		>
-			{t('2_withdrawal_amount_bdt')}
+			2. Withdrawal Amount ({merchantStore.currencyCode})
 		</label>
 
 		<div class="relative">
 			<span
 				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-black text-base select-none"
 			>
-				{country.currencySymbol}
+				{merchantStore.currencySymbol}
 			</span>
 			<input
 				id="payout-amount-input"
@@ -52,7 +52,7 @@
 		<!-- Quick Preset Chips -->
 		<div class="flex flex-wrap gap-1.5">
 			{#each PRESET_AMOUNTS as amt (amt)}
-				{@const exceeds = amt * (country.current.config?.minor_units_per_major ?? 100) > availableBalancePaisa}
+				{@const exceeds = amt * (merchantStore.storeCountry?.config?.minor_units_per_major ?? 100) > availableBalancePaisa}
 				<button
 					type="button"
 					disabled={exceeds}
@@ -61,7 +61,7 @@
 						? 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
 						: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] dark:hover:border-violet-400 dark:hover:text-violet-300 cursor-pointer'}"
 				>
-					{i18n.formatPrice(amt, country.currencyCode)}
+					{i18n.formatPrice(amt, merchantStore.currencyCode)}
 				</button>
 			{/each}
 			<button

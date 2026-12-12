@@ -13,6 +13,13 @@
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { resolveLocalized } from '$lib/utils/localized-field';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	export interface AdminCampaign {
 		id: string;
@@ -96,6 +103,14 @@
 	let endsAt = $state(toDateInput(nextMonth));
 	let isActive = $state(true);
 	let initializedId = $state<string | null>(null);
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		if (mode === 'edit' && initial && initializedId !== initial.id) {
@@ -136,17 +151,38 @@
 					: `KAZI${discountValue || 15}`;
 		const suffix = Math.random().toString(36).substring(2, 5).toUpperCase();
 		code = `${prefix}${suffix}`;
+		clearFieldError('code');
 	}
 
 	async function handleSubmit() {
-		if (!name.trim() || !code.trim()) {
-			toast.error('Campaign name and coupon code are required.');
-			return;
+		const nextErrors: FieldErrors = {};
+		if (!name.trim()) {
+			nextErrors.name = 'Campaign name is required.';
+		}
+		if (!code.trim()) {
+			nextErrors.code = 'Coupon code is required.';
+		}
+		if (discountType !== 'free_delivery') {
+			const val = Number(discountValue);
+			if (!Number.isFinite(val) || val <= 0) {
+				nextErrors.discount_value = 'Discount value must be greater than 0.';
+			} else if (discountType === 'percentage' && val > 100) {
+				nextErrors.discount_value = 'Percentage discount cannot exceed 100%.';
+			}
 		}
 		if (startsAt && endsAt && startsAt > endsAt) {
-			toast.error('Start date cannot be after end date.');
+			nextErrors.ends_at = 'End date must be on or after the start date.';
+		}
+
+		const fieldOrder = ['name', 'code', 'discount_value', 'ends_at'];
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, fieldOrder);
 			return;
 		}
+
+		fieldErrors = {};
 
 		const startsAtIso = startsAt
 			? new Date(`${startsAt}T00:00:00`).toISOString()
@@ -155,26 +191,41 @@
 			? new Date(`${endsAt}T23:59:59`).toISOString()
 			: new Date(Date.now() + 30 * 86400000).toISOString();
 
-		await onsubmit({
-			name: name.trim(),
-			title_bn: linkedCoupon?.title_bn ?? '',
-			description: description.trim(),
-			coupon_code: code.trim().toUpperCase().replace(/\s+/g, ''),
-			campaign_type: discountType === 'free_delivery' ? 'free_delivery' : 'discount',
-			discount_type: discountType,
-			discount_value: discountType === 'free_delivery' ? 0 : Math.max(0, Number(discountValue) || 0),
-			min_order: Math.max(0, Math.round((Number(minOrderAmount) || 0) * 100)),
-			max_discount:
-				discountType === 'percentage' && Number(maxDiscountAmount) > 0
-					? Math.round(Number(maxDiscountAmount) * 100)
-					: null,
-			budget: Math.max(0, Math.round((Number(budgetAmount) || 0) * 100)),
-			usage_limit: Number(usageLimit) > 0 ? Math.round(Number(usageLimit)) : null,
-			applicable_to: applicableTo,
-			starts_at: startsAtIso,
-			ends_at: endsAtIso,
-			is_active: isActive
-		});
+		try {
+			await onsubmit({
+				name: name.trim(),
+				title_bn: linkedCoupon?.title_bn ?? '',
+				description: description.trim(),
+				coupon_code: code.trim().toUpperCase().replace(/\s+/g, ''),
+				campaign_type: discountType === 'free_delivery' ? 'free_delivery' : 'discount',
+				discount_type: discountType,
+				discount_value: discountType === 'free_delivery' ? 0 : Math.max(0, Number(discountValue) || 0),
+				min_order: Math.max(0, Math.round((Number(minOrderAmount) || 0) * 100)),
+				max_discount:
+					discountType === 'percentage' && Number(maxDiscountAmount) > 0
+						? Math.round(Number(maxDiscountAmount) * 100)
+						: null,
+				budget: Math.max(0, Math.round((Number(budgetAmount) || 0) * 100)),
+				usage_limit: Number(usageLimit) > 0 ? Math.round(Number(usageLimit)) : null,
+				applicable_to: applicableTo,
+				starts_at: startsAtIso,
+				ends_at: endsAtIso,
+				is_active: isActive
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save campaign.');
+			const mapped = mapApiErrorToField(clean, {
+				code: /code|coupon|duplicate|already exists/i,
+				name: /name/i,
+				discount_value: /discount/i,
+				ends_at: /start|end|date/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, fieldOrder);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -202,21 +253,25 @@
 			</div>
 
 			<div class="space-y-4">
-				<div>
+				<div data-field="name">
 					<label for="camp-name" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Campaign Name <span class="text-rose-500">*</span>
 					</label>
 					<input
 						id="camp-name"
 						bind:value={name}
+						oninput={() => clearFieldError('name')}
 						required
 						placeholder="e.g. Eid Mega Feast"
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.name))}"
 					/>
+					{#if fieldErrors.name}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+					{/if}
 				</div>
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
+					<div data-field="code">
 						<label for="camp-code" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Coupon Code <span class="text-rose-500">*</span>
 						</label>
@@ -224,9 +279,10 @@
 							<input
 								id="camp-code"
 								bind:value={code}
+								oninput={() => clearFieldError('code')}
 								required
 								placeholder="EID50"
-								class="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs font-bold uppercase text-slate-900 outline-none focus:border-[#5B4DFF]"
+								class="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs font-bold uppercase text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.code))}"
 							/>
 							<button
 								type="button"
@@ -238,6 +294,9 @@
 								<span>Auto</span>
 							</button>
 						</div>
+						{#if fieldErrors.code}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.code}</p>
+						{/if}
 					</div>
 
 					<div>
@@ -309,7 +368,7 @@
 
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				{#if discountType !== 'free_delivery'}
-					<div>
+					<div data-field="discount_value">
 						<label for="camp-val" class="mb-1 block text-xs font-bold text-slate-700">
 							{discountType === 'percentage'
 								? 'Discount (%)'
@@ -321,8 +380,12 @@
 							min="1"
 							max={discountType === 'percentage' ? 100 : 100000}
 							bind:value={discountValue}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs font-bold text-slate-900 outline-none focus:border-[#5B4DFF]"
+							oninput={() => clearFieldError('discount_value')}
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs font-bold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.discount_value))}"
 						/>
+						{#if fieldErrors.discount_value}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.discount_value}</p>
+						{/if}
 					</div>
 				{/if}
 
@@ -407,7 +470,7 @@
 						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
 					/>
 				</div>
-				<div>
+				<div data-field="ends_at">
 					<label for="camp-end" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Ends At
 					</label>
@@ -415,9 +478,13 @@
 						id="camp-end"
 						type="date"
 						bind:value={endsAt}
+						oninput={() => clearFieldError('ends_at')}
 						min={startsAt || undefined}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.ends_at))}"
 					/>
+					{#if fieldErrors.ends_at}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.ends_at}</p>
+					{/if}
 				</div>
 			</div>
 		</section>

@@ -52,6 +52,7 @@
 		cash_limit?: number;
 		confirmed_by_name?: string;
 		source?: 'request' | 'gateway';
+		currency?: string;
 	}
 
 	interface DepositSummary {
@@ -62,6 +63,7 @@
 		high_risk_riders_count: number;
 		total_collected_amount: number;
 		method_breakdown: Record<string, number>;
+		currency?: string;
 	}
 
 	interface DriverCashItem {
@@ -71,9 +73,12 @@
 		cash_held: number;
 		cash_limit: number;
 		is_blocked: boolean;
+		currency?: string;
 	}
 
 	const isBn = $derived(i18n.isBangla);
+	const fmtAmount = (minor: number | null | undefined, cur?: string) =>
+		bdt(minor, cur || summary?.currency || country.currencyCode);
 
 	// Filters
 	let status = $state<'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'all'>('pending');
@@ -218,9 +223,11 @@
 
 	// Open Edit/Partial Confirm Modal
 	function openConfirmModal(d: Deposit) {
+		const factor = country.current?.config?.minor_units_per_major ?? 100;
+		const decimals = country.current?.currency_decimals ?? 2;
 		confirmModal = {
 			deposit: d,
-			receivedTaka: (d.amount / 100).toFixed(0),
+			receivedTaka: (d.amount / factor).toFixed(decimals),
 			note: ''
 		};
 	}
@@ -318,7 +325,9 @@
 		manualRidersList = [];
 		manualRiderSearch = `${r.driver_name} (${r.driver_phone})`;
 		if (r.cash_held > 0) {
-			manualAmountTaka = (r.cash_held / 100).toFixed(0);
+			const factor = country.current?.config?.minor_units_per_major ?? 100;
+			const decimals = country.current?.currency_decimals ?? 2;
+			manualAmountTaka = (r.cash_held / factor).toFixed(decimals);
 		}
 	}
 
@@ -514,7 +523,7 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-				{summaryError ? '—' : bdt(summary?.pending_amount || 0)}
+				{summaryError ? '—' : fmtAmount(summary?.pending_amount || 0)}
 			</div>
 			<div class="text-xs text-amber-700 dark:text-amber-400 font-semibold mt-1 flex items-center gap-1">
 				<span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -531,7 +540,7 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">
-				{summaryError ? '—' : bdt(summary?.today_confirmed_amount || 0)}
+				{summaryError ? '—' : fmtAmount(summary?.today_confirmed_amount || 0)}
 			</div>
 			<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 				{summaryError ? '—' : t('p4_p0_deposits_settled_today', { p0: summary?.today_confirmed_count || 0 })}
@@ -563,7 +572,7 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-				{summaryError ? '—' : bdt(summary?.total_collected_amount || 0)}
+				{summaryError ? '—' : fmtAmount(summary?.total_collected_amount || 0)}
 			</div>
 			<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 				{t('p4_all_time_total_platform_deposits')}
@@ -805,19 +814,19 @@
 							<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
 								<div>
 									<span class="text-slate-400 text-[11px]">{t('p4_deposit_request')}</span>
-									<span class="font-black text-slate-900 dark:text-white ml-1 text-sm">{bdt(d.amount)}</span>
+									<span class="font-black text-slate-900 dark:text-white ml-1 text-sm">{fmtAmount(d.amount, d.currency)}</span>
 								</div>
 
 								{#if d.cash_held != null}
 									<div>
 										<span class="text-slate-400 text-[11px]">{t('p4_cash_in_hand')}</span>
-										<span class="font-bold text-slate-800 dark:text-slate-200 ml-1">{bdt(d.cash_held)}</span>
+										<span class="font-bold text-slate-800 dark:text-slate-200 ml-1">{fmtAmount(d.cash_held, d.currency)}</span>
 									</div>
 
 									<div>
 										<span class="text-slate-400 text-[11px]">{t('p4_remaining_after_approval')}</span>
 										<span class="font-bold ml-1 {d.cash_held - d.amount < 0 ? 'text-amber-600' : 'text-emerald-600 dark:text-emerald-400'}">
-											{bdt(Math.max(0, d.cash_held - d.amount))}
+											{fmtAmount(Math.max(0, d.cash_held - d.amount), d.currency)}
 										</span>
 									</div>
 								{/if}
@@ -835,10 +844,10 @@
 								<div class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
 									{#if d.received_amount != null}
 										<span class="font-semibold text-emerald-700 dark:text-emerald-400">
-											{t('p4_received_amount')} {bdt(d.received_amount)}
+											{t('p4_received_amount')} {fmtAmount(d.received_amount, d.currency)}
 											{#if d.received_amount !== d.amount}
 												<span class="text-amber-600 font-normal">
-													({bdt(Math.abs(d.amount - d.received_amount))} {d.received_amount < d.amount ? (t('p4_less')) : (t('p4_more'))})
+													({fmtAmount(Math.abs(d.amount - d.received_amount), d.currency)} {d.received_amount < d.amount ? (t('p4_less')) : (t('p4_more'))})
 												</span>
 											{/if}
 										</span>
@@ -943,12 +952,12 @@
 				</div>
 				<div class="flex justify-between">
 					<span class="text-slate-400">{t('p4_requested_amount')}</span>
-					<strong class="text-slate-900 dark:text-white">{bdt(confirmModal.deposit.amount)}</strong>
+					<strong class="text-slate-900 dark:text-white">{fmtAmount(confirmModal.deposit.amount, confirmModal.deposit.currency)}</strong>
 				</div>
 				{#if confirmModal.deposit.cash_held != null}
 					<div class="flex justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
 						<span class="text-slate-400">{t('p4_rider_s_current_cash')}</span>
-						<span class="font-bold text-emerald-600">{bdt(confirmModal.deposit.cash_held)}</span>
+						<span class="font-bold text-emerald-600">{fmtAmount(confirmModal.deposit.cash_held, confirmModal.deposit.currency)}</span>
 					</div>
 				{/if}
 			</div>
@@ -1033,7 +1042,7 @@
 				</div>
 				<div class="flex justify-between">
 					<span class="text-slate-400">{t('p4_requested_amount')}</span>
-					<strong>{bdt(rejectModal.deposit.amount)}</strong>
+					<strong>{fmtAmount(rejectModal.deposit.amount, rejectModal.deposit.currency)}</strong>
 				</div>
 				<div class="flex justify-between">
 					<span class="text-slate-400">TrxID:</span>
@@ -1147,7 +1156,7 @@
 									<div class="text-[11px] text-slate-500">{r.driver_phone}</div>
 								</div>
 								<div class="text-right">
-									<div class="font-bold text-emerald-600">{bdt(r.cash_held)}</div>
+									<div class="font-bold text-emerald-600">{fmtAmount(r.cash_held, r.currency)}</div>
 									<div class="text-[10px] text-slate-400">{t('p4_cash_in_hand_2')}</div>
 								</div>
 							</button>
@@ -1164,7 +1173,7 @@
 					</div>
 					<div class="text-right">
 						<div class="text-[10px] text-emerald-700 dark:text-emerald-400">{t('p4_current_cash_liability')}</div>
-						<div class="font-black text-sm text-emerald-900 dark:text-emerald-200">{bdt(manualSelectedRider.cash_held)}</div>
+						<div class="font-black text-sm text-emerald-900 dark:text-emerald-200">{fmtAmount(manualSelectedRider.cash_held, manualSelectedRider.currency)}</div>
 					</div>
 				</div>
 			{/if}
@@ -1213,10 +1222,14 @@
 					<span class="text-slate-400 text-[11px]">{t('p4_quick_select')}</span>
 					<button
 						type="button"
-						onclick={() => (manualAmountTaka = (manualSelectedRider!.cash_held / 100).toFixed(0))}
+						onclick={() => {
+							const factor = country.current?.config?.minor_units_per_major ?? 100;
+							const decimals = country.current?.currency_decimals ?? 2;
+							manualAmountTaka = (manualSelectedRider!.cash_held / factor).toFixed(decimals);
+						}}
 						class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold cursor-pointer"
 					>
-						{t('p4_full_amount')} ({bdt(manualSelectedRider.cash_held)})
+						{t('p4_full_amount')} ({fmtAmount(manualSelectedRider.cash_held, manualSelectedRider.currency)})
 					</button>
 					{#each [1000, 2000, 3000, 5000] as amt}
 						<button
@@ -1224,7 +1237,7 @@
 							onclick={() => (manualAmountTaka = amt.toString())}
 							class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 text-[11px] cursor-pointer"
 						>
-							{i18n.formatPrice(amt)}
+							{i18n.formatPrice(amt, manualSelectedRider.currency || country.currencyCode)}
 						</button>
 					{/each}
 				</div>

@@ -562,12 +562,12 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		}
 		var m struct {
 			ID              uuid.UUID  `gorm:"column:id"`
-			OwnerID         *uuid.UUID `gorm:"column:owner_id"`
+			OwnerID         *uuid.UUID `gorm:"column:user_id"`
 			BusinessName    string     `gorm:"column:business_name"`
 			AcceptsWebCalls bool       `gorm:"column:accepts_web_calls"`
 		}
 		res := h.db.WithContext(ctx).Raw(`
-			SELECT id, owner_id, business_name, COALESCE(accepts_web_calls, true) AS accepts_web_calls
+			SELECT id, user_id, business_name, COALESCE(accepts_web_calls, true) AS accepts_web_calls
 			FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1
 		`, mid).Scan(&m)
 		if res.Error != nil || res.RowsAffected == 0 {
@@ -828,7 +828,7 @@ func (h *Handler) ListMyIncomingCalls(w http.ResponseWriter, r *http.Request) {
 		  AND delivered_at IS NULL
 		  AND (
 		    target_user_id = ?
-		    OR target_merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+		    OR target_merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 		    OR target_driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 		  )
 	`, uid, uid, uid).Error
@@ -841,7 +841,7 @@ func (h *Handler) ListMyIncomingCalls(w http.ResponseWriter, r *http.Request) {
 		  AND delivered_at IS NULL
 		  AND (
 		    user_id = ?
-		    OR merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+		    OR merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 		    OR driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 		  )
 	`, uid, uid, uid).Error
@@ -854,7 +854,7 @@ func (h *Handler) ListMyIncomingCalls(w http.ResponseWriter, r *http.Request) {
 			cs.status = 'ringing'
 			AND (
 				cs.target_user_id = ?
-				OR cs.target_merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+				OR cs.target_merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 				OR cs.target_driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 			)
 		) OR (
@@ -865,7 +865,7 @@ func (h *Handler) ListMyIncomingCalls(w http.ResponseWriter, r *http.Request) {
 				  AND cp.status = 'ringing'
 				  AND (
 				    cp.user_id = ?
-				    OR cp.merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+				    OR cp.merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 				    OR cp.driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 				  )
 			)
@@ -882,14 +882,14 @@ func (h *Handler) ListMyIncomingCalls(w http.ResponseWriter, r *http.Request) {
 		  AND (
 		    cs.answered_by = ?
 		    OR cs.target_user_id = ?
-		    OR cs.target_merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+		    OR cs.target_merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 		    OR cs.target_driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 		    OR EXISTS (
 		      SELECT 1 FROM call_participants cp
 		      WHERE cp.call_id = cs.id AND cp.status = 'joined'
 		        AND (
 		          cp.user_id = ?
-		          OR cp.merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+		          OR cp.merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 		          OR cp.driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 		        )
 		    )
@@ -921,7 +921,7 @@ func (h *Handler) findMatchingParticipantInvite(ctx context.Context, callID, uid
 		  AND status IN ('ringing', 'joined')
 		  AND (
 		    user_id = ?
-		    OR merchant_id IN (SELECT id FROM merchants WHERE owner_id = ? AND deleted_at IS NULL)
+		    OR merchant_id IN (SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL)
 		    OR driver_id IN (SELECT id FROM drivers WHERE user_id = ?)
 		  )
 		ORDER BY created_at DESC
@@ -944,7 +944,7 @@ func (h *Handler) canAnswerOrReject(r *http.Request, call CallSessionDTO, uid uu
 	if call.TargetMerchantID != nil {
 		var owns bool
 		_ = h.db.WithContext(ctx).Raw(`
-			SELECT EXISTS(SELECT 1 FROM merchants WHERE id = ? AND owner_id = ? AND deleted_at IS NULL)
+			SELECT EXISTS(SELECT 1 FROM merchants WHERE id = ? AND user_id = ? AND deleted_at IS NULL)
 		`, *call.TargetMerchantID, uid).Scan(&owns).Error
 		if owns {
 			return true

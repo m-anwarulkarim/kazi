@@ -18,6 +18,13 @@
 		Check
 	} from 'lucide-svelte';
 	import type { AdminCountryRow, CustomFieldEntry } from '../_lib/types';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	let {
 		mode,
@@ -82,6 +89,14 @@
 	let quickFillCode = $state('');
 	let quickFillSearch = $state('');
 	let confirmedMismatchKey = $state('');
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	function toggleGateway(id: string) {
 		if (fPaymentGateways.includes(id)) {
@@ -161,9 +176,11 @@
 		fTaxLabel = iso.tax_label;
 		fVatPct = iso.default_vat_pct;
 		confirmedMismatchKey = '';
+		fieldErrors = {};
 	}
 
 	function onCodeInput() {
+		clearFieldError('code');
 		if (mode === 'edit') return;
 		const code = fCode.trim().toUpperCase();
 		if (/^[A-Z]{2}$/.test(code) && findIsoCountry(code)) {
@@ -181,31 +198,40 @@
 	}
 
 	async function handleSubmit() {
-		if (!fCode.trim() || !fName.trim()) {
-			toast.error('Country code and name are required');
-			return;
+		const nextErrors: FieldErrors = {};
+		const trimmedCode = fCode.trim().toUpperCase();
+		if (!trimmedCode || !/^[A-Z]{2}$/.test(trimmedCode)) {
+			nextErrors.code = 'Enter a valid 2-letter ISO-3166 country code (e.g. BD, GB).';
+		}
+		if (!fName.trim()) {
+			nextErrors.name = 'Country name is required.';
 		}
 		if (!currencyFormatValid || !currencyIsKnownIso) {
-			toast.error(
-				`"${fCurrencyCode.trim().toUpperCase()}" is not a recognized ISO-4217 currency code.`
-			);
-			return;
+			nextErrors.currency_code = `"${currencyCodeTrimmed}" is not a recognized ISO-4217 currency code.`;
 		}
 		if (!phoneCodeValid) {
-			toast.error('Phone dial code must look like +880 (1-4 digits after +).');
-			return;
+			nextErrors.phone_code = 'Phone dial code must look like +880 (1-4 digits after +).';
 		}
 		if (!vatPctValid) {
-			toast.error('Tax rate must be between 0 and 100.');
+			nextErrors.vat_pct = 'Tax rate must be between 0 and 100.';
+		}
+
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, ['code', 'name', 'currency_code', 'phone_code', 'vat_pct']);
 			return;
 		}
+
 		if (currencyMismatchesStandard && !mismatchConfirmed) {
 			toast.warning(
-				`${currencyCodeTrimmed} is unusual for ${fCode.trim().toUpperCase()} — click Confirm & Save again to proceed.`
+				`${currencyCodeTrimmed} is unusual for ${trimmedCode} — click Confirm & Save again to proceed.`
 			);
 			confirmedMismatchKey = mismatchKey;
 			return;
 		}
+
+		fieldErrors = {};
 
 		const taxRules: Record<string, unknown> = {
 			vat_pct: fVatPct ?? undefined,
@@ -228,7 +254,7 @@
 		}
 
 		const payload: Record<string, unknown> = {
-			code: fCode.trim().toUpperCase(),
+			code: trimmedCode,
 			name: fName.trim(),
 			currency_code: fCurrencyCode.trim().toUpperCase(),
 			currency_symbol: fCurrencySymbol.trim(),
@@ -245,7 +271,23 @@
 			config: configObj
 		};
 
-		await onSave(payload);
+		try {
+			await onSave(payload);
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save country.');
+			const mapped = mapApiErrorToField(clean, {
+				code: /code|already exists|duplicate/i,
+				name: /name/i,
+				currency_code: /currency/i,
+				phone_code: /phone|dial/i,
+				vat_pct: /vat|tax/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, ['code', 'name', 'currency_code', 'phone_code', 'vat_pct']);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -264,7 +306,6 @@
 			? 'Create Country'
 			: 'Save Changes'}
 	{saving}
-	disabled={isFormBlocked}
 	formId="admin-country-form"
 	onsubmit={handleSubmit}
 >
@@ -342,7 +383,7 @@
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="code">
 					<Label for="country-code" class="text-xs font-bold">
 						Country Code (ISO-2) <span class="text-rose-500">*</span>
 					</Label>
@@ -352,7 +393,7 @@
 							bind:value={fCode}
 							maxlength={2}
 							placeholder="BD"
-							class="uppercase font-mono"
+							class="uppercase font-mono {fieldErrorClass(Boolean(fieldErrors.code))}"
 							oninput={onCodeInput}
 						/>
 						{#if fCode.trim().length === 2}
@@ -361,27 +402,42 @@
 							</div>
 						{/if}
 					</div>
+					{#if fieldErrors.code}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.code}</p>
+					{/if}
 				</div>
 
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="name">
 					<Label for="country-name" class="text-xs font-bold">
 						Country Name <span class="text-rose-500">*</span>
 					</Label>
-					<Input id="country-name" bind:value={fName} placeholder="Bangladesh" />
+					<Input
+						id="country-name"
+						bind:value={fName}
+						oninput={() => clearFieldError('name')}
+						placeholder="Bangladesh"
+						class={fieldErrorClass(Boolean(fieldErrors.name))}
+					/>
+					{#if fieldErrors.name}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+					{/if}
 				</div>
 
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="currency_code">
 					<Label for="country-currency-code" class="text-xs font-bold">
 						Currency Code (ISO-4217)
 					</Label>
 					<Input
 						id="country-currency-code"
 						bind:value={fCurrencyCode}
+						oninput={() => clearFieldError('currency_code')}
 						maxlength={3}
 						placeholder="BDT"
-						class="uppercase font-mono"
+						class="uppercase font-mono {fieldErrorClass(Boolean(fieldErrors.currency_code) || (currencyCodeTrimmed !== '' && (!currencyFormatValid || !currencyIsKnownIso)))}"
 					/>
-					{#if currencyCodeTrimmed !== '' && (!currencyFormatValid || !currencyIsKnownIso)}
+					{#if fieldErrors.currency_code}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.currency_code}</p>
+					{:else if currencyCodeTrimmed !== '' && (!currencyFormatValid || !currencyIsKnownIso)}
 						<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
 							{currencyCodeTrimmed} is not a recognized ISO-4217 currency code.
 							{#if standardCountryForCode}
@@ -405,12 +461,20 @@
 					<Input id="country-currency-symbol" bind:value={fCurrencySymbol} placeholder="$" />
 				</div>
 
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="phone_code">
 					<Label for="country-phone-code" class="text-xs font-bold">
 						Phone Dial Code
 					</Label>
-					<Input id="country-phone-code" bind:value={fPhoneCode} placeholder="+880" class="font-mono" />
-					{#if !phoneCodeValid}
+					<Input
+						id="country-phone-code"
+						bind:value={fPhoneCode}
+						oninput={() => clearFieldError('phone_code')}
+						placeholder="+880"
+						class="font-mono {fieldErrorClass(Boolean(fieldErrors.phone_code) || !phoneCodeValid)}"
+					/>
+					{#if fieldErrors.phone_code}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.phone_code}</p>
+					{:else if !phoneCodeValid}
 						<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
 							Must look like +880 (1-4 digits after +).
 						</p>
@@ -452,16 +516,20 @@
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-				<div class="space-y-1.5">
+				<div class="space-y-1.5" data-field="vat_pct">
 					<Label for="country-vat-pct" class="text-xs font-bold">Tax / VAT Rate (%)</Label>
 					<Input
 						id="country-vat-pct"
 						type="number"
 						step="0.1"
 						bind:value={fVatPct}
+						oninput={() => clearFieldError('vat_pct')}
 						placeholder="5"
+						class={fieldErrorClass(Boolean(fieldErrors.vat_pct) || !vatPctValid)}
 					/>
-					{#if !vatPctValid}
+					{#if fieldErrors.vat_pct}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.vat_pct}</p>
+					{:else if !vatPctValid}
 						<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
 							Tax rate must be between 0 and 100.
 						</p>

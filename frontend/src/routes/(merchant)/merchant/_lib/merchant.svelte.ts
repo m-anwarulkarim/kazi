@@ -200,6 +200,29 @@ class MerchantStore {
 		return this.profile;
 	}
 
+	/** Resolved country config for this merchant store (falls back to active country store). */
+	get storeCountry() {
+		const cid = this.profile?.country_id;
+		const ccode = this.profile?.country_code?.toUpperCase();
+		if (cid) {
+			const match = country.countries.find((c) => c.id === cid);
+			if (match) return match;
+		}
+		if (ccode) {
+			const match = country.countries.find((c) => c.code?.toUpperCase() === ccode);
+			if (match) return match;
+		}
+		return country.current;
+	}
+
+	get currencyCode(): string {
+		return this.storeCountry?.currency_code || country.currencyCode || 'BDT';
+	}
+
+	get currencySymbol(): string {
+		return this.storeCountry?.currency_symbol || country.currencySymbol || '৳';
+	}
+
 	/** Store awaiting admin approval: the portal is view-only and the store cannot be opened. */
 	get isPending(): boolean {
 		return this.profile?.status === 'pending';

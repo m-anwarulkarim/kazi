@@ -12,6 +12,13 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { resolveLocalized } from '$lib/utils/localized-field';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	export type EntityKind = 'filter' | 'unit' | 'unit-group';
 
@@ -141,6 +148,14 @@
 	let groupIsActive = $state(true);
 
 	let initializedKey = $state('');
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		const key =
@@ -227,64 +242,124 @@
 	);
 
 	async function handleSubmit() {
+		const nextErrors: FieldErrors = {};
+
 		if (kind === 'filter') {
 			if (!filterLabel.trim()) {
-				toast.error('Filter label is required.');
+				nextErrors.filter_label = 'Filter label is required.';
+			}
+			if (Object.keys(nextErrors).length > 0) {
+				fieldErrors = nextErrors;
+				toast.error(Object.values(nextErrors)[0]);
+				await scrollToFirstError(nextErrors, ['filter_label']);
 				return;
 			}
-			await onsubmit({
-				kind: 'filter',
-				data: {
-					label: filterLabel.trim(),
-					label_bn: initialFilter?.label_bn ?? '',
-					filter_type: filterType,
-					tag_value: filterTagValue.trim(),
-					icon_name: filterIconName.trim(),
-					vertical_slug: filterVerticalSlug.trim(),
-					sort_order: Math.max(0, Number(filterSortOrder) || 0),
-					is_active: filterIsActive
+			fieldErrors = {};
+			try {
+				await onsubmit({
+					kind: 'filter',
+					data: {
+						label: filterLabel.trim(),
+						label_bn: initialFilter?.label_bn ?? '',
+						filter_type: filterType,
+						tag_value: filterTagValue.trim(),
+						icon_name: filterIconName.trim(),
+						vertical_slug: filterVerticalSlug.trim(),
+						sort_order: Math.max(0, Number(filterSortOrder) || 0),
+						is_active: filterIsActive
+					}
+				});
+			} catch (err: any) {
+				const clean = sanitizeErrorMessage(err?.message, 'Failed to save filter.');
+				const mapped = mapApiErrorToField(clean, {
+					filter_label: /label|name|slug|duplicate|already exists/i
+				});
+				if (mapped) {
+					fieldErrors = { [mapped.field]: mapped.message };
+					await scrollToFirstError(fieldErrors, ['filter_label']);
 				}
-			});
+				toast.error(clean);
+			}
 			return;
 		}
 
 		if (kind === 'unit') {
 			if (!unitGroupId) {
-				toast.error('Please select a unit group.');
+				nextErrors.unit_group_id = 'Please select a unit group.';
+			}
+			if (!unitCode.trim()) {
+				nextErrors.unit_code = 'Unit code is required.';
+			}
+			if (!unitLabel.trim()) {
+				nextErrors.unit_label = 'Unit label is required.';
+			}
+			if (Object.keys(nextErrors).length > 0) {
+				fieldErrors = nextErrors;
+				toast.error(Object.values(nextErrors)[0]);
+				await scrollToFirstError(nextErrors, ['unit_group_id', 'unit_code', 'unit_label']);
 				return;
 			}
-			if (!unitCode.trim() || !unitLabel.trim()) {
-				toast.error('Unit code and label are required.');
-				return;
-			}
-			await onsubmit({
-				kind: 'unit',
-				data: {
-					group_id: unitGroupId,
-					code: unitCode.trim(),
-					label: unitLabel.trim(),
-					label_bn: initialUnit?.label_bn ?? '',
-					sort_order: Math.max(0, Number(unitSortOrder) || 0),
-					is_active: unitIsActive
+			fieldErrors = {};
+			try {
+				await onsubmit({
+					kind: 'unit',
+					data: {
+						group_id: unitGroupId,
+						code: unitCode.trim(),
+						label: unitLabel.trim(),
+						label_bn: initialUnit?.label_bn ?? '',
+						sort_order: Math.max(0, Number(unitSortOrder) || 0),
+						is_active: unitIsActive
+					}
+				});
+			} catch (err: any) {
+				const clean = sanitizeErrorMessage(err?.message, 'Failed to save unit.');
+				const mapped = mapApiErrorToField(clean, {
+					unit_code: /code|duplicate|already exists/i,
+					unit_label: /label/i,
+					unit_group_id: /group/i
+				});
+				if (mapped) {
+					fieldErrors = { [mapped.field]: mapped.message };
+					await scrollToFirstError(fieldErrors, ['unit_group_id', 'unit_code', 'unit_label']);
 				}
-			});
+				toast.error(clean);
+			}
 			return;
 		}
 
 		if (!groupName.trim()) {
-			toast.error('Unit group name is required.');
+			nextErrors.group_name = 'Unit group name is required.';
+		}
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, ['group_name']);
 			return;
 		}
-		await onsubmit({
-			kind: 'unit-group',
-			data: {
-				name: groupName.trim(),
-				name_bn: initialUnitGroup?.name_bn ?? '',
-				vertical_slug: groupVerticalSlug.trim(),
-				sort_order: Math.max(0, Number(groupSortOrder) || 0),
-				is_active: groupIsActive
+		fieldErrors = {};
+		try {
+			await onsubmit({
+				kind: 'unit-group',
+				data: {
+					name: groupName.trim(),
+					name_bn: initialUnitGroup?.name_bn ?? '',
+					vertical_slug: groupVerticalSlug.trim(),
+					sort_order: Math.max(0, Number(groupSortOrder) || 0),
+					is_active: groupIsActive
+				}
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save unit group.');
+			const mapped = mapApiErrorToField(clean, {
+				group_name: /name|slug|duplicate|already exists/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, ['group_name']);
 			}
-		});
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -311,7 +386,10 @@
 						{@const Icon = option.icon}
 						<button
 							type="button"
-							onclick={() => (kind = option.key)}
+							onclick={() => {
+								kind = option.key;
+								fieldErrors = {};
+							}}
 							class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer {kind === option.key
 								? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]/20'
 								: 'border-slate-200 bg-white hover:bg-slate-50'}"
@@ -346,17 +424,21 @@
 				</div>
 
 				<div class="space-y-4">
-					<div>
+					<div data-field="filter_label">
 						<label for="fu-filter-label" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Label <span class="text-rose-500">*</span>
 						</label>
 						<Input
 							id="fu-filter-label"
 							bind:value={filterLabel}
+							oninput={() => clearFieldError('filter_label')}
 							placeholder="e.g. Halal, Vegan, Gluten-Free, Top Rated"
-							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.filter_label))}"
 							required
 						/>
+						{#if fieldErrors.filter_label}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.filter_label}</p>
+						{/if}
 					</div>
 
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -429,14 +511,15 @@
 				</div>
 
 				<div class="space-y-4">
-					<div>
+					<div data-field="unit_group_id">
 						<label for="fu-unit-group" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Unit Group <span class="text-rose-500">*</span>
 						</label>
 						<select
 							id="fu-unit-group"
 							bind:value={unitGroupId}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+							onchange={() => clearFieldError('unit_group_id')}
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.unit_group_id))}"
 						>
 							{#if unitGroups.length === 0}
 								<option value="">No unit groups available</option>
@@ -445,33 +528,44 @@
 								<option value={g.id}>{g.name}</option>
 							{/each}
 						</select>
+						{#if fieldErrors.unit_group_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.unit_group_id}</p>
+						{/if}
 					</div>
 
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-						<div>
+						<div data-field="unit_code">
 							<label for="fu-unit-code" class="mb-1.5 block text-xs font-bold text-slate-700">
 								Code <span class="text-rose-500">*</span>
 							</label>
 							<Input
 								id="fu-unit-code"
 								bind:value={unitCode}
+								oninput={() => clearFieldError('unit_code')}
 								placeholder="e.g. g, kg, ml, pcs"
-								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.unit_code))}"
 								required
 							/>
+							{#if fieldErrors.unit_code}
+								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.unit_code}</p>
+							{/if}
 						</div>
 
-						<div>
+						<div data-field="unit_label">
 							<label for="fu-unit-label" class="mb-1.5 block text-xs font-bold text-slate-700">
 								Label <span class="text-rose-500">*</span>
 							</label>
 							<Input
 								id="fu-unit-label"
 								bind:value={unitLabel}
+								oninput={() => clearFieldError('unit_label')}
 								placeholder="e.g. Gram, Kilogram, Piece"
-								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.unit_label))}"
 								required
 							/>
+							{#if fieldErrors.unit_label}
+								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.unit_label}</p>
+							{/if}
 						</div>
 
 						<div>
@@ -502,17 +596,21 @@
 				</div>
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div class="sm:col-span-2">
+					<div class="sm:col-span-2" data-field="group_name">
 						<label for="fu-group-name" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Group Name <span class="text-rose-500">*</span>
 						</label>
 						<Input
 							id="fu-group-name"
 							bind:value={groupName}
+							oninput={() => clearFieldError('group_name')}
 							placeholder="e.g. Weight, Volume, Meal & Set"
-							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.group_name))}"
 							required
 						/>
+						{#if fieldErrors.group_name}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.group_name}</p>
+						{/if}
 					</div>
 
 					<div>

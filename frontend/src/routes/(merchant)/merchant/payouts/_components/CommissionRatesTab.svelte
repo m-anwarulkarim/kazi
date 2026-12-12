@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { country } from '$lib/stores/country.svelte';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -128,8 +128,10 @@
 	]);
 	let reqReason = $state('');
 
-	const currencyCode = $derived(country.current?.currency_code || 'BDT');
-	const fmt = (minor: number) => formatCurrency((Number(minor) || 0) / 100, country.current);
+	const storeCountry = $derived(merchantStore.storeCountry);
+	const currencyCode = $derived(merchantStore.currencyCode);
+	const fmt = (minor: number) =>
+		formatCurrency((Number(minor) || 0) / (storeCountry?.config?.minor_units_per_major ?? 100), storeCountry);
 
 	const allActiveRules = $derived.by(() => {
 		if (!data) return [];

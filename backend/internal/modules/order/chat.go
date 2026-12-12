@@ -86,7 +86,7 @@ func (h *OrderHandler) resolveOrderChatParticipant(ctx context.Context, orderID,
 		       COALESCE(o.order_number, '') AS order_number,
 		       COALESCE(o.status, '') AS status,
 		       o.user_id,
-		       m.owner_id AS merchant_owner_id,
+		       m.user_id AS merchant_owner_id,
 		       d.user_id AS driver_user_id
 		FROM orders o
 		LEFT JOIN merchants m ON m.id = o.merchant_id

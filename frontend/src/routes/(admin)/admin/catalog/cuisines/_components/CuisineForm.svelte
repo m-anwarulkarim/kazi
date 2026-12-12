@@ -19,6 +19,13 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { resolveLocalized } from '$lib/utils/localized-field';
+	import {
+		type FieldErrors,
+		fieldErrorClass,
+		mapApiErrorToField,
+		sanitizeErrorMessage,
+		scrollToFirstError
+	} from '$lib/utils/form-errors';
 
 	export interface SuggestionItem {
 		category_name: string;
@@ -142,6 +149,14 @@
 	let newSuggestionName = $state('');
 	let uploading = $state<'' | 'icon' | 'cover'>('');
 	let initializedKey = $state('');
+	let fieldErrors = $state<FieldErrors>({});
+
+	function clearFieldError(field: string) {
+		if (!fieldErrors[field]) return;
+		const next = { ...fieldErrors };
+		delete next[field];
+		fieldErrors = next;
+	}
 
 	$effect(() => {
 		const key =
@@ -222,10 +237,10 @@
 				else coverUrl = res.data.url;
 				toast.success('Image uploaded.');
 			} else {
-				toast.error(res.error || res.message || 'Upload failed');
+				toast.error(sanitizeErrorMessage(res.error || res.message, 'Failed to upload image.'));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || 'Upload failed');
+			toast.error(sanitizeErrorMessage(err?.message, 'Failed to upload image.'));
 		} finally {
 			uploading = '';
 			input.value = '';
@@ -233,27 +248,54 @@
 	}
 
 	async function handleSubmit() {
+		const nextErrors: FieldErrors = {};
 		const trimmedName = name.trim();
 		if (trimmedName.length < 2) {
-			toast.error('Cuisine name must be at least 2 characters.');
+			nextErrors.name = 'Cuisine name must be at least 2 characters.';
+		}
+		const trimmedColor = colorHex.trim();
+		if (trimmedColor && !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmedColor)) {
+			nextErrors.color_hex = 'Color hex must be a valid hex code (e.g. #2E7D32).';
+		}
+
+		if (Object.keys(nextErrors).length > 0) {
+			fieldErrors = nextErrors;
+			toast.error(Object.values(nextErrors)[0]);
+			await scrollToFirstError(nextErrors, ['name', 'slug', 'color_hex']);
 			return;
 		}
-		await onsubmit({
-			name: trimmedName,
-			name_bn: initial?.name_bn ?? '',
-			slug: slug.trim(),
-			icon_url: iconUrl.trim(),
-			cover_url: coverUrl.trim(),
-			description: description.trim(),
-			description_bn: initial?.description_bn ?? '',
-			color_hex: colorHex.trim() || '#2E7D32',
-			sort_order: Number(sortOrder) || 0,
-			is_active: isActive,
-			is_featured: isFeatured,
-			parent_id: nestedCuisinesEnabled ? parentId || null : null,
-			vertical: 'food',
-			suggested_categories: suggestions
-		});
+
+		fieldErrors = {};
+		try {
+			await onsubmit({
+				name: trimmedName,
+				name_bn: initial?.name_bn ?? '',
+				slug: slug.trim(),
+				icon_url: iconUrl.trim(),
+				cover_url: coverUrl.trim(),
+				description: description.trim(),
+				description_bn: initial?.description_bn ?? '',
+				color_hex: trimmedColor || '#2E7D32',
+				sort_order: Number(sortOrder) || 0,
+				is_active: isActive,
+				is_featured: isFeatured,
+				parent_id: nestedCuisinesEnabled ? parentId || null : null,
+				vertical: 'food',
+				suggested_categories: suggestions
+			});
+		} catch (err: any) {
+			const clean = sanitizeErrorMessage(err?.message, 'Failed to save cuisine.');
+			const mapped = mapApiErrorToField(clean, {
+				slug: /slug|already exists|duplicate/i,
+				name: /name/i,
+				color_hex: /color/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				await scrollToFirstError(fieldErrors, ['name', 'slug', 'color_hex']);
+			}
+			toast.error(clean);
+		}
 	}
 </script>
 
@@ -283,30 +325,38 @@
 			</div>
 
 			<div class="space-y-4">
-				<div>
+				<div data-field="name">
 					<label for="cuisine-name" class="mb-1.5 block text-xs font-bold text-slate-700">
 						Name <span class="text-rose-500">*</span>
 					</label>
 					<Input
 						id="cuisine-name"
 						bind:value={name}
+						oninput={() => clearFieldError('name')}
 						placeholder="e.g. Bangladeshi, Biryani, Italian"
-						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.name))}"
 						required
 					/>
+					{#if fieldErrors.name}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+					{/if}
 				</div>
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
+					<div data-field="slug">
 						<label for="cuisine-slug" class="mb-1.5 block text-xs font-bold text-slate-700">
 							URL Slug (Optional)
 						</label>
 						<Input
 							id="cuisine-slug"
 							bind:value={slug}
+							oninput={() => clearFieldError('slug')}
 							placeholder="Auto-generated if left blank"
-							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-900"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-900 {fieldErrorClass(Boolean(fieldErrors.slug))}"
 						/>
+						{#if fieldErrors.slug}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.slug}</p>
+						{/if}
 					</div>
 
 					<div>
@@ -483,7 +533,7 @@
 				<h2 class="text-sm font-black text-slate-900">Theme Accent</h2>
 			</div>
 
-			<div>
+			<div data-field="color_hex">
 				<label for="cuisine-color" class="mb-1.5 block text-xs font-bold text-slate-700">
 					Color Hex
 				</label>
@@ -492,13 +542,18 @@
 						id="cuisine-color"
 						type="color"
 						bind:value={colorHex}
+						oninput={() => clearFieldError('color_hex')}
 						class="h-10 w-12 cursor-pointer rounded-xl border border-slate-200 bg-white p-1"
 					/>
 					<Input
 						bind:value={colorHex}
-						class="h-10 flex-1 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold"
+						oninput={() => clearFieldError('color_hex')}
+						class="h-10 flex-1 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold {fieldErrorClass(Boolean(fieldErrors.color_hex))}"
 					/>
 				</div>
+				{#if fieldErrors.color_hex}
+					<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.color_hex}</p>
+				{/if}
 			</div>
 		</section>
 
