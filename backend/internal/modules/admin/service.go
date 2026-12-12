@@ -674,14 +674,195 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		_ = s.syncAdminProductSKUVariants(ctx, item.ID, req.SKUVariants)
 		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
 		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
+		s.ensureMasterProductForAdminProduct(ctx, item, req)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 	}
 	return item, err
 }
 
+func canonicalMasterVertical(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	switch s {
+	case "restaurant", "cafe", "cafe_tea", "bakery", "cloud_kitchen", "food", "dessert", "sweet_shop", "fast_food", "coffee":
+		return "food"
+	case "pharmacy", "medical", "healthcare", "medicine":
+		return "pharmacy"
+	case "grocery", "supermarket", "super_store", "superstore", "mart", "grocery_mart", "fresh_market", "meat_fish", "dark_store":
+		return "grocery_mart"
+	case "convenience", "convenience_store", "corner_shop", "retail", "retail_shop", "lifestyle", "pet_shop", "flowers_gifts":
+		return "retail"
+	case "fashion", "apparel", "clothing":
+		return "fashion"
+	case "electronics", "gadgets", "tech":
+		return "electronics"
+	default:
+		if s == "" {
+			return "grocery_mart"
+		}
+		return s
+	}
+}
+
+func (s *adminService) ensureMasterProductForAdminProduct(ctx context.Context, item *models.Product, req *ProductFormInput) {
+	if item == nil || item.ID == uuid.Nil || strings.TrimSpace(item.Name) == "" {
+		return
+	}
+	if item.MasterProductID != nil && *item.MasterProductID != uuid.Nil {
+		return
+	}
+	db := s.repo.GetDB().WithContext(ctx)
+	if db == nil {
+		return
+	}
+
+	var btype string
+	_ = db.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", item.MerchantID).Scan(&btype).Error
+	vertical := canonicalMasterVertical(btype)
+	serviceSlug := strings.ToLower(strings.TrimSpace(btype))
+	if serviceSlug == "" {
+		serviceSlug = vertical
+	}
+
+	// Resolve master_category_id from store's product_categories or merchant_categories fallback
+	var masterCatID *uuid.UUID
+	if item.CategoryID != nil && *item.CategoryID != uuid.Nil {
+		var catRow struct {
+			MasterCategoryID *uuid.UUID `gorm:"column:master_category_id"`
+			Name             string     `gorm:"column:name"`
+			Slug             string     `gorm:"column:slug"`
+		}
+		if err := db.Table("product_categories").
+			Select("master_category_id, COALESCE(name, '') AS name, COALESCE(slug, '') AS slug").
+			Where("id = ?", *item.CategoryID).
+			Limit(1).Scan(&catRow).Error; err == nil {
+			if catRow.MasterCategoryID != nil && *catRow.MasterCategoryID != uuid.Nil {
+				mcid := *catRow.MasterCategoryID
+				masterCatID = &mcid
+			} else if catRow.Name != "" || catRow.Slug != "" {
+				var matchedID uuid.UUID
+				_ = db.Table("merchant_categories").
+					Select("id").
+					Where("is_active = true AND COALESCE(taxonomy_type, 'category') = 'category' AND LOWER(COALESCE(vertical, '')) = ? AND (LOWER(name) = LOWER(?) OR LOWER(slug) = LOWER(?))", vertical, catRow.Name, catRow.Slug).
+					Limit(1).Scan(&matchedID).Error
+				if matchedID != uuid.Nil {
+					masterCatID = &matchedID
+				}
+			}
+		}
+	}
+
+	// Dedupe against existing active master_products (barcode/sku first, then vertical + name)
+	var existing models.MasterProduct
+	found := false
+	if item.Barcode != nil && strings.TrimSpace(*item.Barcode) != "" {
+		if err := db.Where("is_active = true AND barcode = ?", strings.TrimSpace(*item.Barcode)).Limit(1).Find(&existing).Error; err == nil && existing.ID != uuid.Nil {
+			found = true
+		}
+	}
+	if !found && item.SKU != nil && strings.TrimSpace(*item.SKU) != "" {
+		if err := db.Where("is_active = true AND sku = ?", strings.TrimSpace(*item.SKU)).Limit(1).Find(&existing).Error; err == nil && existing.ID != uuid.Nil {
+			found = true
+		}
+	}
+	if !found {
+		if err := db.Where("is_active = true AND LOWER(vertical) = ? AND LOWER(BTRIM(name)) = LOWER(BTRIM(?))", vertical, item.Name).Limit(1).Find(&existing).Error; err == nil && existing.ID != uuid.Nil {
+			found = true
+		}
+	}
+
+	if found {
+		if len(existing.Images) == 0 && len(item.ImageURLs) > 0 {
+			_ = db.Model(&models.MasterProduct{}).Where("id = ?", existing.ID).Updates(map[string]any{
+				"images":     item.ImageURLs,
+				"updated_at": time.Now().UTC(),
+			}).Error
+		}
+		_ = db.Table("products").Where("id = ?", item.ID).Update("master_product_id", existing.ID).Error
+		mpID := existing.ID
+		item.MasterProductID = &mpID
+		return
+	}
+
+	modJSON := models.JSON("[]")
+	if req != nil && req.ModifierGroups != nil && len(*req.ModifierGroups) > 0 {
+		if b, err := json.Marshal(*req.ModifierGroups); err == nil {
+			modJSON = models.JSON(b)
+		}
+	}
+	addonJSON := models.JSON("[]")
+	if req != nil && req.Addons != nil && len(*req.Addons) > 0 {
+		if b, err := json.Marshal(*req.Addons); err == nil {
+			addonJSON = models.JSON(b)
+		}
+	}
+	skuJSON := models.JSON("[]")
+	if req != nil && req.SKUVariants != nil && len(*req.SKUVariants) > 0 {
+		if b, err := json.Marshal(*req.SKUVariants); err == nil {
+			skuJSON = models.JSON(b)
+		}
+	}
+
+	images := item.ImageURLs
+	if images == nil {
+		images = models.StringArr{}
+	}
+	dietary := item.DietaryTags
+	if dietary == nil {
+		dietary = models.StringArr{}
+	}
+	allergens := item.Allergens
+	if allergens == nil {
+		allergens = models.StringArr{}
+	}
+	curr := strings.ToUpper(strings.TrimSpace(item.Currency))
+	if len(curr) != 3 {
+		curr = "BDT"
+	}
+
+	now := time.Now().UTC()
+	mp := &models.MasterProduct{
+		ID:                    uuid.New(),
+		MasterCategoryID:      masterCatID,
+		Vertical:              vertical,
+		ServiceSlug:           &serviceSlug,
+		Name:                  item.Name,
+		NameBn:                item.NameBn,
+		Brand:                 item.Brand,
+		SKU:                   item.SKU,
+		Barcode:               item.Barcode,
+		Description:           item.Description,
+		AIDescription:         item.AIDescription,
+		Images:                images,
+		DefaultPrice:          item.Price,
+		Currency:              curr,
+		Unit:                  item.Unit,
+		UnitValue:             item.UnitValue,
+		DietaryTags:           dietary,
+		Allergens:             allergens,
+		SpiceLevel:            item.SpiceLevel,
+		ShelfLifeDays:         item.ShelfLifeDays,
+		RequiresPrescription:  item.RequiresPrescription,
+		GenericName:           item.GenericName,
+		DosageStrength:        item.DosageStrength,
+		StorageType:           item.StorageType,
+		WarrantyText:          item.WarrantyText,
+		DefaultModifierGroups: modJSON,
+		DefaultAddons:         addonJSON,
+		DefaultSKUVariants:    skuJSON,
+		IsActive:              true,
+		CreatedAt:             now,
+		UpdatedAt:             now,
+	}
+	if err := db.Create(mp).Error; err == nil {
+		_ = db.Table("products").Where("id = ?", item.ID).Update("master_product_id", mp.ID).Error
+		mpID := mp.ID
+		item.MasterProductID = &mpID
+	}
+}
+
 func (s *adminService) resolveMerchantCurrency(ctx context.Context, merchantID uuid.UUID) string {
 	var m models.Merchant
-	if err := s.repo.GetDB().WithContext(ctx).Select("id", "country_id", "currency").First(&m, "id = ?", merchantID).Error; err == nil {
+	if err := s.repo.GetDB().WithContext(ctx).Select("id", "country_id").First(&m, "id = ?", merchantID).Error; err == nil {
 		if c := strings.TrimSpace(m.ResolveCurrency(s.repo.GetDB().WithContext(ctx))); c != "" {
 			return strings.ToUpper(c)
 		}
@@ -909,6 +1090,9 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		}
 		if syncErr := s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups); syncErr != nil {
 			return nil, syncErr
+		}
+		if item.MasterProductID == nil || *item.MasterProductID == uuid.Nil {
+			s.ensureMasterProductForAdminProduct(ctx, item, req)
 		}
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 		if oldMerchantID != item.MerchantID {
