@@ -7,11 +7,11 @@
 	import FraudScoreSimulator from './_components/FraudScoreSimulator.svelte';
 	import FraudFilterBar from './_components/FraudFilterBar.svelte';
 	import FraudAlertsQueue from './_components/FraudAlertsQueue.svelte';
-	import ManualAlertModal from './_components/ManualAlertModal.svelte';
 	import CustomerTrustModal from './_components/CustomerTrustModal.svelte';
 	import SuspendUserModal from './_components/SuspendUserModal.svelte';
 	import CancelOrderModal from './_components/CancelOrderModal.svelte';
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
@@ -413,49 +413,7 @@
 	}
 
 	function openManualModal() {
-		manualForm = {
-			alert_type: 'manual_flag',
-			risk_score: 75,
-			ip: '',
-			rule: '',
-			note: ''
-		};
-		showManualModal = true;
-	}
-
-	function closeManualModal() {
-		if (!creatingManual) {
-			showManualModal = false;
-		}
-	}
-
-	async function submitManualAlert(e: Event) {
-		e.preventDefault();
-		const clampedScore = Math.max(0, Math.min(100, Math.round(Number(manualForm.risk_score) || 0)));
-		const details: Record<string, string> = {};
-		if (manualForm.ip.trim()) details.ip = manualForm.ip.trim();
-		if (manualForm.rule.trim()) details.rule = manualForm.rule.trim();
-		if (manualForm.note.trim()) details.note = manualForm.note.trim();
-
-		try {
-			creatingManual = true;
-			const res = await api.post('/admin/fraud/alerts', {
-				alert_type: manualForm.alert_type,
-				risk_score: clampedScore,
-				details
-			});
-			if (res.success) {
-				toast.success(t('new_manual_fraud_alert_added'));
-				showManualModal = false;
-				await loadAlerts(false);
-			} else {
-				toast.error(res.error || (t('failed_to_create_manual_alert')));
-			}
-		} catch {
-			toast.error(t('failed_to_communicate_with_server'));
-		} finally {
-			creatingManual = false;
-		}
+		void goto('/admin/security/fraud/new');
 	}
 
 	function resetFilters() {
@@ -466,7 +424,6 @@
 
 	function handleWindowKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
-			if (showManualModal) closeManualModal();
 			if (showTrustModal) closeTrustModal();
 			if (showSuspendModal) closeSuspendModal();
 			if (showCancelOrderModal) closeCancelOrderModal();
@@ -569,16 +526,6 @@
 		{resetFilters}
 	/>
 </div>
-
-<!-- 6. Manual Flag / Create Alert Modal -->
-<ManualAlertModal
-	{isBn}
-	{showManualModal}
-	{creatingManual}
-	bind:manualForm
-	{closeManualModal}
-	{submitManualAlert}
-/>
 
 <!-- 7. Customer Trust History Mini-Modal -->
 <CustomerTrustModal

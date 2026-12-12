@@ -14,6 +14,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/imageproc"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
+	"github.com/redis/go-redis/v9"
 )
 
 const maxUploadSize = 15 << 20 // 15 MB — room for high-res phone photos; output is always a small WebP
@@ -39,18 +40,38 @@ var allowedFolders = map[string]bool{
 	"categories":    true, // cuisine / category icons and covers from the admin catalogue
 }
 
+var adminOnlyFolders = map[string]bool{
+	"branding":   true,
+	"verticals":  true,
+	"categories": true,
+}
+
+var merchantOrAdminFolders = map[string]bool{
+	"ads":         true,
+	"products":    true,
+	"stores":      true,
+	"restaurants": true,
+	"menu":        true,
+	"banners":     true,
+}
+
 type UploadHandler struct {
-	s3 *storage.S3Client
+	s3  *storage.S3Client
+	rdb *redis.Client
 }
 
 func NewUploadHandler(s3 *storage.S3Client) *UploadHandler {
 	return &UploadHandler{s3: s3}
 }
 
+func (h *UploadHandler) SetRedis(rdb *redis.Client) {
+	h.rdb = rdb
+}
+
 func (h *UploadHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
-		protected.Post("/", h.Upload)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "upload", 40, 15*time.Minute)).Post("/", h.Upload)
 	})
 }
 
@@ -86,6 +107,17 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	if !allowedFolders[folder] {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Invalid folder '%s'", folder))
+		return
+	}
+	role := middleware.GetUserRole(r)
+	isAdmin := role == "admin" || role == "super_admin"
+	isMerchant := role == "merchant" || isAdmin
+	if adminOnlyFolders[folder] && !isAdmin {
+		response.Error(w, http.StatusForbidden, "Forbidden: admin role required to upload to this folder")
+		return
+	}
+	if merchantOrAdminFolders[folder] && !isMerchant {
+		response.Error(w, http.StatusForbidden, "Forbidden: merchant or admin role required to upload to this folder")
 		return
 	}
 

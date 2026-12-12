@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -7,7 +8,6 @@
 	import { toast } from 'svelte-sonner';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../_lib/merchant.svelte';
-	import NewTicketModal from './_components/NewTicketModal.svelte';
 	import TicketTimeline from './_components/TicketTimeline.svelte';
 	import TicketChatFeed from './_components/TicketChatFeed.svelte';
 	import RateTicketModal from './_components/RateTicketModal.svelte';
@@ -405,7 +405,7 @@
 			<!-- Open Ticket CTA -->
 			<Button
 				size="sm"
-				onclick={() => (showNewModal = true)}
+				onclick={() => goto('/merchant/support/new')}
 				class="h-10 px-4 rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-[#5B4DFF]/30 cursor-pointer"
 			>
 				<Plus class="w-4 h-4 mr-1.5" />
@@ -599,7 +599,7 @@
 						</div>
 						<Button
 							size="sm"
-							onclick={() => (showNewModal = true)}
+							onclick={() => goto('/merchant/support/new')}
 							class="rounded-xl bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer"
 						>
 							<Plus class="w-3.5 h-3.5 mr-1.5" />
@@ -813,7 +813,7 @@
 					messages={activeTicketDetails.messages || []}
 					onMessageSent={() => loadTicketDetails(activeTicketDetails?.id || '', true)}
 					onOpenRating={() => (showRateModal = true)}
-					onOpenNewTicket={() => (showNewModal = true)}
+					onOpenNewTicket={() => goto('/merchant/support/new')}
 					onViewImage={(url) => (lightboxImageUrl = url)}
 				/>
 			{:else}
@@ -832,7 +832,7 @@
 					</div>
 
 					<Button
-						onclick={() => (showNewModal = true)}
+						onclick={() => goto('/merchant/support/new')}
 						class="rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 text-white text-xs font-bold px-6 shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
 					>
 						<Plus class="w-4 h-4 mr-1.5" />
@@ -879,12 +879,6 @@
 </div>
 
 <!-- Modals -->
-<NewTicketModal
-	isOpen={showNewModal}
-	onClose={() => (showNewModal = false)}
-	onCreated={handleTicketCreated}
-/>
-
 <RateTicketModal
 	isOpen={showRateModal}
 	ticketNumber={activeTicketDetails?.ticket_number || activeTicketDetails?.id?.slice(0, 8) || ''}

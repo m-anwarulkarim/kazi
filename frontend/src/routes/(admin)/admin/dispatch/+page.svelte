@@ -23,7 +23,6 @@
 	import CancelConfirmModal from './_components/CancelConfirmModal.svelte';
 	import ArchiveConfirmModal from './_components/ArchiveConfirmModal.svelte';
 	import ConfirmDialog from './_components/ConfirmDialog.svelte';
-	import BookModal from './_components/BookModal.svelte';
 	import DelayPanel from './_components/DelayPanel.svelte';
 	import { dispatchAccess, dispatchBase } from './_lib/access.svelte';
 	import AreaFilter from './_components/AreaFilter.svelte';
@@ -49,9 +48,6 @@
 
 	// Explicit rider choice per entity (never pre-selected); pruned to the entities that still exist.
 	let selectedDriverMap = $state<Record<string, string>>({});
-
-	let showBookModal = $state(false);
-	let bookMode = $state<'ride' | 'parcel'>('ride');
 
 	let showZoneModal = $state(false);
 	let zoneModalDriverId = $state('');
@@ -196,14 +192,7 @@
 	});
 
 	function openBooking(mode: 'ride' | 'parcel') {
-		bookMode = mode;
-		showBookModal = true;
-	}
-
-	function onBooked(kind: string) {
-		activeTab = kind === 'parcel' ? 'parcels' : 'rides';
-		statusFilter = 'all';
-		void store.load(true);
+		void goto(`/admin/dispatch/book?mode=${mode}`);
 	}
 
 	// ---- keyboard shortcuts ----
@@ -213,7 +202,7 @@
 		if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
 		// anything inside an open dialog (rider picker, codes, confirm…) owns the keyboard
 		if (el?.closest?.('[role="dialog"]')) return;
-		if (showBookModal || actions.confirm || actions.cancelRequest || actions.archiveRequest) return;
+		if (actions.confirm || actions.cancelRequest || actions.archiveRequest) return;
 		switch (e.key) {
 			case '/':
 				e.preventDefault();
@@ -419,9 +408,6 @@
 
 <CancelConfirmModal bind:request={actions.cancelRequest} submitting={actions.cancelSubmitting} onconfirm={() => actions.confirmCancel()} onclose={() => actions.closeCancel()} />
 <ArchiveConfirmModal bind:request={actions.archiveRequest} submitting={actions.archiveSubmitting} onconfirm={() => actions.confirmArchive()} onclose={() => actions.closeArchive()} />
-
-<!-- Manual phone booking (self-contained: forms, estimate, submit, success dialog) -->
-<BookModal bind:open={showBookModal} bind:mode={bookMode} drivers={store.drivers} onbooked={onBooked} />
 
 <!-- Rider zone assignment + override management (opened from the Rider Fleet Status list) -->
 <RiderZoneModal bind:open={showZoneModal} driverId={zoneModalDriverId} driverName={zoneModalDriverName} onclose={() => (showZoneModal = false)} />

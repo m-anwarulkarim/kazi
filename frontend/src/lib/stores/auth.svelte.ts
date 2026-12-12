@@ -223,7 +223,8 @@ class AuthStore {
 			}
 			if (nextUser.role) {
 				const maxAge = this.cookieMaxAge(nextUser.role);
-				document.cookie = `kazi_role=${encodeURIComponent(nextUser.role)}; Path=/; SameSite=Lax;${maxAge}`;
+				const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
+				document.cookie = `kazi_role=${encodeURIComponent(nextUser.role)}; Path=/; SameSite=Lax;${sec}${maxAge}`;
 			}
 		}
 	}
@@ -351,9 +352,10 @@ class AuthStore {
 
 			// Session-only roles (merchant/rider) get session cookies (no Max-Age)
 			const maxAge = this.cookieMaxAge(role);
-			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax;${maxAge}`;
+			const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
+			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax;${sec}${maxAge}`;
 			if (role) {
-				document.cookie = `kazi_role=${encodeURIComponent(role)}; Path=/; SameSite=Lax;${maxAge}`;
+				document.cookie = `kazi_role=${encodeURIComponent(role)}; Path=/; SameSite=Lax;${sec}${maxAge}`;
 			}
 		}
 	}
@@ -489,7 +491,8 @@ class AuthStore {
 					}
 					if (res.data.role) {
 						const maxAge = this.cookieMaxAge(res.data.role);
-						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax;${maxAge}`;
+						const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
+						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax;${sec}${maxAge}`;
 					}
 				}
 			}
@@ -538,8 +541,9 @@ class AuthStore {
 				localStorage.removeItem('access_token');
 				localStorage.removeItem('refresh_token');
 				localStorage.removeItem('kazi_user');
-				document.cookie = 'kazi_auth=; Path=/; Max-Age=0';
-				document.cookie = 'kazi_role=; Path=/; Max-Age=0';
+				const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
+				document.cookie = `kazi_auth=; Path=/; SameSite=Lax;${sec} Max-Age=0`;
+				document.cookie = `kazi_role=; Path=/; SameSite=Lax;${sec} Max-Age=0`;
 			}
 		}
 	}

@@ -49,14 +49,31 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	// Proxy /media/* to SeaweedFS (for images/media on port 3000)
+	// Proxy /media/* to SeaweedFS (for images/media on port 3000) — strictly read-only
 	if (pathname.startsWith('/media/')) {
+		if (event.request.method !== 'GET' && event.request.method !== 'HEAD') {
+			return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+		}
+		let decodedPath = pathname;
+		try {
+			decodedPath = decodeURIComponent(pathname);
+		} catch {
+			return new Response('Bad Request', { status: 400 });
+		}
+		if (decodedPath.includes('..') || decodedPath.includes('\\') || decodedPath.includes('\0')) {
+			return new Response('Bad Request', { status: 400 });
+		}
 		const mediaPath = pathname.replace(/^\/media\//, '/kazi-media/');
 		const seaweedUrl = `${SEAWEEDFS_URL}${mediaPath}${event.url.search}`;
+		const forwardHeaders = new Headers();
+		for (const h of ['accept', 'if-none-match', 'if-modified-since', 'range']) {
+			const v = event.request.headers.get(h);
+			if (v) forwardHeaders.set(h, v);
+		}
 		try {
 			const seaweedRes = await fetch(seaweedUrl, {
 				method: event.request.method,
-				headers: event.request.headers
+				headers: forwardHeaders
 			});
 			const resHeaders = new Headers(seaweedRes.headers);
 			resHeaders.delete('content-encoding');

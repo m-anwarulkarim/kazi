@@ -70,8 +70,8 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 }
 
 func (h *Handler) RegisterAIRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
-	// Public or customer review summary
-	r.Post("/review-summary", h.ReviewSummary)
+	// Public or customer review summary (IP rate-limited)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_review_summary", 20, 10*time.Minute)).Post("/review-summary", h.ReviewSummary)
 
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)

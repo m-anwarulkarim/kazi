@@ -2,6 +2,7 @@ package config
 
 import (
 	"log"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -243,35 +244,41 @@ func LoadConfig() (*Config, error) {
 		cfg.SMTPEnabled = true
 	}
 
-	// Default to official bKash Tokenized Checkout Sandbox credentials if not provided
-	if cfg.BKashBaseURL == "" {
-		cfg.BKashBaseURL = "https://tokenized.sandbox.bka.sh/v1.2.0-beta"
-	}
-	if cfg.BKashAppKey == "" {
-		cfg.BKashAppKey = "4f6o0cjiki2rfm34kfdadl1eqq"
-	}
-	if cfg.BKashAppSecret == "" {
-		cfg.BKashAppSecret = "2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b"
-	}
-	if cfg.BKashUsername == "" {
-		cfg.BKashUsername = "sandboxTokenizedUser02"
-	}
-	if cfg.BKashPassword == "" {
-		cfg.BKashPassword = "sandboxTokenizedUser02@12345"
+	isProd := strings.EqualFold(cfg.AppEnv, "production")
+
+	// Default to official bKash Tokenized Checkout Sandbox credentials only in non-production
+	if !isProd {
+		if cfg.BKashBaseURL == "" {
+			cfg.BKashBaseURL = "https://tokenized.sandbox.bka.sh/v1.2.0-beta"
+		}
+		if cfg.BKashAppKey == "" {
+			cfg.BKashAppKey = "4f6o0cjiki2rfm34kfdadl1eqq"
+		}
+		if cfg.BKashAppSecret == "" {
+			cfg.BKashAppSecret = "2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b"
+		}
+		if cfg.BKashUsername == "" {
+			cfg.BKashUsername = "sandboxTokenizedUser02"
+		}
+		if cfg.BKashPassword == "" {
+			cfg.BKashPassword = "sandboxTokenizedUser02@12345"
+		}
 	}
 	if cfg.BKashCallbackURL == "" {
 		cfg.BKashCallbackURL = cfg.ClientURL + "/api/v1/payments/bkash/callback"
 	}
 
-	// Default to official SSLCommerz Sandbox credentials if not provided
-	if cfg.SSLStoreID == "" {
-		cfg.SSLStoreID = "testbox"
-	}
-	if cfg.SSLStorePass == "" {
-		cfg.SSLStorePass = "qwerty"
-	}
-	if !viper.IsSet("SSL_SANDBOX") {
-		cfg.SSLSandbox = true
+	// Default to official SSLCommerz Sandbox credentials only in non-production
+	if !isProd {
+		if cfg.SSLStoreID == "" {
+			cfg.SSLStoreID = "testbox"
+		}
+		if cfg.SSLStorePass == "" {
+			cfg.SSLStorePass = "qwerty"
+		}
+		if !viper.IsSet("SSL_SANDBOX") {
+			cfg.SSLSandbox = true
+		}
 	}
 	if cfg.SSLBaseURL == "" {
 		if cfg.SSLSandbox {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"log"
 	"net/http"
@@ -160,6 +161,7 @@ func main() {
 	trackingHub := tracking.NewHub(rdb, nc, cfg.JWTAccessSecret)
 
 	uploadHandler := upload.NewUploadHandler(s3Client)
+	uploadHandler.SetRedis(rdb)
 
 	restRepo := restaurant.NewRestaurantRepository(db)
 	restService := restaurant.NewRestaurantService(restRepo, db, rdb, searchClient)
@@ -171,6 +173,7 @@ func main() {
 	orderService.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
 	orderHandler.SetPusher(pushSender)
+	orderHandler.SetRedis(rdb)
 	groupOrderService := order.NewGroupOrderService(db, handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	// an admin cancel must go through the order lifecycle so the linked order is cancelled properly
 	groupOrderService.UseOrderLifecycle(orderService)
@@ -223,6 +226,7 @@ func main() {
 	}
 
 	paymentHandler := payment.NewPaymentHandler(paymentService)
+	paymentHandler.SetRedis(rdb)
 
 	adminRepo := admin.NewAdminRepository(db)
 	adminService := admin.NewAdminService(adminRepo, rdb)
@@ -308,6 +312,7 @@ func main() {
 	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
 	wireAIOrdering(aiService, orderService)
 	aiHandler := ai.NewAIHandler(aiService)
+	aiHandler.SetRedis(rdb)
 	platformHandler := platform.NewHandler(db, rdb, aiService)
 	platformHandler.SetNotifHub(notifHub)
 	platformHandler.SetOrderService(orderService)
@@ -356,7 +361,7 @@ func main() {
 			timed.ServeHTTP(w, r)
 		})
 	})
-	r.Use(middleware.CorsMiddleware(cfg.ClientURL))
+	r.Use(middleware.CorsMiddleware(cfg.ClientURL, cfg.AppEnv))
 	r.Use(middleware.ZapLogger(zapLog))
 	r.Use(middleware.PrometheusMiddleware)
 
@@ -373,7 +378,7 @@ func main() {
 	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
 		rctx := chi.RouteContext(r.Context())
 		pathPrefix := strings.TrimSuffix(rctx.RoutePattern(), "/*")
-		fs := http.StripPrefix(pathPrefix, http.FileServer(http.Dir(uploadsDir)))
+		fs := http.StripPrefix(pathPrefix, http.FileServer(noDirListingFS{http.Dir(uploadsDir)}))
 		fs.ServeHTTP(w, r)
 	})
 
@@ -386,7 +391,30 @@ func main() {
 		// request under /api/v1 — see internal/middleware/geo_context.go.
 		api.Use(middleware.GeoContextMiddleware(db, rdb))
 
-		api.Handle("/metrics", promhttp.Handler())
+		metricsToken := strings.TrimSpace(os.Getenv("METRICS_TOKEN"))
+		api.Handle("/metrics", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			role := middleware.GetUserRole(r)
+			if role == "admin" || role == "super_admin" {
+				promhttp.Handler().ServeHTTP(w, r)
+				return
+			}
+			if metricsToken != "" {
+				got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+				if subtle.ConstantTimeCompare([]byte(got), []byte(metricsToken)) == 1 {
+					promhttp.Handler().ServeHTTP(w, r)
+					return
+				}
+			}
+			// Allow internal loopback scrapes only when request did not arrive via external proxy headers
+			if r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("CF-Connecting-IP") == "" {
+				remote := strings.TrimSpace(r.RemoteAddr)
+				if strings.HasPrefix(remote, "127.0.0.1:") || strings.HasPrefix(remote, "[::1]:") || remote == "127.0.0.1" || remote == "::1" {
+					promhttp.Handler().ServeHTTP(w, r)
+					return
+				}
+			}
+			response.Error(w, http.StatusForbidden, "Forbidden")
+		}))
 
 		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			dbStatus := "disconnected"
@@ -436,7 +464,9 @@ func main() {
 		api.Get("/geo/reverse", logisticsHandler.ReverseGeocode)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
-		calling.NewHandler(db, pushSender, s3Client).RegisterRoutes(api, authMiddleware, optionalAuthMiddleware)
+		callingHandler := calling.NewHandler(db, pushSender, s3Client)
+		callingHandler.SetSecurityDeps(rdb, cfg.JWTAccessSecret)
+		callingHandler.RegisterRoutes(api, authMiddleware, optionalAuthMiddleware)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 
@@ -658,4 +688,26 @@ func main() {
 	}
 
 	zapLog.Info("Server exited cleanly.")
+}
+
+// noDirListingFS wraps an http.FileSystem and rejects directory listings.
+type noDirListingFS struct {
+	fs http.FileSystem
+}
+
+func (n noDirListingFS) Open(name string) (http.File, error) {
+	f, err := n.fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if stat.IsDir() {
+		_ = f.Close()
+		return nil, os.ErrNotExist
+	}
+	return f, nil
 }

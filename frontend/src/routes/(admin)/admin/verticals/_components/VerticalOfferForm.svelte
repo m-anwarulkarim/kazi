@@ -2,6 +2,7 @@
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
+	import { fieldErrorClass, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { VERTICALS_CATALOG, VERTICAL_SLUGS, type VerticalOffer } from '$lib/config/verticals-catalog';
 	import { getCountryOptions } from '../_lib/constants';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -34,6 +35,7 @@
 	} = $props();
 
 	let vertical = $state('home');
+	let fieldErrors = $state<FieldErrors>({});
 	let category = $state('ac_repair');
 	let title = $state('');
 	let description = $state('');
@@ -154,8 +156,14 @@
 			toast.error('Provider / Doctor / Venue name is required');
 			return;
 		}
-		if (Number(priceBdt) < 0) {
-			toast.error('Price cannot be negative');
+		const errs: FieldErrors = {};
+		if (!title.trim()) errs.title = 'Offer title is required.';
+		if (!providerName.trim()) errs.provider_name = 'Provider, doctor, or venue name is required.';
+		if (Number(priceBdt) < 0) errs.price_bdt = 'Price cannot be negative.';
+		fieldErrors = errs;
+		if (Object.keys(errs).length > 0) {
+			toast.error(Object.values(errs)[0]);
+			void scrollToFirstError(errs, ['title', 'provider_name', 'price_bdt']);
 			return;
 		}
 
@@ -265,7 +273,7 @@
 				</div>
 			</div>
 
-			<div>
+			<div data-field="title">
 				<label for="of-title" class={labelCls}>
 					Title <span class="text-rose-500">*</span>
 				</label>
@@ -274,12 +282,16 @@
 					type="text"
 					required
 					bind:value={title}
+					oninput={() => (fieldErrors = { ...fieldErrors, title: '' })}
 					placeholder="e.g. AC Master Cleaning"
-					class={inputCls}
+					class="{inputCls} {fieldErrorClass(Boolean(fieldErrors.title))}"
 				/>
+				{#if fieldErrors.title}
+					<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.title}</p>
+				{/if}
 			</div>
 
-			<div>
+			<div data-field="provider_name">
 				<label for="of-prov" class={labelCls}>
 					Provider / Doctor / Venue <span class="text-rose-500">*</span>
 				</label>
@@ -288,9 +300,13 @@
 					type="text"
 					required
 					bind:value={providerName}
+					oninput={() => (fieldErrors = { ...fieldErrors, provider_name: '' })}
 					placeholder="e.g. CoolCare Services / Dr. Smith"
-					class={inputCls}
+					class="{inputCls} {fieldErrorClass(Boolean(fieldErrors.provider_name))}"
 				/>
+				{#if fieldErrors.provider_name}
+					<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.provider_name}</p>
+				{/if}
 			</div>
 
 			<div>
@@ -318,7 +334,7 @@
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-				<div>
+				<div data-field="price_bdt">
 					<label for="of-price" class={labelCls}>
 						Price <span class="text-rose-500">*</span>
 					</label>
@@ -330,8 +346,12 @@
 						inputmode="decimal"
 						required
 						bind:value={priceBdt}
-						class="{inputCls} font-mono font-bold"
+						oninput={() => (fieldErrors = { ...fieldErrors, price_bdt: '' })}
+						class="{inputCls} font-mono font-bold {fieldErrorClass(Boolean(fieldErrors.price_bdt))}"
 					/>
+					{#if fieldErrors.price_bdt}
+						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.price_bdt}</p>
+					{/if}
 				</div>
 
 				<div>

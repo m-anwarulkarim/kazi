@@ -17,7 +17,6 @@
 		Edit3
 	} from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
-	import EditCustomerModal from './_components/EditCustomerModal.svelte';
 
 	interface CustomerItem {
 		id: string;
@@ -31,7 +30,6 @@
 
 	let loading = $state(true);
 	let customers = $state<CustomerItem[]>([]);
-	let editingCustomerId = $state<string | null>(null);
 	let searchQuery = $state('');
 	let filteredCustomers = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -162,9 +160,9 @@
 
 								<Table.Cell class="text-right">
 									<Button
+										href={`/admin/customers/${c.id}/edit`}
 										variant="outline"
 										size="sm"
-										onclick={() => (editingCustomerId = String(c.id))}
 										class="h-8 px-2.5 rounded-lg text-xs font-bold gap-1 cursor-pointer"
 									>
 										<Edit3 class="w-3.5 h-3.5" />
@@ -192,9 +190,3 @@
 		</div>
 	</Card>
 </div>
-
-<EditCustomerModal
-	customerId={editingCustomerId}
-	onClose={() => (editingCustomerId = null)}
-	onSaved={loadCustomers}
-/>

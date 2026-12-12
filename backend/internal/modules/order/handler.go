@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -25,6 +26,7 @@ type OrderHandler struct {
 	service     OrderService
 	hub         *tracking.Hub
 	db          *gorm.DB
+	rdb         *redis.Client
 	authService auth.AuthService
 	pusher      push.Sender
 }
@@ -34,19 +36,23 @@ func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB, authS
 	return &OrderHandler{service: service, hub: hub, db: db, authService: authService}
 }
 
+func (h *OrderHandler) SetRedis(rdb *redis.Client) {
+	h.rdb = rdb
+}
+
 func (h *OrderHandler) SetPusher(p push.Sender) {
 	h.pusher = p
 }
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
-	r.Post("/coupons/validate", h.ValidateCoupon)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "coupon_validate", 25, 10*time.Minute)).Post("/coupons/validate", h.ValidateCoupon)
 	r.Get("/flash-sales", h.GetActiveFlashSales)
 	r.Get("/campaigns", h.GetActiveCampaigns)
 
 	// Public or Optional-Auth routes (supports both guest checkout & authenticated users)
 	r.Group(func(pubOrAuth chi.Router) {
 		pubOrAuth.Use(optionalAuthMiddleware)
-		pubOrAuth.Post("/", h.CreateOrder)
+		pubOrAuth.With(middleware.RateLimitMiddleware(h.rdb, "order_create", 20, 10*time.Minute)).Post("/", h.CreateOrder)
 		pubOrAuth.Post("/quote", h.Quote)
 		pubOrAuth.Get("/{id}", h.GetOrderByID)
 	})

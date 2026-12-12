@@ -16,11 +16,13 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
+	"github.com/redis/go-redis/v9"
 )
 
 type AIHandler struct {
 	service *AIService
 	s3      *storage.S3Client
+	rdb     *redis.Client
 }
 
 func NewAIHandler(service *AIService) *AIHandler {
@@ -29,6 +31,10 @@ func NewAIHandler(service *AIService) *AIHandler {
 
 func (h *AIHandler) SetStorage(s3 *storage.S3Client) {
 	h.s3 = s3
+}
+
+func (h *AIHandler) SetRedis(rdb *redis.Client) {
+	h.rdb = rdb
 }
 
 func (h *AIHandler) rateLimitMiddleware(next http.Handler) http.Handler {
@@ -70,14 +76,14 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 	r.Get("/trending", h.GetTrending)
 	r.Get("/suggestions", h.GetSuggestions)
 	r.Get("/recommendations", h.GetRecommendations)
-	r.Post("/search/nlp", h.NLPSearch)
-	r.Post("/support/chat", h.SupportChat)
-	r.Post("/chat/public", h.PublicChat)
-	r.Post("/scan-prescription", h.ScanPrescription)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_nlp_search", 30, 10*time.Minute)).Post("/search/nlp", h.NLPSearch)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_support_chat", 20, 10*time.Minute)).Post("/support/chat", h.SupportChat)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_public_chat", 20, 10*time.Minute)).Post("/chat/public", h.PublicChat)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_scan_rx", 6, 15*time.Minute)).Post("/scan-prescription", h.ScanPrescription)
 	r.Get("/vertical-visibility", h.GetPublicVerticalVisibility)
 
-	// Unified 4-Role KAZI AI Copilot chat (guests allowed for customer portal; strict auth enforced inside for merchant/rider/admin)
-	r.With(h.rateLimitMiddleware).Post("/copilot/chat", h.CopilotChat)
+	// Unified 4-Role KAZI AI Copilot chat (guests allowed for customer portal; IP-rate-limited + per-user daily quota)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_copilot_ip", 25, 10*time.Minute), h.rateLimitMiddleware).Post("/copilot/chat", h.CopilotChat)
 
 	r.Group(func(r chi.Router) {
 		r.Use(authMw)

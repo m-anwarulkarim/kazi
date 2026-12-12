@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -17,15 +18,21 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/wallet"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/redis/go-redis/v9"
 )
 
 type PaymentHandler struct {
 	service       PaymentService
 	wallet        wallet.WalletService
+	rdb           *redis.Client
 	webhookSecret string
 	clientURL     string
 	stripe        StripeService
 	paypal        PayPalService
+}
+
+func (h *PaymentHandler) SetRedis(rdb *redis.Client) {
+	h.rdb = rdb
 }
 
 func (h *PaymentHandler) SetPayPal(ps PayPalService) {
@@ -63,14 +70,14 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 		protected.Use(authMiddleware)
 
 		protected.Get("/wallet", h.GetWallet)
-		protected.Post("/wallet/topup", h.TopupWallet)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "wallet_topup", 15, 10*time.Minute)).Post("/wallet/topup", h.TopupWallet)
 		protected.Get("/wallet/transactions", h.GetTransactions)
 
-		protected.Post("/bkash/checkout", h.InitiateBKashCheckout)
-		protected.Post("/ssl/checkout", h.InitiateSSLCheckout)
-		protected.Post("/stripe/checkout", h.InitiateStripeCheckout)
-		protected.Post("/paypal/checkout", h.InitiatePayPal)
-		protected.Post("/paypal/capture", h.CapturePayPal)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "pay_checkout", 20, 10*time.Minute)).Post("/bkash/checkout", h.InitiateBKashCheckout)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "pay_checkout", 20, 10*time.Minute)).Post("/ssl/checkout", h.InitiateSSLCheckout)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "pay_checkout", 20, 10*time.Minute)).Post("/stripe/checkout", h.InitiateStripeCheckout)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "pay_checkout", 20, 10*time.Minute)).Post("/paypal/checkout", h.InitiatePayPal)
+		protected.With(middleware.RateLimitMiddleware(h.rdb, "pay_checkout", 20, 10*time.Minute)).Post("/paypal/capture", h.CapturePayPal)
 
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.With(middleware.RequireRole("admin", "super_admin")).Post("/riders/{riderId}/deposit", h.RecordDeposit)

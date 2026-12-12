@@ -158,7 +158,15 @@ func (h *Handler) EndCall(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var prev CallSessionDTO
-	_ = h.db.WithContext(ctx).Raw(`SELECT `+callSelectCols+` FROM call_sessions WHERE id = ? LIMIT 1`, callID).Scan(&prev).Error
+	res := h.db.WithContext(ctx).Raw(`SELECT `+callSelectCols+` FROM call_sessions WHERE id = ? LIMIT 1`, callID).Scan(&prev)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Call not found")
+		return
+	}
+	if !h.canAccessCall(ctx, r, &prev) {
+		response.Error(w, http.StatusForbidden, "Not authorized to end this call")
+		return
+	}
 
 	_ = h.db.WithContext(ctx).Exec(`
 		UPDATE call_sessions

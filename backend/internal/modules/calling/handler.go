@@ -3,10 +3,15 @@ package calling
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,13 +22,18 @@ import (
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
+var errLiveKitNotConfigured = errors.New("livekit calling service is not configured")
+
 type Handler struct {
-	db     *gorm.DB
-	pusher push.Sender
-	s3     *storage.S3Client
+	db        *gorm.DB
+	pusher    push.Sender
+	s3        *storage.S3Client
+	rdb       *redis.Client
+	jwtSecret string
 }
 
 func NewHandler(db *gorm.DB, pusher push.Sender, s3 ...*storage.S3Client) *Handler {
@@ -33,6 +43,11 @@ func NewHandler(db *gorm.DB, pusher push.Sender, s3 ...*storage.S3Client) *Handl
 		s3c = s3[0]
 	}
 	return &Handler{db: db, pusher: pusher, s3: s3c}
+}
+
+func (h *Handler) SetSecurityDeps(rdb *redis.Client, jwtSecret string) {
+	h.rdb = rdb
+	h.jwtSecret = jwtSecret
 }
 
 func EnsureCallSessionsSchema(db *gorm.DB) {
@@ -208,16 +223,18 @@ func hydrateCallDTO(c *CallSessionDTO, viewerIsAdmin bool) {
 
 func getLiveKitConfig() (url, apiKey, apiSecret string) {
 	url = strings.TrimSpace(os.Getenv("LIVEKIT_URL"))
-	if url == "" {
-		url = "ws://187.124.209.138:7880"
-	}
 	apiKey = strings.TrimSpace(os.Getenv("LIVEKIT_API_KEY"))
-	if apiKey == "" {
-		apiKey = "kazi_lk_key"
-	}
 	apiSecret = strings.TrimSpace(os.Getenv("LIVEKIT_API_SECRET"))
-	if apiSecret == "" {
-		apiSecret = "kazi_lk_secret_2026_superapp_secure_key_32chars"
+	if !strings.EqualFold(os.Getenv("APP_ENV"), "production") {
+		if url == "" {
+			url = "ws://localhost:7880"
+		}
+		if apiKey == "" {
+			apiKey = "devkey"
+		}
+		if apiSecret == "" {
+			apiSecret = "devsecret_local_only_not_for_prod_32chars"
+		}
 	}
 	return url, apiKey, apiSecret
 }
@@ -261,7 +278,13 @@ func resolveLiveKitURL(r *http.Request) string {
 
 func mintLiveKitTokenForRequest(r *http.Request, roomName, identity, displayName string) (string, string, error) {
 	_, apiKey, apiSecret := getLiveKitConfig()
+	if apiKey == "" || apiSecret == "" {
+		return "", "", errLiveKitNotConfigured
+	}
 	lkURL := resolveLiveKitURL(r)
+	if lkURL == "" {
+		return "", "", errLiveKitNotConfigured
+	}
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"iss":  apiKey,
@@ -298,7 +321,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler)
 			pub.Use(optMw)
 		}
 		pub.Get("/calls/public-policy", h.GetPublicCallPolicy)
-		pub.Post("/calls/start", h.StartCall)
+		pub.With(middleware.RateLimitMiddleware(h.rdb, "calls_start", 15, 10*time.Minute)).Post("/calls/start", h.StartCall)
 		pub.Get("/calls/{id}/status", h.GetCallStatus)
 		pub.Post("/calls/{id}/end", h.EndCall)
 		pub.Post("/calls/{id}/recording", h.UploadCallRecording)
@@ -705,18 +728,120 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 	identity := fmt.Sprintf("caller-%s", callID.String()[:8])
 	lkURL, token, err := mintLiveKitTokenForRequest(r, roomName, identity, name)
 	if err != nil {
+		if errors.Is(err, errLiveKitNotConfigured) {
+			response.Error(w, http.StatusServiceUnavailable, "Voice calling service is temporarily unavailable")
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, "Failed to mint LiveKit token")
 		return
 	}
 
 	go h.sendIncomingCallPush(pushCopy)
 
-	response.Success(w, http.StatusCreated, "Call initiated", map[string]any{
+	respPayload := map[string]any{
 		"call":        call,
 		"livekit_url": lkURL,
 		"token":       token,
 		"room_name":   roomName,
-	})
+	}
+	if gt := h.mintGuestCallToken(callID); gt != "" {
+		respPayload["guest_token"] = gt
+	}
+	response.Success(w, http.StatusCreated, "Call initiated", respPayload)
+}
+
+func (h *Handler) callTokenSecret() string {
+	if h.jwtSecret != "" {
+		return h.jwtSecret
+	}
+	return strings.TrimSpace(os.Getenv("JWT_ACCESS_SECRET"))
+}
+
+func (h *Handler) mintGuestCallToken(callID uuid.UUID) string {
+	secret := h.callTokenSecret()
+	if secret == "" {
+		return ""
+	}
+	exp := time.Now().Add(2 * time.Hour).Unix()
+	payload := fmt.Sprintf("%s:%d", callID.String(), exp)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("kazi:call:" + payload))
+	return fmt.Sprintf("%d.%s", exp, hex.EncodeToString(mac.Sum(nil)))
+}
+
+func (h *Handler) verifyGuestCallToken(callID uuid.UUID, tok string) bool {
+	secret := h.callTokenSecret()
+	tok = strings.TrimSpace(tok)
+	if secret == "" || tok == "" {
+		return false
+	}
+	parts := strings.SplitN(tok, ".", 2)
+	if len(parts) != 2 {
+		return false
+	}
+	exp, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || time.Now().Unix() > exp {
+		return false
+	}
+	payload := fmt.Sprintf("%s:%d", callID.String(), exp)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("kazi:call:" + payload))
+	expected := mac.Sum(nil)
+	got, err := hex.DecodeString(parts[1])
+	if err != nil || len(got) != len(expected) {
+		return false
+	}
+	return hmac.Equal(got, expected)
+}
+
+func (h *Handler) canAccessCall(ctx context.Context, r *http.Request, call *CallSessionDTO) bool {
+	if call == nil || call.ID == uuid.Nil {
+		return false
+	}
+	// 1. Check signed guest call token (header or query)
+	callTok := r.Header.Get("X-Call-Token")
+	if callTok == "" {
+		callTok = r.URL.Query().Get("call_token")
+	}
+	if h.verifyGuestCallToken(call.ID, callTok) {
+		return true
+	}
+	// 2. Check authenticated user / admin / participant match
+	uid := middleware.GetUserID(r)
+	if uid == uuid.Nil {
+		return false
+	}
+	if h.isUserAdmin(ctx, uid) {
+		return true
+	}
+	if (call.CallerID != nil && *call.CallerID == uid) ||
+		(call.TargetUserID != nil && *call.TargetUserID == uid) ||
+		(call.AnsweredBy != nil && *call.AnsweredBy == uid) {
+		return true
+	}
+	if call.TargetMerchantID != nil {
+		var ownsMerchant bool
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT EXISTS(
+				SELECT 1 FROM merchants WHERE id = ? AND user_id = ?
+				UNION ALL
+				SELECT 1 FROM merchant_staff WHERE merchant_id = ? AND user_id = ? AND is_active = true
+			)
+		`, *call.TargetMerchantID, uid, *call.TargetMerchantID, uid).Scan(&ownsMerchant).Error
+		if ownsMerchant {
+			return true
+		}
+	}
+	if call.TargetDriverID != nil {
+		var ownsDriver bool
+		_ = h.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM drivers WHERE id = ? AND user_id = ?)`, *call.TargetDriverID, uid).Scan(&ownsDriver).Error
+		if ownsDriver {
+			return true
+		}
+	}
+	var isParticipant bool
+	_ = h.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM call_participants WHERE call_id = ? AND user_id = ?)`, call.ID, uid).Scan(&isParticipant).Error
+	return isParticipant
 }
 
 func (h *Handler) GetCallStatus(w http.ResponseWriter, r *http.Request) {
@@ -730,6 +855,10 @@ func (h *Handler) GetCallStatus(w http.ResponseWriter, r *http.Request) {
 	res := h.db.WithContext(ctx).Raw(`SELECT `+callSelectCols+` FROM call_sessions WHERE id = ? LIMIT 1`, callID).Scan(&call)
 	if res.Error != nil || res.RowsAffected == 0 {
 		response.Error(w, http.StatusNotFound, "Call not found")
+		return
+	}
+	if !h.canAccessCall(ctx, r, &call) {
+		response.Error(w, http.StatusForbidden, "Not authorized to view this call")
 		return
 	}
 	viewerIsAdmin := h.isUserAdmin(ctx, middleware.GetUserID(r))

@@ -119,6 +119,7 @@ class CallStore {
 	roleMode = $state<'idle' | 'caller' | 'agent' | 'callee'>('idle');
 	callState = $state<'idle' | 'calling' | 'ringing' | 'connecting' | 'connected' | 'unavailable'>('idle');
 	statusNotice = $state<string>('');
+	guestCallToken = $state<string>('');
 	muted = $state(false);
 	onHold = $state(false);
 	elapsedSec = $state(0);
@@ -145,6 +146,7 @@ class CallStore {
 
 	// Monotonic session token — incremented on every startCall/acceptCall/cleanup so stale async awaits NEVER resurrect a cancelled call!
 	private sessionSeq = 0;
+	private guestCallToken = '';
 	private cancelledIds = new Set<string>();
 	private syncChannel: BroadcastChannel | null = null;
 
@@ -529,7 +531,8 @@ class CallStore {
 		toast.error(message);
 		if (callIdToEnd) {
 			this.cancelledIds.add(callIdToEnd);
-			void api.post(`/calls/${callIdToEnd}/end`, {}).catch(() => {});
+			const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
+			void api.post(`/calls/${callIdToEnd}/end${q}`, {}).catch(() => {});
 		}
 		setTimeout(() => {
 			if (this.sessionSeq === unavailSeq && this.callState === 'unavailable') {
@@ -562,17 +565,20 @@ class CallStore {
 		this.roleMode = 'caller';
 		this.callState = 'calling';
 		this.statusNotice = '';
+		this.guestCallToken = '';
 		try {
 			const res = await api.post<{
 				call: CallSession;
 				livekit_url: string;
 				token: string;
+				guest_token?: string;
 			}>('/calls/start', opts);
 
 			if (this.sessionSeq !== mySeq) {
 				if (res.success && res.data?.call?.id) {
 					this.cancelledIds.add(res.data.call.id);
-					void api.post(`/calls/${res.data.call.id}/end`, {}).catch(() => {});
+					const q = res.data.guest_token ? `?call_token=${encodeURIComponent(res.data.guest_token)}` : '';
+					void api.post(`/calls/${res.data.call.id}/end${q}`, {}).catch(() => {});
 				}
 				return;
 			}
@@ -583,6 +589,7 @@ class CallStore {
 			}
 
 			this.activeCall = res.data.call;
+			this.guestCallToken = res.data.guest_token || '';
 			const callId = res.data.call.id;
 			this.broadcastSync({ type: 'CALL_STARTED', callId });
 			const callStartedAt = Date.now();
@@ -603,7 +610,8 @@ class CallStore {
 					return;
 				}
 				try {
-					const st = await api.get<CallSession>(`/calls/${callId}/status`);
+					const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
+					const st = await api.get<CallSession>(`/calls/${callId}/status${q}`);
 					if (
 						this.sessionSeq !== mySeq ||
 						this.cancelledIds.has(callId) ||
@@ -967,7 +975,8 @@ class CallStore {
 		this.cleanupLocalState();
 		if (id) {
 			try {
-				await api.post(`/calls/${id}/end`, {});
+				const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
+				await api.post(`/calls/${id}/end${q}`, {});
 			} catch {
 				// ignore
 			}

@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -1158,9 +1160,13 @@ func (s *adminService) GetEligibleOrdersForCourier(ctx context.Context, limit in
 func (s *adminService) ProcessCourierWebhook(ctx context.Context, provider, authHeader string, payload *CourierWebhookPayload) (*CourierConsignment, error) {
 	expectedSecret, _ := s.repo.GetSetting(ctx, "courier:webhook_secret")
 	expectedSecret = strings.TrimSpace(expectedSecret)
-	if expectedSecret != "" {
+	if expectedSecret == "" {
+		if strings.EqualFold(os.Getenv("APP_ENV"), "production") {
+			return nil, fmt.Errorf("unauthorized: courier webhook secret is not configured")
+		}
+	} else {
 		cleanAuth := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-		if cleanAuth != expectedSecret {
+		if subtle.ConstantTimeCompare([]byte(cleanAuth), []byte(expectedSecret)) != 1 {
 			return nil, fmt.Errorf("unauthorized webhook secret")
 		}
 	}
