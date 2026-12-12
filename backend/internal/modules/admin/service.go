@@ -191,6 +191,7 @@ type AdminService interface {
 // OrderStatusService is the validated order lifecycle owned by the order module.
 type OrderStatusService interface {
 	AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error
+	AdminForceUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool, force bool) error
 }
 
 type adminService struct {
@@ -322,12 +323,17 @@ func (s *adminService) UpdateOrderStatus(ctx context.Context, id uuid.UUID, req 
 	if notes == "" {
 		notes = strings.TrimSpace(req.Note)
 	}
-	if err := s.orderSvc.AdminUpdateStatus(ctx, id, normalized, changedBy, notes, s.repo.HasCourierConsignment(ctx, id)); err != nil {
+	if err := s.orderSvc.AdminForceUpdateStatus(ctx, id, normalized, changedBy, notes, s.repo.HasCourierConsignment(ctx, id), req.Force); err != nil {
 		return err
 	}
 	details := fmt.Sprintf("Updated order status to '%s' by %s", normalized, changedByRole)
+	if req.Force {
+		details = fmt.Sprintf("[Admin Force Override — no rider assigned] Updated order status to '%s' by %s", normalized, changedByRole)
+	}
 	if strings.TrimSpace(req.CancelReason) != "" {
 		details += " — Reason: " + strings.TrimSpace(req.CancelReason)
+	} else if strings.TrimSpace(req.Note) != "" {
+		details += " — Note: " + strings.TrimSpace(req.Note)
 	}
 	s.logAdminAction(
 		ctx,

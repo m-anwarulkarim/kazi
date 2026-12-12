@@ -211,6 +211,7 @@ type UpdateOrderStatusRequest struct {
 	Status       string `json:"status" validate:"required"`
 	CancelReason string `json:"cancel_reason"`
 	Note         string `json:"note"`
+	Force        bool   `json:"force,omitempty"`
 }
 
 type UpdatePaymentStatusRequest struct {

@@ -33,6 +33,7 @@ type OrderService interface {
 	CanUpdateOrderStatus(ctx context.Context, userID uuid.UUID, role string, orderID uuid.UUID, newStatus string) error
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
 	AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error
+	AdminForceUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool, force bool) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
 	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
 	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipAmount float64) (*models.Order, error)
@@ -730,6 +731,10 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 // refund and stock handling as every other actor. externalCarrier marks orders handed to a 3PL
 // courier, which satisfy the "rider assigned" requirement for pickup/delivery.
 func (s *orderService) AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error {
+	return s.AdminForceUpdateStatus(ctx, orderID, status, actorID, notes, externalCarrier, false)
+}
+
+func (s *orderService) AdminForceUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool, force bool) error {
 	target := strings.ToLower(strings.TrimSpace(status))
 	if !validOrderStatuses[target] {
 		return fmt.Errorf("invalid order status: %q", status)
@@ -739,10 +744,22 @@ func (s *orderService) AdminUpdateStatus(ctx context.Context, orderID uuid.UUID,
 		return errors.New("order not found")
 	}
 	hasRider := externalCarrier || (o.DriverID != nil && *o.DriverID != uuid.Nil)
+	finalNotes := strings.TrimSpace(notes)
+	if force && !hasRider && orderFixRequiresRider(o.OrderType) && needsRider(target) {
+		if len(finalNotes) < 3 {
+			return &TransitionError{
+				From: o.Status,
+				To:   target,
+				Msg:  "A reason (at least 3 characters) is required to force-update status without an assigned rider",
+			}
+		}
+		hasRider = true
+		finalNotes = "[Admin Force Override — no rider assigned] " + finalNotes
+	}
 	if err := validateStatusTransitionFor(actorAdmin, o.OrderType, o.Status, target, hasRider); err != nil {
 		return err
 	}
-	return s.UpdateStatus(ctx, orderID, target, actorID, notes)
+	return s.UpdateStatus(ctx, orderID, target, actorID, finalNotes)
 }
 
 func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error {
