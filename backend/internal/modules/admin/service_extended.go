@@ -52,6 +52,13 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 	if calcType == "" {
 		calcType = "percentage"
 	}
+	tierBasis := strings.ToLower(strings.TrimSpace(req.TierBasis))
+	if tierBasis == "" {
+		tierBasis = "amount"
+	}
+	if tierBasis != "amount" && tierBasis != "quantity" {
+		return nil, fmt.Errorf("%w: invalid tier_basis %q", ErrValidation, tierBasis)
+	}
 	applyPer := strings.ToLower(strings.TrimSpace(req.ApplyPer))
 	if applyPer == "" {
 		applyPer = "order"
@@ -118,6 +125,7 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 		Name:              name,
 		RuleType:          req.RuleType,
 		CalcType:          calcType,
+		TierBasis:         tierBasis,
 		FlatAmount:        req.FlatAmount,
 		ApplyPer:          applyPer,
 		Tiers:             tiersJSON,
@@ -194,6 +202,13 @@ func (s *adminService) UpdateCommissionRule(ctx context.Context, id uuid.UUID, r
 			return nil, fmt.Errorf("%w: invalid calc_type %q", ErrValidation, ct)
 		}
 		updates["calc_type"] = ct
+	}
+	if req.TierBasis != nil {
+		tb := strings.ToLower(strings.TrimSpace(*req.TierBasis))
+		if tb != "amount" && tb != "quantity" {
+			return nil, fmt.Errorf("%w: invalid tier_basis %q", ErrValidation, tb)
+		}
+		updates["tier_basis"] = tb
 	}
 	if req.FlatAmount != nil {
 		if *req.FlatAmount < 0 {

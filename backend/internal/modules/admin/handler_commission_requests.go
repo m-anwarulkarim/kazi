@@ -119,10 +119,15 @@ func (h *AdminHandler) ReviewCommissionRequest(w http.ResponseWriter, r *http.Re
 			if ruleType == "" {
 				ruleType = "merchant"
 			}
+			tierBasis := strings.ToLower(strings.TrimSpace(updated.ProposedTierBasis))
+			if tierBasis != "quantity" {
+				tierBasis = "amount"
+			}
 			rule := CommissionRule{
 				Name:          "Approved Merchant Rate (" + updated.Scope + ")",
 				RuleType:      ruleType,
 				CalcType:      updated.ProposedCalcType,
+				TierBasis:     tierBasis,
 				CommissionPct: pct,
 				FlatAmount:    updated.ProposedFlatAmount,
 				ApplyPer:      updated.ProposedApplyPer,

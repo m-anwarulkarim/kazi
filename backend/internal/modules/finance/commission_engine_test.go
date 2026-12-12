@@ -219,6 +219,63 @@ func TestEvaluateHybridCommission_TieredRangeBoundaries(t *testing.T) {
 	}
 }
 
+func TestEvaluateHybridCommission_TieredByQuantity(t *testing.T) {
+	merchantID := uuid.New()
+	prodID := uuid.New()
+	rules := []CommissionRuleSpec{
+		{
+			ID:         uuid.New(),
+			Name:       "Bulk Qty Tiered",
+			RuleType:   "product",
+			CalcType:   "tiered",
+			TierBasis:  "quantity",
+			ApplyPer:   "item",
+			MerchantID: &merchantID,
+			ProductID:  &prodID,
+			IsActive:   true,
+			Tiers: []CommissionTier{
+				{MinAmount: 1, MaxAmount: i64Ptr(5), RateType: "percentage", RateValue: 20.0},  // 1-4 pcs -> 20%
+				{MinAmount: 5, MaxAmount: i64Ptr(10), RateType: "percentage", RateValue: 12.0}, // 5-9 pcs -> 12%
+				{MinAmount: 10, MaxAmount: nil, RateType: "flat_amount", RateValue: 500},       // 10+ pcs -> 500 minor/item
+			},
+		},
+	}
+
+	cases := []struct {
+		name     string
+		qty      int
+		lineTot  int64
+		expected int64
+	}{
+		{"qty 1 (tier 1: 20%)", 1, 10000, 2000},
+		{"qty 4 (tier 1: 20%)", 4, 40000, 8000},
+		{"qty 5 (tier 2 boundary: 12%)", 5, 50000, 6000},
+		{"qty 9 (tier 2: 12%)", 9, 90000, 10800},
+		{"qty 10 (tier 3 boundary: 500/item)", 10, 100000, 5000},
+		{"qty 15 (tier 3 open-ended: 500/item)", 15, 150000, 7500},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := EvaluateHybridCommission(CommissionEvalInput{
+				MerchantID:         merchantID,
+				PlatformDefaultPct: 15.0,
+				CommissionBase:     tc.lineTot,
+				Items: []CommissionLineInput{{
+					ProductID: &prodID,
+					Name:      "Bulk Pack",
+					Quantity:  tc.qty,
+					LineTotal: tc.lineTot,
+				}},
+				Now: time.Now(),
+			}, rules)
+			if res.TotalCommission != tc.expected {
+				t.Fatalf("qty=%d: expected %d, got %d (rate=%s)", tc.qty, tc.expected, res.TotalCommission, res.Lines[0].RateLabel)
+			}
+		})
+	}
+}
+
 func TestEvaluateHybridCommission_3LevelPriorityMixedBasket(t *testing.T) {
 	merchantID := uuid.New()
 	zoneID := uuid.New()

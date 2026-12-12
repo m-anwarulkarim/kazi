@@ -11,13 +11,15 @@
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
 	import { getProductFormSchema, getVerticalTerminology, SERVICE_OPTIONS } from '$lib/config/vertical-form-schemas';
-	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles, X } from 'lucide-svelte';
+	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, ArrowUpRight, BadgeDollarSign, Search, Sparkles, X } from 'lucide-svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import {
 		buildProductPayload,
 		fetchCategoryTree,
@@ -575,46 +577,96 @@
 		}
 	}
 
-	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
+	const labelCls = 'text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
 	const currSymbol = $derived(i18n.fxRates[currCode]?.symbol ?? currCode);
-	const discountPercent = $derived.by(() => {
-		const p = Number(form.price);
-		const c = Number(form.compare_at_price);
-		if (!Number.isFinite(p) || !Number.isFinite(c) || p <= 0 || c <= p) return 0;
-		return Math.round(((c - p) / c) * 100);
-	});
 
-	let offerMode = $state<'fixed' | 'percent'>('fixed');
-	let offerPercentInput = $state<string>('');
-	let costPriceInput = $state<string>('');
+	let priceNum = $state<number>(Number(form.price) || 0);
+	let compareNum = $state<number>(Number(form.compare_at_price) || 0);
+	let costNum = $state<number>(Number(form.cost_price) || 0);
+	let pricingHasError = $state(false);
+	let showPricingValidation = $state(false);
 	let showModifierValidation = $state(false);
 	let fieldErrors = $state<FieldErrors>({});
 
+	let commissionSummary = $state<{ label: string; scope: string } | null>(null);
+	onMount(async () => {
+		try {
+			const res = await api.get<{
+				default_rate_pct?: number;
+				store_rules?: Array<{ name: string; calc_type: string; commission_pct: number; flat_amount: number }>;
+			}>('/restaurants/my/commission');
+			if (res.success && res.data) {
+				const d = res.data;
+				const storeRule = d.store_rules?.[0];
+				if (storeRule) {
+					const label =
+						storeRule.calc_type === 'flat_amount'
+							? `${currSymbol}${(storeRule.flat_amount / 100).toFixed(2)} flat`
+							: storeRule.calc_type === 'tiered'
+								? `Tiered (${storeRule.name})`
+								: `${storeRule.commission_pct}%`;
+					commissionSummary = { label, scope: storeRule.name };
+				} else {
+					const pct =
+						d.default_rate_pct ??
+						(merchantStore.merchant as { commission_rate?: number } | null)?.commission_rate ??
+						15;
+					commissionSummary = { label: `${pct}%`, scope: 'Store Standard Rate' };
+				}
+			}
+		} catch {
+			const pct = (merchantStore.merchant as { commission_rate?: number } | null)?.commission_rate;
+			if (pct != null) {
+				commissionSummary = { label: `${pct}%`, scope: 'Store Standard Rate' };
+			}
+		}
+	});
+
+	let lastExtPrice = Number(form.price) || 0;
+	let lastExtCompare = Number(form.compare_at_price) || 0;
+	let lastExtCost = Number(form.cost_price) || 0;
+
+	// Sync external form changes (e.g. Master Catalog apply or clearForm) into numeric pricing bindings
 	$effect(() => {
-		if (form.cost_price !== undefined && form.cost_price !== '' && costPriceInput === '') {
-			costPriceInput = String(form.cost_price);
+		const ep = Number(form.price) || 0;
+		const ec = Number(form.compare_at_price) || 0;
+		const ecost = Number(form.cost_price) || 0;
+		if (ep !== lastExtPrice || ec !== lastExtCompare || ecost !== lastExtCost) {
+			lastExtPrice = ep;
+			lastExtCompare = ec;
+			lastExtCost = ecost;
+			priceNum = ep;
+			compareNum = ec;
+			costNum = ecost;
+		}
+	});
+
+	// Sync numeric pricing bindings back into form payload fields
+	$effect(() => {
+		const p = Number(priceNum) || 0;
+		const c = Number(compareNum) || 0;
+		const cost = Number(costNum) || 0;
+		if (p !== lastExtPrice) {
+			lastExtPrice = p;
+			form.price = p > 0 ? p : '';
+		}
+		if (c !== lastExtCompare) {
+			lastExtCompare = c;
+			form.compare_at_price = c > 0 ? c : '';
+		}
+		if (cost !== lastExtCost) {
+			lastExtCost = cost;
+			form.cost_price = cost > 0 ? cost : 0;
 		}
 	});
 
 	const merchantLossPerItem = $derived.by(() => {
-		const p = Number(form.price) || 0;
-		const c = Number(costPriceInput) || 0;
+		const p = Number(priceNum) || 0;
+		const c = Number(costNum) || 0;
 		if (c > 0 && p > 0 && p < c) return Number((c - p).toFixed(2));
 		return 0;
 	});
-
-	function handleMerchantPercentInput(e: Event) {
-		const raw = parseFloat((e.currentTarget as HTMLInputElement).value);
-		const pct = Number.isFinite(raw) ? Math.max(0, Math.min(95, raw)) : 0;
-		offerPercentInput = pct > 0 ? String(pct) : '';
-		const p = Number(form.price) || 0;
-		if (p > 0 && pct > 0) {
-			form.compare_at_price = Number((p / (1 - pct / 100)).toFixed(2));
-		} else {
-			form.compare_at_price = '';
-		}
-	}
 
 	async function handleImageUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
@@ -686,6 +738,7 @@
 	function submit(e: Event) {
 		e.preventDefault();
 		showModifierValidation = true;
+		showPricingValidation = true;
 		fieldErrors = {};
 		const hasInvalidModifier = modifierGroups.some(
 			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
@@ -697,10 +750,19 @@
 			void scrollToFirstError(fieldErrors);
 			return;
 		}
+		if (pricingHasError) {
+			currentStep = 3;
+			fieldErrors = {
+				price: 'Please fix the pricing error (Offer price cannot exceed Regular price).'
+			};
+			toast.error(fieldErrors.price);
+			void scrollToFirstError(fieldErrors);
+			return;
+		}
 		if (form.is_available !== false && (!form.price || Number(form.price) <= 0)) {
 			currentStep = 3;
 			fieldErrors = {
-				price: `Selling price must be greater than 0 for an available product (or mark it Unavailable/Draft to save at ${currSymbol}0).`
+				price: `Regular / Selling price must be greater than 0 for an available product (or mark it Unavailable/Draft to save at ${currSymbol}0).`
 			};
 			toast.error(fieldErrors.price);
 			void scrollToFirstError(fieldErrors);
@@ -715,11 +777,6 @@
 			form.category_id = primaryCategoryId;
 		} else if (selectedCategoryIds.length > 0) {
 			form.category_id = selectedCategoryIds[0];
-		}
-		if (costPriceInput !== '' && Number.isFinite(Number(costPriceInput))) {
-			form.cost_price = Number(costPriceInput);
-		} else if (costPriceInput === '') {
-			form.cost_price = 0;
 		}
 		if (form.unit) {
 			const matchedUnit = unitGroups
@@ -1132,113 +1189,24 @@
 		</section>
 
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">
+			<h2 class="text-sm font-black text-slate-900 dark:text-white">
 				{showFoodFields ? 'Pricing, Stock & Preparation' : 'Pricing, Stock & Packaging'}
 			</h2>
+			<div data-field="price">
+				<ProductPricingSection
+					bind:basePrice={priceNum}
+					bind:compareAtPrice={compareNum}
+					bind:costPrice={costNum}
+					bind:hasError={pricingHasError}
+					currencySymbol={currSymbol}
+					showValidation={showPricingValidation}
+					requirePositive={form.is_available !== false}
+				/>
+				{#if fieldErrors.price}
+					<p class="text-[11px] font-bold text-rose-600 mt-1.5" role="alert">{fieldErrors.price}</p>
+				{/if}
+			</div>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-				<div data-field="price">
-					<label for="pf-price" class={labelCls}>{t('ui_selling_price', { p0: currSymbol, p1: currCode })}</label>
-					<input
-						id="pf-price"
-						type="number"
-						min="0"
-						step="0.01"
-						inputmode="decimal"
-						bind:value={form.price}
-						aria-invalid={Boolean(fieldErrors.price)}
-						oninput={() => {
-							if (fieldErrors.price && Number(form.price) > 0) {
-								const { price: _ignored, ...rest } = fieldErrors;
-								fieldErrors = rest;
-							}
-							if (offerMode === 'percent' && Number(offerPercentInput) > 0 && Number(form.price) > 0) {
-								form.compare_at_price = Number((Number(form.price) / (1 - Number(offerPercentInput) / 100)).toFixed(2));
-							}
-						}}
-						class="{inputCls} font-mono {fieldErrors.price ? 'border-rose-500 ring-1 ring-rose-500/30 focus:border-rose-500' : ''}"
-					/>
-					{#if fieldErrors.price}
-						<p class="text-[11px] font-bold text-rose-600 mt-1" role="alert">{fieldErrors.price}</p>
-					{:else}
-						<span class="text-[10px] text-slate-400 mt-1 block">
-							Required (&gt; 0) when available; set Unavailable to save as {currSymbol}0 draft
-						</span>
-					{/if}
-				</div>
-				<div>
-					<div class="flex items-center justify-between gap-2 mb-1">
-						<label for="pf-compare" class="text-xs font-bold text-slate-700">
-							{offerMode === 'percent' ? 'Discount (%)' : t('ui_original_compare_at_price_optional', { p0: currSymbol })}
-						</label>
-						<div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
-							<button
-								type="button"
-								onclick={() => (offerMode = 'fixed')}
-								class="px-1.5 py-0.5 rounded-md cursor-pointer {offerMode === 'fixed' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}"
-							>
-								Fixed
-							</button>
-							<button
-								type="button"
-								onclick={() => {
-									offerMode = 'percent';
-									offerPercentInput = discountPercent > 0 ? String(discountPercent) : '';
-								}}
-								class="px-1.5 py-0.5 rounded-md cursor-pointer {offerMode === 'percent' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}"
-							>
-								% Off
-							</button>
-						</div>
-					</div>
-					{#if offerMode === 'percent'}
-						<input
-							id="pf-compare"
-							type="number"
-							min="0"
-							max="95"
-							step="1"
-							value={offerPercentInput}
-							oninput={handleMerchantPercentInput}
-							placeholder="20"
-							class="{inputCls} font-mono"
-						/>
-					{:else}
-						<input id="pf-compare" type="number" min="0" step="0.01" inputmode="decimal" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
-					{/if}
-				</div>
-				<div>
-					<label for="pf-cost" class={labelCls}>Cost Price ({currSymbol})</label>
-					<input id="pf-cost" type="number" min="0" step="0.01" inputmode="decimal" bind:value={costPriceInput} placeholder="150" class="{inputCls} font-mono" />
-					<span class="text-[10px] text-slate-400 mt-1 block">Optional — warns if selling below cost</span>
-				</div>
-
-				{#if Number(form.price) > 0}
-					<div class="md:col-span-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
-						<div class="flex items-center gap-2">
-							<span class="text-slate-500 font-medium">Customer sees:</span>
-							<span class="font-black text-slate-900">{formatCurrency(Number(form.price), country.current)}</span>
-							{#if discountPercent > 0}
-								<span class="line-through text-slate-400 font-semibold">{formatCurrency(Number(form.compare_at_price), country.current)}</span>
-								<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">{discountPercent}% OFF</span>
-							{/if}
-						</div>
-						{#if Number(costPriceInput) > 0 && Number(form.price) >= Number(costPriceInput)}
-							<span class="text-[11px] font-bold text-emerald-700">
-								Est. Margin: +{formatCurrency(Number(form.price) - Number(costPriceInput), country.current)}
-							</span>
-						{/if}
-					</div>
-				{/if}
-
-				{#if merchantLossPerItem > 0}
-					<div class="md:col-span-3 p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 text-xs" role="alert">
-						<p class="font-black">Warning: Selling price is below your Cost Price</p>
-						<p class="text-[11px] text-rose-700 mt-0.5">
-							At {formatCurrency(Number(form.price), country.current)} vs cost {formatCurrency(Number(costPriceInput), country.current)},
-							you will lose <strong>{formatCurrency(merchantLossPerItem, country.current)}</strong> per item.
-						</p>
-					</div>
-				{/if}
 				<div class="md:col-span-2">
 					<label for="pf-discount-reason" class={labelCls}>{t('ui_discount_reason_optional_e_g_new_opening_b')}</label>
 					<input id="pf-discount-reason" type="text" maxlength="120" bind:value={form.discount_reason} placeholder="e.g. New Opening, Black Friday" class={inputCls} />
@@ -1311,6 +1279,35 @@
 				<p class="text-[11px] text-slate-400 mt-1.5">
 					Overrides the store's VAT rate for this item only. "Inherit" falls back to the store (then country) default.
 				</p>
+			</div>
+
+			<!-- Effective Platform Commission (Read-Only Summary) -->
+			<div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+				<div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/60 px-3.5 py-2.5">
+					<div class="flex items-center gap-2.5 min-w-0">
+						<div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+							<BadgeDollarSign class="w-4 h-4" />
+						</div>
+						<div class="min-w-0">
+							<div class="flex items-center gap-2 flex-wrap">
+								<span class="text-xs font-bold text-slate-800 dark:text-slate-100">Effective Platform Commission</span>
+								<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
+									{commissionSummary?.label ?? `${(merchantStore.merchant as { commission_rate?: number } | null)?.commission_rate ?? 15}%`}
+								</span>
+							</div>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+								{commissionSummary?.scope ?? 'Store Standard Rate'} · Category or product overrides apply automatically at checkout
+							</p>
+						</div>
+					</div>
+					<a
+						href="/merchant/payouts?tab=commission"
+						class="inline-flex items-center gap-1 text-xs font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline shrink-0"
+					>
+						<span>Request Rate Negotiation</span>
+						<ArrowUpRight class="w-3.5 h-3.5" />
+					</a>
+				</div>
 			</div>
 		</section>
 

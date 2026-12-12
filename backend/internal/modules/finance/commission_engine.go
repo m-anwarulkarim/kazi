@@ -30,6 +30,7 @@ type CommissionRuleSpec struct {
 	Name              string
 	RuleType          string // "product" | "category" | "merchant" | "zone" | "global"
 	CalcType          string // "percentage" | "flat_amount" | "tiered"
+	TierBasis         string // "amount" | "quantity"
 	RatePct           float64
 	FlatAmount        int64  // minor units
 	ApplyPer          string // "order" | "item"
@@ -186,15 +187,29 @@ func evalRuleAmount(rule *CommissionRuleSpec, base int64, qty int) (int64, strin
 		return clampInt64(amt, 0, base), label
 
 	case "tiered":
+		tierBasis := strings.ToLower(strings.TrimSpace(rule.TierBasis))
+		if tierBasis != "quantity" {
+			tierBasis = "amount"
+		}
+		evalMetric := base
+		if tierBasis == "quantity" {
+			evalMetric = int64(qty)
+		}
 		for _, tier := range rule.Tiers {
-			if base >= tier.MinAmount && (tier.MaxAmount == nil || base < *tier.MaxAmount) {
+			if evalMetric >= tier.MinAmount && (tier.MaxAmount == nil || evalMetric < *tier.MaxAmount) {
 				rt := strings.ToLower(strings.TrimSpace(tier.RateType))
 				if rt == "flat_amount" {
 					flat := int64(math.Round(tier.RateValue))
 					if applyPer == "item" {
 						flat *= int64(qty)
 					}
+					if tierBasis == "quantity" {
+						return clampInt64(flat, 0, base), fmt.Sprintf("tiered(qty) flat %d", int64(math.Round(tier.RateValue)))
+					}
 					return clampInt64(flat, 0, base), fmt.Sprintf("tiered flat %d", int64(math.Round(tier.RateValue)))
+				}
+				if tierBasis == "quantity" {
+					return calcPercentMinor(base, tier.RateValue), fmt.Sprintf("tiered(qty) %.2f%%", tier.RateValue)
 				}
 				return calcPercentMinor(base, tier.RateValue), fmt.Sprintf("tiered %.2f%%", tier.RateValue)
 			}
@@ -630,6 +645,7 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 		Name              string     `gorm:"column:name"`
 		RuleType          string     `gorm:"column:rule_type"`
 		CalcType          string     `gorm:"column:calc_type"`
+		TierBasis         string     `gorm:"column:tier_basis"`
 		CommissionPct     float64    `gorm:"column:commission_pct"`
 		FlatAmount        int64      `gorm:"column:flat_amount"`
 		ApplyPer          string     `gorm:"column:apply_per"`
@@ -650,6 +666,7 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 	err := db.WithContext(ctx).Raw(`
 		SELECT id, name, rule_type,
 		       COALESCE(NULLIF(calc_type, ''), 'percentage') AS calc_type,
+		       COALESCE(NULLIF(tier_basis, ''), 'amount') AS tier_basis,
 		       COALESCE(commission_pct, 0) AS commission_pct,
 		       COALESCE(flat_amount, 0) AS flat_amount,
 		       COALESCE(NULLIF(apply_per, ''), 'order') AS apply_per,
@@ -678,6 +695,7 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 			Name:              row.Name,
 			RuleType:          row.RuleType,
 			CalcType:          row.CalcType,
+			TierBasis:         row.TierBasis,
 			RatePct:           row.CommissionPct,
 			FlatAmount:        row.FlatAmount,
 			ApplyPer:          row.ApplyPer,

@@ -4,7 +4,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
-	import { BadgeDollarSign, Calendar, Plus, SlidersHorizontal, Target, Trash2 } from 'lucide-svelte';
+	import { BadgeDollarSign, Calendar, SlidersHorizontal, Target } from 'lucide-svelte';
+	import CommissionModeEditor, { validateTierDrafts, type TierDraft } from '$lib/components/shared/CommissionModeEditor.svelte';
 	import type { CommissionRule, CommissionTier, RuleTargets } from '../types';
 	import { toDateTimeLocal } from '../helpers';
 	import {
@@ -32,14 +33,8 @@
 	type ScopeType = 'product' | 'category' | 'merchant' | 'zone' | 'global';
 	type CalcType = 'percentage' | 'flat_amount' | 'tiered';
 
-	interface TierDraft {
-		min_major: string;
-		max_major: string; // empty = unbounded
-		rate_type: 'percentage' | 'flat_amount';
-		rate_value: string; // % for percentage, major currency units for flat_amount
-	}
-
 	const activeCurrency = $derived(country.current?.currency_code || 'BDT');
+	const activeCurrencySymbol = $derived(country.current?.currency_symbol || '৳');
 	const initialRuleType = (
 		initialRule && ['product', 'category', 'merchant', 'zone', 'global'].includes(initialRule.rule_type)
 			? initialRule.rule_type
@@ -50,12 +45,15 @@
 			? initialRule.calc_type
 			: 'percentage'
 	) as CalcType;
+	const initialTierBasis: 'amount' | 'quantity' =
+		initialRule?.tier_basis === 'quantity' ? 'quantity' : 'amount';
 
 	const hadScheduleOnEdit = Boolean(initialRule?.starts_at || initialRule?.ends_at);
 
 	let name = $state(initialRule?.name ?? '');
 	let ruleType = $state<ScopeType>(initialRuleType);
 	let calcType = $state<CalcType>(initialCalcType);
+	let tierBasis = $state<'amount' | 'quantity'>(initialTierBasis);
 	let applyPer = $state<'order' | 'item'>((initialRule?.apply_per === 'item' ? 'item' : 'order'));
 	let zoneId = $state(initialRule?.zone_id ?? '');
 	let merchantId = $state(initialRule?.merchant_id ?? '');
@@ -82,8 +80,16 @@
 	let tiers = $state<TierDraft[]>(
 		Array.isArray(initialRule?.tiers) && initialRule.tiers.length > 0
 			? initialRule.tiers.map((t) => ({
-					min_major: String((t.min_amount || 0) / 100),
-					max_major: t.max_amount != null ? String(t.max_amount / 100) : '',
+					min_major:
+						initialTierBasis === 'quantity'
+							? String(t.min_amount || 0)
+							: String((t.min_amount || 0) / 100),
+					max_major:
+						t.max_amount != null
+							? initialTierBasis === 'quantity'
+								? String(t.max_amount)
+								: String(t.max_amount / 100)
+							: '',
 					rate_type: t.rate_type === 'flat_amount' ? 'flat_amount' : 'percentage',
 					rate_value:
 						t.rate_type === 'flat_amount'
@@ -91,8 +97,8 @@
 							: String(t.rate_value ?? 0)
 				}))
 			: [
-					{ min_major: '0', max_major: '10', rate_type: 'percentage', rate_value: '5' },
-					{ min_major: '10', max_major: '', rate_type: 'percentage', rate_value: '10' }
+					{ min_major: '0', max_major: '500', rate_type: 'percentage', rate_value: '15' },
+					{ min_major: '500', max_major: '', rate_type: 'percentage', rate_value: '12' }
 				]
 	);
 
@@ -107,17 +113,6 @@
 		if (!merchantId) return all;
 		return all.filter((c) => c.merchant_id === merchantId);
 	});
-
-	function addTier() {
-		const last = tiers[tiers.length - 1];
-		const nextMin = last?.max_major || '0';
-		tiers = [...tiers, { min_major: nextMin, max_major: '', rate_type: 'percentage', rate_value: '10' }];
-	}
-
-	function removeTier(idx: number) {
-		if (tiers.length <= 1) return;
-		tiers = tiers.filter((_, i) => i !== idx);
-	}
 
 	async function handleSubmit() {
 		const nextErrors: FieldErrors = {};
@@ -149,39 +144,24 @@
 
 		let builtTiers: CommissionTier[] = [];
 		if (calcType === 'tiered') {
-			for (let i = 0; i < tiers.length; i++) {
-				const td = tiers[i];
-				const minM = parseFloat(td.min_major);
-				const maxM = td.max_major.trim() === '' ? null : parseFloat(td.max_major);
-				const rv = parseFloat(td.rate_value);
-				if (!Number.isFinite(minM) || minM < 0) {
-					nextErrors.tiers = `Tier ${i + 1}: valid Min Amount is required.`;
-					break;
-				}
-				if (maxM !== null && (!Number.isFinite(maxM) || maxM <= minM)) {
-					nextErrors.tiers = `Tier ${i + 1}: Max Amount must be greater than Min Amount.`;
-					break;
-				}
-				if (!Number.isFinite(rv) || rv < 0 || (td.rate_type === 'percentage' && rv > 100)) {
-					nextErrors.tiers = `Tier ${i + 1}: invalid rate value.`;
-					break;
-				}
-				builtTiers.push({
-					min_amount: Math.round(minM * 100),
-					max_amount: maxM === null ? null : Math.round(maxM * 100),
-					rate_type: td.rate_type,
-					rate_value: td.rate_type === 'flat_amount' ? Math.round(rv * 100) : rv
-				});
-			}
-			if (!nextErrors.tiers) {
-				builtTiers.sort((a, b) => a.min_amount - b.min_amount);
-				for (let i = 1; i < builtTiers.length; i++) {
-					const prev = builtTiers[i - 1];
-					if (prev.max_amount === null || builtTiers[i].min_amount < prev.max_amount) {
-						nextErrors.tiers = `Tier ${i + 1} overlaps with Tier ${i}.`;
-						break;
-					}
-				}
+			const tierErr = validateTierDrafts(tiers, tierBasis);
+			if (tierErr) {
+				nextErrors.tiers = tierErr;
+			} else {
+				const scale = tierBasis === 'quantity' ? 1 : 100;
+				builtTiers = tiers
+					.map((td) => {
+						const minM = parseFloat(td.min_major);
+						const maxM = td.max_major.trim() === '' ? null : parseFloat(td.max_major);
+						const rv = parseFloat(td.rate_value);
+						return {
+							min_amount: Math.round(minM * scale),
+							max_amount: maxM === null ? null : Math.round(maxM * scale),
+							rate_type: td.rate_type,
+							rate_value: td.rate_type === 'flat_amount' ? Math.round(rv * 100) : rv
+						};
+					})
+					.sort((a, b) => a.min_amount - b.min_amount);
 			}
 		}
 
@@ -224,6 +204,7 @@
 			name: trimmedName,
 			rule_type: ruleType,
 			calc_type: calcType,
+			tier_basis: tierBasis,
 			apply_per: applyPer,
 			commission_pct: calcType === 'percentage' ? pct : 0,
 			flat_amount: calcType === 'flat_amount' ? Math.round(flatMajor * 100) : 0,
@@ -451,98 +432,22 @@
 				</div>
 			</div>
 
-			<!-- Calc Type Tabs -->
-			<div class="grid grid-cols-3 gap-2">
-				{#each [
-					{ id: 'percentage', label: 'Fixed %' },
-					{ id: 'flat_amount', label: `Fixed Flat (${activeCurrency})` },
-					{ id: 'tiered', label: 'Tiered / Range-Based' }
-				] as tab}
-					<button
-						type="button"
-						onclick={() => (calcType = tab.id as CalcType)}
-						class="h-10 rounded-xl text-xs font-bold border transition-all cursor-pointer {calcType === tab.id
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-							: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
-					>
-						{tab.label}
-					</button>
-				{/each}
-			</div>
-
-			{#if calcType === 'percentage'}
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div data-field="commission_pct">
-						<label for="comm-pct" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Commission Rate (%)</label>
-						<input
-							id="comm-pct"
-							type="number"
-							step="0.01"
-							min={0}
-							max={100}
-							bind:value={commissionPct}
-							oninput={() => clearFieldError('commission_pct')}
-							class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold {fieldErrorClass(Boolean(fieldErrors.commission_pct))}"
-						/>
-						{#if fieldErrors.commission_pct}
-							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.commission_pct}</p>
-						{/if}
-					</div>
-				</div>
-			{:else if calcType === 'flat_amount'}
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div data-field="flat_amount">
-						<label for="comm-flat" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Flat Commission ({activeCurrency})</label>
-						<input
-							id="comm-flat"
-							type="number"
-							step="0.01"
-							min={0}
-							bind:value={flatAmountMajor}
-							oninput={() => clearFieldError('flat_amount')}
-							class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-bold {fieldErrorClass(Boolean(fieldErrors.flat_amount))}"
-						/>
-						{#if fieldErrors.flat_amount}
-							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.flat_amount}</p>
-						{/if}
-					</div>
-					<div>
-						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Apply Per</span>
-						<div class="grid grid-cols-2 gap-2">
-							<button type="button" onclick={() => (applyPer = 'order')} class="h-10 rounded-xl text-xs font-bold border cursor-pointer {applyPer === 'order' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">Per Order</button>
-							<button type="button" onclick={() => (applyPer = 'item')} class="h-10 rounded-xl text-xs font-bold border cursor-pointer {applyPer === 'item' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">Per Item</button>
-						</div>
-					</div>
-				</div>
-			{:else}
-				<div class="space-y-3" data-field="tiers">
-					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold text-slate-600">Range Slabs ({activeCurrency} — Min ≤ Amount &lt; Max; blank Max = ∞)</span>
-						<Button type="button" size="sm" variant="outline" onclick={addTier} class="h-8 text-xs gap-1 cursor-pointer">
-							<Plus class="w-3.5 h-3.5" /> Add Tier
-						</Button>
-					</div>
-					<div class="space-y-2 rounded-xl {fieldErrors.tiers ? 'p-1.5 border border-red-500 ring-2 ring-red-500/20' : ''}">
-						{#each tiers as tier, idx (idx)}
-							<div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-								<input type="number" step="0.01" min={0} bind:value={tier.min_major} oninput={() => clearFieldError('tiers')} placeholder="Min" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
-								<input type="number" step="0.01" min={0} bind:value={tier.max_major} oninput={() => clearFieldError('tiers')} placeholder="Max (∞)" class="col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
-								<select bind:value={tier.rate_type} onchange={() => clearFieldError('tiers')} class="col-span-3 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold">
-									<option value="percentage">%</option>
-									<option value="flat_amount">Flat ({activeCurrency})</option>
-								</select>
-								<input type="number" step="0.01" min={0} bind:value={tier.rate_value} oninput={() => clearFieldError('tiers')} placeholder="Rate" class="col-span-2 h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold" />
-								<button type="button" onclick={() => removeTier(idx)} disabled={tiers.length <= 1} class="col-span-1 h-9 flex items-center justify-center text-rose-500 hover:text-rose-700 disabled:opacity-30 cursor-pointer">
-									<Trash2 class="w-4 h-4" />
-								</button>
-							</div>
-						{/each}
-					</div>
-					{#if fieldErrors.tiers}
-						<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.tiers}</p>
-					{/if}
-				</div>
-			{/if}
+			<CommissionModeEditor
+				bind:calcType
+				bind:tierBasis
+				bind:applyPer
+				bind:commissionPct
+				bind:flatAmountMajor
+				bind:tiers
+				currencyCode={activeCurrency}
+				currencySymbol={activeCurrencySymbol}
+				errors={{
+					commission_pct: fieldErrors.commission_pct,
+					flat_amount: fieldErrors.flat_amount,
+					tiers: fieldErrors.tiers
+				}}
+				onClearError={clearFieldError}
+			/>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 				<div data-field="service_fee">

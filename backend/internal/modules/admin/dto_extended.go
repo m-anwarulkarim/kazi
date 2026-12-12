@@ -14,6 +14,7 @@ type CreateCommissionRuleRequest struct {
 	Name              string                   `json:"name" validate:"required,min=2,max=200"`
 	RuleType          string                   `json:"rule_type" validate:"required,oneof=global zone merchant category product"`
 	CalcType          string                   `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
+	TierBasis         string                   `json:"tier_basis,omitempty" validate:"omitempty,oneof=amount quantity"`
 	FlatAmount        int64                    `json:"flat_amount" validate:"gte=0"`
 	ApplyPer          string                   `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
 	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`
@@ -35,6 +36,7 @@ type UpdateCommissionRuleRequest struct {
 	Name              *string                  `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
 	RuleType          *string                  `json:"rule_type,omitempty" validate:"omitempty,oneof=global zone merchant category product"`
 	CalcType          *string                  `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
+	TierBasis         *string                  `json:"tier_basis,omitempty" validate:"omitempty,oneof=amount quantity"`
 	FlatAmount        *int64                   `json:"flat_amount,omitempty" validate:"omitempty,gte=0"`
 	ApplyPer          *string                  `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
 	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`

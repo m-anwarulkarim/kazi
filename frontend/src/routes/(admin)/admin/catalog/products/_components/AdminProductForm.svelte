@@ -12,6 +12,7 @@
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import CommissionModeEditor, { validateTierDrafts, type TierDraft } from '$lib/components/shared/CommissionModeEditor.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { fieldErrorClass, mapApiErrorToField, sanitizeErrorMessage, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
@@ -33,6 +34,7 @@
 		ImagePlus,
 		X,
 		Plus,
+		BadgeDollarSign,
 		Trash2,
 		Globe,
 		Layers,
@@ -194,6 +196,20 @@
 	let addons = $state<AddonForm[]>([]);
 
 	let fileInput = $state<HTMLInputElement | null>(null);
+	let pricingHasError = $state(false);
+
+	// Product-level Commission Override state (Store Products)
+	let productCommissionId = $state<string>('');
+	let useCustomCommission = $state(false);
+	let commCalcType = $state<'percentage' | 'flat_amount' | 'tiered'>('percentage');
+	let commTierBasis = $state<'amount' | 'quantity'>('amount');
+	let commApplyPer = $state<'order' | 'item'>('item');
+	let commPct = $state<number>(15);
+	let commFlatMajor = $state<number>(0);
+	let commTiers = $state<TierDraft[]>([
+		{ min_major: '0', max_major: '500', rate_type: 'percentage', rate_value: '15' },
+		{ min_major: '500', max_major: '', rate_type: 'percentage', rate_value: '12' }
+	]);
 
 	let isDetachingToMaster = $derived(mode === 'edit' && catalogKind === 'store' && !merchantId);
 	let isMasterMode = $derived(catalogKind === 'master' || !merchantId);
@@ -639,6 +655,42 @@
 					is_available: a.is_available !== false
 				}));
 
+				// Load any existing product-level commission rule
+				try {
+					const rulesRes = await api.get<any[]>('/admin/commission-rules');
+					if (rulesRes.success && Array.isArray(rulesRes.data)) {
+						const prodRule = rulesRes.data.find(
+							(r: any) => r.rule_type === 'product' && r.product_id === productId
+						);
+						if (prodRule) {
+							productCommissionId = prodRule.id;
+							useCustomCommission = Boolean(prodRule.is_active);
+							commCalcType =
+								prodRule.calc_type === 'flat_amount' || prodRule.calc_type === 'tiered'
+									? prodRule.calc_type
+									: 'percentage';
+							commTierBasis = prodRule.tier_basis === 'quantity' ? 'quantity' : 'amount';
+							commApplyPer = prodRule.apply_per === 'order' ? 'order' : 'item';
+							commPct = Number(prodRule.commission_pct ?? 15);
+							commFlatMajor = Number(((prodRule.flat_amount || 0) / 100).toFixed(2));
+							if (Array.isArray(prodRule.tiers) && prodRule.tiers.length > 0) {
+								const scale = commTierBasis === 'quantity' ? 1 : 100;
+								commTiers = prodRule.tiers.map((t: any) => ({
+									min_major: String((t.min_amount || 0) / scale),
+									max_major: t.max_amount != null ? String(t.max_amount / scale) : '',
+									rate_type: t.rate_type === 'flat_amount' ? 'flat_amount' : 'percentage',
+									rate_value:
+										t.rate_type === 'flat_amount'
+											? String(((t.rate_value || 0) / 100).toFixed(2))
+											: String(t.rate_value ?? 0)
+								}));
+							}
+						}
+					}
+				} catch {
+					// Non-blocking: product form still loads if commission rules fetch fails
+				}
+
 				skuVariants = Array.isArray(p.sku_variants)
 					? p.sku_variants.map((sv: any) => ({
 							id: sv.id,
@@ -670,8 +722,8 @@
 		if (!name.trim()) {
 			errs.name = 'Product name is required.';
 		}
-		if (Number(basePrice) < 0) {
-			errs.base_price = 'Price cannot be negative.';
+		if (Number(basePrice) < 0 || pricingHasError) {
+			errs.base_price = pricingHasError ? 'Offer price cannot exceed Regular price.' : 'Price cannot be negative.';
 		}
 		const hasInvalidModifier = modifierGroups.some(
 			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
@@ -679,10 +731,16 @@
 		if (hasInvalidModifier) {
 			errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
 		}
+		if (!isMasterMode && useCustomCommission && commCalcType === 'tiered') {
+			const tierErr = validateTierDrafts(commTiers, commTierBasis);
+			if (tierErr) {
+				errs.commission_tiers = tierErr;
+			}
+		}
 		fieldErrors = errs;
 		if (Object.keys(errs).length > 0) {
 			toast.error(Object.values(errs)[0]);
-			void scrollToFirstError(errs, ['name', 'merchant_id', 'base_price', 'modifier_groups', 'cuisines']);
+			void scrollToFirstError(errs, ['name', 'merchant_id', 'base_price', 'commission_tiers', 'modifier_groups', 'cuisines']);
 			return;
 		}
 
@@ -942,6 +1000,56 @@
 			}
 
 			const targetId = mode === 'edit' ? productId : saveRes.data?.id || '';
+			if (targetId) {
+				if (useCustomCommission) {
+					const scale = commTierBasis === 'quantity' ? 1 : 100;
+					const builtTiers =
+						commCalcType === 'tiered'
+							? commTiers
+									.map((td) => {
+										const minM = parseFloat(td.min_major);
+										const maxM = td.max_major.trim() === '' ? null : parseFloat(td.max_major);
+										const rv = parseFloat(td.rate_value);
+										return {
+											min_amount: Math.round(minM * scale),
+											max_amount: maxM === null ? null : Math.round(maxM * scale),
+											rate_type: td.rate_type,
+											rate_value: td.rate_type === 'flat_amount' ? Math.round(rv * 100) : rv
+										};
+									})
+									.sort((a, b) => a.min_amount - b.min_amount)
+							: [];
+					const commPayload = {
+						name: `${name.trim()} — Product Commission`,
+						rule_type: 'product',
+						product_id: targetId,
+						merchant_id: merchantId || undefined,
+						calc_type: commCalcType,
+						tier_basis: commTierBasis,
+						apply_per: commApplyPer,
+						commission_pct: commCalcType === 'percentage' ? Number(commPct) || 0 : 0,
+						flat_amount: commCalcType === 'flat_amount' ? Math.round((Number(commFlatMajor) || 0) * 100) : 0,
+						tiers: builtTiers,
+						is_active: true,
+						priority: 60
+					};
+					try {
+						if (productCommissionId) {
+							await api.put(`/admin/commission-rules/${productCommissionId}`, commPayload);
+						} else {
+							await api.post('/admin/commission-rules', commPayload);
+						}
+					} catch {
+						toast.warning('Product saved, but custom commission rule could not be updated.');
+					}
+				} else if (productCommissionId) {
+					try {
+						await api.put(`/admin/commission-rules/${productCommissionId}`, { is_active: false });
+					} catch {
+						// Non-blocking
+					}
+				}
+			}
 			if (targetId && showFoodFields && (mode === 'edit' || selectedCuisineIds.length > 0)) {
 				const validCuisineSet = new Set(allCuisines.map((c) => c.id));
 				const cleanCuisineIds =
@@ -1363,6 +1471,7 @@
 								bind:basePrice
 								bind:compareAtPrice
 								bind:costPrice
+								bind:hasError={pricingHasError}
 								currencySymbol={selectedCurrencySymbol}
 								{showValidation}
 							/>
@@ -1413,6 +1522,78 @@
 									</div>
 								{/if}
 							</div>
+						{/if}
+					</CardContent>
+				</Card>
+
+				<!-- 4b. Platform Commission -->
+				<Card class="border-slate-200/80 dark:border-slate-800" data-field="commission_tiers">
+					<CardHeader class="flex flex-row items-center justify-between gap-3 pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<BadgeDollarSign class="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+							Platform Commission
+						</CardTitle>
+						{#if !isMasterMode}
+							<div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+								<button
+									type="button"
+									onclick={() => (useCustomCommission = false)}
+									class="px-2.5 py-1 rounded-lg cursor-pointer transition-colors {!useCustomCommission
+										? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+										: 'text-slate-500 dark:text-slate-400'}"
+								>
+									Inherit Default
+								</button>
+								<button
+									type="button"
+									onclick={() => (useCustomCommission = true)}
+									class="px-2.5 py-1 rounded-lg cursor-pointer transition-colors {useCustomCommission
+										? 'bg-[#5B4DFF] text-white shadow-2xs'
+										: 'text-slate-500 dark:text-slate-400'}"
+								>
+									Custom Rule
+								</button>
+							</div>
+						{/if}
+					</CardHeader>
+					<CardContent>
+						{#if isMasterMode}
+							<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-3.5 py-3 text-xs text-slate-600 dark:text-slate-400">
+								Master Catalog templates inherit each store&apos;s Category, Store, or Global commission rate when imported by a merchant.
+							</div>
+						{:else if !useCustomCommission}
+							<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-3.5 py-3 text-xs">
+								<span class="text-slate-600 dark:text-slate-300">
+									Inheriting active <strong class="text-slate-900 dark:text-white">Category → Store → Zone → Global</strong> commission rule.
+								</span>
+								<button
+									type="button"
+									onclick={() => (useCustomCommission = true)}
+									class="text-xs font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline cursor-pointer"
+								>
+									Override for this product →
+								</button>
+							</div>
+						{:else}
+							<CommissionModeEditor
+								bind:calcType={commCalcType}
+								bind:tierBasis={commTierBasis}
+								bind:applyPer={commApplyPer}
+								bind:commissionPct={commPct}
+								bind:flatAmountMajor={commFlatMajor}
+								bind:tiers={commTiers}
+								currencyCode={selectedStoreCurrency}
+								currencySymbol={selectedCurrencySymbol}
+								samplePriceMajor={Number(basePrice) > 0 ? Number(basePrice) : 500}
+								errors={{ tiers: fieldErrors.commission_tiers }}
+								onClearError={() => {
+									if (fieldErrors.commission_tiers) {
+										const next = { ...fieldErrors };
+										delete next.commission_tiers;
+										fieldErrors = next;
+									}
+								}}
+							/>
 						{/if}
 					</CardContent>
 				</Card>

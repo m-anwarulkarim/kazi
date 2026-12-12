@@ -10,6 +10,7 @@ export interface CommissionRule {
 	name: string;
 	rule_type: 'product' | 'category' | 'merchant' | 'zone' | 'global' | string;
 	calc_type?: 'percentage' | 'flat_amount' | 'tiered' | string;
+	tier_basis?: 'amount' | 'quantity' | string;
 	flat_amount?: number; // minor units
 	apply_per?: 'order' | 'item' | string;
 	tiers?: CommissionTier[];
@@ -113,6 +114,7 @@ export interface MerchantCommissionRequest {
 	product_id?: string | null;
 	product_name?: string | null;
 	proposed_calc_type: 'percentage' | 'flat_amount' | 'tiered' | string;
+	proposed_tier_basis?: 'amount' | 'quantity' | string;
 	proposed_pct?: number | null;
 	proposed_flat_amount: number;
 	proposed_apply_per: 'order' | 'item' | string;

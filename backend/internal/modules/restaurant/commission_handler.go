@@ -18,6 +18,7 @@ type merchantCommissionRuleView struct {
 	Name                string                   `json:"name"`
 	RuleType            string                   `json:"rule_type"`
 	CalcType            string                   `json:"calc_type"`
+	TierBasis           string                   `json:"tier_basis"`
 	CommissionPct       float64                  `json:"commission_pct"`
 	FlatAmount          int64                    `json:"flat_amount"`
 	ApplyPer            string                   `json:"apply_per"`
@@ -38,6 +39,7 @@ type merchantCommissionRequestView struct {
 	ProductID          *uuid.UUID  `json:"product_id,omitempty"`
 	ProductName        string      `json:"product_name,omitempty"`
 	ProposedCalcType   string      `json:"proposed_calc_type"`
+	ProposedTierBasis  string      `json:"proposed_tier_basis"`
 	ProposedPct        *float64    `json:"proposed_pct,omitempty"`
 	ProposedFlatAmount int64       `json:"proposed_flat_amount"`
 	ProposedApplyPer   string      `json:"proposed_apply_per"`
@@ -54,6 +56,7 @@ type createMerchantCommissionRequestBody struct {
 	CategoryID         *uuid.UUID               `json:"category_id,omitempty"`
 	ProductID          *uuid.UUID               `json:"product_id,omitempty"`
 	ProposedCalcType   string                   `json:"proposed_calc_type"` // percentage | flat_amount | tiered
+	ProposedTierBasis  string                   `json:"proposed_tier_basis,omitempty"`
 	ProposedPct        *float64                 `json:"proposed_pct,omitempty"`
 	ProposedFlatAmount int64                    `json:"proposed_flat_amount"`
 	ProposedApplyPer   string                   `json:"proposed_apply_per,omitempty"`
@@ -93,6 +96,7 @@ func (h *RestaurantHandler) GetMyCommission(w http.ResponseWriter, r *http.Reque
 		Name          string     `gorm:"column:name"`
 		RuleType      string     `gorm:"column:rule_type"`
 		CalcType      string     `gorm:"column:calc_type"`
+		TierBasis     string     `gorm:"column:tier_basis"`
 		CommissionPct float64    `gorm:"column:commission_pct"`
 		FlatAmount    int64      `gorm:"column:flat_amount"`
 		ApplyPer      string     `gorm:"column:apply_per"`
@@ -107,6 +111,7 @@ func (h *RestaurantHandler) GetMyCommission(w http.ResponseWriter, r *http.Reque
 	_ = db.Raw(`
 		SELECT cr.id, cr.name, cr.rule_type,
 		       COALESCE(NULLIF(cr.calc_type, ''), 'percentage') AS calc_type,
+		       COALESCE(NULLIF(cr.tier_basis, ''), 'amount') AS tier_basis,
 		       COALESCE(cr.commission_pct, 0) AS commission_pct,
 		       COALESCE(cr.flat_amount, 0) AS flat_amount,
 		       COALESCE(NULLIF(cr.apply_per, ''), 'order') AS apply_per,
@@ -147,6 +152,7 @@ func (h *RestaurantHandler) GetMyCommission(w http.ResponseWriter, r *http.Reque
 			Name:          rr.Name,
 			RuleType:      rr.RuleType,
 			CalcType:      rr.CalcType,
+			TierBasis:     rr.TierBasis,
 			CommissionPct: rr.CommissionPct,
 			FlatAmount:    rr.FlatAmount,
 			ApplyPer:      rr.ApplyPer,
@@ -172,7 +178,8 @@ func (h *RestaurantHandler) GetMyCommission(w http.ResponseWriter, r *http.Reque
 		SELECT mcr.id, mcr.merchant_id, mcr.scope, mcr.category_id, mcr.product_id,
 		       COALESCE(pc.name, mc.name, '') AS category_name,
 		       COALESCE(p.name, '') AS product_name,
-		       mcr.proposed_calc_type, mcr.proposed_pct, mcr.proposed_flat_amount,
+		       mcr.proposed_calc_type, COALESCE(NULLIF(mcr.proposed_tier_basis, ''), 'amount') AS proposed_tier_basis,
+		       mcr.proposed_pct, mcr.proposed_flat_amount,
 		       mcr.proposed_apply_per, COALESCE(mcr.proposed_tiers, '[]'::jsonb) AS proposed_tiers,
 		       mcr.reason, mcr.status, mcr.admin_note, mcr.reviewed_at, mcr.created_at
 		FROM merchant_commission_requests mcr
@@ -239,7 +246,8 @@ func (h *RestaurantHandler) GetMyCommissionRequests(w http.ResponseWriter, r *ht
 		SELECT mcr.id, mcr.merchant_id, mcr.scope, mcr.category_id, mcr.product_id,
 		       COALESCE(pc.name, mc.name, '') AS category_name,
 		       COALESCE(p.name, '') AS product_name,
-		       mcr.proposed_calc_type, mcr.proposed_pct, mcr.proposed_flat_amount,
+		       mcr.proposed_calc_type, COALESCE(NULLIF(mcr.proposed_tier_basis, ''), 'amount') AS proposed_tier_basis,
+		       mcr.proposed_pct, mcr.proposed_flat_amount,
 		       mcr.proposed_apply_per, COALESCE(mcr.proposed_tiers, '[]'::jsonb) AS proposed_tiers,
 		       mcr.reason, mcr.status, mcr.admin_note, mcr.reviewed_at, mcr.created_at
 		FROM merchant_commission_requests mcr
@@ -304,6 +312,10 @@ func (h *RestaurantHandler) CreateMyCommissionRequest(w http.ResponseWriter, r *
 	if applyPer != "item" {
 		applyPer = "order"
 	}
+	tierBasis := strings.ToLower(strings.TrimSpace(body.ProposedTierBasis))
+	if tierBasis != "quantity" {
+		tierBasis = "amount"
+	}
 
 	db := h.service.GetDB().WithContext(r.Context())
 
@@ -330,11 +342,11 @@ func (h *RestaurantHandler) CreateMyCommissionRequest(w http.ResponseWriter, r *
 	if err := db.Exec(`
 		INSERT INTO merchant_commission_requests
 			(id, merchant_id, requested_by, scope, category_id, product_id,
-			 proposed_calc_type, proposed_pct, proposed_flat_amount, proposed_apply_per,
+			 proposed_calc_type, proposed_tier_basis, proposed_pct, proposed_flat_amount, proposed_apply_per,
 			 proposed_tiers, reason, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'pending', now(), now())
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'pending', now(), now())
 	`, newID, merchantID, userID, scope, body.CategoryID, body.ProductID,
-		calcType, body.ProposedPct, body.ProposedFlatAmount, applyPer,
+		calcType, tierBasis, body.ProposedPct, body.ProposedFlatAmount, applyPer,
 		string(tiersBytes), reason).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to submit commission request")
 		return

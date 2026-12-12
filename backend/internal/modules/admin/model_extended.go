@@ -14,6 +14,7 @@ type CommissionRule struct {
 	Name                string      `gorm:"size:200;not null" json:"name"`
 	RuleType            string      `gorm:"size:30;not null;default:'global'" json:"rule_type"`
 	CalcType            string      `gorm:"size:20;not null;default:'percentage';column:calc_type" json:"calc_type"`
+	TierBasis           string      `gorm:"size:16;not null;default:'amount';column:tier_basis" json:"tier_basis"`
 	FlatAmount          int64       `gorm:"not null;default:0;column:flat_amount" json:"flat_amount"`
 	ApplyPer            string      `gorm:"size:10;not null;default:'order';column:apply_per" json:"apply_per"`
 	Tiers               models.JSON `gorm:"type:jsonb;default:'[]';column:tiers" json:"tiers"`
@@ -53,6 +54,7 @@ type MerchantCommissionRequest struct {
 	ProductID          *uuid.UUID  `gorm:"type:uuid" json:"product_id,omitempty"`
 	ProductName        string      `gorm:"->;column:product_name" json:"product_name,omitempty"`
 	ProposedCalcType   string      `gorm:"size:20;not null" json:"proposed_calc_type"`
+	ProposedTierBasis  string      `gorm:"size:16;not null;default:'amount';column:proposed_tier_basis" json:"proposed_tier_basis"`
 	ProposedPct        *float64    `gorm:"type:numeric(5,2)" json:"proposed_pct,omitempty"`
 	ProposedFlatAmount int64       `gorm:"default:0" json:"proposed_flat_amount"`
 	ProposedApplyPer   string      `gorm:"size:10;default:'order'" json:"proposed_apply_per"`
