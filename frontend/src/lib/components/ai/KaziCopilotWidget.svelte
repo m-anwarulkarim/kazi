@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
@@ -20,7 +20,9 @@
 		User as UserIcon,
 		Maximize2,
 		Minimize2,
-		Minus
+		Minus,
+		GripVertical,
+		PanelRightClose
 	} from 'lucide-svelte';
 
 	let {
@@ -37,6 +39,183 @@
 	let expanded = $state(false);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 	let scrollContainer = $state<HTMLDivElement | null>(null);
+
+	// Draggable & Edge-Dockable FAB state (persisted per portal in localStorage)
+	let fabX = $state<number | null>(null);
+	let fabY = $state<number | null>(null);
+	let edgeDocked = $state(false);
+	let dockSide = $state<'left' | 'right'>('right');
+	let dragging = $state(false);
+	let fabEl = $state<HTMLElement | null>(null);
+
+	let dragPointerId: number | null = null;
+	let dragStartX = 0;
+	let dragStartY = 0;
+	let dragOriginX = 0;
+	let dragOriginY = 0;
+	let dragWidth = 128;
+	let dragHeight = 48;
+	let didDrag = false;
+	let suppressClickUntil = 0;
+
+	const hasCustomPos = $derived(fabX !== null && fabY !== null);
+	const useSlot = $derived(docked && !hasCustomPos && !edgeDocked);
+
+	function storageKey(): string {
+		return `kazi_copilot_fab_v1_${portal}`;
+	}
+
+	function clampCoords(x: number, y: number, w = 128, h = 48): { x: number; y: number } {
+		if (typeof window === 'undefined') return { x, y };
+		const isMobile = window.innerWidth < 1024;
+		const minX = 8;
+		const maxX = Math.max(minX, window.innerWidth - w - 8);
+		const minY = 64;
+		const maxY = Math.max(minY, window.innerHeight - h - (isMobile ? 84 : 16));
+		return {
+			x: Math.round(Math.min(Math.max(x, minX), maxX)),
+			y: Math.round(Math.min(Math.max(y, minY), maxY))
+		};
+	}
+
+	function saveFabPrefs() {
+		if (typeof localStorage === 'undefined') return;
+		try {
+			localStorage.setItem(
+				storageKey(),
+				JSON.stringify({ x: fabX, y: fabY, edgeDocked, dockSide })
+			);
+		} catch {}
+	}
+
+	function loadFabPrefs() {
+		if (typeof localStorage === 'undefined' || typeof window === 'undefined') return;
+		try {
+			const raw = localStorage.getItem(storageKey());
+			if (!raw) return;
+			const parsed = JSON.parse(raw) as {
+				x?: unknown;
+				y?: unknown;
+				edgeDocked?: unknown;
+				dockSide?: unknown;
+			};
+			if (parsed.dockSide === 'left' || parsed.dockSide === 'right') {
+				dockSide = parsed.dockSide;
+			}
+			edgeDocked = parsed.edgeDocked === true;
+			if (typeof parsed.x === 'number' && Number.isFinite(parsed.x) && typeof parsed.y === 'number' && Number.isFinite(parsed.y)) {
+				const clamped = clampCoords(parsed.x, parsed.y);
+				fabX = clamped.x;
+				fabY = clamped.y;
+			}
+		} catch {}
+	}
+
+	function handleFabPointerDown(e: PointerEvent) {
+		if (e.button !== 0) return;
+		const target = e.target as HTMLElement | null;
+		if (target?.closest('[data-no-drag]')) return;
+		const host = e.currentTarget as HTMLElement;
+		const rect = host.getBoundingClientRect();
+		dragPointerId = e.pointerId;
+		dragStartX = e.clientX;
+		dragStartY = e.clientY;
+		dragOriginX = rect.left;
+		dragOriginY = rect.top;
+		dragWidth = Math.max(28, rect.width || 128);
+		dragHeight = Math.max(40, rect.height || 48);
+		didDrag = false;
+		try {
+			host.setPointerCapture(e.pointerId);
+		} catch {}
+	}
+
+	function handleFabPointerMove(e: PointerEvent) {
+		if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+		const dx = e.clientX - dragStartX;
+		const dy = e.clientY - dragStartY;
+		if (!didDrag && Math.hypot(dx, dy) > 6) {
+			didDrag = true;
+			dragging = true;
+		}
+		if (!didDrag) return;
+		const next = clampCoords(dragOriginX + dx, dragOriginY + dy, dragWidth, dragHeight);
+		if (edgeDocked) {
+			fabY = next.y;
+		} else {
+			fabX = next.x;
+			fabY = next.y;
+		}
+	}
+
+	function handleFabPointerEnd(e: PointerEvent) {
+		if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+		const host = e.currentTarget as HTMLElement;
+		try {
+			if (host.hasPointerCapture(e.pointerId)) {
+				host.releasePointerCapture(e.pointerId);
+			}
+		} catch {}
+		dragPointerId = null;
+		if (didDrag) {
+			suppressClickUntil = Date.now() + 250;
+			if (!edgeDocked && fabX !== null && typeof window !== 'undefined') {
+				dockSide = fabX + dragWidth / 2 < window.innerWidth / 2 ? 'left' : 'right';
+			}
+			saveFabPrefs();
+		}
+		dragging = false;
+		didDrag = false;
+	}
+
+	function handleOpenFromFab() {
+		if (Date.now() < suppressClickUntil) return;
+		copilotStore.open();
+	}
+
+	function handleMinimizeToEdge(e: MouseEvent) {
+		e.stopPropagation();
+		if (typeof window !== 'undefined') {
+			const rect = fabEl?.getBoundingClientRect();
+			if (rect) {
+				dockSide = rect.left + rect.width / 2 < window.innerWidth / 2 ? 'left' : 'right';
+				const clamped = clampCoords(rect.left, rect.top, 28, 44);
+				fabY = clamped.y;
+			} else if (fabY === null) {
+				fabY = Math.round(window.innerHeight * 0.55);
+			}
+		}
+		edgeDocked = true;
+		saveFabPrefs();
+	}
+
+	function handleRestoreFromEdge() {
+		if (Date.now() < suppressClickUntil) return;
+		edgeDocked = false;
+		if (fabX !== null && fabY !== null) {
+			const clamped = clampCoords(fabX, fabY, 136, 48);
+			fabX = clamped.x;
+			fabY = clamped.y;
+		}
+		saveFabPrefs();
+	}
+
+	onMount(() => {
+		loadFabPrefs();
+		const onResize = () => {
+			if (fabX !== null && fabY !== null) {
+				const rect = fabEl?.getBoundingClientRect();
+				const clamped = clampCoords(fabX, fabY, rect?.width || 136, rect?.height || 48);
+				fabX = clamped.x;
+				fabY = clamped.y;
+			} else if (edgeDocked && fabY !== null) {
+				const clamped = clampCoords(8, fabY, 28, 44);
+				fabY = clamped.y;
+			}
+		};
+		window.addEventListener('resize', onResize, { passive: true });
+		return () => window.removeEventListener('resize', onResize);
+	});
 
 	const messages = $derived(copilotStore.getMessages(portal));
 	const currentPath = $derived(page.url.pathname);
@@ -228,31 +407,97 @@
 	}
 </script>
 
-<!-- Floating Launcher FAB -->
+<!-- Floating Launcher FAB (Draggable + Edge-Dockable) -->
 {#if !copilotStore.isOpen}
-	{#if docked}
+	{#if edgeDocked}
+		<!-- Slim Edge-Docked Tab (28px x 44px, flush to nearest side edge) -->
 		<button
+			bind:this={fabEl}
+			type="button"
+			onpointerdown={handleFabPointerDown}
+			onpointermove={handleFabPointerMove}
+			onpointerup={handleFabPointerEnd}
+			onpointercancel={handleFabPointerEnd}
+			onclick={handleRestoreFromEdge}
+			aria-label="Restore Kazi AI"
+			title="Restore Kazi AI"
+			style={fabY !== null ? `top: ${fabY}px;` : 'top: 55%;'}
+			class="fixed z-20 w-7 h-11 flex items-center justify-center bg-gradient-to-b from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 touch-none select-none cursor-pointer transition-opacity opacity-85 hover:opacity-100 print:hidden {dockSide === 'left'
+				? 'left-0 rounded-r-full pr-0.5'
+				: 'right-0 rounded-l-full pl-0.5'}"
+		>
+			<Sparkles class="w-3.5 h-3.5" />
+		</button>
+	{:else if useSlot}
+		<!-- Customer storefront default docked pill (detaches cleanly on >6px drag or Edge-Dock click) -->
+		<div
+			bind:this={fabEl}
 			use:floatingSlot={{ order: 12 }}
-			type="button"
-			onclick={() => copilotStore.open()}
-			aria-label="Open Kazi AI"
-			title="Kazi AI"
-			class="h-12 px-4 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer"
+			onpointerdown={handleFabPointerDown}
+			onpointermove={handleFabPointerMove}
+			onpointerup={handleFabPointerEnd}
+			onpointercancel={handleFabPointerEnd}
+			class="h-12 pl-2 pr-1.5 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-1 text-xs font-extrabold touch-none select-none cursor-grab active:cursor-grabbing"
 		>
-			<Sparkles class="w-4 h-4" />
-			<span class="hidden sm:inline">Kazi AI</span>
-		</button>
+			<GripVertical class="w-3.5 h-3.5 opacity-60 shrink-0 pointer-events-none" />
+			<button
+				type="button"
+				onclick={handleOpenFromFab}
+				aria-label="Open Kazi AI"
+				title="Kazi AI (drag to move)"
+				class="flex items-center gap-1.5 px-1.5 py-2 cursor-pointer"
+			>
+				<Sparkles class="w-4 h-4 shrink-0" />
+				<span class="hidden sm:inline whitespace-nowrap">Kazi AI</span>
+			</button>
+			<button
+				type="button"
+				data-no-drag
+				onclick={handleMinimizeToEdge}
+				aria-label="Minimize Kazi AI to edge"
+				title="Dock to side edge"
+				class="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+			>
+				<PanelRightClose class="w-3.5 h-3.5" />
+			</button>
+		</div>
 	{:else}
-		<button
-			type="button"
-			onclick={() => copilotStore.open()}
-			aria-label="Open Kazi AI"
-			title="Kazi AI"
-			class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6 z-20 h-12 px-4 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer print:hidden"
+		<!-- Standalone Draggable Fixed Pill -->
+		<div
+			bind:this={fabEl}
+			onpointerdown={handleFabPointerDown}
+			onpointermove={handleFabPointerMove}
+			onpointerup={handleFabPointerEnd}
+			onpointercancel={handleFabPointerEnd}
+			style={hasCustomPos ? `left: ${fabX}px; top: ${fabY}px;` : undefined}
+			class="fixed z-20 h-12 pl-2 pr-1.5 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-1 text-xs font-extrabold touch-none select-none print:hidden {dragging
+				? 'cursor-grabbing scale-[1.03] shadow-xl'
+				: 'cursor-grab transition-shadow'} {hasCustomPos
+				? ''
+				: 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6'}"
 		>
-			<Sparkles class="w-4 h-4" />
-			<span class="hidden sm:inline">Kazi AI</span>
-		</button>
+			<GripVertical class="w-3.5 h-3.5 opacity-60 shrink-0 pointer-events-none" />
+			<button
+				type="button"
+				onclick={handleOpenFromFab}
+				aria-label="Open Kazi AI"
+				title="Kazi AI (drag to move)"
+				class="flex items-center gap-1.5 px-1.5 py-2 cursor-pointer"
+			>
+				<Sparkles class="w-4 h-4 shrink-0" />
+				<span class="hidden sm:inline whitespace-nowrap">Kazi AI</span>
+			</button>
+			<button
+				type="button"
+				data-no-drag
+				onclick={handleMinimizeToEdge}
+				aria-label="Minimize Kazi AI to edge"
+				title="Dock to side edge"
+				class="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+			>
+				<PanelRightClose class="w-3.5 h-3.5" />
+			</button>
+		</div>
 	{/if}
 {/if}
 
