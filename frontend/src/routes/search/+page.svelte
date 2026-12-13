@@ -61,6 +61,64 @@
   let loading = $state(false);
   let searched = $state(false);
   let searchError = $state("");
+
+  const CLIENT_STOP_WORDS = new Set([
+    "i", "want", "a", "an", "the", "some", "me", "show", "find", "search", "for",
+    "order", "please", "get", "give", "need", "to", "eat", "buy", "near", "in", "of",
+  ]);
+
+  function classifyClientMatchQuality(q: string, p: any): "exact" | "strong" | "partial" {
+    const mq = typeof p?.match_quality === "string" ? p.match_quality.toLowerCase() : "";
+    if (mq === "exact" || mq === "strong" || mq === "partial") return mq;
+
+    const cleanQ = (q || "").trim().toLowerCase();
+    if (!cleanQ) return "strong";
+    const nameText = `${p?.name || ""} ${p?.name_bn || ""}`.trim().toLowerCase();
+    const tokens = cleanQ
+      .replace(/[/,()]+/g, " ")
+      .split(/\s+/)
+      .map((w) => w.replace(/^[.,!?;:"'`]+|[.,!?;:"'`]+$/g, ""))
+      .filter((w) => w.length >= 2 && !CLIENT_STOP_WORDS.has(w));
+
+    const nameWords = nameText
+      .replace(/[/,():-]+/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const tokenHit = (tok: string) => {
+      if (tok.includes("-") && nameText.includes(tok)) return true;
+      return nameWords.some((nw) => nw === tok || (tok.length >= 4 && nw.startsWith(tok)));
+    };
+
+    if (nameText.includes(cleanQ)) {
+      if (tokens.length === 1 && !tokenHit(tokens[0])) return "partial";
+      return "exact";
+    }
+    if (tokens.length === 0) return "partial";
+
+    let matched = 0;
+    for (const tok of tokens) {
+      if (tokenHit(tok)) matched += 1;
+    }
+    const ratio = matched / tokens.length;
+    if (matched === tokens.length) return "exact";
+    if (ratio >= 0.65) return "strong";
+    return "partial";
+  }
+
+  const strongProducts = $derived.by(() => {
+    const q = submittedQuery || query;
+    return products.filter((p) => classifyClientMatchQuality(q, p) !== "partial");
+  });
+
+  const relatedProducts = $derived.by(() => {
+    const q = submittedQuery || query;
+    return products.filter((p) => classifyClientMatchQuality(q, p) === "partial");
+  });
+
+  const shouldShowSourcing = $derived(
+    searched && submittedQuery.length >= 2 && strongProducts.length < 2
+  );
   let showVoiceGuide = $state(false);
   let hideGuideTimer: ReturnType<typeof setTimeout> | null = null;
   let isDraggingImage = $state(false);
@@ -810,7 +868,79 @@
         {/if}
       {/if}
 
-      <!-- Products Results -->
+      {#snippet productCard(p: Product)}
+        {@const price = p.price / 100}
+        {@const prodAny = p as any}
+        {@const pEta = getDeliveryEstimate({
+          distanceKm: prodAny.distance_km,
+          prepTimeMin: prodAny.prep_time_avg || 25,
+        })}
+        <div
+          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3.5 hover:shadow-md hover:border-[#00EB79]/40 transition-all group"
+        >
+          <a
+            href="/restaurants/{p.merchant_id}"
+            class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 block"
+          >
+            <img
+              src={p.image_url || PLACEHOLDER_IMG}
+              alt={p.name}
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          </a>
+          <div class="flex-1 min-w-0">
+            {#if prodAny.merchant_name}
+              <a
+                href="/restaurants/{p.merchant_id}"
+                class="text-[10px] font-bold text-[#00EB79] hover:underline truncate block"
+              >
+                {prodAny.merchant_name}
+              </a>
+            {/if}
+            <a href="/restaurants/{p.merchant_id}" class="block">
+              <h4
+                class="font-bold text-xs text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] transition-colors"
+              >
+                {p.name}
+              </h4>
+            </a>
+            {#if p.description}
+              <p
+                class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+              >
+                {p.description}
+              </p>
+            {/if}
+            <!-- Distance & Delivery Time inside Product Card -->
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold">
+                <MapPin class="w-2.5 h-2.5 shrink-0" />
+                {pEta.distanceText} {t('away')}
+              </span>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
+                <Clock class="w-2.5 h-2.5 shrink-0" />
+                {pEta.etaShortText}
+              </span>
+            </div>
+            <div class="flex items-center justify-between mt-2">
+              <span
+                class="text-xs font-black text-slate-900 dark:text-white"
+                >{i18n.formatPrice(price, prodAny.currency)}</span
+              >
+              <Button
+                onclick={() => handleAddToCart(p, prodAny.merchant_name || "")}
+                size="sm"
+                class="h-7 px-2.5 rounded-lg bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] text-[11px] font-bold shadow-xs cursor-pointer"
+              >
+                <Plus class="w-3.5 h-3.5 mr-0.5" />
+                {t('co_step_cart')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      {/snippet}
+
+      <!-- Products Results (Priority: 1. Strong/Exact Local -> 2. KAZI Verified Sourcing -> 3. Related Local) -->
       {#if activeTab === "products"}
         {#if products.length === 0}
           <div
@@ -824,84 +954,43 @@
               {t('ui_try_searching_with_different_keywords')}
             </p>
           </div>
-        {:else}
+        {/if}
+
+        {#if strongProducts.length > 0}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {#each products as p}
-              {@const price = p.price / 100}
-              {@const prodAny = p as any}
-              {@const pEta = getDeliveryEstimate({
-                distanceKm: prodAny.distance_km,
-                prepTimeMin: prodAny.prep_time_avg || 25,
-              })}
-              <div
-                class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3.5 hover:shadow-md hover:border-[#00EB79]/40 transition-all group"
-              >
-                <a
-                  href="/restaurants/{p.merchant_id}"
-                  class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 block"
-                >
-                  <img
-                    src={p.image_url ||
-                      PLACEHOLDER_IMG}
-                    alt={p.name}
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                </a>
-                <div class="flex-1 min-w-0">
-                  {#if prodAny.merchant_name}
-                    <a
-                      href="/restaurants/{p.merchant_id}"
-                      class="text-[10px] font-bold text-[#00EB79] hover:underline truncate block"
-                    >
-                      {prodAny.merchant_name}
-                    </a>
-                  {/if}
-                  <a href="/restaurants/{p.merchant_id}" class="block">
-                    <h4
-                      class="font-bold text-xs text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] transition-colors"
-                    >
-                      {p.name}
-                    </h4>
-                  </a>
-                  {#if p.description}
-                    <p
-                      class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
-                    >
-                      {p.description}
-                    </p>
-                  {/if}
-                  <!-- Distance & Delivery Time inside Product Card -->
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold">
-                      <MapPin class="w-2.5 h-2.5 shrink-0" />
-                      {pEta.distanceText} {t('away')}
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
-                      <Clock class="w-2.5 h-2.5 shrink-0" />
-                      {pEta.etaShortText}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between mt-2">
-                    <span
-                      class="text-xs font-black text-slate-900 dark:text-white"
-                      >{i18n.formatPrice(price, prodAny.currency)}</span
-                    >
-                    <Button
-                      onclick={() => handleAddToCart(p, prodAny.merchant_name || "")}
-                      size="sm"
-                      class="h-7 px-2.5 rounded-lg bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] text-[11px] font-bold shadow-xs cursor-pointer"
-                    >
-                      <Plus class="w-3.5 h-3.5 mr-0.5" />
-                      {t('co_step_cart')}
-                    </Button>
-                  </div>
-                </div>
-              </div>
+            {#each strongProducts as p (p.id)}
+              {@render productCard(p)}
             {/each}
           </div>
         {/if}
-      {/if}
-      {#if searched && submittedQuery.length >= 2 && (products.length < 3 || merchants.length === 0)}
+
+        {#if shouldShowSourcing}
+          <CustomerSourcingCards query={submittedQuery} countryCode={country.code} />
+        {/if}
+
+        {#if relatedProducts.length > 0}
+          <div class="space-y-3 pt-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Related items in local stores
+                </h3>
+                <Badge variant="outline" class="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                  {relatedProducts.length}
+                </Badge>
+              </div>
+              <span class="text-[11px] text-slate-400 dark:text-slate-500">
+                Partial keyword matches nearby
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {#each relatedProducts as p (p.id)}
+                {@render productCard(p)}
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {:else if shouldShowSourcing}
         <CustomerSourcingCards query={submittedQuery} countryCode={country.code} />
       {/if}
     {:else}

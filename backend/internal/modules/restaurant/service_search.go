@@ -155,6 +155,8 @@ type productSearchHit struct {
 	CompareAtPrice  int64     `json:"compare_at_price,omitempty" gorm:"column:compare_at_price"`
 	ImageURL        string    `json:"image_url,omitempty" gorm:"column:image_url"`
 	IsAvailable     bool      `json:"is_available" gorm:"column:is_available"`
+	MatchQuality    string    `json:"match_quality" gorm:"-"`
+	MatchScore      float64   `json:"match_score" gorm:"-"`
 }
 
 func (s *restaurantService) searchProductsTerm(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
@@ -427,15 +429,177 @@ func (s *restaurantService) attachProductCurrency(ctx context.Context, res *sear
 	}
 }
 
+// extractQueryTokens extracts meaningful lowercase tokens from a search query,
+// dropping stopwords while preserving model/strength tokens like "16", "xm5", "500mg".
+func extractQueryTokens(q string) []string {
+	clean := cleanSearchQuery(q)
+	if clean == "" {
+		return nil
+	}
+	replacer := strings.NewReplacer("/", " ", ",", " ", "(", " ", ")", " ")
+	fields := strings.Fields(replacer.Replace(clean))
+	out := make([]string, 0, len(fields))
+	seen := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		w := strings.ToLower(strings.Trim(f, " .,!?;:।\"'`"))
+		if len([]rune(w)) < 2 || searchStopWords[w] || seen[w] {
+			continue
+		}
+		seen[w] = true
+		out = append(out, w)
+	}
+	return out
+}
+
+func tokenizeText(s string) []string {
+	replacer := strings.NewReplacer("/", " ", ",", " ", "(", " ", ")", " ", "-", " ", ":", " ")
+	fields := strings.Fields(strings.ToLower(replacer.Replace(s)))
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		w := strings.Trim(f, " .,!?;:।\"'`")
+		if w != "" {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func tokenMatchesName(nameTokens []string, nameLower, tok string) bool {
+	if tok == "" {
+		return false
+	}
+	// Exact token match (handles hyphens like "wh-1000xm5" via nameLower too)
+	if strings.Contains(tok, "-") && strings.Contains(nameLower, tok) {
+		return true
+	}
+	tokRunes := len([]rune(tok))
+	for _, nt := range nameTokens {
+		if nt == tok {
+			return true
+		}
+		// Allow prefix match only for longer words (4+ chars) so "pro" doesn't match "protein"
+		if tokRunes >= 4 && strings.HasPrefix(nt, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+// classifyProductMatch scores how well a local product hit matches the customer's query intent.
+// Returns (quality, score) where quality is "exact", "strong", or "partial".
+func classifyProductMatch(query string, hit productSearchHit, viaWordFallback bool) (string, float64) {
+	qClean := strings.ToLower(cleanSearchQuery(query))
+	if qClean == "" {
+		return "strong", 1.0
+	}
+	nameText := strings.ToLower(strings.TrimSpace(hit.Name + " " + hit.NameBn))
+	nameTokens := tokenizeText(nameText)
+	qTokens := extractQueryTokens(qClean)
+
+	// Full phrase present in product name
+	if strings.Contains(nameText, qClean) {
+		// Guard against short generic single-word substring (e.g. "pro" inside "protein")
+		if len(qTokens) == 1 && !tokenMatchesName(nameTokens, nameText, qTokens[0]) {
+			return "partial", 0.35
+		}
+		return "exact", 1.0
+	}
+
+	if len(qTokens) == 0 {
+		return "partial", 0.3
+	}
+
+	matched := 0
+	for _, tok := range qTokens {
+		if tokenMatchesName(nameTokens, nameText, tok) {
+			matched++
+			continue
+		}
+		// Check known dish synonyms (e.g. biriyani <-> biryani)
+		for _, syn := range dishSynonyms[tok] {
+			if tokenMatchesName(nameTokens, nameText, strings.ToLower(syn)) {
+				matched++
+				break
+			}
+		}
+	}
+
+	ratio := float64(matched) / float64(len(qTokens))
+	score := float64(int(ratio*100+0.5)) / 100.0
+
+	if matched == len(qTokens) {
+		return "exact", 0.95
+	}
+	// Single-word fallback on a multi-word query is always partial unless >= 65% of tokens matched
+	if viaWordFallback && len(qTokens) >= 2 && ratio < 0.65 {
+		return "partial", score
+	}
+	if ratio >= 0.65 {
+		return "strong", score
+	}
+	// Description-only or <65% token overlap
+	return "partial", score
+}
+
+func matchQualityRank(q string) int {
+	switch q {
+	case "exact":
+		return 0
+	case "strong":
+		return 1
+	default:
+		return 2
+	}
+}
+
+func scoreAndSortProductResult(query string, res *search.SearchResult, viaWordFallback bool) {
+	if res == nil || res.Hits == nil {
+		return
+	}
+	hits, ok := res.Hits.([]productSearchHit)
+	if !ok || len(hits) == 0 {
+		return
+	}
+	for i := range hits {
+		hits[i].MatchQuality, hits[i].MatchScore = classifyProductMatch(query, hits[i], viaWordFallback)
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		ri, rj := matchQualityRank(hits[i].MatchQuality), matchQualityRank(hits[j].MatchQuality)
+		if ri != rj {
+			return ri < rj
+		}
+		if hits[i].MatchScore != hits[j].MatchScore {
+			return hits[i].MatchScore > hits[j].MatchScore
+		}
+		return false
+	})
+	res.Hits = hits
+}
+
 func (s *restaurantService) searchProductsWithFallback(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	clean := cleanSearchQuery(query)
 	res, err := s.searchProductsTerm(ctx, clean, merchantID, limit, offset, coords...)
-	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 || clean == "" {
+	if err != nil || offset > 0 || clean == "" {
+		scoreAndSortProductResult(clean, res, false)
 		return res, err
 	}
-	for _, term := range dedupTerms(synonymFallbackTerms(clean), searchFallbackTerms(clean)) {
+	if res != nil && res.TotalHits > 0 {
+		scoreAndSortProductResult(clean, res, false)
+		return res, nil
+	}
+	// 1. Try known dish-name synonyms first (counts as strong intent match)
+	for _, term := range synonymFallbackTerms(clean) {
 		if r, e := s.searchProductsTerm(ctx, term, merchantID, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
 			r.Query = query
+			scoreAndSortProductResult(clean, r, false)
+			return r, nil
+		}
+	}
+	// 2. Generic single-word fallback (tagged partial when <65% of tokens match)
+	for _, term := range searchFallbackTerms(clean) {
+		if r, e := s.searchProductsTerm(ctx, term, merchantID, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
+			r.Query = query
+			scoreAndSortProductResult(clean, r, true)
 			return r, nil
 		}
 	}
