@@ -552,7 +552,7 @@
 	const primaryDisabled = $derived(
 		placing ||
 			allergenHardBlock ||
-			(checkoutFlowMode === 'multi_step' && step >= 2 && quoteBlocking) ||
+			(checkoutFlowMode === 'multi_step' && ((step === 1 && co.quoteStatus === 'error') || (step >= 2 && quoteBlocking))) ||
 			(checkoutFlowMode === 'single_page' && quoteBlocking) ||
 			(!cart.isMultiMerchant && (step === 3 || checkoutFlowMode === 'single_page') && co.quoteStatus === 'idle')
 	);

@@ -46,11 +46,16 @@
 		const ss = s.toString().padStart(2, '0');
 		return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 	});
-	const validTill = $derived(
-		Number.isFinite(endMs)
-			? new Date(endMs).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short' })
-			: ''
-	);
+	const validTill = $derived.by(() => {
+		if (!Number.isFinite(endMs)) return '';
+		const d = new Date(endMs);
+		const sameYear = d.getFullYear() === new Date().getFullYear();
+		return d.toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-GB', {
+			day: 'numeric',
+			month: 'short',
+			...(sameYear ? {} : { year: 'numeric' })
+		});
+	});
 
 	// Slider Scrolling State
 	let sliderRef = $state<HTMLDivElement | null>(null);

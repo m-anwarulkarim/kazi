@@ -475,6 +475,14 @@
       toast.error(t("this_item_is_currently_out_of_stock"));
       return;
     }
+    if (
+      detailItem?.id !== item.id &&
+      (item.modifier_groups?.some((g) => g.is_mandatory || (g.min_select ?? 0) > 0) ||
+        item.variants?.some((v) => v.is_required))
+    ) {
+      detailItem = item;
+      return;
+    }
     if (item.modifier_groups?.length && detailItem?.id === item.id && !modalModifierValid) {
       toast.error(t("ui_please_select_the_required_options"));
       return;

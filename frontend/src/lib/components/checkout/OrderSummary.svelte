@@ -74,7 +74,9 @@
 				<span class="text-2xl font-black text-[#00EB79]">{money(quote.total, quote.currency)}</span>
 			</div>
 		{:else if status === 'error'}
-			<p class="text-rose-600 dark:text-rose-400 font-semibold">{message}</p>
+			<div class="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 p-3 text-rose-700 dark:text-rose-300 font-semibold" role="alert">
+				{message}
+			</div>
 		{:else if status === 'unavailable'}
 			<p class="text-slate-500 dark:text-slate-400">{t('co_quote_unavailable')}</p>
 		{:else}

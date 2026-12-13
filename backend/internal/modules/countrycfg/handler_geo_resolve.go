@@ -138,9 +138,10 @@ func loadCountryByID(ctx context.Context, db *gorm.DB, countryID string) (*count
 		Code           string   `gorm:"column:code"`
 		Name           string   `gorm:"column:name"`
 		Currency       string   `gorm:"column:currency"`
-		CurrencyCode   string   `gorm:"column:currency_code"`
-		CurrencySymbol string   `gorm:"column:currency_symbol"`
-		PhoneCode      string   `gorm:"column:phone_code"`
+		CurrencyCode     string   `gorm:"column:currency_code"`
+		CurrencySymbol   string   `gorm:"column:currency_symbol"`
+		CurrencyDecimals int      `gorm:"column:currency_decimals"`
+		PhoneCode        string   `gorm:"column:phone_code"`
 		DistanceUnit   string   `gorm:"column:distance_unit"`
 		TaxRules       string   `gorm:"column:tax_rules"`
 		DefaultLat     *float64 `gorm:"column:default_lat"`
@@ -153,6 +154,7 @@ func loadCountryByID(ctx context.Context, db *gorm.DB, countryID string) (*count
 		SELECT id, code, name, currency,
 		       COALESCE(currency_code, currency) AS currency_code,
 		       COALESCE(currency_symbol, '') AS currency_symbol,
+		       COALESCE(currency_decimals, 2) AS currency_decimals,
 		       COALESCE(phone_code, '') AS phone_code,
 		       COALESCE(distance_unit, 'km') AS distance_unit,
 		       COALESCE(tax_rules, '{}'::jsonb)::text AS tax_rules,
@@ -168,7 +170,7 @@ func loadCountryByID(ctx context.Context, db *gorm.DB, countryID string) (*count
 	}
 	return &countryOut{
 		ID: c.ID, Code: c.Code, Name: c.Name, Currency: c.Currency,
-		CurrencyCode: c.CurrencyCode, CurrencySymbol: c.CurrencySymbol,
+		CurrencyCode: c.CurrencyCode, CurrencySymbol: c.CurrencySymbol, CurrencyDecimals: c.CurrencyDecimals,
 		PhoneCode: c.PhoneCode, DistanceUnit: c.DistanceUnit,
 		TaxRules: json.RawMessage(c.TaxRules), DefaultLat: c.DefaultLat, DefaultLng: c.DefaultLng,
 		DefaultLocale: c.DefaultLocale, Timezone: c.Timezone, Config: json.RawMessage(c.Config),

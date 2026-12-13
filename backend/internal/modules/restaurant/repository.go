@@ -207,15 +207,15 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	// Country-scoped fallback: if no merchants are within the strict radius (e.g., Central London 15km
 	// missing Romford stores at 25.8km), return nearest active stores in the matching country within 150km.
 	if len(results) == 0 {
-		var countryID uuid.UUID
+		var countryIDStr string
 		_ = r.db.WithContext(ctx).Raw(`
-			SELECT id FROM countries
+			SELECT id::text FROM countries
 			WHERE is_active = true AND default_lat IS NOT NULL AND default_lng IS NOT NULL
 			ORDER BY ((default_lat - ?) * (default_lat - ?) + (default_lng - ?) * (default_lng - ?)) ASC
 			LIMIT 1
-		`, lat, lat, lng, lng).Scan(&countryID).Error
+		`, lat, lat, lng, lng).Scan(&countryIDStr).Error
 
-		if countryID != uuid.Nil {
+		if countryID, pErr := uuid.Parse(strings.TrimSpace(countryIDStr)); pErr == nil && countryID != uuid.Nil {
 			fbQuery := `
 				SELECT *,
 					ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
