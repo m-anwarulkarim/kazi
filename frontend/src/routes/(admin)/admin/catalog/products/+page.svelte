@@ -43,6 +43,7 @@
   interface ProductItem {
     id: string;
     merchant_id: string;
+    master_product_id?: string | null;
     category_id?: string;
     name: string;
     name_bn?: string;
@@ -60,6 +61,9 @@
     is_featured: boolean;
     dietary_tags?: string[];
     status: string;
+    is_template?: boolean;
+    vertical?: string;
+    assigned_store_count?: number;
     merchant?: {
       id: string;
       business_name: string;
@@ -92,10 +96,17 @@
   let categories = $state<CategoryItem[]>([]);
 
   // Filters
+  let catalogTab = $state<"ALL" | "STORE" | "TEMPLATES">("ALL");
   let searchQuery = $state("");
   let selectedStore = $state<string>("ALL");
   let selectedCategory = $state<string>("ALL");
   let selectedStatus = $state<"ALL" | "AVAILABLE" | "UNAVAILABLE">("ALL");
+
+  // Assign Stores Modal
+  let assignTarget = $state<ProductItem | null>(null);
+  let assignMerchantIds = $state<string[]>([]);
+  let assignSearch = $state("");
+  let assignSubmitting = $state(false);
 
   // Pagination
   let currentPage = $state(1);
@@ -106,15 +117,43 @@
   async function loadCatalog() {
     try {
       loading = true;
-      const [prodRes, storeRes, catRes] = await Promise.all([
+      const [prodRes, masterRes, storeRes, catRes] = await Promise.all([
         api.get<ProductItem[]>("/admin/catalog/products"),
+        api.get<any[]>("/admin/catalog/master-products").catch(() => ({ success: false, data: [] as any[] })),
         api.get<StoreItem[]>("/admin/stores"),
         api.get<CategoryItem[]>("/admin/catalog/categories"),
       ]);
 
-      if (prodRes.success && prodRes.data) {
-        products = prodRes.data;
-      }
+      const storeProds: ProductItem[] = prodRes.success && Array.isArray(prodRes.data) ? prodRes.data : [];
+      const masterRows: any[] = masterRes.success && Array.isArray(masterRes.data) ? masterRes.data : [];
+      const unassignedTemplates: ProductItem[] = masterRows
+        .filter((mp) => Number(mp.assigned_store_count || 0) === 0)
+        .map((mp) => ({
+          id: mp.id,
+          merchant_id: "",
+          master_product_id: mp.id,
+          category_id: mp.master_category_id || undefined,
+          name: mp.name || "",
+          name_bn: mp.name_bn || undefined,
+          description: mp.description || undefined,
+          sku: mp.sku || undefined,
+          price: Number(mp.default_price || 0),
+          currency: mp.currency || "BDT",
+          image_urls: Array.isArray(mp.images) ? mp.images : [],
+          unit: mp.unit || undefined,
+          stock_quantity: 0,
+          track_stock: false,
+          is_available: mp.is_active !== false,
+          is_featured: false,
+          status: mp.is_active !== false ? "active" : "inactive",
+          is_template: true,
+          vertical: mp.vertical || "",
+          assigned_store_count: 0,
+          category: mp.category_name ? { id: mp.master_category_id || "", name: mp.category_name } : undefined,
+        }));
+
+      products = [...storeProds, ...unassignedTemplates];
+
       if (storeRes.success && storeRes.data) {
         stores = storeRes.data;
         const paramMerchantId = page.url.searchParams.get("merchant_id")?.trim() || "";
@@ -177,9 +216,28 @@
     return currencies.size === 1 ? Array.from(currencies)[0] : "";
   });
 
+  let masterStoreCounts = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      if (!p.is_template && p.master_product_id) {
+        counts.set(p.master_product_id, (counts.get(p.master_product_id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  });
+
+  let unassignedCount = $derived(products.filter((p) => p.is_template).length);
+  let storeProdCount = $derived(products.filter((p) => !p.is_template).length);
+
   // Filtered list
   let filteredProducts = $derived.by(() => {
     let list = products;
+
+    if (catalogTab === "STORE") {
+      list = list.filter((p) => !p.is_template);
+    } else if (catalogTab === "TEMPLATES") {
+      list = list.filter((p) => p.is_template);
+    }
 
     if (selectedStore !== "ALL") {
       list = list.filter((p) => p.merchant_id === selectedStore);
@@ -225,8 +283,42 @@
     return filteredProducts.slice(start, start + pageSize);
   });
 
+  function openAssignModal(prod: ProductItem) {
+    assignTarget = prod;
+    assignMerchantIds = [];
+    assignSearch = "";
+  }
+
+  async function submitAssignStores() {
+    if (!assignTarget || assignMerchantIds.length === 0 || assignSubmitting) return;
+    assignSubmitting = true;
+    try {
+      const endpoint = assignTarget.is_template
+        ? `/admin/catalog/master-products/${assignTarget.id}/assign`
+        : `/admin/catalog/products/${assignTarget.id}/assign`;
+      const res = await api.post<{ assigned?: number; assigned_count?: number; skipped?: number; skipped_count?: number }>(
+        endpoint,
+        { merchant_ids: assignMerchantIds }
+      );
+      if (res.success) {
+        const assigned = res.data?.assigned ?? res.data?.assigned_count ?? assignMerchantIds.length;
+        const skipped = res.data?.skipped ?? res.data?.skipped_count ?? 0;
+        toast.success(`Assigned to ${assigned} store(s)${skipped ? ` (${skipped} already had it)` : ""}`);
+        assignTarget = null;
+        await loadCatalog();
+      } else {
+        toast.error(res.message || res.error || "Could not assign stores");
+      }
+    } catch {
+      toast.error("Could not assign stores");
+    } finally {
+      assignSubmitting = false;
+    }
+  }
+
   // Instant toggle availability
   async function handleToggleAvailability(prod: ProductItem) {
+    if (prod.is_template) return;
     togglingId = prod.id;
     const oldState = prod.is_available;
     prod.is_available = !oldState; // Optimistic update
@@ -325,6 +417,28 @@
         </Button>
       </a>
     </div>
+  </div>
+
+  <!-- Unified Catalog Tabs -->
+  <div class="flex flex-wrap items-center gap-2">
+    {#each [
+      { id: "ALL", label: `All (${formatNumber(products.length)})` },
+      { id: "STORE", label: `Store Products (${formatNumber(storeProdCount)})` },
+      { id: "TEMPLATES", label: `Unassigned Templates (${formatNumber(unassignedCount)})` },
+    ] as tab (tab.id)}
+      <button
+        type="button"
+        onclick={() => {
+          catalogTab = tab.id as "ALL" | "STORE" | "TEMPLATES";
+          currentPage = 1;
+        }}
+        class="rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer {catalogTab === tab.id
+          ? 'bg-[#5B4DFF] text-white shadow-xs'
+          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}"
+      >
+        {tab.label}
+      </button>
+    {/each}
   </div>
 
   <!-- 2. Filter & Search Toolbar -->
@@ -516,13 +630,29 @@
 
                 <!-- 2. Store / Merchant -->
                 <Table.Cell class="text-xs">
-                  <div class="font-bold text-slate-800 line-clamp-1">
-                    {prod.merchant?.business_name ||
-                      getStoreName(prod.merchant_id)}
-                  </div>
-                  <div class="text-[10px] text-slate-400 font-mono">
-                    ID: {prod.merchant_id.substring(0, 8)}...
-                  </div>
+                  {#if prod.is_template}
+                    <Badge variant="outline" class="bg-indigo-50 text-indigo-700 border-indigo-200 text-[10px] font-bold">
+                      Unassigned (Template)
+                    </Badge>
+                    {#if prod.vertical}
+                      <div class="mt-1 text-[10px] text-slate-400 capitalize">{prod.vertical.replace('_', ' ')}</div>
+                    {/if}
+                  {:else}
+                    {@const linkedCount = prod.master_product_id ? (masterStoreCounts.get(prod.master_product_id) ?? 1) : 1}
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-bold text-slate-800 line-clamp-1">
+                        {prod.merchant?.business_name || getStoreName(prod.merchant_id)}
+                      </span>
+                      {#if linkedCount > 1}
+                        <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-1.5 py-0">
+                          {linkedCount} stores
+                        </Badge>
+                      {/if}
+                    </div>
+                    <div class="text-[10px] text-slate-400 font-mono">
+                      ID: {prod.merchant_id.substring(0, 8)}...
+                    </div>
+                  {/if}
                 </Table.Cell>
 
                 <!-- 3. Category -->
@@ -627,12 +757,24 @@
                   </button>
                 </Table.Cell>
 
-                <!-- 8. Actions (Edit & Delete) -->
+                <!-- 8. Actions (Assign, Edit & Delete) -->
                 <Table.Cell class="text-right pr-4">
                   <div class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onclick={() => openAssignModal(prod)}
+                      class="inline-flex items-center justify-center rounded-xl border border-indigo-200 hover:border-[#5B4DFF] bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 h-8 px-2.5 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                      title="Assign to Stores"
+                    >
+                      <Store class="w-3.5 h-3.5 mr-1" />
+                      <span>Assign</span>
+                    </button>
+
                     <!-- Edit Full Page Link -->
                     <a
-                      href="/admin/catalog/products/{prod.id}/edit"
+                      href={prod.is_template
+                        ? `/admin/catalog/master-products/${prod.id}/edit`
+                        : `/admin/catalog/products/${prod.id}/edit`}
                       class="inline-flex items-center justify-center rounded-xl border border-slate-200 hover:border-[#5B4DFF] bg-white text-slate-700 hover:text-[#5B4DFF] h-8 px-2.5 text-xs font-semibold transition-colors shadow-2xs"
                       title={t("admin_edit")}
                     >
@@ -641,15 +783,17 @@
                     </a>
 
                     <!-- Archive / Delete Button -->
-                    <ArchiveAction
-                      entityType="product"
-                      id={prod.id}
-                      label={prod.name}
-                      allowed={true}
-                      size="sm"
-                      iconOnly
-                      onDone={() => loadCatalog()}
-                    />
+                    {#if !prod.is_template}
+                      <ArchiveAction
+                        entityType="product"
+                        id={prod.id}
+                        label={prod.name}
+                        allowed={true}
+                        size="sm"
+                        iconOnly
+                        onDone={() => loadCatalog()}
+                      />
+                    {/if}
                   </div>
                 </Table.Cell>
               </Table.Row>
@@ -725,4 +869,63 @@
       </div>
     {/if}
   </Card>
+
+  {#if assignTarget}
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-black text-slate-900">Assign "{assignTarget.name}" to Stores</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Select one or more merchants to clone this product cleanly to their menus.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick={() => (assignTarget = null)}
+            class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <Input
+          bind:value={assignSearch}
+          placeholder="Search stores..."
+          class="h-9 text-xs"
+        />
+
+        <div class="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2">
+          {#each stores.filter((s) => s.id !== assignTarget?.merchant_id && (!assignSearch.trim() || s.business_name.toLowerCase().includes(assignSearch.trim().toLowerCase()))) as st (st.id)}
+            {@const checked = assignMerchantIds.includes(st.id)}
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs hover:bg-white {checked ? 'bg-indigo-50 font-semibold text-indigo-800' : 'text-slate-700'}">
+              <input
+                type="checkbox"
+                {checked}
+                onchange={() => {
+                  assignMerchantIds = checked
+                    ? assignMerchantIds.filter((id) => id !== st.id)
+                    : [...assignMerchantIds, st.id];
+                }}
+                class="h-4 w-4 rounded accent-[#5B4DFF]"
+              />
+              <span class="truncate">{st.business_name}</span>
+            </label>
+          {/each}
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <Button variant="outline" size="sm" onclick={() => (assignTarget = null)}>Cancel</Button>
+          <Button
+            size="sm"
+            disabled={assignMerchantIds.length === 0 || assignSubmitting}
+            onclick={submitAssignStores}
+            class="bg-[#5B4DFF] text-white hover:bg-[#493CE8]"
+          >
+            {assignSubmitting ? "Assigning..." : `Assign to ${assignMerchantIds.length} Store(s)`}
+          </Button>
+        </div>
+      </div>
+    </div>
+  {/if}
 </div>

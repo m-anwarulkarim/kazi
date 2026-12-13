@@ -102,9 +102,9 @@
 	const SHIPPING_CATS = ['ambient', 'dry', 'frozen', 'fragile'];
 	const MASTER_VERTICALS = [
 		{ value: 'food', label: 'Food & Dining' },
-		{ value: 'grocery_mart', label: 'Grocery & Mart' },
+		{ value: 'grocery_mart', label: 'Grocery & Convenience' },
 		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'retail', label: 'Retail & Convenience' },
+		{ value: 'retail', label: 'Retail & Shopping' },
 		{ value: 'fashion', label: 'Fashion' },
 		{ value: 'electronics', label: 'Electronics' }
 	];
@@ -143,6 +143,10 @@
 	let customUnit = $state('');
 	let unitValue = $state<number>(0);
 	let merchantId = $state('');
+	let selectedMerchantIds = $state<string[]>([]);
+	let storeSearch = $state('');
+	let extraAssignIds = $state<string[]>([]);
+	let assigningExtra = $state(false);
 	let lastMerchantId = $state('');
 	let masterVertical = $state('food');
 	let masterCurrency = $state('');
@@ -476,10 +480,12 @@
 				const paramMerchantId = page.url.searchParams.get('merchant_id')?.trim() || '';
 				if (paramMerchantId && stores.some((s) => s.id === paramMerchantId)) {
 					merchantId = paramMerchantId;
+					selectedMerchantIds = [paramMerchantId];
 					lastMerchantId = paramMerchantId;
 					lastWasMaster = false;
 				} else {
 					merchantId = '';
+					selectedMerchantIds = [];
 					lastMerchantId = '';
 					lastWasMaster = true;
 				}
@@ -882,6 +888,7 @@
 
 			const payload = {
 				merchant_id: merchantId,
+				merchant_ids: mode === 'create' && selectedMerchantIds.length > 0 ? selectedMerchantIds : undefined,
 				category_id: categoryId || null,
 				category_ids: selectedCategoryIds,
 				name: name.trim(),
@@ -1088,7 +1095,13 @@
 				}
 			}
 
-			toast.success(mode === 'edit' ? 'Product updated successfully' : 'Product created successfully');
+			toast.success(
+				mode === 'edit'
+					? 'Product updated successfully'
+					: selectedMerchantIds.length > 1
+						? `Product created across ${selectedMerchantIds.length} stores`
+						: 'Product created successfully'
+			);
 			goto('/admin/catalog/products');
 		} catch (err: any) {
 			const fallback = isDetachingToMaster
@@ -1721,41 +1734,169 @@
 							</div>
 						{:else}
 							<div data-field="merchant_id">
-								<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="restaurant-select">
-									Restaurant / Store (optional)
-								</label>
-								<select
-									id="restaurant-select"
-									bind:value={merchantId}
-									onchange={() => {
-										fieldErrors = { ...fieldErrors, merchant_id: '' };
-										const nowMaster = !merchantId;
-										if (nowMaster !== lastWasMaster) {
-											if (nowMaster && lastMerchantId) {
-												const prevStore = stores.find((s) => s.id === lastMerchantId);
-												const prevVert = normalizeVerticalSlug(prevStore?.service_slugs?.[0] || prevStore?.business_type || 'food');
-												if (prevVert) masterVertical = prevVert;
+								{#if mode === 'create'}
+									<div class="mb-1.5 flex items-center justify-between gap-2">
+										<span class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+											Stores / Merchants ({selectedMerchantIds.length === 0 ? 'Unassigned / Template' : `${selectedMerchantIds.length} selected`})
+										</span>
+										{#if selectedMerchantIds.length > 0}
+											<button
+												type="button"
+												onclick={() => {
+													const prevStore = stores.find((s) => s.id === merchantId);
+													const prevVert = normalizeVerticalSlug(prevStore?.service_slugs?.[0] || prevStore?.business_type || 'food');
+													if (prevVert) masterVertical = prevVert;
+													selectedMerchantIds = [];
+													merchantId = '';
+													lastMerchantId = '';
+													categoryId = '';
+													selectedCategoryIds = [];
+													lastWasMaster = true;
+												}}
+												class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+											>
+												Clear (Template)
+											</button>
+										{/if}
+									</div>
+									<Input
+										bind:value={storeSearch}
+										placeholder="Search stores (select 0, 1, or many)..."
+										class="mb-2 h-8.5 text-xs"
+									/>
+									<div class="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2 dark:border-slate-700 dark:bg-slate-900/50">
+										{#each stores.filter((s) => !storeSearch.trim() || s.business_name.toLowerCase().includes(storeSearch.trim().toLowerCase())) as store (store.id)}
+											{@const checked = selectedMerchantIds.includes(store.id)}
+											<label class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition hover:bg-white dark:hover:bg-slate-800 {checked ? 'bg-indigo-50/90 font-semibold text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200' : 'text-slate-700 dark:text-slate-300'}">
+												<span class="flex items-center gap-2 min-w-0">
+													<input
+														type="checkbox"
+														{checked}
+														onchange={() => {
+															fieldErrors = { ...fieldErrors, merchant_id: '' };
+															const next = checked
+																? selectedMerchantIds.filter((id) => id !== store.id)
+																: [...selectedMerchantIds, store.id];
+															selectedMerchantIds = next;
+															const prevId = merchantId;
+															merchantId = next[0] || '';
+															const nowMaster = !merchantId;
+															if (nowMaster !== lastWasMaster) {
+																if (nowMaster && prevId) {
+																	const prevStore = stores.find((s) => s.id === prevId);
+																	const prevVert = normalizeVerticalSlug(prevStore?.service_slugs?.[0] || prevStore?.business_type || 'food');
+																	if (prevVert) masterVertical = prevVert;
+																}
+																categoryId = '';
+																selectedCategoryIds = [];
+																lastWasMaster = nowMaster;
+															} else if (categoryId && !treeContainsId(availableCategories, categoryId)) {
+																categoryId = '';
+																selectedCategoryIds = [];
+															}
+															lastMerchantId = merchantId;
+														}}
+														class="h-3.5 w-3.5 rounded accent-[#5B4DFF]"
+													/>
+													<span class="truncate">{store.business_name}</span>
+												</span>
+												{#if store.business_type}
+													<span class="shrink-0 text-[10px] text-slate-400">{store.business_type}</span>
+												{/if}
+											</label>
+										{/each}
+									</div>
+								{:else}
+									<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="restaurant-select">
+										Restaurant / Store (optional)
+									</label>
+									<select
+										id="restaurant-select"
+										bind:value={merchantId}
+										onchange={() => {
+											fieldErrors = { ...fieldErrors, merchant_id: '' };
+											const nowMaster = !merchantId;
+											if (nowMaster !== lastWasMaster) {
+												if (nowMaster && lastMerchantId) {
+													const prevStore = stores.find((s) => s.id === lastMerchantId);
+													const prevVert = normalizeVerticalSlug(prevStore?.service_slugs?.[0] || prevStore?.business_type || 'food');
+													if (prevVert) masterVertical = prevVert;
+												}
+												categoryId = '';
+												selectedCategoryIds = [];
+												lastWasMaster = nowMaster;
+											} else if (categoryId && !treeContainsId(availableCategories, categoryId)) {
+												categoryId = '';
+												selectedCategoryIds = [];
 											}
-											categoryId = '';
-											selectedCategoryIds = [];
-											lastWasMaster = nowMaster;
-										} else if (categoryId && !treeContainsId(availableCategories, categoryId)) {
-											categoryId = '';
-											selectedCategoryIds = [];
-										}
-										lastMerchantId = merchantId;
-									}}
-									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
-								>
-									<option value="">
-										{mode === 'create'
-											? 'No Store — Save to Master Catalog (Assign Later)'
-											: 'No Store — Move to Master Catalog (Assign Later)'}
-									</option>
-									{#each stores as store (store.id)}
-										<option value={store.id}>{store.business_name}</option>
-									{/each}
-								</select>
+											lastMerchantId = merchantId;
+										}}
+										class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
+									>
+										<option value="">
+											No Store — Move to Master Catalog (Assign Later)
+										</option>
+										{#each stores as store (store.id)}
+											<option value={store.id}>{store.business_name}</option>
+										{/each}
+									</select>
+									{#if !isMasterMode && productId}
+										<div class="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
+											<div class="flex items-center justify-between gap-2">
+												<span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+													Assign to Additional Stores
+												</span>
+												{#if extraAssignIds.length > 0}
+													<Button
+														type="button"
+														size="sm"
+														disabled={assigningExtra}
+														onclick={async () => {
+															assigningExtra = true;
+															try {
+																const res = await api.post<{ assigned?: number; skipped?: number }>(
+																	`/admin/catalog/products/${productId}/assign`,
+																	{ merchant_ids: extraAssignIds }
+																);
+																if (res.success) {
+																	toast.success(`Assigned to ${res.data?.assigned ?? extraAssignIds.length} store(s)`);
+																	extraAssignIds = [];
+																} else {
+																	toast.error(res.message || res.error || 'Could not assign stores');
+																}
+															} catch {
+																toast.error('Could not assign stores');
+															} finally {
+																assigningExtra = false;
+															}
+														}}
+														class="h-7 px-2.5 text-[11px] font-bold bg-[#5B4DFF] text-white hover:bg-[#493CE8]"
+													>
+														{assigningExtra ? 'Assigning...' : `Assign (${extraAssignIds.length})`}
+													</Button>
+												{/if}
+											</div>
+											<div class="max-h-28 space-y-1 overflow-y-auto">
+												{#each stores.filter((s) => s.id !== merchantId) as st (st.id)}
+													{@const picked = extraAssignIds.includes(st.id)}
+													<label class="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-[11px] hover:bg-white dark:hover:bg-slate-800">
+														<input
+															type="checkbox"
+															checked={picked}
+															onchange={() => {
+																extraAssignIds = picked
+																	? extraAssignIds.filter((id) => id !== st.id)
+																	: [...extraAssignIds, st.id];
+															}}
+															class="h-3.5 w-3.5 rounded accent-[#5B4DFF]"
+														/>
+														<span class="truncate">{st.business_name}</span>
+													</label>
+												{/each}
+											</div>
+										</div>
+									{/if}
+								{/if}
 								{#if fieldErrors.merchant_id}
 									<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
 								{/if}

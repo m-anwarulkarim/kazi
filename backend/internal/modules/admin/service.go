@@ -47,6 +47,7 @@ type AdminService interface {
 	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	CreateProduct(ctx context.Context, req *ProductFormInput) (*models.Product, error)
 	UpdateProduct(ctx context.Context, id uuid.UUID, req *ProductFormInput) (*models.Product, error)
+	EnsureMasterProductForProduct(ctx context.Context, item *models.Product)
 	ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
@@ -517,6 +518,17 @@ func (s *adminService) GetProductByID(ctx context.Context, id uuid.UUID) (*model
 }
 
 func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput) (*models.Product, error) {
+	if req.MerchantID == uuid.Nil && len(req.MerchantIDs) > 0 {
+		for _, mid := range req.MerchantIDs {
+			if mid != uuid.Nil {
+				req.MerchantID = mid
+				break
+			}
+		}
+	}
+	if req.MerchantID == uuid.Nil {
+		return nil, fmt.Errorf("merchant_id or merchant_ids is required")
+	}
 	name := strings.TrimSpace(req.Name)
 	desc := strings.TrimSpace(req.Description)
 	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
@@ -684,8 +696,38 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
 		s.ensureMasterProductForAdminProduct(ctx, item, req)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+		if len(req.MerchantIDs) > 1 && item.MasterProductID != nil && *item.MasterProductID != uuid.Nil {
+			var extraIDs []uuid.UUID
+			for _, mid := range req.MerchantIDs {
+				if mid != uuid.Nil && mid != item.MerchantID {
+					extraIDs = append(extraIDs, mid)
+				}
+			}
+			if len(extraIDs) > 0 {
+				var mp models.MasterProduct
+				if db := s.repo.GetDB(); db != nil {
+					if mErr := db.WithContext(ctx).First(&mp, "id = ?", *item.MasterProductID).Error; mErr == nil && mp.ID != uuid.Nil {
+						initStock := 0
+						if req.StockQty != nil {
+							initStock = *req.StockQty
+						}
+						_ = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+							_, _, txErr := assignMasterProductTx(tx, &mp, extraIDs, nil, initStock)
+							return txErr
+						})
+						for _, mid := range extraIDs {
+							s.invalidateMerchantMenuCache(ctx, mid)
+						}
+					}
+				}
+			}
+		}
 	}
 	return item, err
+}
+
+func (s *adminService) EnsureMasterProductForProduct(ctx context.Context, item *models.Product) {
+	s.ensureMasterProductForAdminProduct(ctx, item, nil)
 }
 
 func canonicalMasterVertical(raw string) string {

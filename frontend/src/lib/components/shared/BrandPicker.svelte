@@ -35,24 +35,26 @@
 	let creating = $state(false);
 	let open = $state(false);
 	let search = $state('');
+	let showAllBrands = $state(false);
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let lastLoadedKey = $state('');
 
-	async function loadBrands(q = '', vSlug = verticalSlug) {
+	async function loadBrands(q = '', vSlug = verticalSlug, forceAll = showAllBrands) {
 		loading = true;
 		try {
 			const params = new URLSearchParams();
 			if (q.trim()) params.set('q', q.trim());
-			// When searching explicitly or if vertical-filtered list is empty, fall back to all active brands
-			if (vSlug?.trim() && !q.trim()) params.set('vertical', vSlug.trim());
+			// When searching explicitly or showAllBrands is enabled, fetch across all verticals
+			if (vSlug?.trim() && !q.trim() && !forceAll) params.set('vertical', vSlug.trim());
 			const qs = params.toString() ? `?${params.toString()}` : '';
 			const res = await api.get<BrandOption[] | { brands: BrandOption[] }>(`${endpoint}${qs}`);
 			const raw = res?.data;
 			let list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
-			if (list.length === 0 && vSlug?.trim() && !q.trim()) {
+			if (list.length <= 2 && vSlug?.trim() && !q.trim() && !forceAll) {
 				const fbRes = await api.get<BrandOption[] | { brands: BrandOption[] }>(endpoint);
 				const fbRaw = fbRes?.data;
-				list = Array.isArray(fbRaw) ? fbRaw : Array.isArray(fbRaw?.brands) ? fbRaw.brands : [];
+				const fbList = Array.isArray(fbRaw) ? fbRaw : Array.isArray(fbRaw?.brands) ? fbRaw.brands : [];
+				if (fbList.length > list.length) list = fbList;
 			}
 			brands = list;
 		} catch {
@@ -63,10 +65,10 @@
 	}
 
 	$effect(() => {
-		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}`;
+		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}|${showAllBrands}`;
 		if (key !== lastLoadedKey) {
 			lastLoadedKey = key;
-			void loadBrands('', verticalSlug);
+			void loadBrands('', verticalSlug, showAllBrands);
 		}
 	});
 
@@ -190,6 +192,20 @@
 						}}
 					/>
 				</div>
+				{#if verticalSlug?.trim()}
+					<div class="mt-1.5 flex items-center justify-between text-[10px]">
+						<span class="text-slate-400">
+							{showAllBrands ? 'Showing all verticals' : `Scoped to ${verticalSlug}`}
+						</span>
+						<button
+							type="button"
+							onclick={() => (showAllBrands = !showAllBrands)}
+							class="font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+						>
+							{showAllBrands ? 'Filter by vertical' : 'Show all brands'}
+						</button>
+					</div>
+				{/if}
 			</div>
 
 			<div class="max-h-56 overflow-y-auto p-1">

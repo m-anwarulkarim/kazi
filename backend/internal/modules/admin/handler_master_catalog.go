@@ -491,6 +491,70 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 	})
 }
 
+// AssignProductToStores clones an existing store product to additional stores via its backing MasterProduct.
+func (h *AdminHandler) AssignProductToStores(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var req struct {
+		MerchantIDs   []uuid.UUID `json:"merchant_ids"`
+		OverridePrice *float64    `json:"override_price"`
+		InitialStock  *int        `json:"initial_stock"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if len(req.MerchantIDs) == 0 {
+		response.Error(w, http.StatusBadRequest, "Select at least one store")
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	var prod models.Product
+	if err := db.Where("id = ? AND deleted_at IS NULL AND archived_at IS NULL", id).First(&prod).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Product not found")
+		return
+	}
+	if prod.MasterProductID == nil || *prod.MasterProductID == uuid.Nil {
+		h.service.EnsureMasterProductForProduct(r.Context(), &prod)
+	}
+	if prod.MasterProductID == nil || *prod.MasterProductID == uuid.Nil {
+		response.Error(w, http.StatusInternalServerError, "Could not prepare backing master product")
+		return
+	}
+
+	var mp models.MasterProduct
+	if err := db.First(&mp, "id = ?", *prod.MasterProductID).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Backing master product not found")
+		return
+	}
+
+	initialStock := 50
+	if req.InitialStock != nil && *req.InitialStock >= 0 {
+		initialStock = *req.InitialStock
+	}
+	var assigned, skipped int
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var aErr error
+		assigned, skipped, aErr = assignMasterProductTx(tx, &mp, req.MerchantIDs, req.OverridePrice, initialStock)
+		return aErr
+	})
+	if txErr != nil {
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("assign", txErr, "Failed to assign product to stores"))
+		return
+	}
+	h.invalidateStoreMenuCaches(r.Context(), req.MerchantIDs)
+
+	response.Success(w, http.StatusOK, "Product assigned to selected stores", map[string]interface{}{
+		"master_product_id": mp.ID,
+		"assigned":          assigned,
+		"skipped":           skipped,
+	})
+}
+
 func (h *AdminHandler) invalidateStoreMenuCaches(ctx interface{ Value(any) any }, merchantIDs []uuid.UUID) {
 	rdb := h.service.GetRDB()
 	if rdb == nil {

@@ -300,7 +300,8 @@ type AdminSKUVariantInput struct {
 }
 
 type ProductFormInput struct {
-	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
+	MerchantID         uuid.UUID            `json:"merchant_id"`
+	MerchantIDs        []uuid.UUID          `json:"merchant_ids,omitempty"`
 	CategoryID         *uuid.UUID           `json:"category_id"`
 	CategoryIDs        []uuid.UUID          `json:"category_ids,omitempty"`
 	Name               string               `json:"name" validate:"required,min=1,max=200"`
