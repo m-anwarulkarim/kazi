@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
@@ -38,11 +39,7 @@
 
 	function selectTab(tab: AccountTab) {
 		activeTab = tab;
-		if (typeof window !== 'undefined') {
-			const url = new URL(window.location.href);
-			url.searchParams.set('tab', tab);
-			window.history.replaceState({}, '', url.toString());
-		}
+		goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
 	function exportMyData() {
@@ -82,7 +79,7 @@
 	}
 
 	onMount(() => {
-		const t = new URLSearchParams(window.location.search).get('tab');
+		const t = page.url.searchParams.get('tab');
 		if (t === 'passkeys' || t === 'family' || t === 'kyc' || t === 'privacy') {
 			activeTab = t;
 		}

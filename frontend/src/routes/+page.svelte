@@ -402,6 +402,27 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		</section>
 	{/if}
 
+	<!-- Server unreachable banner -->
+	{#if serverUnreachable}
+		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mt-4">
+			<div class="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm" role="alert">
+				<div class="flex items-center gap-3">
+					<WifiOff class="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+					<p class="text-amber-700 dark:text-amber-300 font-medium">
+						{t('ui_server_temporarily_unavailable') || 'Server is temporarily unavailable. Showing cached content.'}
+					</p>
+				</div>
+				<button
+					onclick={() => { serverUnreachable = false; const cc = (country.code || 'BD').toUpperCase(); const city = userLocation.areaName || ''; void loadRegionServices(cc, city); }}
+					class="flex items-center gap-1.5 rounded-full border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-300 hover:bg-amber-500/10 transition"
+				>
+					<RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
+					{t('try_again')}
+				</button>
+			</div>
+		</div>
+	{/if}
+
 	<!-- ========================================================= -->
 	<!-- 1c. COUPON STRIP + CLAIMABLE OFFER BANNER                  -->
 	<!-- ========================================================= -->

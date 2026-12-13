@@ -49,7 +49,7 @@
   }
   let sidebarOpen = $state(true);
   let authChecked = $state(false);
-  let roleRefreshTried = false;
+  let roleRefreshTried = $state(false);
   let openSubmenu = $state<string | null>(null);
   function toggleSidebar() {
     sidebarOpen = !sidebarOpen;
@@ -375,9 +375,9 @@
             <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mx-auto mb-4">
               <AlertTriangle class="w-6 h-6" />
             </div>
-            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Access Restricted</h2>
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{t('admin_access_restricted') || 'Access Restricted'}</h2>
             <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Your admin account does not have permission to view this page.
+              {t('admin_access_restricted_desc') || 'You don\'t have permission to access this page.'}
               {#if requiredPermission}
                 <span class="block mt-1.5 font-mono text-xs text-slate-400">Required: {requiredPermission}</span>
               {/if}
@@ -387,7 +387,7 @@
               onclick={() => goto("/admin")}
               class="mt-5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer hover:opacity-90"
             >
-              Return to Overview
+              {t('admin_go_dashboard') || 'Go to Dashboard'}
             </button>
           </div>
         {:else}

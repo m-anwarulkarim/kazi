@@ -315,6 +315,7 @@ const uiStrings = {
 	ui_pick_another_area_to_see_what_is_available: "অন্য এলাকা বেছে নিয়ে দেখুন কাছে কী আছে।",
 	ui_change_location: "এলাকা বদলান",
 	ui_could_not_load_this_section: "লোড করা যায়নি।",
+	ui_server_temporarily_unavailable: "সার্ভার সাময়িকভাবে অনুপলব্ধ। ক্যাশ করা তথ্য দেখানো হচ্ছে।",
 	ui_picked_for_you: "আপনার জন্য বাছাই",
 	ui_trending: "ট্রেন্ডিং",
 	ui_popular: "জনপ্রিয়",
@@ -4096,6 +4097,13 @@ const uiStrings = {
 	ui_vouchers_available: "ভাউচার ({p0}টি উপলব্ধ)",
 	single_merchant_cart: "{name} থেকে অর্ডার",
 	multi_merchant_cart: "মাল্টি-স্টোর অর্ডার ({count}টি স্টোর)",
+	admin_no_customers_match: "আপনার সার্চে কোনো কাস্টমার পাওয়া যায়নি",
+	admin_no_customers_yet: "এখনো কোনো কাস্টমার নেই",
+	admin_search_customers_placeholder: "নাম, ফোন, ইমেইল দিয়ে কাস্টমার খুঁজুন...",
+	admin_col_actions: "অ্যাকশন",
+	admin_access_restricted: "প্রবেশ সীমাবদ্ধ",
+	admin_access_restricted_desc: "এই পেইজে আপনার প্রবেশাধিকার নেই। অ্যাক্সেস পেতে আপনার অ্যাডমিনের সাথে যোগাযোগ করুন।",
+	admin_go_dashboard: "ড্যাশবোর্ডে যান",
 } as const;
 
 export default uiStrings;

@@ -323,6 +323,7 @@ const uiStrings = {
 	ui_notify_me_when_launched: "Notify me when KAZI launches here",
 	ui_we_will_notify_you: "We'll notify you",
 	ui_could_not_load_this_section: "Could not load this section.",
+	ui_server_temporarily_unavailable: "Server is temporarily unavailable. Showing cached content.",
 	ui_picked_for_you: "Picked for you",
 	ui_trending: "Trending",
 	ui_popular: "Popular",
@@ -4104,6 +4105,13 @@ const uiStrings = {
 	ui_vouchers_available: "Vouchers ({p0} available)",
 	single_merchant_cart: "Order from {name}",
 	multi_merchant_cart: "Multi-store order ({count} stores)",
+	admin_no_customers_match: "No customers match your search",
+	admin_no_customers_yet: "No customers yet",
+	admin_search_customers_placeholder: "Search customers by name, phone, email...",
+	admin_col_actions: "Actions",
+	admin_access_restricted: "Access Restricted",
+	admin_access_restricted_desc: "You don't have permission to access this page. Contact your administrator for access.",
+	admin_go_dashboard: "Go to Dashboard",
 } as const;
 
 export default uiStrings;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { formatNumber, i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -97,7 +98,7 @@
 	async function loadInitial() {
 		try {
 			loading = true;
-			const params = new URLSearchParams(window.location.search);
+			const params = page.url.searchParams;
 			const qMerchant = params.get('merchant') || '';
 			const qParent = params.get('parent') || params.get('parent_id') || '';
 

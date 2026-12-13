@@ -85,25 +85,25 @@
 		switch ((status || '').toUpperCase()) {
 			case 'PENDING':
 			case 'PLACED':
-				return 'bg-blue-50 text-blue-700 border-blue-200';
+				return 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800';
 			case 'PREPARING':
-				return 'bg-purple-50 text-purple-700 border-purple-200';
+				return 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800';
 			case 'CONFIRMED':
 			case 'READY':
 			case 'READY_FOR_PICKUP':
-				return 'bg-amber-50 text-amber-700 border-amber-200';
+				return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800';
 			case 'ASSIGNED':
 			case 'RIDER_ASSIGNED':
-				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+				return 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800';
 			case 'ON_THE_WAY':
 			case 'PICKED_UP':
-				return 'bg-cyan-50 text-cyan-700 border-cyan-200';
+				return 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-400 border-cyan-200 dark:border-cyan-800';
 			case 'DELIVERED':
-				return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+				return 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
 			case 'CANCELLED':
-				return 'bg-rose-50 text-rose-700 border-rose-200';
+				return 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800';
 			default:
-				return 'bg-slate-50 text-slate-700 border-slate-200';
+				return 'bg-slate-50 dark:bg-slate-950/40 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-slate-800';
 		}
 	}
 
@@ -193,7 +193,7 @@
 				<span>{t('admin_refresh_data')}</span>
 			</Button>
 			<a href="/admin/orders">
-				<Button class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white gap-2 text-sm font-semibold shadow-sm">
+				<Button class="h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 text-sm font-semibold shadow-sm">
 					<ShoppingBag class="w-4 h-4" /><span>{t('admin_view_all_orders')}</span>
 				</Button>
 			</a>
@@ -227,7 +227,7 @@
 	<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
 		<GlassPanel class="xl:col-span-2" title={t('admin_sales_trend_title')} subtitle={t('admin_sales_trend_sub')}>
 			{#snippet actions()}
-				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold">{t('admin_live_database')}</Badge>
+				<Badge variant="outline" class="border-primary/30 text-primary bg-primary/5 text-xs font-semibold">{t('admin_live_database')}</Badge>
 			{/snippet}
 			<div class="mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
 				<div class="min-w-0"><div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 font-semibold truncate">{t('dash_stat_today_sales')}</div><div class="mt-0.5 text-base sm:text-lg font-extrabold tabular-nums text-slate-900 truncate">{formatPrice(today.sales)}</div></div>
@@ -253,7 +253,7 @@
 			<Button variant="outline" size="sm" onclick={syncCourier} disabled={syncingCourier} class="h-8 rounded-lg text-xs gap-1.5">
 				<RefreshCw class="w-3.5 h-3.5 {syncingCourier ? 'animate-spin' : ''}" />{t('admin_courier_sync_btn')}
 			</Button>
-			<a href="/admin/courier-hub"><Button size="sm" class="h-8 rounded-lg text-xs bg-[#5B4DFF] hover:bg-[#4838F5] text-white">{t('admin_courier_hub_btn')}</Button></a>
+			<a href="/admin/courier-hub"><Button size="sm" class="h-8 rounded-lg text-xs bg-primary hover:bg-primary/90 text-primary-foreground">{t('admin_courier_hub_btn')}</Button></a>
 		{/snippet}
 		<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
 			{#each [
@@ -261,7 +261,7 @@
 				{ k: 'admin_courier_today_bookings', v: formatNumber(data?.courier_banner?.today_bookings ?? 0), s: 'admin_courier_new_consignments', c: 'text-blue-600', i: Receipt },
 				{ k: 'admin_courier_in_transit', v: formatNumber(data?.courier_banner?.in_transit ?? 0), s: 'admin_courier_on_the_way', c: 'text-amber-600', i: Truck },
 				{ k: 'admin_courier_delivered_today', v: formatNumber(data?.courier_banner?.delivered_today ?? 0), s: 'admin_courier_today_closed', c: 'text-emerald-600', i: CircleCheck },
-				{ k: 'admin_courier_net_cod', v: formatPrice(Number(data?.courier_banner?.net_cod_amount ?? 0)), s: 'pm_cod', c: 'text-[#5B4DFF]', i: Clock }
+				{ k: 'admin_courier_net_cod', v: formatPrice(Number(data?.courier_banner?.net_cod_amount ?? 0)), s: 'pm_cod', c: 'text-primary', i: Clock }
 			] as m (m.k)}
 				<div class="rounded-2xl border border-slate-200/60 bg-slate-50 p-4">
 					<div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t(m.k)}</div>
@@ -289,7 +289,7 @@
 				</p>
 			</div>
 			<a href="/admin/orders">
-				<Button variant="ghost" class="text-[#5B4DFF] hover:bg-violet-50 text-xs font-semibold gap-1.5 h-9 rounded-xl">
+				<Button variant="ghost" class="text-primary hover:bg-primary/5 text-xs font-semibold gap-1.5 h-9 rounded-xl">
 					<span>{t('admin_open_pipeline')}</span>
 					<ArrowUpRight class="w-4 h-4" />
 				</Button>
@@ -314,7 +314,7 @@
 							<Table.Row class="hover:bg-slate-50/50 transition-colors">
 								<!-- Order Number -->
 								<Table.Cell class="font-bold text-slate-900 text-xs">
-									<a href="/admin/orders/{order.id}" class="text-[#5B4DFF] hover:underline flex items-center gap-1">
+									<a href="/admin/orders/{order.id}" class="text-primary hover:underline flex items-center gap-1">
 										<span>{order.order_number}</span>
 									</a>
 									<span class="text-[10px] text-slate-400 block font-normal">
@@ -364,7 +364,7 @@
 										href="/admin/orders/{order.id}"
 										variant="outline"
 										size="sm"
-										class="rounded-xl border-slate-200 text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF] h-8 px-2.5 text-xs font-medium"
+										class="rounded-xl border-border text-muted-foreground hover:text-primary hover:border-primary h-8 px-2.5 text-xs font-medium"
 									>
 										<Eye class="w-3.5 h-3.5 mr-1" />
 										<span>{t('admin_details')}</span>

@@ -25,7 +25,7 @@
 	let allApps = $state<MerchantApp[]>([]);
 	let loading = $state(true);
 	let statusFilter = $state('pending_review');
-	let initialFilterApplied = false;
+	let initialFilterApplied = $state(false);
 	let searchQuery = $state('');
 	let failedLogos = $state<Record<string, boolean>>({});
 

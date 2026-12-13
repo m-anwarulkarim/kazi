@@ -26,7 +26,7 @@
 	let feedback = $state<AuthFeedback | null>(null);
 	let phoneError = $state('');
 	let codeError = $state('');
-	let verifying = false;
+	let verifying = $state(false);
 
 	const clear = () => {
 		feedback = null;
