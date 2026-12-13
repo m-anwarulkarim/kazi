@@ -142,7 +142,7 @@ CREATE INDEX IF NOT EXISTS idx_external_product_cache_domain
 
 CREATE TABLE IF NOT EXISTS external_sourcing_orders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    order_id UUID NULL REFERENCES orders(id) ON DELETE SET NULL,
+    order_id UUID NULL,
     customer_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     merchant_id UUID NULL REFERENCES merchants(id) ON DELETE SET NULL,
     country_id UUID NULL REFERENCES countries(id) ON DELETE SET NULL,
