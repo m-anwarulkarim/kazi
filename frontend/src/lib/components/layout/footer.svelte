@@ -3,7 +3,11 @@
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { hardRefresh } from '$lib/utils/session-cleanup';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
+
+	const hotline = $derived(getCountryPlaceholders(country.code, country.current).supportHotline);
 
 	let showGuestCallForm = $state(false);
 	let guestName = $state('');
@@ -60,9 +64,9 @@
 						<Headphones class="w-3.5 h-3.5" />
 						<span>{t('ui_live_support_call_free')}</span>
 					</button>
-					<a href="tel:+442079934043" class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
+					<a href="tel:{hotline.tel}" class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
 						<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
-						<span class="font-bold">{t('footer_hotline')}</span>
+						<span class="font-bold">{hotline.display}</span>
 					</a>
 				</div>
 				{#if showGuestCallForm}

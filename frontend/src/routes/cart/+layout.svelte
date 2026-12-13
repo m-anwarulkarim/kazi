@@ -7,10 +7,10 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { pixel } from '$lib/utils/pixel';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-svelte';
+	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert, Plus, Minus, Package } from 'lucide-svelte';
 	import StepBar from '$lib/components/checkout/StepBar.svelte';
 	import OrderSummary from '$lib/components/checkout/OrderSummary.svelte';
 	import { getAdClickIdForMerchant } from '$lib/components/ads/ad-attribution';
@@ -628,6 +628,10 @@
 	});
 </script>
 
+<svelte:head>
+	<title>{t('cart')} | {t('app_name')}</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-48 lg:pb-20">
 	<div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
 		<div class="flex items-center gap-3 min-w-0">
@@ -645,17 +649,21 @@
 					<ShoppingBag class="w-5 h-5 text-[#00EB79]" />
 					{t('checkout')}
 				</h1>
-				<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-					{#if cart.isMultiMerchant}
-						{t('multi_merchant_cart', { count: cart.basketsList.length })}
-					{:else}
-						{t('single_merchant_cart', { name: cart.restaurantName || t('restaurant') })}
-					{/if}
-				</p>
+				{#if cart.totalCount > 0}
+					<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+						{#if cart.items.length === 0 && cart.sourcingItems.length > 0}
+							Verified Sourcing
+						{:else if cart.isMultiMerchant}
+							{t('multi_merchant_cart', { count: cart.basketsList.length })}
+						{:else}
+							{t('single_merchant_cart', { name: cart.restaurantName || t('restaurant') })}
+						{/if}
+					</p>
+				{/if}
 			</div>
 		</div>
 
-		{#if cart.items.length > 0}
+		{#if cart.totalCount > 0}
 			<Button
 				variant="ghost"
 				size="sm"
@@ -684,7 +692,96 @@
 				{t('redirecting_to_order_tracking')}
 			</p>
 		</div>
-	{:else if cart.items.length === 0}
+	{:else if cart.items.length === 0 && cart.sourcingItems.length > 0}
+		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-xs">
+			<div class="flex items-center justify-between gap-3 flex-wrap border-b border-slate-100 dark:border-slate-800 pb-4">
+				<div class="flex items-center gap-3">
+					<div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-[#00EB79] flex items-center justify-center shrink-0">
+						<Package class="w-5 h-5" />
+					</div>
+					<div>
+						<h2 class="text-base font-black text-slate-900 dark:text-white">Verified Sourcing Cart</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							{cart.sourcingCount} {cart.sourcingCount === 1 ? 'item' : 'items'} ready for concierge checkout
+						</p>
+					</div>
+				</div>
+				<Button
+					variant="outline"
+					size="sm"
+					class="rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+					onclick={() => cart.clearSourcing()}
+				>
+					<Trash2 class="w-3.5 h-3.5 mr-1.5" />
+					Clear
+				</Button>
+			</div>
+
+			<div class="divide-y divide-slate-100 dark:divide-slate-800">
+				{#each cart.sourcingItems as item (item.candidate_key)}
+					{@const unitMajor = (item.total_price_minor || 0) / 100}
+					{@const lineMajor = unitMajor * (item.quantity || 1)}
+					<div class="py-3.5 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+						<div class="flex items-center gap-3 min-w-0 flex-1">
+							{#if item.image_url}
+								<img src={item.image_url} alt={item.title} class="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+							{:else}
+								<div class="w-14 h-14 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">
+									<Package class="w-5 h-5" />
+								</div>
+							{/if}
+							<div class="min-w-0">
+								<p class="text-sm font-bold text-slate-900 dark:text-white truncate">{item.title}</p>
+								<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+									{item.brand || item.badge || 'Verified Sourcing'} · {i18n.formatPrice(unitMajor, item.currency)} each
+								</p>
+							</div>
+						</div>
+
+						<div class="flex items-center gap-3 shrink-0 ml-auto">
+							<div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+								<button
+									type="button"
+									aria-label="Decrease quantity"
+									onclick={() => cart.updateSourcingQuantity(item.candidate_key, (item.quantity || 1) - 1)}
+									class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+								>
+									<Minus class="w-3.5 h-3.5" />
+								</button>
+								<span class="w-7 text-center text-xs font-black text-slate-900 dark:text-white">{item.quantity || 1}</span>
+								<button
+									type="button"
+									aria-label="Increase quantity"
+									onclick={() => cart.updateSourcingQuantity(item.candidate_key, (item.quantity || 1) + 1)}
+									class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+								>
+									<Plus class="w-3.5 h-3.5" />
+								</button>
+							</div>
+							<div class="min-w-[76px] text-right font-mono text-sm font-black text-slate-900 dark:text-white">
+								{i18n.formatPrice(lineMajor, item.currency)}
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+
+			<div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4 flex-wrap">
+				<div>
+					<span class="text-xs text-slate-500 dark:text-slate-400 block">Estimated All-Inclusive Total</span>
+					<span class="text-xl font-black font-mono text-slate-900 dark:text-white">
+						{i18n.formatPrice(cart.sourcingTotal, cart.sourcingItems[0]?.currency)}
+					</span>
+				</div>
+				<a href="/sourcing/checkout">
+					<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl px-6 text-xs font-black h-11 shadow-md shadow-[#00EB79]/25 gap-1.5 cursor-pointer">
+						<span>Proceed to Checkout</span>
+						<ArrowRight class="w-4 h-4" />
+					</Button>
+				</a>
+			</div>
+		</div>
+	{:else if cart.totalCount === 0}
 		<div class="py-24 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 space-y-4">
 			<div class="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center mx-auto">
 				<ShoppingBag class="w-8 h-8 text-[#00EB79]" />

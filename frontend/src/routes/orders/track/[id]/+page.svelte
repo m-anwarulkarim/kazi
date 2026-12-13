@@ -14,6 +14,7 @@
 	import { calculateDistanceKm, formatEtaLabel, formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -556,7 +557,7 @@
 	let sosEmergencyNumbers = $state<{ police: string; next_of_kin: string; control_center: string }>({
 		police: '999',
 		next_of_kin: (auth.user as any)?.next_of_kin_phone || '',
-		control_center: '+44 207 993 4043'
+		control_center: getCountryPlaceholders(country.code, country.current).supportHotline.display
 	});
 
 	async function triggerCustomerSos() {

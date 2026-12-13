@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { callStore } from '$lib/stores/call.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -384,7 +386,7 @@
 		<div class="flex items-center gap-2.5 flex-wrap">
 			<!-- WhatsApp Direct Escalation (Steadfast Benchmark) -->
 			<a
-				href="https://wa.me/442079934043?text=Hello%20Kazi%20Merchant%20Support"
+				href="https://wa.me/{getCountryPlaceholders(country.code, country.current).supportHotline.whatsapp}?text=Hello%20Kazi%20Merchant%20Support"
 				target="_blank"
 				rel="noreferrer"
 				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -395,11 +397,11 @@
 
 			<!-- Hotline Call -->
 			<a
-				href="tel:+442079934043"
+				href="tel:{getCountryPlaceholders(country.code, country.current).supportHotline.tel}"
 				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
 			>
 				<Phone class="w-4 h-4 text-amber-300" />
-				<span>{t('hotline_09612345678')}</span>
+				<span>Hotline: {getCountryPlaceholders(country.code, country.current).supportHotline.display}</span>
 			</a>
 
 			<!-- Open Ticket CTA -->

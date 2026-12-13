@@ -321,15 +321,27 @@
 						</span>
 					{/if}
 					{#if topSearchTerms.length > 0}
-						<span
-							class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-[#9dc2b5] text-[11px] font-semibold"
-						>
-							<Search class="w-3 h-3 text-[#00EB79]" />
-							<span>
-								{t('based_on')}
-								{topSearchTerms.slice(0, 2).join(', ')}
+						{@const compactTerms = topSearchTerms
+							.map((term) => {
+								const cleaned = String(term ?? '').replace(/\s+/g, ' ').trim();
+								if (!cleaned) return '';
+								const words = cleaned.split(' ').slice(0, 3).join(' ');
+								return words.length > 24 ? `${words.slice(0, 23).trim()}…` : words;
+							})
+							.filter(Boolean)
+							.slice(0, 2)}
+						{#if compactTerms.length > 0}
+							<span
+								class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-[#9dc2b5] text-[11px] font-semibold max-w-[240px]"
+								title={topSearchTerms.slice(0, 2).join(', ')}
+							>
+								<Search class="w-3 h-3 text-[#00EB79] shrink-0" />
+								<span class="truncate">
+									{t('based_on')}
+									{compactTerms.join(', ')}
+								</span>
 							</span>
-						</span>
+						{/if}
 					{/if}
 				</div>
 				<h2 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">

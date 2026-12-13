@@ -6,7 +6,9 @@
   import { CANCEL_REASONS, STATUS_STEPS, formatBDT, getStatusSteps, statusBadgeText, stepIndex } from "../_lib/ride-data";
   import type { RideTrip } from "../_lib/types";
   import { auth } from "$lib/stores/auth.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { callStore } from "$lib/stores/call.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { onMount } from "svelte";
   import QRCode from "qrcode";
 
@@ -420,7 +422,7 @@
 											</a>
 										{/if}
 										<a
-											href="tel:+442079934043"
+											href="tel:{getCountryPlaceholders(country.code, country.current).supportHotline.tel}"
 											class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs hover:bg-slate-300 dark:hover:bg-white/20 transition-colors"
 										>
 											<Headphones class="w-3.5 h-3.5" />

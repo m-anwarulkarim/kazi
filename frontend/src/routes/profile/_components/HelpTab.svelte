@@ -1,6 +1,10 @@
 <script lang="ts">
   import { HelpCircle, Phone } from "lucide-svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import type { FoodpandaTab } from "../_lib/types";
+
+  const hotline = $derived(getCountryPlaceholders(country.code, country.current).supportHotline);
 
   interface Props {
     activeTab: FoodpandaTab;
@@ -28,8 +32,8 @@
 									</div>
 									<h3 class="font-bold text-sm text-slate-900 dark:text-white">Customer Care Hotline</h3>
 									<p class="text-xs text-slate-500">24-hour customer support line is open</p>
-									<a href="tel:+442079934043" class="text-xs font-black text-[#00EB79] hover:underline block pt-1">
-										+44 207 993 4043 ↗
+									<a href="tel:{hotline.tel}" class="text-xs font-black text-[#00EB79] hover:underline block pt-1">
+										{hotline.display} ↗
 									</a>
 								</div>
 

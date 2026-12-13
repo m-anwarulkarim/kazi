@@ -76,6 +76,44 @@
     onRetry?: () => void;
   } = $props();
 
+  // Nationwide / featured stores fallback when user's local area has 0 restaurants
+  let fallbackStores = $state<any[]>([]);
+  let fallbackLoading = $state(false);
+  let lastFallbackKey = $state("");
+
+  $effect(() => {
+    const empty = !loading && !loadError && restaurants.length === 0;
+    const c = country.current;
+    const key = `${c.code}|${isMartMode ? "mart" : "food"}|${c.default_lat}|${c.default_lng}`;
+    if (!empty) return;
+    if (key === lastFallbackKey) return;
+    lastFallbackKey = key;
+    if (!c.default_lat && !c.default_lng) return;
+
+    fallbackLoading = true;
+    const params = new URLSearchParams({
+      lat: String(c.default_lat),
+      lng: String(c.default_lng),
+      limit: "6",
+    });
+    if (isMartMode) params.set("business_type", "grocery_mart");
+    api
+      .get<any[]>(`/restaurants/nearby?${params.toString()}`)
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          fallbackStores = res.data.slice(0, 6);
+        } else {
+          fallbackStores = [];
+        }
+      })
+      .catch(() => {
+        fallbackStores = [];
+      })
+      .finally(() => {
+        fallbackLoading = false;
+      });
+  });
+
   let pages = $state(1);
   let activeFilterSlugs = $state<string[]>([]);
   let activeFilterItems = $state<CatalogFilterItem[]>([]);
@@ -291,38 +329,98 @@
       {/if}
     </div>
   {:else if restaurants.length === 0}
-    <div
-      class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-10 text-center space-y-4 shadow-xs dark:shadow-none max-w-xl mx-auto"
-    >
-      <Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
-      <h3 class="font-bold text-slate-700 dark:text-slate-300 text-base">
-        {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
-      </h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-        {`No ${isMartMode ? "stores" : "restaurants"} deliver to ${currentLocationName || "this area"} yet, or none match your search/filter.`}
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-        <Button
-          onclick={() => {
-            resetLocalFilters();
-            onResetFilters();
-          }}
-          variant="outline"
-          class="rounded-xl text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
-        >
-          {t("reset_all_filters")}
-        </Button>
-        <Button
-          onclick={() => {
-            const c = country.current;
-            userLocation.setLocation(c.name, c.default_lat, c.default_lng, c.name);
-          }}
-          class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
-        >
-          <MapPin class="w-3.5 h-3.5 mr-1.5" />
-          Use {country.current.name} default
-        </Button>
+    <div class="space-y-6">
+      <div
+        class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-8 sm:p-10 text-center space-y-4 shadow-xs dark:shadow-none max-w-xl mx-auto"
+      >
+        <Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
+        <h3 class="font-bold text-slate-700 dark:text-slate-300 text-base">
+          {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          {`No ${isMartMode ? "stores" : "restaurants"} found in ${currentLocationName || "this area"} yet, or none match your search/filter.`}
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Button
+            onclick={() => {
+              resetLocalFilters();
+              onResetFilters();
+            }}
+            variant="outline"
+            class="rounded-xl text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
+          >
+            {t("reset_all_filters")}
+          </Button>
+          <Button
+            onclick={() => {
+              const c = country.current;
+              userLocation.setLocation(c.name, c.default_lat, c.default_lng, c.name);
+            }}
+            class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
+          >
+            <MapPin class="w-3.5 h-3.5 mr-1.5" />
+            Use {country.current.name} default
+          </Button>
+        </div>
       </div>
+
+      {#if fallbackLoading || fallbackStores.length > 0}
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <h4 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+              Popular across {country.current.name}
+            </h4>
+            <button
+              type="button"
+              onclick={() => {
+                const c = country.current;
+                userLocation.setLocation(c.name, c.default_lat, c.default_lng, c.name);
+              }}
+              class="text-xs font-bold text-[#00EB79] hover:underline cursor-pointer"
+            >
+              Browse hub →
+            </button>
+          </div>
+          {#if fallbackLoading}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {#each [1, 2, 3] as _}
+                <div class="h-48 rounded-2xl bg-slate-200/70 dark:bg-white/[0.04] animate-pulse"></div>
+              {/each}
+            </div>
+          {:else}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {#each fallbackStores as store (store.id)}
+                <a
+                  href="{linkBase}/{store.id}"
+                  class="group rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] overflow-hidden hover:border-[#00EB79]/50 transition-all shadow-2xs flex flex-col"
+                >
+                  <div class="relative h-32 bg-slate-100 dark:bg-slate-900 overflow-hidden">
+                    <ProductImage
+                      src={merchantBannerUrl(store) || PLACEHOLDER_IMG}
+                      alt={store.business_name}
+                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <div class="p-3.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-sm font-black text-slate-900 dark:text-white truncate">{store.business_name}</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {store.address || country.current.name}
+                      </p>
+                    </div>
+                    {#if store.rating_avg}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0">
+                        <Star class="w-3 h-3 fill-amber-500 text-amber-500" />
+                        {Number(store.rating_avg).toFixed(1)}
+                      </span>
+                    {/if}
+                  </div>
+                </a>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
   {:else if filteredGridRestaurants.length === 0 && hasActiveGridFilters}
     <div

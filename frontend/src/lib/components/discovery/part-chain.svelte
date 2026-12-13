@@ -48,7 +48,7 @@
 	<div data-part={part}>{@render content(part)}</div>
 {/each}
 
-{#if next.length > 0}
+{#if opened.length > 0 && next.length > 0}
 	<div class="mx-auto max-w-7xl px-3 py-8 sm:px-6 lg:px-8" data-next>
 		<DiscoveryGateway parts={next} {pictures} onselect={fromEnd} />
 	</div>

@@ -1,5 +1,11 @@
 import type { CountryConfig } from '$lib/stores/country.svelte';
 
+export interface SupportHotline {
+	tel: string;
+	display: string;
+	whatsapp: string;
+}
+
 export interface CountryPlaceholders {
 	code: string;
 	phone: string;
@@ -25,9 +31,22 @@ export interface CountryPlaceholders {
 	codLabel: string;
 	smsOrderExample: string;
 	costCenterExample: string;
+	supportHotline: SupportHotline;
 }
 
-type CountryPreset = Omit<CountryPlaceholders, 'code' | 'phoneOrEmail' | 'address' | 'note' | 'codLabel'>;
+type CountryPreset = Omit<CountryPlaceholders, 'code' | 'phoneOrEmail' | 'address' | 'note' | 'codLabel' | 'supportHotline'>;
+
+const HOTLINES: Record<string, SupportHotline> = {
+	BD: { tel: '+8809612345678', display: '+880 9612-345678', whatsapp: '8809612345678' },
+	GB: { tel: '+442079934043', display: '+44 20 7993 4043', whatsapp: '442079934043' },
+	US: { tel: '+18005550199', display: '+1 (800) 555-0199', whatsapp: '18005550199' },
+	AE: { tel: '+9718005294', display: '+971 800 5294', whatsapp: '9718005294' },
+	SA: { tel: '+9668001245294', display: '+966 800 124 5294', whatsapp: '9668001245294' },
+	CA: { tel: '+18005550199', display: '+1 (800) 555-0199', whatsapp: '18005550199' },
+	AU: { tel: '+611800555019', display: '+61 1800 555 019', whatsapp: '611800555019' },
+	IN: { tel: '+9118001234567', display: '+91 1800 123 4567', whatsapp: '9118001234567' }
+};
+const FALLBACK_HOTLINE: SupportHotline = HOTLINES.GB;
 
 const PRESETS: Record<string, CountryPreset> = {
 	BD: {
@@ -268,6 +287,7 @@ export function getCountryPlaceholders(
 		currencyCode,
 		currencySymbol,
 		budgetExample,
-		codLabel: `COD Collection (${currencySymbol})`
+		codLabel: `COD Collection (${currencySymbol})`,
+		supportHotline: HOTLINES[iso] ?? FALLBACK_HOTLINE
 	};
 }

@@ -37,7 +37,9 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		Volume2,
 		VolumeX,
 		Globe,
-		Baby
+		Baby,
+		WifiOff,
+		RefreshCw
 	} from 'lucide-svelte';
 
 	const getIcon = serviceIcon;
@@ -74,6 +76,7 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	let allServices = $state<ServiceItem[]>([]);
 	let servicesLoaded = $state(false);
 	let lastServicesRegionKey = '';
+	let serverUnreachable = $state(false);
 
 	// Homepage layout (admin-managed). Shows the built-in layout until the server answers, and keeps it if it cannot.
 	let sections = $state<HomeSection[]>(DEFAULT_HOME_SECTIONS);
@@ -108,9 +111,12 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
 				allServices = res.data;
 				servicesLoaded = true;
+				serverUnreachable = false;
+			} else {
+				serverUnreachable = true;
 			}
 		} catch {
-			// Silently fall back to hardcoded
+			serverUnreachable = true;
 		}
 	}
 
@@ -197,8 +203,17 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		skipHeroVideo = prefersReducedMotion || isSlowConnection;
 
 		if (videoEl && !skipHeroVideo) {
-			videoEl.muted = true;
-			videoEl.play().catch(() => {});
+			const startHeroVideo = () => {
+				if (!videoEl) return;
+				videoEl.muted = true;
+				videoEl.load();
+				videoEl.play().catch(() => {});
+			};
+			if ('requestIdleCallback' in window) {
+				(window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(startHeroVideo, { timeout: 1200 });
+			} else {
+				setTimeout(startHeroVideo, 300);
+			}
 		}
 		timer = setInterval(() => {
 			wordIndex = (wordIndex + 1) % WORDS_EN.length;
@@ -243,11 +258,10 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 				bind:this={videoEl}
 				src="/videos/hero.mp4"
 				poster="/images/hero-poster.jpg"
-				autoplay
 				muted
 				loop
 				playsinline
-				preload="metadata"
+				preload="none"
 				class="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none select-none"
 			></video>
 		{/if}
@@ -336,6 +350,18 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 				<a href="/parcel" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Package class="w-3.5 h-3.5" />
 					{t('parcel_20')}
+				</a>
+				<a href="/pharmacy" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<HeartPulse class="w-3.5 h-3.5" />
+					{t('pharmacy')}
+				</a>
+				<a href="/wallet" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<Wallet class="w-3.5 h-3.5" />
+					{t('wallet')}
+				</a>
+				<a href="/profile?tab=rewards" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<Sparkles class="w-3.5 h-3.5" />
+					Rewards
 				</a>
 			</div>
 		</div>
