@@ -38,12 +38,22 @@ var allowedFolders = map[string]bool{
 	"gallery":       true,
 	"branding":      true,
 	"categories":    true, // cuisine / category icons and covers from the admin catalogue
+	"brands":        true, // brand logos from admin catalog
+	"riders":        true, // rider avatars and documents from admin fleet
+	"reels":         true, // merchant reel thumbnails/covers
+	"ai-copilot":    true, // Kazi AI Copilot image attachments
+	"order-chat":    true, // live order chat image attachments
+	"receipts":      true, // rider combined-order receipts
+	"shopforme":     true, // Shop-for-Me item photos
+	"lists":         true, // Photo-to-Cart shopping lists
 }
 
 var adminOnlyFolders = map[string]bool{
 	"branding":   true,
 	"verticals":  true,
 	"categories": true,
+	"brands":     true,
+	"riders":     true,
 }
 
 var merchantOrAdminFolders = map[string]bool{
@@ -53,6 +63,7 @@ var merchantOrAdminFolders = map[string]bool{
 	"restaurants": true,
 	"menu":        true,
 	"banners":     true,
+	"reels":       true,
 }
 
 type UploadHandler struct {

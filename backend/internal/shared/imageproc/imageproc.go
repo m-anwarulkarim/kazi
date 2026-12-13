@@ -36,6 +36,7 @@ var presets = map[string]Preset{
 	"ads":           {MaxDim: 1920, Quality: 82},
 	"gallery":       {MaxDim: 1920, Quality: 82},
 	"categories":    {MaxDim: 800, Quality: 82}, // shown as small circles and card covers
+	"brands":        {MaxDim: 512, Quality: 85}, // brand logos shown in pickers and catalog cards
 	"deliveries":    {MaxDim: 1600, Quality: 80},
 	"support":       {MaxDim: 1600, Quality: 80},
 	"general":       {MaxDim: 1600, Quality: 80},
