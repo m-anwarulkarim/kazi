@@ -249,6 +249,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					title: t('ui_feature_management'),
 					href: '/admin/feature-management',
 					icon: Sliders
+				},
+				{
+					title: 'Sourcing & Concierge',
+					href: '/admin/sourcing',
+					icon: Globe2,
+					badge: 'NEW',
+					badgeType: 'hub'
 				}
 			]
 		},

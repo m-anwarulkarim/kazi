@@ -121,6 +121,11 @@ type Config struct {
 	SMTPFromEmail  string `mapstructure:"SMTP_FROM_EMAIL"`
 	SMTPFromName   string `mapstructure:"SMTP_FROM_NAME"`
 	SMTPEncryption string `mapstructure:"SMTP_ENCRYPTION"` // "starttls", "ssl", "none"
+
+	// 3-Tier Sourcing & Concierge Engine (Private Internal Network)
+	SearXNGURL       string `mapstructure:"SEARXNG_URL"`
+	Crawl4AIURL      string `mapstructure:"CRAWL4AI_URL"`
+	Crawl4AIAPIToken string `mapstructure:"CRAWL4AI_API_TOKEN"`
 }
 
 func LoadConfig() (*Config, error) {
@@ -165,6 +170,7 @@ func LoadConfig() (*Config, error) {
 		"GOOGLE_CLIENT_ID",
 		"SMTP_ENABLED", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
 		"SMTP_FROM_EMAIL", "SMTP_FROM_NAME", "SMTP_ENCRYPTION",
+		"SEARXNG_URL", "CRAWL4AI_URL", "CRAWL4AI_API_TOKEN",
 	} {
 		viper.BindEnv(key)
 	}

@@ -1,0 +1,1236 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api, ApiError } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { toast } from 'svelte-sonner';
+	import {
+		Globe2,
+		RefreshCw,
+		Save,
+		Sliders,
+		ShieldCheck,
+		ShieldAlert,
+		BadgeDollarSign,
+		Store,
+		Plug,
+		Plus,
+		Trash2,
+		Pencil,
+		CheckCircle2,
+		XCircle,
+		AlertTriangle,
+		X,
+		Lock,
+		Layers,
+		Search,
+		Calculator
+	} from 'lucide-svelte';
+
+	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
+	type CommissionType = 'fixed' | 'percentage' | 'tiered';
+	type ApprovalMode = 'auto_approve' | 'admin_review';
+	type AdapterType = 'shopify' | 'woocommerce' | 'rest_json' | 'affiliate_feed' | 'custom';
+	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners';
+
+	interface CommissionTier {
+		min_amount_minor: number;
+		max_amount_minor?: number | null;
+		rate_pct: number;
+		flat_minor: number;
+	}
+
+	interface SourcingSettingsItem {
+		id: string;
+		scope_type: ScopeType;
+		scope_id?: string | null;
+		scope_label: string;
+		customer_sourcing_enabled: boolean;
+		merchant_import_enabled: boolean;
+		tier2_partner_apis_enabled: boolean;
+		tier3_web_search_enabled: boolean;
+		allowed_domains: string[];
+		blocked_domains: string[];
+		commission_type: CommissionType;
+		commission_fixed: number;
+		commission_pct: number;
+		commission_tiers: CommissionTier[];
+		inbound_shipping_buffer: number;
+		last_mile_delivery_fee: number;
+		customer_advance_pct: number;
+		merchant_max_markup_pct: number;
+		merchant_import_approval_mode: ApprovalMode;
+		updated_at: string;
+	}
+
+	interface PartnerAPISource {
+		id: string;
+		name: string;
+		slug: string;
+		adapter_type: AdapterType;
+		base_url: string;
+		has_credentials: boolean;
+		credentials_hint: string;
+		country_codes: string[];
+		is_enabled: boolean;
+		sync_status: 'idle' | 'syncing' | 'healthy' | 'error';
+		last_synced_at?: string | null;
+		last_error?: string | null;
+		priority: number;
+		rate_limit_rpm: number;
+	}
+
+	interface ProbeResult {
+		status: 'healthy' | 'unhealthy' | 'unreachable';
+		url: string;
+		latency_ms: number;
+		http_status?: number;
+		error?: string;
+	}
+
+	interface HealthPayload {
+		searxng: ProbeResult;
+		crawl4ai: ProbeResult;
+		checked_at: string;
+	}
+
+	interface CountryOpt {
+		id: string;
+		code: string;
+		name: string;
+	}
+	interface ZoneOpt {
+		id: string;
+		name: string;
+		city_name?: string;
+	}
+	interface StoreOpt {
+		id: string;
+		business_name: string;
+	}
+
+	const canEdit = $derived(auth.hasPermission('settings.edit'));
+	const currSymbol = $derived(country.current?.currency_symbol || '৳');
+
+	let loading = $state(true);
+	let saving = $state(false);
+	let checkingHealth = $state(false);
+	let activeTab = $state<ActiveTab>('toggles');
+
+	let health = $state<HealthPayload | null>(null);
+	let allSettings = $state<SourcingSettingsItem[]>([]);
+	let partnerSources = $state<PartnerAPISource[]>([]);
+	let countries = $state<CountryOpt[]>([]);
+	let zones = $state<ZoneOpt[]>([]);
+	let stores = $state<StoreOpt[]>([]);
+
+	// Selected scope
+	let scopeType = $state<ScopeType>('global');
+	let scopeId = $state<string>('');
+
+	// Editable draft for the active scope
+	let customerSourcingEnabled = $state(false);
+	let merchantImportEnabled = $state(false);
+	let tier2PartnerAPIsEnabled = $state(false);
+	let tier3WebSearchEnabled = $state(false);
+	let allowedDomains = $state<string[]>([]);
+	let blockedDomains = $state<string[]>([]);
+	let allowedDomainInput = $state('');
+	let blockedDomainInput = $state('');
+
+	let commissionType = $state<CommissionType>('percentage');
+	let commissionFixedMajor = $state<number>(0);
+	let commissionPct = $state<number>(10);
+	let commissionTiers = $state<Array<{ minMajor: number; maxMajor: string; ratePct: number; flatMajor: number }>>([]);
+	let inboundBufferMajor = $state<number>(50);
+	let lastMileFeeMajor = $state<number>(60);
+	let customerAdvancePct = $state<number>(30);
+
+	let merchantMaxMarkupPct = $state<number>(25);
+	let merchantApprovalMode = $state<ApprovalMode>('admin_review');
+
+	// Live price simulator
+	let simSourcePriceMajor = $state<number>(1500);
+
+	// Partner API inline editor state (zero modals)
+	let showPartnerEditor = $state(false);
+	let editingPartnerId = $state<string | null>(null);
+	let savingPartner = $state(false);
+	let togglingPartnerId = $state<string | null>(null);
+	let pName = $state('');
+	let pAdapter = $state<AdapterType>('rest_json');
+	let pBaseURL = $state('');
+	let pCredentials = $state('');
+	let pCredentialsHint = $state('');
+	let pCountryCodes = $state<string[]>([]);
+	let pIsEnabled = $state(true);
+	let pPriority = $state<number>(100);
+	let pRateLimitRPM = $state<number>(60);
+
+	const activeSavedOverride = $derived.by(() => {
+		if (scopeType === 'global') {
+			return allSettings.find((s) => s.scope_type === 'global') ?? null;
+		}
+		if (!scopeId) return null;
+		return allSettings.find((s) => s.scope_type === scopeType && s.scope_id === scopeId) ?? null;
+	});
+
+	const globalBaseline = $derived(allSettings.find((s) => s.scope_type === 'global') ?? null);
+
+	const scopeOptions = $derived.by(() => {
+		if (scopeType === 'country') {
+			return countries.map((c) => ({ id: c.id, label: `${c.name} (${c.code})` }));
+		}
+		if (scopeType === 'zone') {
+			return zones.map((z) => ({ id: z.id, label: z.city_name ? `${z.name} (${z.city_name})` : z.name }));
+		}
+		if (scopeType === 'merchant') {
+			return stores.map((s) => ({ id: s.id, label: s.business_name }));
+		}
+		return [];
+	});
+
+	const simulatorResult = $derived.by(() => {
+		const source = Math.max(0, Number(simSourcePriceMajor) || 0);
+		let commission = 0;
+		if (commissionType === 'fixed') {
+			commission = Math.max(0, Number(commissionFixedMajor) || 0);
+		} else if (commissionType === 'percentage') {
+			commission = (source * Math.max(0, Number(commissionPct) || 0)) / 100;
+		} else {
+			const matched = commissionTiers.find((t) => {
+				const minOk = source >= (Number(t.minMajor) || 0);
+				const maxVal = t.maxMajor.trim() === '' ? null : Number(t.maxMajor);
+				const maxOk = maxVal === null || !Number.isFinite(maxVal) || source <= maxVal;
+				return minOk && maxOk;
+			});
+			if (matched) {
+				commission = (source * (Number(matched.ratePct) || 0)) / 100 + (Number(matched.flatMajor) || 0);
+			}
+		}
+		const inbound = Math.max(0, Number(inboundBufferMajor) || 0);
+		const lastMile = Math.max(0, Number(lastMileFeeMajor) || 0);
+		const total = source + commission + inbound + lastMile;
+		const advancePct = Math.min(100, Math.max(0, Number(customerAdvancePct) || 0));
+		const advanceDue = (total * advancePct) / 100;
+		const balanceDue = Math.max(0, total - advanceDue);
+		return { source, commission, inbound, lastMile, total, advanceDue, balanceDue };
+	});
+
+	function hydrateDraft(src: SourcingSettingsItem | null) {
+		const item = src ?? globalBaseline;
+		if (!item) return;
+		customerSourcingEnabled = Boolean(item.customer_sourcing_enabled);
+		merchantImportEnabled = Boolean(item.merchant_import_enabled);
+		tier2PartnerAPIsEnabled = Boolean(item.tier2_partner_apis_enabled);
+		tier3WebSearchEnabled = Boolean(item.tier3_web_search_enabled);
+		allowedDomains = Array.isArray(item.allowed_domains) ? [...item.allowed_domains] : [];
+		blockedDomains = Array.isArray(item.blocked_domains) ? [...item.blocked_domains] : [];
+		commissionType = item.commission_type || 'percentage';
+		commissionFixedMajor = Number(((item.commission_fixed || 0) / 100).toFixed(2));
+		commissionPct = Number(item.commission_pct ?? 10);
+		commissionTiers = (item.commission_tiers || []).map((t) => ({
+			minMajor: Number(((t.min_amount_minor || 0) / 100).toFixed(2)),
+			maxMajor: t.max_amount_minor != null ? String(Number((t.max_amount_minor / 100).toFixed(2))) : '',
+			ratePct: Number(t.rate_pct ?? 0),
+			flatMajor: Number(((t.flat_minor || 0) / 100).toFixed(2))
+		}));
+		inboundBufferMajor = Number(((item.inbound_shipping_buffer || 0) / 100).toFixed(2));
+		lastMileFeeMajor = Number(((item.last_mile_delivery_fee || 0) / 100).toFixed(2));
+		customerAdvancePct = Number(item.customer_advance_pct ?? 30);
+		merchantMaxMarkupPct = Number(item.merchant_max_markup_pct ?? 25);
+		merchantApprovalMode = item.merchant_import_approval_mode || 'admin_review';
+	}
+
+	function selectScope(nextType: ScopeType, nextId = '') {
+		scopeType = nextType;
+		scopeId = nextType === 'global' ? '' : nextId;
+		const found =
+			nextType === 'global'
+				? allSettings.find((s) => s.scope_type === 'global') ?? null
+				: nextId
+					? allSettings.find((s) => s.scope_type === nextType && s.scope_id === nextId) ?? null
+					: null;
+		hydrateDraft(found);
+	}
+
+	function normalizeDomainInput(raw: string): string {
+		let d = raw.trim().toLowerCase();
+		d = d.replace(/^https?:\/\//, '').replace(/^www\./, '');
+		const cut = d.search(/[/?#]/);
+		if (cut >= 0) d = d.slice(0, cut);
+		return d.replace(/^\.+|\.+$/g, '');
+	}
+
+	function addDomain(kind: 'allowed' | 'blocked') {
+		const raw = kind === 'allowed' ? allowedDomainInput : blockedDomainInput;
+		const clean = normalizeDomainInput(raw);
+		if (!clean || !clean.includes('.')) {
+			toast.error('Enter a valid domain (e.g. amazon.co.uk or chaldal.com)');
+			return;
+		}
+		if (kind === 'allowed') {
+			if (!allowedDomains.includes(clean)) allowedDomains = [...allowedDomains, clean];
+			allowedDomainInput = '';
+		} else {
+			if (!blockedDomains.includes(clean)) blockedDomains = [...blockedDomains, clean];
+			blockedDomainInput = '';
+		}
+	}
+
+	function addTierRow() {
+		commissionTiers = [...commissionTiers, { minMajor: 0, maxMajor: '', ratePct: 10, flatMajor: 0 }];
+	}
+
+	function removeTierRow(idx: number) {
+		commissionTiers = commissionTiers.filter((_, i) => i !== idx);
+	}
+
+	async function loadHealth() {
+		checkingHealth = true;
+		try {
+			const res = await api.get<HealthPayload>('/admin/sourcing/health');
+			if (res.success && res.data) health = res.data;
+		} catch {
+			// non-blocking
+		} finally {
+			checkingHealth = false;
+		}
+	}
+
+	async function loadAll() {
+		loading = true;
+		try {
+			const [setRes, partRes, cRes, zRes, sRes] = await Promise.all([
+				api.get<{ items: SourcingSettingsItem[] }>('/admin/sourcing/settings'),
+				api.get<{ items: PartnerAPISource[] }>('/admin/sourcing/partner-sources'),
+				api.get<any>('/admin/countries').catch(() => null),
+				api.get<any>('/admin/zones').catch(() => null),
+				api.get<any>('/admin/stores').catch(() => null)
+			]);
+			if (setRes.success && Array.isArray(setRes.data?.items)) {
+				allSettings = setRes.data.items;
+			}
+			if (partRes.success && Array.isArray(partRes.data?.items)) {
+				partnerSources = partRes.data.items;
+			}
+			const extractList = (r: any) => {
+				if (!r?.success) return [];
+				if (Array.isArray(r.data)) return r.data;
+				if (Array.isArray(r.data?.items)) return r.data.items;
+				if (Array.isArray(r.data?.data)) return r.data.data;
+				return [];
+			};
+			countries = extractList(cRes);
+			zones = extractList(zRes);
+			stores = extractList(sRes);
+
+			hydrateDraft(activeSavedOverride);
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to load sourcing configuration');
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function saveSettings() {
+		if (!canEdit || saving) return;
+		if (scopeType !== 'global' && !scopeId) {
+			toast.error(`Please select a ${scopeType} first`);
+			return;
+		}
+		saving = true;
+		try {
+			const payload = {
+				scope_type: scopeType,
+				scope_id: scopeType === 'global' ? null : scopeId,
+				customer_sourcing_enabled: customerSourcingEnabled,
+				merchant_import_enabled: merchantImportEnabled,
+				tier2_partner_apis_enabled: tier2PartnerAPIsEnabled,
+				tier3_web_search_enabled: tier3WebSearchEnabled,
+				allowed_domains: allowedDomains,
+				blocked_domains: blockedDomains,
+				commission_type: commissionType,
+				commission_fixed: Math.round((Number(commissionFixedMajor) || 0) * 100),
+				commission_pct: Number(commissionPct) || 0,
+				commission_tiers: commissionTiers.map((t) => ({
+					min_amount_minor: Math.round((Number(t.minMajor) || 0) * 100),
+					max_amount_minor:
+						t.maxMajor.trim() === '' || !Number.isFinite(Number(t.maxMajor))
+							? null
+							: Math.round(Number(t.maxMajor) * 100),
+					rate_pct: Number(t.ratePct) || 0,
+					flat_minor: Math.round((Number(t.flatMajor) || 0) * 100)
+				})),
+				inbound_shipping_buffer: Math.round((Number(inboundBufferMajor) || 0) * 100),
+				last_mile_delivery_fee: Math.round((Number(lastMileFeeMajor) || 0) * 100),
+				customer_advance_pct: Number(customerAdvancePct) || 0,
+				merchant_max_markup_pct: Number(merchantMaxMarkupPct) || 0,
+				merchant_import_approval_mode: merchantApprovalMode
+			};
+			const res = await api.put<SourcingSettingsItem>('/admin/sourcing/settings', payload);
+			if (res.success && res.data) {
+				const idx = allSettings.findIndex((s) => s.id === res.data!.id);
+				if (idx >= 0) {
+					allSettings = allSettings.map((s) => (s.id === res.data!.id ? res.data! : s));
+				} else {
+					allSettings = [...allSettings, res.data];
+				}
+				hydrateDraft(res.data);
+				toast.success('Sourcing configuration saved');
+			} else {
+				toast.error(res.message || 'Failed to save sourcing configuration');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to save sourcing configuration');
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function deleteOverride(id: string) {
+		if (!canEdit) return;
+		try {
+			const res = await api.delete(`/admin/sourcing/settings/${id}`);
+			if (res.success) {
+				allSettings = allSettings.filter((s) => s.id !== id);
+				selectScope('global');
+				toast.success('Override removed — reverted to global default');
+			} else {
+				toast.error(res.message || 'Failed to remove override');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to remove override');
+		}
+	}
+
+	function openNewPartnerEditor() {
+		editingPartnerId = null;
+		pName = '';
+		pAdapter = 'rest_json';
+		pBaseURL = '';
+		pCredentials = '';
+		pCredentialsHint = '';
+		pCountryCodes = [];
+		pIsEnabled = true;
+		pPriority = 100;
+		pRateLimitRPM = 60;
+		showPartnerEditor = true;
+	}
+
+	function openEditPartnerEditor(src: PartnerAPISource) {
+		editingPartnerId = src.id;
+		pName = src.name;
+		pAdapter = src.adapter_type;
+		pBaseURL = src.base_url;
+		pCredentials = '';
+		pCredentialsHint = src.credentials_hint || '';
+		pCountryCodes = Array.isArray(src.country_codes) ? [...src.country_codes] : [];
+		pIsEnabled = src.is_enabled;
+		pPriority = src.priority;
+		pRateLimitRPM = src.rate_limit_rpm;
+		showPartnerEditor = true;
+	}
+
+	function togglePartnerCountry(code: string) {
+		const cc = code.toUpperCase();
+		pCountryCodes = pCountryCodes.includes(cc)
+			? pCountryCodes.filter((c) => c !== cc)
+			: [...pCountryCodes, cc];
+	}
+
+	async function savePartnerSource(e: SubmitEvent) {
+		e.preventDefault();
+		if (!canEdit || savingPartner) return;
+		if (pName.trim().length < 2) {
+			toast.error('Partner source name is required');
+			return;
+		}
+		if (!/^https?:\/\//i.test(pBaseURL.trim())) {
+			toast.error('Base URL must start with http:// or https://');
+			return;
+		}
+		savingPartner = true;
+		try {
+			const body = {
+				name: pName.trim(),
+				adapter_type: pAdapter,
+				base_url: pBaseURL.trim(),
+				credentials: pCredentials.trim(),
+				country_codes: pCountryCodes,
+				is_enabled: pIsEnabled,
+				priority: Math.max(0, Number(pPriority) || 100),
+				rate_limit_rpm: Math.max(1, Number(pRateLimitRPM) || 60)
+			};
+			const res = editingPartnerId
+				? await api.put<PartnerAPISource>(`/admin/sourcing/partner-sources/${editingPartnerId}`, body)
+				: await api.post<PartnerAPISource>('/admin/sourcing/partner-sources', body);
+			if (res.success && res.data) {
+				if (editingPartnerId) {
+					partnerSources = partnerSources.map((s) => (s.id === res.data!.id ? res.data! : s));
+					toast.success('Partner API source updated');
+				} else {
+					partnerSources = [res.data, ...partnerSources];
+					toast.success('Partner API source created');
+				}
+				showPartnerEditor = false;
+				editingPartnerId = null;
+				pCredentials = '';
+			} else {
+				toast.error(res.message || 'Failed to save partner API source');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to save partner API source');
+		} finally {
+			savingPartner = false;
+		}
+	}
+
+	async function togglePartnerSource(src: PartnerAPISource) {
+		if (!canEdit || togglingPartnerId) return;
+		togglingPartnerId = src.id;
+		try {
+			const res = await api.patch<PartnerAPISource>(`/admin/sourcing/partner-sources/${src.id}/toggle`, {});
+			if (res.success && res.data) {
+				partnerSources = partnerSources.map((s) => (s.id === res.data!.id ? res.data! : s));
+				toast.success(res.data.is_enabled ? `${src.name} enabled` : `${src.name} disabled`);
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to toggle partner source');
+		} finally {
+			togglingPartnerId = null;
+		}
+	}
+
+	async function deletePartnerSource(src: PartnerAPISource) {
+		if (!canEdit) return;
+		try {
+			const res = await api.delete(`/admin/sourcing/partner-sources/${src.id}`);
+			if (res.success) {
+				partnerSources = partnerSources.filter((s) => s.id !== src.id);
+				if (editingPartnerId === src.id) showPartnerEditor = false;
+				toast.success(`${src.name} deleted`);
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to delete partner source');
+		}
+	}
+
+	onMount(() => {
+		void loadAll();
+		void loadHealth();
+	});
+
+	const tabs: Array<{ id: ActiveTab; label: string; icon: any }> = [
+		{ id: 'toggles', label: 'Feature Toggles', icon: Sliders },
+		{ id: 'domains', label: 'Domains', icon: ShieldCheck },
+		{ id: 'pricing', label: 'Pricing & Advance', icon: BadgeDollarSign },
+		{ id: 'merchant', label: 'Merchant Controls', icon: Store },
+		{ id: 'partners', label: 'Partner APIs', icon: Plug }
+	];
+</script>
+
+<svelte:head>
+	<title>Sourcing & Concierge Control Center | KAZI Admin</title>
+</svelte:head>
+
+<div class="mx-auto max-w-7xl space-y-5 pb-12 overflow-x-hidden">
+	<!-- Header & Live Engine Health -->
+	<div class="flex flex-col gap-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs">
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div class="flex items-start gap-3 min-w-0">
+				<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white shadow-sm">
+					<Globe2 class="h-5 w-5" />
+				</div>
+				<div class="min-w-0">
+					<div class="flex flex-wrap items-center gap-2">
+						<h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
+							Sourcing & Concierge Engine
+						</h1>
+						<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 text-[10px] font-bold">
+							3-TIER ZERO-MISS
+						</Badge>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						Super Admin control center for Tier-2 Partner APIs, Tier-3 Web Search, pricing rules, and merchant import policies.
+					</p>
+				</div>
+			</div>
+
+			<div class="flex flex-wrap items-center gap-2 shrink-0">
+				<!-- SearXNG Health Pill -->
+				<div
+					class="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold {health?.searxng?.status === 'healthy'
+						? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+						: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300'}"
+				>
+					{#if health?.searxng?.status === 'healthy'}
+						<CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
+					{:else}
+						<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+					{/if}
+					<span>SearXNG</span>
+					{#if health?.searxng}
+						<span class="font-mono text-[10px] opacity-80">{health.searxng.latency_ms}ms</span>
+					{/if}
+				</div>
+
+				<!-- Crawl4AI Health Pill -->
+				<div
+					class="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold {health?.crawl4ai?.status === 'healthy'
+						? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+						: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300'}"
+				>
+					{#if health?.crawl4ai?.status === 'healthy'}
+						<CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
+					{:else}
+						<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+					{/if}
+					<span>Crawl4AI</span>
+					{#if health?.crawl4ai}
+						<span class="font-mono text-[10px] opacity-80">{health.crawl4ai.latency_ms}ms</span>
+					{/if}
+				</div>
+
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={checkingHealth}
+					onclick={loadHealth}
+					class="h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+				>
+					<RefreshCw class="h-3.5 w-3.5 {checkingHealth ? 'animate-spin' : ''}" />
+					<span>Check</span>
+				</Button>
+			</div>
+		</div>
+
+		<!-- Scope Selector Strip -->
+		{#if activeTab !== 'partners'}
+			<div class="flex flex-col gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex flex-wrap items-center gap-2 min-w-0">
+					<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Scope:</span>
+					<div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-0.5">
+						{#each (['global', 'country', 'zone', 'merchant'] as const) as st}
+							<button
+								type="button"
+								onclick={() => selectScope(st, '')}
+								class="rounded-lg px-2.5 py-1 text-xs font-bold capitalize transition-colors cursor-pointer {scopeType === st
+									? 'bg-[#5B4DFF] text-white shadow-2xs'
+									: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
+							>
+								{st}
+							</button>
+						{/each}
+					</div>
+
+					{#if scopeType !== 'global'}
+						<select
+							value={scopeId}
+							onchange={(e) => selectScope(scopeType, (e.currentTarget as HTMLSelectElement).value)}
+							class="h-8 max-w-full sm:max-w-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-[#5B4DFF]"
+						>
+							<option value="">Select {scopeType}...</option>
+							{#each scopeOptions as opt (opt.id)}
+								<option value={opt.id}>{opt.label}</option>
+							{/each}
+						</select>
+					{/if}
+				</div>
+
+				<div class="flex flex-wrap items-center gap-2 shrink-0">
+					{#if activeSavedOverride && activeSavedOverride.scope_type !== 'global' && canEdit}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => deleteOverride(activeSavedOverride.id)}
+							class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold gap-1 cursor-pointer"
+						>
+							<Trash2 class="h-3.5 w-3.5" />
+							<span>Remove Override</span>
+						</Button>
+					{/if}
+					{#if canEdit}
+						<Button
+							type="button"
+							size="sm"
+							disabled={saving || (scopeType !== 'global' && !scopeId)}
+							onclick={saveSettings}
+							class="h-8 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 cursor-pointer"
+						>
+							<Save class="h-3.5 w-3.5" />
+							<span>{saving ? 'Saving...' : 'Save Rules'}</span>
+						</Button>
+					{/if}
+				</div>
+			</div>
+
+			{#if allSettings.length > 1}
+				<div class="flex flex-wrap items-center gap-1.5">
+					<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved Scopes:</span>
+					{#each allSettings as ov (ov.id)}
+						{@const isSelected =
+							ov.scope_type === scopeType &&
+							(ov.scope_type === 'global' || ov.scope_id === scopeId)}
+						<button
+							type="button"
+							onclick={() => selectScope(ov.scope_type, ov.scope_id || '')}
+							class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer {isSelected
+								? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF] dark:bg-indigo-950/60 dark:text-indigo-300'
+								: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+						>
+							<span class="uppercase text-[9px] font-black opacity-70">{ov.scope_type}</span>
+							<span>{ov.scope_label}</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
+		{/if}
+	</div>
+
+	<!-- Segmented Navigation Tabs -->
+	<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+		{#each tabs as tab (tab.id)}
+			{@const TabIcon = tab.icon}
+			<button
+				type="button"
+				onclick={() => (activeTab = tab.id)}
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer {activeTab === tab.id
+					? 'border-[#5B4DFF] bg-[#5B4DFF] text-white shadow-xs'
+					: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+			>
+				<TabIcon class="h-3.5 w-3.5" />
+				<span>{tab.label}</span>
+				{#if tab.id === 'partners'}
+					<span class="ml-0.5 rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-black">
+						{partnerSources.length}
+					</span>
+				{/if}
+			</button>
+		{/each}
+	</div>
+
+	{#if loading}
+		<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-xs font-semibold text-slate-400">
+			Loading Sourcing Control Center...
+		</div>
+	{:else if activeTab === 'toggles'}
+		<!-- TAB 1: Feature Toggles -->
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			<div class="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs">
+				<div class="space-y-1 min-w-0">
+					<div class="flex items-center gap-2">
+						<Search class="h-4 w-4 text-[#5B4DFF]" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Customer Concierge Sourcing</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Allow customers to search & request external items when local KAZI inventory returns zero matches.
+					</p>
+				</div>
+				<Switch bind:checked={customerSourcingEnabled} disabled={!canEdit} />
+			</div>
+
+			<div class="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs">
+				<div class="space-y-1 min-w-0">
+					<div class="flex items-center gap-2">
+						<Store class="h-4 w-4 text-emerald-500" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Merchant External Import</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Allow merchants to import external product listings into their store catalog with markup guardrails.
+					</p>
+				</div>
+				<Switch bind:checked={merchantImportEnabled} disabled={!canEdit} />
+			</div>
+
+			<div class="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs">
+				<div class="space-y-1 min-w-0">
+					<div class="flex items-center gap-2">
+						<Plug class="h-4 w-4 text-sky-500" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Tier-2 Partner APIs</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Query configured Partner API feeds (Shopify, WooCommerce, REST JSON) before falling back to web search.
+					</p>
+				</div>
+				<Switch bind:checked={tier2PartnerAPIsEnabled} disabled={!canEdit} />
+			</div>
+
+			<div class="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs">
+				<div class="space-y-1 min-w-0">
+					<div class="flex items-center gap-2">
+						<Globe2 class="h-4 w-4 text-amber-500" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Tier-3 Private Web Search</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Enable private-network SearXNG meta-search + Crawl4AI stealth extraction for zero-miss fallback.
+					</p>
+				</div>
+				<Switch bind:checked={tier3WebSearchEnabled} disabled={!canEdit} />
+			</div>
+		</div>
+	{:else if activeTab === 'domains'}
+		<!-- TAB 2: Domain Whitelist & Blacklist -->
+		<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
+				<div class="flex items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<ShieldCheck class="h-4 w-4 text-emerald-600" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Allowed Domains (Whitelist)</h3>
+					</div>
+					<Badge variant="outline" class="text-[10px] font-bold">{allowedDomains.length}</Badge>
+				</div>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					When non-empty, Tier-3 sourcing ONLY extracts products from these domains. Leave empty to allow all non-blocked sites.
+				</p>
+				<div class="flex gap-2">
+					<Input
+						bind:value={allowedDomainInput}
+						placeholder="e.g. amazon.co.uk, argos.co.uk, chaldal.com"
+						disabled={!canEdit}
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addDomain('allowed');
+							}
+						}}
+					/>
+					<Button type="button" size="sm" variant="outline" disabled={!canEdit} onclick={() => addDomain('allowed')} class="shrink-0 cursor-pointer">
+						<Plus class="h-3.5 w-3.5 mr-1" /> Add
+					</Button>
+				</div>
+				<div class="flex flex-wrap gap-1.5 min-h-[2.5rem]">
+					{#each allowedDomains as dom (dom)}
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+							<span>{dom}</span>
+							{#if canEdit}
+								<button
+									type="button"
+									onclick={() => (allowedDomains = allowedDomains.filter((d) => d !== dom))}
+									aria-label={`Remove ${dom}`}
+									class="text-emerald-600 hover:text-rose-600 cursor-pointer"
+								>
+									<X class="h-3 w-3" />
+								</button>
+							{/if}
+						</span>
+					{:else}
+						<span class="text-xs text-slate-400 italic">Open mode — all non-blocked domains permitted.</span>
+					{/each}
+				</div>
+			</section>
+
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
+				<div class="flex items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<ShieldAlert class="h-4 w-4 text-rose-600" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Blocked Domains (Blacklist)</h3>
+					</div>
+					<Badge variant="outline" class="text-[10px] font-bold">{blockedDomains.length}</Badge>
+				</div>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					Domains listed here are strictly excluded from Tier-3 search results and scraping (overrides whitelist).
+				</p>
+				<div class="flex gap-2">
+					<Input
+						bind:value={blockedDomainInput}
+						placeholder="e.g. spam-site.com, competitor.net"
+						disabled={!canEdit}
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addDomain('blocked');
+							}
+						}}
+					/>
+					<Button type="button" size="sm" variant="outline" disabled={!canEdit} onclick={() => addDomain('blocked')} class="shrink-0 cursor-pointer">
+						<Plus class="h-3.5 w-3.5 mr-1" /> Add
+					</Button>
+				</div>
+				<div class="flex flex-wrap gap-1.5 min-h-[2.5rem]">
+					{#each blockedDomains as dom (dom)}
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/40 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200">
+							<span>{dom}</span>
+							{#if canEdit}
+								<button
+									type="button"
+									onclick={() => (blockedDomains = blockedDomains.filter((d) => d !== dom))}
+									aria-label={`Remove ${dom}`}
+									class="text-rose-600 hover:text-rose-800 cursor-pointer"
+								>
+									<X class="h-3 w-3" />
+								</button>
+							{/if}
+						</span>
+					{:else}
+						<span class="text-xs text-slate-400 italic">No domains blocked yet.</span>
+					{/each}
+				</div>
+			</section>
+		</div>
+	{:else if activeTab === 'pricing'}
+		<!-- TAB 3: Pricing, Commission & Advance Rules -->
+		<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+			<section class="lg:col-span-8 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-2xs">
+				<div class="space-y-2">
+					<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Sourcing Commission Model</span>
+					<div class="grid grid-cols-3 gap-2">
+						{#each (['percentage', 'fixed', 'tiered'] as const) as ct}
+							<button
+								type="button"
+								disabled={!canEdit}
+								onclick={() => (commissionType = ct)}
+								class="rounded-xl border px-3 py-2 text-xs font-bold capitalize transition-all cursor-pointer {commissionType === ct
+									? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF] dark:bg-indigo-950/60 dark:text-indigo-300'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+							>
+								{ct}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				{#if commissionType === 'percentage'}
+					<div class="max-w-xs space-y-1">
+						<label for="s-comm-pct" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Sourcing Commission (%)
+						</label>
+						<Input id="s-comm-pct" type="number" min="0" max="100" step="0.1" bind:value={commissionPct} disabled={!canEdit} />
+					</div>
+				{:else if commissionType === 'fixed'}
+					<div class="max-w-xs space-y-1">
+						<label for="s-comm-fixed" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Fixed Sourcing Fee ({currSymbol})
+						</label>
+						<Input id="s-comm-fixed" type="number" min="0" step="1" bind:value={commissionFixedMajor} disabled={!canEdit} />
+					</div>
+				{:else}
+					<div class="space-y-2.5">
+						<div class="flex items-center justify-between">
+							<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Commission Tiers ({currSymbol})</span>
+							{#if canEdit}
+								<Button type="button" size="sm" variant="outline" onclick={addTierRow} class="h-7 text-xs cursor-pointer">
+									<Plus class="h-3.5 w-3.5 mr-1" /> Add Tier
+								</Button>
+							{/if}
+						</div>
+						{#each commissionTiers as tier, idx (idx)}
+							<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end rounded-xl border border-slate-200 dark:border-slate-800 p-2.5">
+								<div>
+									<span class="text-[10px] font-bold text-slate-400">Min ({currSymbol})</span>
+									<Input type="number" min="0" bind:value={tier.minMajor} disabled={!canEdit} class="h-8 text-xs" />
+								</div>
+								<div>
+									<span class="text-[10px] font-bold text-slate-400">Max (blank=∞)</span>
+									<Input type="text" bind:value={tier.maxMajor} placeholder="∞" disabled={!canEdit} class="h-8 text-xs" />
+								</div>
+								<div>
+									<span class="text-[10px] font-bold text-slate-400">Rate (%)</span>
+									<Input type="number" min="0" max="100" step="0.1" bind:value={tier.ratePct} disabled={!canEdit} class="h-8 text-xs" />
+								</div>
+								<div>
+									<span class="text-[10px] font-bold text-slate-400">+ Flat ({currSymbol})</span>
+									<Input type="number" min="0" bind:value={tier.flatMajor} disabled={!canEdit} class="h-8 text-xs" />
+								</div>
+								<div class="flex justify-end">
+									{#if canEdit}
+										<Button type="button" size="sm" variant="ghost" onclick={() => removeTierRow(idx)} class="h-8 text-rose-600 cursor-pointer">
+											<Trash2 class="h-3.5 w-3.5" />
+										</Button>
+									{/if}
+								</div>
+							</div>
+						{:else}
+							<p class="text-xs text-slate-400">No tiers configured yet — click "Add Tier" to define price brackets.</p>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+					<div class="space-y-1">
+						<label for="s-inbound" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Inbound Shipping Buffer ({currSymbol})
+						</label>
+						<Input id="s-inbound" type="number" min="0" step="1" bind:value={inboundBufferMajor} disabled={!canEdit} />
+					</div>
+					<div class="space-y-1">
+						<label for="s-lastmile" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Last-Mile Delivery Fee ({currSymbol})
+						</label>
+						<Input id="s-lastmile" type="number" min="0" step="1" bind:value={lastMileFeeMajor} disabled={!canEdit} />
+					</div>
+					<div class="space-y-1">
+						<label for="s-advance" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Customer Advance Payment (%)
+						</label>
+						<Input id="s-advance" type="number" min="0" max="100" step="1" bind:value={customerAdvancePct} disabled={!canEdit} />
+					</div>
+				</div>
+			</section>
+
+			<!-- Live Price Breakdown Simulator -->
+			<section class="lg:col-span-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-5 space-y-4">
+				<div class="flex items-center gap-2">
+					<Calculator class="h-4 w-4 text-[#5B4DFF]" />
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Live Quote Simulator</h3>
+				</div>
+				<div class="space-y-1">
+					<label for="sim-price" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						External Source Cost ({currSymbol})
+					</label>
+					<Input id="sim-price" type="number" min="0" step="10" bind:value={simSourcePriceMajor} class="bg-white dark:bg-slate-900" />
+				</div>
+				<div class="space-y-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 text-xs">
+					<div class="flex justify-between"><span class="text-slate-500">Source Item Cost</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.source.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Sourcing Commission</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.commission.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Inbound Buffer</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.inbound.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Last-Mile Delivery</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.lastMile.toFixed(2)}</span></div>
+					<div class="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-2 text-sm font-black text-slate-900 dark:text-white">
+						<span>Customer Total</span>
+						<span class="font-mono">{currSymbol}{simulatorResult.total.toFixed(2)}</span>
+					</div>
+					<div class="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold pt-1">
+						<span>Advance Due ({customerAdvancePct}%)</span>
+						<span class="font-mono">{currSymbol}{simulatorResult.advanceDue.toFixed(2)}</span>
+					</div>
+					<div class="flex justify-between text-slate-500">
+						<span>Balance on Delivery</span>
+						<span class="font-mono">{currSymbol}{simulatorResult.balanceDue.toFixed(2)}</span>
+					</div>
+				</div>
+			</section>
+		</div>
+	{:else if activeTab === 'merchant'}
+		<!-- TAB 4: Merchant Import Controls -->
+		<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-2xs">
+				<h3 class="text-sm font-black text-slate-900 dark:text-white">Merchant Max Markup Cap</h3>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					Maximum percentage a merchant is allowed to mark up above the external source price when importing a product.
+				</p>
+				<div class="max-w-xs space-y-1">
+					<label for="m-markup" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Max Markup (%)</label>
+					<Input id="m-markup" type="number" min="0" max="500" step="1" bind:value={merchantMaxMarkupPct} disabled={!canEdit} />
+				</div>
+			</section>
+
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-2xs">
+				<h3 class="text-sm font-black text-slate-900 dark:text-white">Imported Product Approval Policy</h3>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					Decide whether merchant-imported external products go live immediately or require Admin review first.
+				</p>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+					<button
+						type="button"
+						disabled={!canEdit}
+						onclick={() => (merchantApprovalMode = 'admin_review')}
+						class="rounded-xl border p-3 text-left transition-all cursor-pointer {merchantApprovalMode === 'admin_review'
+							? 'border-[#5B4DFF] bg-indigo-50/80 dark:bg-indigo-950/50'
+							: 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+					>
+						<div class="text-xs font-black text-slate-900 dark:text-white">Admin Review Required</div>
+						<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Safer default — imported items stay pending until approved.</div>
+					</button>
+					<button
+						type="button"
+						disabled={!canEdit}
+						onclick={() => (merchantApprovalMode = 'auto_approve')}
+						class="rounded-xl border p-3 text-left transition-all cursor-pointer {merchantApprovalMode === 'auto_approve'
+							? 'border-[#5B4DFF] bg-indigo-50/80 dark:bg-indigo-950/50'
+							: 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+					>
+						<div class="text-xs font-black text-slate-900 dark:text-white">Auto-Approve</div>
+						<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publish immediately when within markup & domain rules.</div>
+					</button>
+				</div>
+			</section>
+		</div>
+	{:else}
+		<!-- TAB 5: Partner API Sources (Full-Page Inline Editor — Zero Modals) -->
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">Tier-2 Partner API Sources</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Credentials are encrypted at rest via AES-256-GCM and never exposed back to the browser.
+					</p>
+				</div>
+				{#if canEdit}
+					<Button
+						type="button"
+						size="sm"
+						onclick={openNewPartnerEditor}
+						class="h-9 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 cursor-pointer"
+					>
+						<Plus class="h-3.5 w-3.5" />
+						<span>Add Partner Source</span>
+					</Button>
+				{/if}
+			</div>
+
+			{#if showPartnerEditor}
+				<form
+					onsubmit={savePartnerSource}
+					class="rounded-2xl border-2 border-[#5B4DFF]/30 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-sm"
+				>
+					<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">
+							{editingPartnerId ? 'Edit Partner API Source' : 'New Partner API Source'}
+						</h3>
+						<button
+							type="button"
+							onclick={() => (showPartnerEditor = false)}
+							class="text-slate-400 hover:text-slate-700 cursor-pointer"
+						>
+							<X class="h-4 w-4" />
+						</button>
+					</div>
+
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+						<div class="space-y-1">
+							<label for="p-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Source Name *</label>
+							<Input id="p-name" bind:value={pName} placeholder="e.g. UK Wholesale Shopify Feed" required />
+						</div>
+						<div class="space-y-1">
+							<label for="p-adapter" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Adapter Type *</label>
+							<select
+								id="p-adapter"
+								bind:value={pAdapter}
+								class="h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
+							>
+								<option value="rest_json">REST JSON API</option>
+								<option value="shopify">Shopify Storefront / Admin</option>
+								<option value="woocommerce">WooCommerce REST</option>
+								<option value="affiliate_feed">Affiliate / Catalog Feed</option>
+								<option value="custom">Custom Adapter</option>
+							</select>
+						</div>
+						<div class="space-y-1">
+							<label for="p-url" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Base URL *</label>
+							<Input id="p-url" type="url" bind:value={pBaseURL} placeholder="https://api.partner.com/v1" required />
+						</div>
+						<div class="space-y-1 sm:col-span-2">
+							<label for="p-creds" class="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+								<Lock class="h-3 w-3 text-slate-400" />
+								<span>API Key / Credentials (Write-Only, Encrypted)</span>
+								{#if pCredentialsHint}
+									<Badge variant="outline" class="text-[10px] font-mono">{pCredentialsHint}</Badge>
+								{/if}
+							</label>
+							<Input
+								id="p-creds"
+								type="password"
+								bind:value={pCredentials}
+								placeholder={editingPartnerId ? 'Leave blank to keep existing encrypted credentials' : 'Bearer token, API key, or JSON secret'}
+							/>
+						</div>
+						<div class="grid grid-cols-2 gap-2">
+							<div class="space-y-1">
+								<label for="p-prio" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Priority</label>
+								<Input id="p-prio" type="number" min="0" bind:value={pPriority} />
+							</div>
+							<div class="space-y-1">
+								<label for="p-rpm" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Rate (RPM)</label>
+								<Input id="p-rpm" type="number" min="1" bind:value={pRateLimitRPM} />
+							</div>
+						</div>
+					</div>
+
+					<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="text-xs font-bold text-slate-500">Countries:</span>
+							{#each countries as c (c.id)}
+								{@const active = pCountryCodes.includes(c.code.toUpperCase())}
+								<button
+									type="button"
+									onclick={() => togglePartnerCountry(c.code)}
+									class="rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer {active
+										? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+										: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+								>
+									{c.code}
+								</button>
+							{/each}
+						</div>
+
+						<div class="flex items-center gap-2">
+							<Button type="button" variant="outline" size="sm" onclick={() => (showPartnerEditor = false)}>
+								Cancel
+							</Button>
+							<Button type="submit" size="sm" disabled={savingPartner} class="bg-[#5B4DFF] text-white cursor-pointer">
+								{savingPartner ? 'Saving...' : editingPartnerId ? 'Update Source' : 'Create Source'}
+							</Button>
+						</div>
+					</div>
+				</form>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-3">
+				{#each partnerSources as src (src.id)}
+					<div class="flex flex-col gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:flex-row sm:items-center sm:justify-between shadow-2xs">
+						<div class="space-y-1 min-w-0">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="text-sm font-black text-slate-900 dark:text-white">{src.name}</span>
+								<Badge variant="outline" class="text-[10px] font-bold uppercase">{src.adapter_type}</Badge>
+								<Badge
+									class="text-[10px] font-bold uppercase {src.sync_status === 'healthy'
+										? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+										: src.sync_status === 'error'
+											? 'bg-rose-50 text-rose-700 border-rose-200'
+											: 'bg-slate-100 text-slate-600 border-slate-200'}"
+								>
+									{src.sync_status}
+								</Badge>
+								{#if src.has_credentials}
+									<span class="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500">
+										<Lock class="h-3 w-3" /> {src.credentials_hint || '••••'}
+									</span>
+								{/if}
+							</div>
+							<div class="text-xs font-mono text-slate-500 truncate">{src.base_url}</div>
+							<div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+								<span>Priority: {src.priority}</span>
+								<span>·</span>
+								<span>{src.rate_limit_rpm} req/min</span>
+								{#if src.country_codes.length > 0}
+									<span>·</span>
+									<span>Markets: {src.country_codes.join(', ')}</span>
+								{/if}
+							</div>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-2 shrink-0">
+							<Switch
+								checked={src.is_enabled}
+								disabled={!canEdit || togglingPartnerId === src.id}
+								onCheckedChange={() => togglePartnerSource(src)}
+							/>
+							{#if canEdit}
+								<Button type="button" size="sm" variant="outline" onclick={() => openEditPartnerEditor(src)} class="h-8 rounded-xl text-xs cursor-pointer">
+									<Pencil class="h-3.5 w-3.5 mr-1" /> Edit
+								</Button>
+								<Button type="button" size="sm" variant="outline" onclick={() => deletePartnerSource(src)} class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs cursor-pointer">
+									<Trash2 class="h-3.5 w-3.5" />
+								</Button>
+							{/if}
+						</div>
+					</div>
+				{:else}
+					<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
+						<Layers class="h-8 w-8 text-slate-300 mx-auto" />
+						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">No Tier-2 Partner API Sources Yet</p>
+						<p class="text-xs text-slate-400">
+							Connect Shopify, WooCommerce, or REST wholesale feeds to query before Tier-3 web search.
+						</p>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+</div>

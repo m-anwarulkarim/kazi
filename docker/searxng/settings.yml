@@ -1,0 +1,26 @@
+# KAZI Internal Private-Network SearXNG Configuration
+# Only reachable on internal Docker network `kazi_net` (not publicly exposed).
+use_default_settings: true
+
+general:
+  instance_name: "KAZI Internal Sourcing Meta-Search"
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "en"
+  formats:
+    - html
+    - json
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "kazi-internal-searxng-secret"
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+ui:
+  static_use_hash: true
