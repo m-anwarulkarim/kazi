@@ -289,9 +289,115 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		returningMap[row.DriverID] = row.IsReturningFlag
 	}
 
+	// Single batched UNION ALL query across orders, ride_trips, and parcel_orders for all returned drivers (zero N+1)
+	jobsByDriver := make(map[uuid.UUID][]LiveDriverActiveJob)
+	if len(drivers) > 0 {
+		driverIDs := make([]uuid.UUID, 0, len(drivers))
+		for _, d := range drivers {
+			driverIDs = append(driverIDs, d.ID)
+		}
+		var jobRows []struct {
+			DriverID     uuid.UUID `gorm:"column:driver_id"`
+			ID           uuid.UUID `gorm:"column:id"`
+			Kind         string    `gorm:"column:kind"`
+			Ref          string    `gorm:"column:ref"`
+			Status       string    `gorm:"column:status"`
+			PickupLabel  string    `gorm:"column:pickup_label"`
+			DropoffLabel string    `gorm:"column:dropoff_label"`
+			PickupLat    *float64  `gorm:"column:pickup_lat"`
+			PickupLng    *float64  `gorm:"column:pickup_lng"`
+			DropoffLat   *float64  `gorm:"column:dropoff_lat"`
+			DropoffLng   *float64  `gorm:"column:dropoff_lng"`
+			Href         string    `gorm:"column:href"`
+		}
+		_ = r.db.WithContext(ctx).Raw(`
+			SELECT
+				o.driver_id,
+				o.id,
+				'order' AS kind,
+				COALESCE(NULLIF(o.order_number, ''), 'ORD-' || UPPER(LEFT(o.id::text, 6))) AS ref,
+				o.status,
+				COALESCE(NULLIF(m.business_name, ''), 'Store') AS pickup_label,
+				COALESCE(NULLIF(o.delivery_address, ''), NULLIF(cu.full_name, ''), 'Customer') AS dropoff_label,
+				CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS pickup_lat,
+				CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS pickup_lng,
+				CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END AS dropoff_lat,
+				CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END AS dropoff_lng,
+				'/admin/orders/' || o.id::text AS href,
+				o.created_at
+			FROM orders o
+			LEFT JOIN merchants m ON m.id = o.merchant_id
+			LEFT JOIN users cu ON cu.id = o.user_id
+			WHERE o.driver_id IN ? AND o.status NOT IN ('delivered','cancelled','refunded')
+
+			UNION ALL
+
+			SELECT
+				rt.driver_id,
+				rt.id,
+				'ride' AS kind,
+				'RID-' || UPPER(LEFT(rt.id::text, 6)) AS ref,
+				rt.status,
+				COALESCE(NULLIF(rt.pickup_address, ''), 'Pickup') AS pickup_label,
+				COALESCE(NULLIF(rt.dropoff_address, ''), 'Dropoff') AS dropoff_label,
+				CASE WHEN rt.pickup_location IS NOT NULL THEN ST_Y(rt.pickup_location::geometry) END AS pickup_lat,
+				CASE WHEN rt.pickup_location IS NOT NULL THEN ST_X(rt.pickup_location::geometry) END AS pickup_lng,
+				CASE WHEN rt.dropoff_location IS NOT NULL THEN ST_Y(rt.dropoff_location::geometry) END AS dropoff_lat,
+				CASE WHEN rt.dropoff_location IS NOT NULL THEN ST_X(rt.dropoff_location::geometry) END AS dropoff_lng,
+				'/admin/dispatch?search=' || rt.id::text AS href,
+				rt.created_at
+			FROM ride_trips rt
+			WHERE rt.driver_id IN ? AND rt.status NOT IN ('completed','cancelled')
+
+			UNION ALL
+
+			SELECT
+				p.driver_id,
+				p.id,
+				'parcel' AS kind,
+				COALESCE(NULLIF(p.tracking_code, ''), 'PRC-' || UPPER(LEFT(p.id::text, 6))) AS ref,
+				p.status,
+				COALESCE(NULLIF(p.pickup_address, ''), NULLIF(p.sender_name, ''), 'Pickup') AS pickup_label,
+				COALESCE(NULLIF(p.dropoff_address, ''), NULLIF(p.receiver_name, ''), 'Dropoff') AS dropoff_label,
+				p.pickup_lat::float8 AS pickup_lat,
+				p.pickup_lng::float8 AS pickup_lng,
+				p.dropoff_lat::float8 AS dropoff_lat,
+				p.dropoff_lng::float8 AS dropoff_lng,
+				'/admin/dispatch?search=' || COALESCE(NULLIF(p.tracking_code, ''), p.id::text) AS href,
+				p.created_at
+			FROM parcel_orders p
+			WHERE p.driver_id IN ? AND p.status NOT IN ('delivered','cancelled')
+
+			ORDER BY created_at ASC
+		`, driverIDs, driverIDs, driverIDs).Scan(&jobRows).Error
+
+		for _, j := range jobRows {
+			jobsByDriver[j.DriverID] = append(jobsByDriver[j.DriverID], LiveDriverActiveJob{
+				ID:           j.ID,
+				Kind:         j.Kind,
+				Ref:          j.Ref,
+				Status:       j.Status,
+				PickupLabel:  j.PickupLabel,
+				DropoffLabel: j.DropoffLabel,
+				PickupLat:    j.PickupLat,
+				PickupLng:    j.PickupLng,
+				DropoffLat:   j.DropoffLat,
+				DropoffLng:   j.DropoffLng,
+				Href:         j.Href,
+			})
+		}
+	}
+
 	out := make([]LiveDriverItem, 0, len(drivers))
 	for _, d := range drivers {
+		activeJobs := jobsByDriver[d.ID]
+		if activeJobs == nil {
+			activeJobs = []LiveDriverActiveJob{}
+		}
 		activeTotal := activeMap[d.ID]
+		if len(activeJobs) > activeTotal {
+			activeTotal = len(activeJobs)
+		}
 		maxCap := d.MaxConcurrentOrders
 		if maxCap <= 0 {
 			maxCap = 1
@@ -310,12 +416,28 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		if !isReturning && d.HomeZoneID != nil && d.CurrentDropoffZoneID != nil && *d.HomeZoneID != *d.CurrentDropoffZoneID {
 			isReturning = true
 		}
+
+		// Resolve avatar_url from user.AvatarURL -> documents["selfie_url"]
+		avatarURL := ""
+		if d.User != nil && d.User.AvatarURL != nil && strings.TrimSpace(*d.User.AvatarURL) != "" {
+			avatarURL = strings.TrimSpace(*d.User.AvatarURL)
+		} else if len(d.Documents) > 0 {
+			var doc struct {
+				SelfieURL string `json:"selfie_url"`
+			}
+			if err := json.Unmarshal(d.Documents, &doc); err == nil && strings.TrimSpace(doc.SelfieURL) != "" {
+				avatarURL = strings.TrimSpace(doc.SelfieURL)
+			}
+		}
+
 		out = append(out, LiveDriverItem{
 			Driver:          d,
+			AvatarURL:       avatarURL,
 			ActiveTotal:     activeTotal,
 			MaxCapacity:     maxCap,
 			LiveStatus:      logistics.ComputeLiveStatus(d.Status, activeTotal),
 			IsReturningHome: isReturning,
+			ActiveJobs:      activeJobs,
 		})
 	}
 	return out, nil

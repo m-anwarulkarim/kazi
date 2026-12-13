@@ -976,12 +976,28 @@ type UpdateDriverStatusInput struct {
 	Status string `json:"status" validate:"required,oneof=online offline busy active inactive suspended"`
 }
 
+type LiveDriverActiveJob struct {
+	ID           uuid.UUID `json:"id"`
+	Kind         string    `json:"kind"` // "order" | "ride" | "parcel"
+	Ref          string    `json:"ref"`
+	Status       string    `json:"status"`
+	PickupLabel  string    `json:"pickup_label"`
+	DropoffLabel string    `json:"dropoff_label"`
+	PickupLat    *float64  `json:"pickup_lat,omitempty"`
+	PickupLng    *float64  `json:"pickup_lng,omitempty"`
+	DropoffLat   *float64  `json:"dropoff_lat,omitempty"`
+	DropoffLng   *float64  `json:"dropoff_lng,omitempty"`
+	Href         string    `json:"href"`
+}
+
 type LiveDriverItem struct {
 	models.Driver
-	ActiveTotal     int    `json:"active_total"`
-	MaxCapacity     int    `json:"max_capacity"`
-	LiveStatus      string `json:"live_status"`
-	IsReturningHome bool   `json:"is_returning_home"`
+	AvatarURL       string                `json:"avatar_url,omitempty"`
+	ActiveTotal     int                   `json:"active_total"`
+	MaxCapacity     int                   `json:"max_capacity"`
+	LiveStatus      string                `json:"live_status"`
+	IsReturningHome bool                  `json:"is_returning_home"`
+	ActiveJobs      []LiveDriverActiveJob `json:"active_jobs"`
 }
 
 type AdminUpdateDriverInput struct {

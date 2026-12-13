@@ -20,6 +20,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import { getRiderEta } from '$lib/utils/rider-eta';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import DeleteRiderModal from './_components/DeleteRiderModal.svelte';
 	import {
 		MapPin,
@@ -40,12 +41,29 @@
 		Map as MapIcon,
 		EyeOff,
 		Weight,
-		CornerDownLeft
+		CornerDownLeft,
+		Route as RouteIcon,
+		X
 	} from 'lucide-svelte';
+
+	interface DriverActiveJob {
+		id: string;
+		kind: 'order' | 'ride' | 'parcel' | string;
+		ref: string;
+		status: string;
+		pickup_label: string;
+		dropoff_label: string;
+		pickup_lat?: number | null;
+		pickup_lng?: number | null;
+		dropoff_lat?: number | null;
+		dropoff_lng?: number | null;
+		href: string;
+	}
 
 	interface DriverItem {
 		id: string;
 		user_id: string;
+		avatar_url?: string;
 		vehicle_type?: string;
 		vehicle_number?: string;
 		status: string;
@@ -66,7 +84,8 @@
 		eta_free_at?: string | null;
 		is_returning_home?: boolean;
 		returning_home?: boolean;
-		user?: { full_name?: string; phone?: string };
+		active_jobs?: DriverActiveJob[];
+		user?: { full_name?: string; phone?: string; avatar_url?: string };
 	}
 
 	interface ActiveOrder {
@@ -101,8 +120,11 @@
 	let autoRefresh = $state(true);
 	let showMap = $state(false);
 	let zonePolygons = $state<MapPolygon[]>([]);
+	let activeRouteDriverId = $state<string | null>(null);
 	let activeRoutePoints = $state<[number, number][]>([]);
 	let activeRouteDriverName = $state('');
+	let activeRouteStopMarkers = $state<MapMarker[]>([]);
+	let activeRouteStopCount = $state(0);
 
 	function pointInPolygon(lat: number, lng: number, pts: [number, number][]): boolean {
 		let inside = false;
@@ -162,21 +184,103 @@
 		}
 	}
 
-	function showDriverRoute(d: DriverItem) {
-		const pts: [number, number][] = [];
-		if (d.current_location) pts.push([d.current_location.lat, d.current_location.lng]);
-		const driverOrders = activeOrders.filter((o) => o.driver_id === d.id);
-		for (const o of driverOrders) {
-			if (o.pickup_lat && o.pickup_lng) pts.push([o.pickup_lat, o.pickup_lng]);
-			if (o.delivery_lat && o.delivery_lng) pts.push([o.delivery_lat, o.delivery_lng]);
+	function getDriverJobs(d: DriverItem): DriverActiveJob[] {
+		if (Array.isArray(d.active_jobs) && d.active_jobs.length > 0) {
+			return d.active_jobs;
 		}
-		if (pts.length < 2) {
-			toast.info(t('ui_no_active_delivery_route_points_for_this_r'));
-			activeRoutePoints = [];
-			activeRouteDriverName = '';
+		// Fallback to food orders from /admin/dispatch/overview if active_jobs is absent
+		return activeOrders
+			.filter((o) => o.driver_id === d.id && !TERMINAL_STATUSES.includes((o.status || '').toLowerCase()))
+			.map((o) => ({
+				id: o.id,
+				kind: 'order',
+				ref: o.order_number || `ORD-${o.id.slice(0, 6).toUpperCase()}`,
+				status: o.status,
+				pickup_label: o.merchant_name || 'Store',
+				dropoff_label: o.delivery_address || o.customer_name || 'Customer',
+				pickup_lat: o.pickup_lat,
+				pickup_lng: o.pickup_lng,
+				dropoff_lat: o.delivery_lat,
+				dropoff_lng: o.delivery_lng,
+				href: `/admin/orders/${o.id}`
+			}));
+	}
+
+	function clearActiveRoute() {
+		activeRouteDriverId = null;
+		activeRoutePoints = [];
+		activeRouteDriverName = '';
+		activeRouteStopMarkers = [];
+		activeRouteStopCount = 0;
+	}
+
+	function buildRouteForDriver(d: DriverItem): { points: [number, number][]; stops: MapMarker[] } {
+		const pts: [number, number][] = [];
+		const stops: MapMarker[] = [];
+		if (d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)) {
+			pts.push([d.current_location.lat, d.current_location.lng]);
+		}
+		const jobs = getDriverJobs(d);
+		jobs.forEach((job, idx) => {
+			const n = idx + 1;
+			const kindLabel = job.kind === 'ride' ? 'Ride' : job.kind === 'parcel' ? 'Parcel' : 'Order';
+			if (typeof job.pickup_lat === 'number' && typeof job.pickup_lng === 'number' && (job.pickup_lat !== 0 || job.pickup_lng !== 0)) {
+				pts.push([job.pickup_lat, job.pickup_lng]);
+				stops.push({
+					id: `route-p-${job.id}`,
+					lat: job.pickup_lat,
+					lng: job.pickup_lng,
+					kind: 'restaurant',
+					color: '#4F46E5',
+					ringColor: '#ffffff',
+					badgeText: `P${n}`,
+					tooltip: `Pickup #${n} (${kindLabel} ${job.ref}): ${job.pickup_label}`,
+					popup: `<div class="kazi-fleet-popup" style="min-width:180px;">
+						<div class="kfp-stop-tag kfp-stop-pickup">Pickup #${n} · ${esc(kindLabel)}</div>
+						<div class="kfp-stop-ref">${esc(job.ref)}</div>
+						<div class="kfp-stop-addr">${esc(job.pickup_label)}</div>
+						<a href="${esc(job.href)}" class="kfp-link-inline">Open ${esc(kindLabel)} →</a>
+					</div>`
+				});
+			}
+			if (typeof job.dropoff_lat === 'number' && typeof job.dropoff_lng === 'number' && (job.dropoff_lat !== 0 || job.dropoff_lng !== 0)) {
+				pts.push([job.dropoff_lat, job.dropoff_lng]);
+				stops.push({
+					id: `route-d-${job.id}`,
+					lat: job.dropoff_lat,
+					lng: job.dropoff_lng,
+					kind: 'customer',
+					color: '#059669',
+					ringColor: '#ffffff',
+					badgeText: `D${n}`,
+					tooltip: `Dropoff #${n} (${kindLabel} ${job.ref}): ${job.dropoff_label}`,
+					popup: `<div class="kazi-fleet-popup" style="min-width:180px;">
+						<div class="kfp-stop-tag kfp-stop-drop">Dropoff #${n} · ${esc(kindLabel)}</div>
+						<div class="kfp-stop-ref">${esc(job.ref)}</div>
+						<div class="kfp-stop-addr">${esc(job.dropoff_label)}</div>
+						<a href="${esc(job.href)}" class="kfp-link-inline">Open ${esc(kindLabel)} →</a>
+					</div>`
+				});
+			}
+		});
+		return { points: pts, stops };
+	}
+
+	function showDriverRoute(d: DriverItem, toggle = true) {
+		if (toggle && activeRouteDriverId === d.id) {
+			clearActiveRoute();
 			return;
 		}
-		activeRoutePoints = pts;
+		const { points, stops } = buildRouteForDriver(d);
+		if (points.length < 2) {
+			toast.info(t('ui_no_active_delivery_route_points_for_this_r'));
+			clearActiveRoute();
+			return;
+		}
+		activeRouteDriverId = d.id;
+		activeRoutePoints = points;
+		activeRouteStopMarkers = stops;
+		activeRouteStopCount = stops.length;
 		activeRouteDriverName = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
 	}
 
@@ -385,20 +489,37 @@
 		}
 	}
 
-	let mapMarkers = $derived<MapMarker[]>(
-		filteredDrivers
+	function initialsOf(name: string): string {
+		const parts = (name || 'R').trim().split(/\s+/).filter(Boolean);
+		if (parts.length === 0) return 'R';
+		if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+	}
+
+	function sanitizeTel(phone: string): string {
+		return phone.replace(/[^+\d]/g, '');
+	}
+
+	let mapMarkers = $derived<MapMarker[]>([
+		...filteredDrivers
 			.filter((d) => d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0))
-			.map((d) => {
+			.map((d): MapMarker => {
 				const lat = d.current_location!.lat;
 				const lng = d.current_location!.lng;
 				const name = d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }));
-				const etaInfo = etaByDriver.get(d.id);
-				const etaLine = etaInfo?.eta
-					? `<div style="margin-top:4px;color:#5B4DFF;font-weight:600;">${t('ref_col_order')} #${esc(etaInfo.order.order_number)}: ${t('customer_50')} ${esc(etaInfo.eta.distanceText)} · ~${esc(etaInfo.eta.minutesText)}</div>`
-					: '';
+				const phone = (d.user?.phone || '').trim();
+				const safeTel = phone ? sanitizeTel(phone) : '';
+				const rawAvatar = d.avatar_url || d.user?.avatar_url || '';
+				const resolvedAvatar = rawAvatar ? mediaUrl(rawAvatar) : '';
+				const initials = esc(initialsOf(name));
+				const avatarHtml = resolvedAvatar
+					? `<img src="${esc(resolvedAvatar)}" alt="${esc(name)}" class="kfp-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="kfp-avatar-fallback" style="display:none;">${initials}</span>`
+					: `<span class="kfp-avatar-fallback">${initials}</span>`;
+
 				const age = gpsAgeSec(d);
 				const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC);
-				const activeCount = getDriverActiveTotal(d);
+				const jobs = getDriverJobs(d);
+				const activeCount = Math.max(getDriverActiveTotal(d), jobs.length);
 				const maxCap = getDriverMaxCapacity(d);
 				const liveStatus = resolveDriverStatus(d);
 				const statusMeta = RIDER_STATUS_META[liveStatus];
@@ -406,22 +527,70 @@
 				const returningHome = isRiderReturningHome(d);
 				const etaFree = formatEtaFreeLabel(d.eta_free_at, nowMs);
 				const color = statusMeta.hex;
-				const st = statusMeta.label;
 				const weightLine =
 					typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0
 						? ` · ${esc(d.max_weight_kg)}kg`
 						: '';
+
+				const statusPillClass =
+					liveStatus === 'engaged'
+						? 'kfp-pill-engaged'
+						: liveStatus === 'free'
+							? 'kfp-pill-free'
+							: 'kfp-pill-offline';
+
 				const smartPills = [
-					`<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;font-weight:700;">${esc(fleetMeta.shortLabel)}</span>`,
-					returningHome
-						? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;border:1px solid #C7D2FE;font-weight:700;">Returning Home</span>`
-						: '',
-					etaFree && liveStatus === 'engaged'
-						? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;font-weight:700;">${esc(etaFree)}</span>`
-						: ''
+					`<span class="kfp-pill kfp-pill-neutral">${esc(fleetMeta.shortLabel)}</span>`,
+					returningHome ? `<span class="kfp-pill kfp-pill-indigo">Returning Home</span>` : '',
+					etaFree && liveStatus === 'engaged' ? `<span class="kfp-pill kfp-pill-emerald">${esc(etaFree)}</span>` : ''
 				]
 					.filter(Boolean)
-					.join(' ');
+					.join('');
+
+				const hasRouteCoords = jobs.some(
+					(j) =>
+						(typeof j.pickup_lat === 'number' && typeof j.pickup_lng === 'number' && (j.pickup_lat !== 0 || j.pickup_lng !== 0)) ||
+						(typeof j.dropoff_lat === 'number' && typeof j.dropoff_lng === 'number' && (j.dropoff_lat !== 0 || j.dropoff_lng !== 0))
+				);
+				const isRouteShown = activeRouteDriverId === d.id;
+
+				const jobsHtml =
+					jobs.length > 0
+						? `<div class="kfp-jobs">
+								<div class="kfp-jobs-title">Assigned Jobs (${jobs.length}/${maxCap})</div>
+								<div class="kfp-jobs-list">
+									${jobs
+										.slice(0, 4)
+										.map((j) => {
+											const kindTag = j.kind === 'ride' ? 'RIDE' : j.kind === 'parcel' ? 'PARCEL' : 'ORDER';
+											const statusText = (j.status || '').replace(/_/g, ' ');
+											return `<a href="${esc(j.href)}" class="kfp-job-row">
+												<div class="kfp-job-top">
+													<span class="kfp-job-kind">${esc(kindTag)}</span>
+													<span class="kfp-job-ref">${esc(j.ref)}</span>
+													<span class="kfp-job-status">${esc(statusText)}</span>
+												</div>
+												<div class="kfp-job-route">${esc(j.pickup_label)} → ${esc(j.dropoff_label)}</div>
+											</a>`;
+										})
+										.join('')}
+									${jobs.length > 4 ? `<div class="kfp-jobs-more">+${jobs.length - 4} more active jobs</div>` : ''}
+								</div>
+							</div>`
+						: `<div class="kfp-empty-jobs">No active assigned jobs (${activeCount}/${maxCap})</div>`;
+
+				const telBtnHtml = safeTel
+					? `<a href="tel:${esc(safeTel)}" class="kfp-btn kfp-btn-tel" title="Dial ${esc(phone)}">
+							<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+							<span>Dial</span>
+						</a>`
+					: '';
+
+				const routeBtnHtml = `<button type="button" onclick="window.__adminShowDriverRoute('${esc(d.id)}')" class="kfp-btn ${isRouteShown ? 'kfp-btn-route-active' : 'kfp-btn-route'}" ${!hasRouteCoords && !isRouteShown ? 'disabled title="No pickup/dropoff coordinates on assigned jobs"' : ''}>
+						<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+						<span>${isRouteShown ? 'Hide Route' : esc(t('ui_show_route'))}</span>
+					</button>`;
+
 				return {
 					id: d.id,
 					lat,
@@ -429,42 +598,50 @@
 					kind: 'rider',
 					color,
 					ringColor: fleetMeta.ringHex,
+					pulse: liveStatus === 'engaged' || isRouteShown,
 					draggable: true,
-					label: `${name} (${activeCount > 0 ? `${activeCount} ord` : statusMeta.shortLabel})${stale ? ' [Stale]' : ''}`,
-					popup: `<div style="font-size:12px;min-width:220px;">
-						<div style="font-weight:800;margin-bottom:4px;color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-							<span>${esc(name)}</span>
-							<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:${liveStatus === 'engaged' ? '#FEE2E2' : liveStatus === 'free' ? '#DCFCE7' : '#F1F5F9'};color:${liveStatus === 'engaged' ? '#B91C1C' : liveStatus === 'free' ? '#15803D' : '#475569'};">${esc(statusMeta.shortLabel)}</span>
+					hoverPopup: true,
+					label: `${esc(name)} (${activeCount > 0 ? `${activeCount} job${activeCount > 1 ? 's' : ''}` : esc(statusMeta.shortLabel)})${stale ? ' [Stale]' : ''}`,
+					popup: `<div class="kazi-fleet-popup">
+						<div class="kfp-header">
+							<div class="kfp-avatar">${avatarHtml}</div>
+							<div class="kfp-identity">
+								<div class="kfp-name-row">
+									<span class="kfp-name">${esc(name)}</span>
+									<span class="kfp-pill ${statusPillClass}">${esc(statusMeta.shortLabel)}</span>
+								</div>
+								<div class="kfp-sub">
+									<span>${esc(d.vehicle_type || 'bike')}${d.vehicle_number ? ` · ${esc(d.vehicle_number)}` : ''}${weightLine}</span>
+								</div>
+								<div class="kfp-rating">
+									<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+									<b>${esc((d.rating_avg || 5).toFixed(1))}</b>
+									<span>· ${esc(d.total_deliveries || 0)} ${esc(t('trips'))}</span>
+									${phone ? `<span>· ${esc(phone)}</span>` : ''}
+								</div>
+							</div>
 						</div>
-						<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px;">${smartPills}</div>
-						<div>${t('admin_col_status')}: <b>${esc(st)}</b></div>
-						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}${weightLine}</div>
-						<div>${t('active_load')}: <b>${activeCount}/${maxCap} ${t('orders_count_badge')}</b></div>
-						<div>${t('phone_51')}: ${esc(d.user?.phone || 'N/A')}</div>
-						<div>${t('rating')}: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <b>${esc((d.rating_avg || 5).toFixed(1))}</b> | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
-						${etaLine}
-						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${t('gps_last_seen')}: ${esc(ageLabel(age))}${stale ? (t('location_may_be_outdated')) : ''}</div>
-						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-							<button onclick="window.__adminCallDriver('${esc(d.id)}')" style="background:#00EB79;color:#04110D;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;">
-								${t('ui_call_rider')}
+						<div class="kfp-pills">${smartPills}</div>
+						${jobsHtml}
+						<div class="kfp-gps ${stale ? 'kfp-gps-stale' : ''}">${esc(t('gps_last_seen'))}: ${esc(ageLabel(age))}${stale ? esc(t('location_may_be_outdated')) : ''}</div>
+						<div class="kfp-actions-primary">
+							<button type="button" onclick="window.__adminCallDriver('${esc(d.id)}')" class="kfp-btn kfp-btn-call">
+								<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2a9 9 0 0 1 9 9"/><path d="M13 6a5 5 0 0 1 5 5"/><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
+								<span>${esc(t('ui_call_rider'))}</span>
 							</button>
-							<button onclick="window.__adminShowDriverRoute('${esc(d.id)}')" style="background:#4F46E5;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
-								${t('ui_show_route')}
-							</button>
-							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
-								${t('release_52')}
-							</button>
-							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
-								${d.status === 'offline' ? (t('go_online')) : (t('go_offline'))}
-							</button>
-							<a href="/admin/riders/${encodeURIComponent(d.id)}" style="grid-column:span 2;text-align:center;background:#EEF2FF;color:#4F46E5;border:1px solid #C7D2FE;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:800;text-decoration:none;">
-								Open Rider Profile →
-							</a>
+							${telBtnHtml}
+							${routeBtnHtml}
+						</div>
+						<div class="kfp-actions-secondary">
+							<button type="button" onclick="window.__adminReleaseDriver('${esc(d.id)}')" class="kfp-btn kfp-btn-release">${esc(t('release_52'))}</button>
+							<button type="button" onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" class="kfp-btn kfp-btn-muted">${d.status === 'offline' ? esc(t('go_online')) : esc(t('go_offline'))}</button>
+							<a href="/admin/riders/${encodeURIComponent(d.id)}" class="kfp-btn kfp-btn-profile">Open Profile →</a>
 						</div>
 					</div>`
 				};
-			})
-	);
+			}),
+		...activeRouteStopMarkers
+	]);
 
 	async function loadFleet(silent = false) {
 		const reqId = ++activeRequestId;
@@ -484,6 +661,23 @@
 			}
 			if (overview?.success && Array.isArray(overview.data?.orders)) {
 				activeOrders = overview.data.orders;
+			}
+			// Keep active route live as rider GPS & assigned jobs refresh
+			if (activeRouteDriverId) {
+				const tracked = drivers.find((x) => x.id === activeRouteDriverId);
+				if (tracked) {
+					const { points, stops } = buildRouteForDriver(tracked);
+					if (points.length >= 2) {
+						activeRoutePoints = points;
+						activeRouteStopMarkers = stops;
+						activeRouteStopCount = stops.length;
+						activeRouteDriverName = tracked.user?.full_name || `Rider #${tracked.id.slice(0, 6)}`;
+					} else {
+						clearActiveRoute();
+					}
+				} else {
+					clearActiveRoute();
+				}
 			}
 		} catch {
 			if (reqId !== activeRequestId) return;
@@ -699,11 +893,26 @@
 					</Button>
 				</div>
 				{#if activeRoutePoints.length >= 2}
-					<div class="mb-2 flex items-center justify-between rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-xs">
-						<span class="font-bold text-indigo-800 dark:text-indigo-200">
-							{t('ui_showing_multi_point_route', { p0: activeRouteDriverName })}
-						</span>
-						<button type="button" onclick={() => { activeRoutePoints = []; activeRouteDriverName = ''; }} class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
+					<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 text-xs shadow-2xs">
+						<div class="flex items-center gap-2 min-w-0">
+							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+								<RouteIcon class="w-3.5 h-3.5" />
+							</span>
+							<div class="min-w-0">
+								<div class="font-bold text-indigo-950 dark:text-indigo-100 truncate">
+									Active Route — {activeRouteDriverName}
+								</div>
+								<div class="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
+									{activeRouteStopCount} stop{activeRouteStopCount === 1 ? '' : 's'} mapped (P = Pickup · D = Dropoff)
+								</div>
+							</div>
+						</div>
+						<button
+							type="button"
+							onclick={clearActiveRoute}
+							class="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer"
+						>
+							<X class="w-3 h-3" />
 							{t('ui_clear_route')}
 						</button>
 					</div>
@@ -948,3 +1157,429 @@
 </div>
 
 <DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />
+
+<style>
+	:global(.kazi-fleet-popup) {
+		font-size: 12px;
+		min-width: 268px;
+		max-width: 316px;
+		color: #0f172a;
+		line-height: 1.35;
+	}
+	:global(.dark .kazi-fleet-popup) {
+		color: #f1f5f9;
+	}
+	:global(.kfp-header) {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 8px;
+		padding-right: 16px;
+	}
+	:global(.kfp-avatar) {
+		width: 42px;
+		height: 42px;
+		border-radius: 9999px;
+		overflow: hidden;
+		flex-shrink: 0;
+		border: 2px solid #e2e8f0;
+		background: #eef2ff;
+		position: relative;
+	}
+	:global(.dark .kfp-avatar) {
+		border-color: #334155;
+		background: #1e293b;
+	}
+	:global(.kfp-avatar-img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+	:global(.kfp-avatar-fallback) {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 800;
+		font-size: 13px;
+		color: #4f46e5;
+	}
+	:global(.dark .kfp-avatar-fallback) {
+		color: #a5b4fc;
+	}
+	:global(.kfp-identity) {
+		min-width: 0;
+		flex: 1;
+	}
+	:global(.kfp-name-row) {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+	}
+	:global(.kfp-name) {
+		font-weight: 800;
+		font-size: 13px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	:global(.kfp-sub) {
+		font-size: 11px;
+		color: #64748b;
+		text-transform: capitalize;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		margin-top: 1px;
+	}
+	:global(.dark .kfp-sub) {
+		color: #94a3b8;
+	}
+	:global(.kfp-rating) {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		flex-wrap: wrap;
+		font-size: 11px;
+		color: #475569;
+		margin-top: 2px;
+	}
+	:global(.dark .kfp-rating) {
+		color: #cbd5e1;
+	}
+	:global(.kfp-pills) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-bottom: 8px;
+	}
+	:global(.kfp-pill) {
+		font-size: 10px;
+		padding: 1px 7px;
+		border-radius: 999px;
+		font-weight: 700;
+		border: 1px solid transparent;
+		white-space: nowrap;
+	}
+	:global(.kfp-pill-free) {
+		background: #dcfce7;
+		color: #15803d;
+		border-color: #bbf7d0;
+	}
+	:global(.dark .kfp-pill-free) {
+		background: rgba(16, 185, 129, 0.18);
+		color: #6ee7b7;
+		border-color: rgba(16, 185, 129, 0.35);
+	}
+	:global(.kfp-pill-engaged) {
+		background: #fee2e2;
+		color: #b91c1c;
+		border-color: #fecaca;
+	}
+	:global(.dark .kfp-pill-engaged) {
+		background: rgba(239, 68, 68, 0.2);
+		color: #fca5a5;
+		border-color: rgba(239, 68, 68, 0.35);
+	}
+	:global(.kfp-pill-offline) {
+		background: #f1f5f9;
+		color: #475569;
+		border-color: #cbd5e1;
+	}
+	:global(.dark .kfp-pill-offline) {
+		background: #1e293b;
+		color: #94a3b8;
+		border-color: #334155;
+	}
+	:global(.kfp-pill-neutral) {
+		background: #f1f5f9;
+		color: #334155;
+		border-color: #cbd5e1;
+	}
+	:global(.dark .kfp-pill-neutral) {
+		background: #1e293b;
+		color: #cbd5e1;
+		border-color: #334155;
+	}
+	:global(.kfp-pill-indigo) {
+		background: #eef2ff;
+		color: #4338ca;
+		border-color: #c7d2fe;
+	}
+	:global(.dark .kfp-pill-indigo) {
+		background: rgba(99, 102, 241, 0.2);
+		color: #a5b4fc;
+		border-color: rgba(99, 102, 241, 0.35);
+	}
+	:global(.kfp-pill-emerald) {
+		background: #ecfdf5;
+		color: #047857;
+		border-color: #a7f3d0;
+	}
+	:global(.dark .kfp-pill-emerald) {
+		background: rgba(16, 185, 129, 0.2);
+		color: #6ee7b7;
+		border-color: rgba(16, 185, 129, 0.35);
+	}
+	:global(.kfp-jobs) {
+		border-top: 1px solid #e2e8f0;
+		padding-top: 7px;
+		margin-bottom: 6px;
+	}
+	:global(.dark .kfp-jobs) {
+		border-top-color: #1e293b;
+	}
+	:global(.kfp-jobs-title) {
+		font-size: 10px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: #64748b;
+		margin-bottom: 5px;
+	}
+	:global(.dark .kfp-jobs-title) {
+		color: #94a3b8;
+	}
+	:global(.kfp-jobs-list) {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		max-height: 132px;
+		overflow-y: auto;
+	}
+	:global(.kfp-job-row) {
+		display: block;
+		text-decoration: none !important;
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		padding: 5px 7px;
+		color: inherit !important;
+		transition: background 120ms ease, border-color 120ms ease;
+	}
+	:global(.kfp-job-row:hover) {
+		background: #eef2ff;
+		border-color: #c7d2fe;
+	}
+	:global(.dark .kfp-job-row) {
+		background: #1e293b;
+		border-color: #334155;
+	}
+	:global(.dark .kfp-job-row:hover) {
+		background: #273549;
+		border-color: #4f46e5;
+	}
+	:global(.kfp-job-top) {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 10px;
+	}
+	:global(.kfp-job-kind) {
+		font-weight: 800;
+		padding: 0 5px;
+		border-radius: 4px;
+		background: #e0e7ff;
+		color: #3730a3;
+	}
+	:global(.dark .kfp-job-kind) {
+		background: rgba(99, 102, 241, 0.25);
+		color: #c7d2fe;
+	}
+	:global(.kfp-job-ref) {
+		font-weight: 800;
+		color: #0f172a;
+	}
+	:global(.dark .kfp-job-ref) {
+		color: #f8fafc;
+	}
+	:global(.kfp-job-status) {
+		margin-left: auto;
+		text-transform: capitalize;
+		font-weight: 700;
+		color: #059669;
+	}
+	:global(.dark .kfp-job-status) {
+		color: #34d399;
+	}
+	:global(.kfp-job-route) {
+		font-size: 10.5px;
+		color: #475569;
+		margin-top: 2px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	:global(.dark .kfp-job-route) {
+		color: #94a3b8;
+	}
+	:global(.kfp-jobs-more) {
+		font-size: 10px;
+		color: #64748b;
+		text-align: center;
+		padding-top: 2px;
+	}
+	:global(.kfp-empty-jobs) {
+		font-size: 11px;
+		color: #64748b;
+		background: #f8fafc;
+		border: 1px dashed #cbd5e1;
+		border-radius: 8px;
+		padding: 5px 8px;
+		margin-bottom: 6px;
+		text-align: center;
+	}
+	:global(.dark .kfp-empty-jobs) {
+		color: #94a3b8;
+		background: #1e293b;
+		border-color: #334155;
+	}
+	:global(.kfp-gps) {
+		font-size: 10px;
+		color: #64748b;
+		margin-bottom: 8px;
+	}
+	:global(.dark .kfp-gps) {
+		color: #94a3b8;
+	}
+	:global(.kfp-gps-stale) {
+		color: #d97706 !important;
+		font-weight: 700;
+	}
+	:global(.kfp-actions-primary) {
+		display: flex;
+		gap: 5px;
+		padding-top: 7px;
+		border-top: 1px solid #e2e8f0;
+	}
+	:global(.dark .kfp-actions-primary) {
+		border-top-color: #1e293b;
+	}
+	:global(.kfp-actions-secondary) {
+		display: grid;
+		grid-template-columns: 1fr 1fr 1.25fr;
+		gap: 5px;
+		margin-top: 5px;
+	}
+	:global(.kfp-btn) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		border-radius: 8px;
+		padding: 6px 8px;
+		font-size: 11px;
+		font-weight: 700;
+		cursor: pointer;
+		border: 1px solid transparent;
+		text-decoration: none !important;
+		white-space: nowrap;
+		transition: opacity 120ms ease, filter 120ms ease;
+	}
+	:global(.kfp-btn:hover:not(:disabled)) {
+		filter: brightness(0.95);
+	}
+	:global(.kfp-btn:disabled) {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	:global(.kfp-btn-call) {
+		flex: 1;
+		background: #00eb79;
+		color: #04110d !important;
+		font-weight: 800;
+	}
+	:global(.kfp-btn-tel) {
+		background: #f1f5f9;
+		color: #0f172a !important;
+		border-color: #cbd5e1;
+		padding: 6px 9px;
+	}
+	:global(.dark .kfp-btn-tel) {
+		background: #1e293b;
+		color: #f8fafc !important;
+		border-color: #334155;
+	}
+	:global(.kfp-btn-route) {
+		flex: 1;
+		background: #4f46e5;
+		color: #ffffff !important;
+	}
+	:global(.kfp-btn-route-active) {
+		flex: 1;
+		background: #dc2626;
+		color: #ffffff !important;
+	}
+	:global(.kfp-btn-release) {
+		background: #10b981;
+		color: #ffffff !important;
+	}
+	:global(.kfp-btn-muted) {
+		background: #f8fafc;
+		color: #334155 !important;
+		border-color: #cbd5e1;
+	}
+	:global(.dark .kfp-btn-muted) {
+		background: #1e293b;
+		color: #e2e8f0 !important;
+		border-color: #334155;
+	}
+	:global(.kfp-btn-profile) {
+		background: #eef2ff;
+		color: #4f46e5 !important;
+		border-color: #c7d2fe;
+	}
+	:global(.dark .kfp-btn-profile) {
+		background: rgba(99, 102, 241, 0.22);
+		color: #c7d2fe !important;
+		border-color: rgba(99, 102, 241, 0.4);
+	}
+	:global(.kfp-stop-tag) {
+		display: inline-block;
+		font-size: 10px;
+		font-weight: 800;
+		padding: 1px 7px;
+		border-radius: 999px;
+		margin-bottom: 4px;
+	}
+	:global(.kfp-stop-pickup) {
+		background: #e0e7ff;
+		color: #3730a3;
+	}
+	:global(.dark .kfp-stop-pickup) {
+		background: rgba(99, 102, 241, 0.25);
+		color: #c7d2fe;
+	}
+	:global(.kfp-stop-drop) {
+		background: #d1fae5;
+		color: #065f46;
+	}
+	:global(.dark .kfp-stop-drop) {
+		background: rgba(16, 185, 129, 0.25);
+		color: #6ee7b7;
+	}
+	:global(.kfp-stop-ref) {
+		font-weight: 800;
+		font-size: 12px;
+	}
+	:global(.kfp-stop-addr) {
+		font-size: 11px;
+		color: #64748b;
+		margin: 2px 0 6px;
+	}
+	:global(.dark .kfp-stop-addr) {
+		color: #94a3b8;
+	}
+	:global(.kfp-link-inline) {
+		font-size: 11px;
+		font-weight: 800;
+		color: #4f46e5 !important;
+		text-decoration: none;
+	}
+	:global(.dark .kfp-link-inline) {
+		color: #a5b4fc !important;
+	}
+</style>

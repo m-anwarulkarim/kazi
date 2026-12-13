@@ -19,6 +19,9 @@
 		lng: number;
 		label?: string;
 		popup?: string;
+		tooltip?: string;
+		hoverPopup?: boolean;
+		badgeText?: string;
 		kind?: 'restaurant' | 'customer' | 'rider' | 'pin' | 'hot';
 		color?: string;
 		ringColor?: string;
@@ -180,13 +183,17 @@
 			: '';
 
 		const labelHtml = m.label
-			? `<div style="margin-top:4px;background:rgba(255,255,255,0.96);color:#0f172a;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;border:1px solid #e2e8f0;">${m.label}</div>`
+			? `<div class="kazi-marker-label">${m.label}</div>`
 			: '';
+
+		const innerGlyph = m.badgeText
+			? `<span style="color:#ffffff;font-size:11px;font-weight:900;letter-spacing:-0.02em;line-height:1;">${m.badgeText}</span>`
+			: style.emoji;
 
 		return L.divIcon({
 			className: 'kazi-custom-marker',
 			html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-				<div style="position:relative;width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;">${pulseHtml}${style.emoji}</div>
+				<div style="position:relative;width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;">${pulseHtml}${innerGlyph}</div>
 				${labelHtml}
 			</div>`,
 			iconSize: [36, 36],
@@ -222,16 +229,26 @@
 		if (polyline && polyline.length >= 2) {
 			const validLine = polyline.filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
 			if (validLine.length >= 2) {
+				// High-contrast casing under the main route stroke so it pops in light, dark, and satellite tiles
+				const casingLayer = L.polyline(validLine, {
+					color: '#0f172a',
+					weight: 8,
+					opacity: 0.45,
+					lineCap: 'round',
+					lineJoin: 'round'
+				}).addTo(overlayLayer);
 				const polyLayer = L.polyline(validLine, {
-					color: '#10b981',
-					weight: 4,
-					opacity: 0.85,
-					dashArray: '8, 6'
+					color: '#00EB79',
+					weight: 4.5,
+					opacity: 0.95,
+					dashArray: '8, 6',
+					lineCap: 'round',
+					lineJoin: 'round'
 				}).addTo(overlayLayer);
 				for (const pt of validLine) boundsPoints.push(pt);
 
-				// Upgrade 2..4 waypoint straight lines into real road polylines via cached VPS OSRM
-				if (useRoadRouting && validLine.length <= 4) {
+				// Upgrade 2..10 waypoint straight lines into real road polylines via cached VPS OSRM
+				if (useRoadRouting && validLine.length <= 10) {
 					const targetOverlay = overlayLayer;
 					const segments: Promise<Awaited<ReturnType<typeof fetchVpsRoute>>>[] = [];
 					for (let i = 0; i < validLine.length - 1; i++) {
@@ -254,8 +271,9 @@
 							}
 						}
 						if (anyOsrm && merged.length > 1) {
+							casingLayer.setLatLngs(merged);
 							polyLayer.setLatLngs(merged);
-							polyLayer.setStyle({ dashArray: undefined, weight: 4.5, opacity: 0.95 });
+							polyLayer.setStyle({ dashArray: undefined, weight: 5, opacity: 0.98 });
 							const distKm = Math.round((totalDistM / 1000) * 10) / 10;
 							const durMin = Math.max(1, Math.round(totalDurS / 60));
 							routeSummary = { distanceKm: distKm, durationMin: durMin };
@@ -281,13 +299,63 @@
 			for (const pt of validPts) boundsPoints.push(pt);
 		}
 
+		let pinnedMarkerId: string | null = null;
+
 		for (const m of markers) {
 			if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue;
 			const marker = L.marker([m.lat, m.lng], {
 				icon: buildIcon(m),
 				draggable: Boolean(m.draggable)
 			});
-			if (m.popup) marker.bindPopup(m.popup);
+			if (m.tooltip) {
+				marker.bindTooltip(m.tooltip, { direction: 'top', offset: [0, -18], className: 'kazi-map-tooltip' });
+			}
+			if (m.popup) {
+				marker.bindPopup(m.popup, {
+					maxWidth: 340,
+					minWidth: 250,
+					className: 'kazi-leaflet-popup',
+					autoPanPadding: [28, 28]
+				});
+				if (m.hoverPopup) {
+					let closeTimer: ReturnType<typeof setTimeout> | null = null;
+					const cancelClose = () => {
+						if (closeTimer) {
+							clearTimeout(closeTimer);
+							closeTimer = null;
+						}
+					};
+					const scheduleClose = () => {
+						cancelClose();
+						if (pinnedMarkerId === m.id) return;
+						closeTimer = setTimeout(() => {
+							if (pinnedMarkerId !== m.id) marker.closePopup();
+						}, 220);
+					};
+					marker.on('mouseover', () => {
+						cancelClose();
+						if (pinnedMarkerId && pinnedMarkerId !== m.id) return;
+						marker.openPopup();
+					});
+					marker.on('mouseout', scheduleClose);
+					marker.on('click', () => {
+						cancelClose();
+						pinnedMarkerId = m.id;
+						marker.openPopup();
+					});
+					marker.on('popupopen', (ev: any) => {
+						const el: HTMLElement | undefined = ev?.popup?.getElement?.();
+						if (el) {
+							el.addEventListener('mouseenter', cancelClose);
+							el.addEventListener('mouseleave', scheduleClose);
+						}
+					});
+					marker.on('popupclose', () => {
+						cancelClose();
+						if (pinnedMarkerId === m.id) pinnedMarkerId = null;
+					});
+				}
+			}
 			if (m.draggable && onMarkerDragEnd) {
 				marker.on('dragend', (ev: any) => {
 					const pos = ev.target.getLatLng();
@@ -451,6 +519,80 @@
 	:global(.kazi-custom-marker) {
 		background: transparent !important;
 		border: none !important;
+	}
+	:global(.kazi-marker-label) {
+		margin-top: 4px;
+		background: rgba(255, 255, 255, 0.96);
+		color: #0f172a;
+		font-size: 11px;
+		font-weight: 700;
+		padding: 2px 8px;
+		border-radius: 999px;
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+		white-space: nowrap;
+		border: 1px solid #e2e8f0;
+	}
+	:global(.dark .kazi-marker-label) {
+		background: rgba(15, 23, 42, 0.94);
+		color: #f8fafc;
+		border-color: #334155;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+	}
+	:global(.kazi-leaflet-popup .leaflet-popup-content-wrapper) {
+		background: #ffffff;
+		color: #0f172a;
+		border: 1px solid #e2e8f0;
+		border-radius: 14px;
+		box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22);
+		padding: 0;
+	}
+	:global(.kazi-leaflet-popup .leaflet-popup-content) {
+		margin: 12px;
+	}
+	:global(.kazi-leaflet-popup .leaflet-popup-tip) {
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+	}
+	:global(.kazi-leaflet-popup .leaflet-popup-close-button) {
+		color: #64748b !important;
+		top: 8px !important;
+		right: 8px !important;
+		width: 24px !important;
+		height: 24px !important;
+		line-height: 22px !important;
+		border-radius: 999px;
+		font-size: 16px !important;
+	}
+	:global(.kazi-leaflet-popup .leaflet-popup-close-button:hover) {
+		color: #0f172a !important;
+		background: #f1f5f9;
+	}
+	:global(.dark .kazi-leaflet-popup .leaflet-popup-content-wrapper) {
+		background: #0f172a;
+		color: #f1f5f9;
+		border-color: #334155;
+		box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.65);
+	}
+	:global(.dark .kazi-leaflet-popup .leaflet-popup-tip) {
+		background: #0f172a;
+		border-color: #334155;
+	}
+	:global(.dark .kazi-leaflet-popup .leaflet-popup-close-button) {
+		color: #94a3b8 !important;
+	}
+	:global(.dark .kazi-leaflet-popup .leaflet-popup-close-button:hover) {
+		color: #f8fafc !important;
+		background: #1e293b;
+	}
+	:global(.kazi-map-tooltip) {
+		background: rgba(15, 23, 42, 0.92) !important;
+		color: #f8fafc !important;
+		border: 1px solid rgba(148, 163, 184, 0.28) !important;
+		border-radius: 8px !important;
+		font-size: 11px !important;
+		font-weight: 700 !important;
+		padding: 3px 8px !important;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28) !important;
 	}
 	:global(.kazi-marker-pulse) {
 		position: absolute;
