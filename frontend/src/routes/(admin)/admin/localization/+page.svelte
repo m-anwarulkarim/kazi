@@ -20,6 +20,8 @@
 		name: string;
 		symbol: string;
 		rate_from_bdt: number;
+		rate_from_usd?: number;
+		rate_from_base?: number;
 		vat_pct: number;
 		commission_pct: number;
 		country_code: string;
@@ -30,23 +32,40 @@
 	}
 
 	interface DraftRow extends CurrencyRow {
+		rate_from_base: number;
 		dirty: boolean;
 		saving: boolean;
 	}
 
+	let baseCurrency = $state<string>('USD');
+	let changingBase = $state(false);
 	let rows = $state<DraftRow[]>([]);
 	let loading = $state(true);
 	let syncing = $state(false);
-	let sampleBdt = $state<number>(1000);
+	let sampleAmount = $state<number>(100);
 
-	function normalizeRows(list: CurrencyRow[]): DraftRow[] {
+	const baseSymbol = $derived.by(() => {
+		const found = rows.find((r) => r.currency === baseCurrency);
+		if (found?.symbol) return found.symbol;
+		return baseCurrency === 'USD' ? '$' : baseCurrency === 'GBP' ? '£' : baseCurrency === 'BDT' ? '৳' : baseCurrency;
+	});
+
+	function normalizeRows(list: CurrencyRow[], activeBase: string): DraftRow[] {
 		const seen = new Set<string>();
 		const out: DraftRow[] = [];
 		for (const c of list) {
 			const code = (c?.currency || '').trim().toUpperCase();
 			if (!code || seen.has(code)) continue;
 			seen.add(code);
-			out.push({ ...c, currency: code, dirty: false, saving: false });
+			const rBase =
+				code === activeBase
+					? 1
+					: Number(c.rate_from_base) > 0
+						? Number(c.rate_from_base)
+						: Number(c.rate_from_usd) > 0 && activeBase === 'USD'
+							? Number(c.rate_from_usd)
+							: Number(c.rate_from_bdt) || 1;
+			out.push({ ...c, currency: code, rate_from_base: rBase, dirty: false, saving: false });
 		}
 		return out;
 	}
@@ -54,24 +73,52 @@
 	async function loadCurrencies() {
 		loading = true;
 		try {
-			const res = await api.get<{ currencies: CurrencyRow[] }>('/admin/localization/currencies');
+			const res = await api.get<{ base_currency?: string; currencies: CurrencyRow[] }>('/admin/localization/currencies');
 			if (res.success && Array.isArray(res.data?.currencies)) {
-				const normalized = normalizeRows(res.data.currencies);
+				const nextBase = (res.data.base_currency || 'USD').trim().toUpperCase();
+				baseCurrency = nextBase;
+				if (sampleAmount === 100 && nextBase === 'BDT') sampleAmount = 1000;
+				const normalized = normalizeRows(res.data.currencies, nextBase);
 				rows = normalized;
 				const activeRates = normalized.filter((c) => c.is_active && c.currency);
 				if (activeRates.length > 0) {
 					i18n.setFXRates(activeRates);
 				}
 			} else {
-				const pubRes = await api.get<{ currencies: CurrencyRow[] }>('/localization/currencies');
+				const pubRes = await api.get<{ base_currency?: string; currencies: CurrencyRow[] }>('/localization/currencies');
 				if (pubRes.success && Array.isArray(pubRes.data?.currencies)) {
-					rows = normalizeRows(pubRes.data.currencies);
+					const nextBase = (pubRes.data.base_currency || 'USD').trim().toUpperCase();
+					baseCurrency = nextBase;
+					rows = normalizeRows(pubRes.data.currencies, nextBase);
 				}
 			}
 		} catch {
 			toast.error('Failed to load currency rates');
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function handleBaseCurrencyChange(nextCode: string) {
+		const code = nextCode.trim().toUpperCase();
+		if (!code || code === baseCurrency || changingBase) return;
+		changingBase = true;
+		try {
+			const res = await api.put<{ base_currency: string }>('/admin/localization/base-currency', {
+				base_currency: code
+			});
+			if (res.success) {
+				baseCurrency = code;
+				sampleAmount = code === 'BDT' ? 1000 : 100;
+				toast.success(`Base currency changed to ${code}`);
+				await loadCurrencies();
+			} else {
+				toast.error(res.message || res.error || 'Failed to update base currency');
+			}
+		} catch {
+			toast.error('Failed to update base currency');
+		} finally {
+			changingBase = false;
 		}
 	}
 
@@ -86,8 +133,8 @@
 	async function saveRow(idx: number) {
 		const r = rows[idx];
 		if (!r || r.saving) return;
-		if (!Number.isFinite(Number(r.rate_from_bdt)) || Number(r.rate_from_bdt) <= 0) {
-			toast.error(`${r.currency}: Rate from BDT must be greater than 0`);
+		if (!Number.isFinite(Number(r.rate_from_base)) || Number(r.rate_from_base) <= 0) {
+			toast.error(`${r.currency}: Rate from ${baseCurrency} must be greater than 0`);
 			return;
 		}
 		if (Number(r.commission_pct) < 0 || Number(r.commission_pct) > 50) {
@@ -101,13 +148,16 @@
 
 		rows[idx].saving = true;
 		try {
-			const res = await api.put(`/admin/localization/currencies/${r.currency}`, {
-				rate_from_bdt: Number(r.rate_from_bdt),
+			const payload: Record<string, unknown> = {
 				commission_pct: Number(r.commission_pct),
 				vat_pct: Number(r.vat_pct),
 				is_active: Boolean(r.is_active),
 				is_manual_override: Boolean(r.is_manual_override)
-			});
+			};
+			if (r.currency !== baseCurrency) {
+				payload.rate_from_base = Number(r.rate_from_base);
+			}
+			const res = await api.put(`/admin/localization/currencies/${r.currency}`, payload);
 			if (res.success) {
 				toast.success(`${r.currency} updated`);
 				await loadCurrencies();
@@ -123,7 +173,7 @@
 
 	async function togglePin(idx: number) {
 		const r = rows[idx];
-		if (!r || r.currency === 'BDT') return;
+		if (!r || r.currency === baseCurrency) return;
 		const nextPin = !r.is_manual_override;
 		rows[idx].is_manual_override = nextPin;
 		rows[idx].dirty = true;
@@ -161,8 +211,8 @@
 	}
 
 	const previewRows = $derived(
-		rows.filter((r) => r.is_active && r.currency !== 'BDT').map((r) => {
-			const base = (Number(sampleBdt) || 0) * (Number(r.rate_from_bdt) || 0);
+		rows.filter((r) => r.is_active && r.currency !== baseCurrency).map((r) => {
+			const base = (Number(sampleAmount) || 0) * (Number(r.rate_from_base) || 0);
 			const buf = Number(r.commission_pct) || 0;
 			const withBuf = buf > 0 ? base * (1 + buf / 100) : base;
 			return {
@@ -197,14 +247,32 @@
 			</div>
 		</div>
 
-		<Button
-			onclick={syncLiveRates}
-			disabled={syncing || loading}
-			class="bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 cursor-pointer shadow-xs"
-		>
-			<RefreshCw class="w-4 h-4 {syncing ? 'animate-spin' : ''}" />
-			<span>{syncing ? 'Syncing Market FX...' : 'Sync Live Market Rates'}</span>
-		</Button>
+		<div class="flex flex-wrap items-center gap-2.5">
+			<label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 h-10 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs">
+				<span class="text-slate-400">Base Currency:</span>
+				<select
+					value={baseCurrency}
+					disabled={changingBase || loading || rows.length === 0}
+					onchange={(e) => handleBaseCurrencyChange((e.currentTarget as HTMLSelectElement).value)}
+					class="bg-transparent font-black text-[#5B4DFF] dark:text-indigo-300 outline-none cursor-pointer"
+				>
+					{#each rows as r (r.currency)}
+						<option value={r.currency} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+							{r.currency} ({r.symbol})
+						</option>
+					{/each}
+				</select>
+			</label>
+
+			<Button
+				onclick={syncLiveRates}
+				disabled={syncing || loading}
+				class="bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 cursor-pointer shadow-xs"
+			>
+				<RefreshCw class="w-4 h-4 {syncing ? 'animate-spin' : ''}" />
+				<span>{syncing ? 'Syncing Market FX...' : 'Sync Live Market Rates'}</span>
+			</Button>
+		</div>
 	</div>
 
 	<!-- Cross-Currency Live Preview -->
@@ -213,15 +281,15 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2 text-xs font-black text-indigo-950 dark:text-indigo-200">
 					<Calculator class="w-4 h-4 text-[#5B4DFF] dark:text-indigo-400" />
-					<span>Live Cross-Currency Conversion Preview</span>
+					<span>Live Cross-Currency Conversion Preview (Base: {baseCurrency})</span>
 				</div>
 				<label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-					<span>Sample BDT:</span>
+					<span>Sample {baseCurrency}:</span>
 					<input
 						type="number"
 						min={0}
-						step="100"
-						bind:value={sampleBdt}
+						step={baseCurrency === 'BDT' ? '100' : '10'}
+						bind:value={sampleAmount}
 						class="w-24 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-white"
 					/>
 				</label>
@@ -267,21 +335,27 @@
 								<div class="flex items-center gap-2 flex-wrap">
 									<span class="text-sm font-black text-slate-900 dark:text-white">{row.currency}</span>
 									<span class="text-xs text-slate-500 dark:text-slate-400">{row.name}</span>
-									<Badge variant="outline" class="text-[10px] font-bold">
-										{row.source === 'open.er-api' ? 'Live Market' : row.source === 'manual' ? 'Manual Pin' : 'Seed'}
-									</Badge>
+									{#if row.currency === baseCurrency}
+										<Badge class="bg-[#5B4DFF]/15 text-[#5B4DFF] dark:text-indigo-300 border-[#5B4DFF]/30 text-[10px] font-black">
+											Base Currency
+										</Badge>
+									{:else}
+										<Badge variant="outline" class="text-[10px] font-bold">
+											{row.source === 'open.er-api' ? 'Live Market' : row.source === 'manual' ? 'Manual Pin' : 'Seed'}
+										</Badge>
+									{/if}
 								</div>
 								<div class="text-[11px] text-slate-400 mt-0.5">
 									Updated: {formatUpdated(row.updated_at)}
-									{#if row.currency !== 'BDT' && Number(row.rate_from_bdt) > 0}
-										· <span class="font-mono text-slate-500 dark:text-slate-300">1 {row.currency} ≈ ৳{(1 / Number(row.rate_from_bdt)).toFixed(2)}</span>
+									{#if row.currency !== baseCurrency && Number(row.rate_from_base) > 0}
+										· <span class="font-mono text-slate-500 dark:text-slate-300">1 {row.currency} ≈ {baseSymbol}{(1 / Number(row.rate_from_base)).toFixed(4)}</span>
 									{/if}
 								</div>
 							</div>
 						</div>
 
 						<div class="flex items-center gap-2">
-							{#if row.currency !== 'BDT'}
+							{#if row.currency !== baseCurrency}
 								<button
 									type="button"
 									onclick={() => togglePin(idx)}
@@ -315,17 +389,17 @@
 					<div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 items-end">
 						<div>
 							<label for="rate-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-								Rate from 1 BDT
+								Rate from 1 {baseCurrency}
 							</label>
 							<input
 								id="rate-{row.currency}"
 								type="number"
 								step="0.000001"
 								min="0.000001"
-								disabled={row.currency === 'BDT'}
-								bind:value={row.rate_from_bdt}
+								disabled={row.currency === baseCurrency}
+								bind:value={row.rate_from_base}
 								oninput={() => {
-									if (row.currency !== 'BDT') row.is_manual_override = true;
+									if (row.currency !== baseCurrency) row.is_manual_override = true;
 									row.dirty = true;
 								}}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
@@ -342,7 +416,7 @@
 								step="0.1"
 								min="0"
 								max="50"
-								disabled={row.currency === 'BDT'}
+								disabled={row.currency === baseCurrency}
 								bind:value={row.commission_pct}
 								oninput={() => {
 									row.dirty = true;

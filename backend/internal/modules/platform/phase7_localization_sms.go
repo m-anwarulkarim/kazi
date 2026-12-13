@@ -39,6 +39,7 @@ func (h *Handler) RegisterPhase7Routes(api chi.Router, authMw, optMw func(http.H
 
 func (h *Handler) RegisterPhase7AdminRoutes(p chi.Router) {
 	p.Get("/localization/currencies", h.AdminListCurrencyRates)
+	p.Put("/localization/base-currency", h.AdminSetBaseCurrency)
 	p.Post("/localization/currencies/sync", h.AdminSyncCurrencyRates)
 	p.Put("/localization/currencies/{code}", h.AdminUpdateCurrencyRate)
 	p.Get("/sms-orders", h.AdminListSMSOrders)
@@ -51,6 +52,8 @@ type currencyRateRow struct {
 	Name             string    `json:"name"`
 	Symbol           string    `json:"symbol"`
 	RateFromBDT      float64   `json:"rate_from_bdt"`
+	RateFromUSD      float64   `json:"rate_from_usd"`
+	RateFromBase     float64   `json:"rate_from_base" gorm:"-"`
 	VatPct           float64   `json:"vat_pct"`
 	CommissionPct    float64   `json:"commission_pct"`
 	CountryCode      string    `json:"country_code"`
@@ -60,31 +63,116 @@ type currencyRateRow struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+func (h *Handler) getBaseCurrency(ctx context.Context) string {
+	if h == nil || h.db == nil {
+		return "USD"
+	}
+	var raw string
+	if err := h.db.WithContext(ctx).Raw(
+		`SELECT value FROM system_settings WHERE key = 'localization.base_currency' LIMIT 1`,
+	).Scan(&raw).Error; err == nil {
+		clean := strings.ToUpper(strings.Trim(strings.TrimSpace(raw), `"'`))
+		if len(clean) == 3 {
+			return clean
+		}
+	}
+	return "USD"
+}
+
+func attachRateFromBase(rates []currencyRateRow, baseCur string) {
+	baseUSD := 1.0
+	for _, r := range rates {
+		if strings.EqualFold(r.Currency, baseCur) && r.RateFromUSD > 0 {
+			baseUSD = r.RateFromUSD
+			break
+		}
+	}
+	for i := range rates {
+		if strings.EqualFold(rates[i].Currency, baseCur) {
+			rates[i].RateFromBase = 1.0
+		} else if rates[i].RateFromUSD > 0 && baseUSD > 0 {
+			rates[i].RateFromBase = math.Round((rates[i].RateFromUSD/baseUSD)*1000000) / 1000000
+		} else {
+			rates[i].RateFromBase = rates[i].RateFromBDT
+		}
+	}
+}
+
 func (h *Handler) ListCurrencyRates(w http.ResponseWriter, r *http.Request) {
+	baseCur := h.getBaseCurrency(r.Context())
 	var rates []currencyRateRow
 	_ = h.db.Raw(`
-		SELECT currency, name, symbol, rate_from_bdt, vat_pct, commission_pct, country_code, is_active,
+		SELECT currency, name, symbol, rate_from_bdt,
+		       COALESCE(NULLIF(rate_from_usd, 0), 1.0) AS rate_from_usd,
+		       vat_pct, commission_pct, country_code, is_active,
 		       COALESCE(is_manual_override, false) AS is_manual_override,
 		       COALESCE(NULLIF(source, ''), 'seed') AS source,
 		       updated_at
 		FROM currency_rates
 		WHERE is_active = true
-		ORDER BY CASE currency WHEN 'BDT' THEN 0 WHEN 'USD' THEN 1 WHEN 'GBP' THEN 2 WHEN 'AED' THEN 3 WHEN 'SAR' THEN 4 ELSE 5 END
-	`).Scan(&rates).Error
-	response.Success(w, http.StatusOK, "", map[string]interface{}{"currencies": rates})
+		ORDER BY CASE WHEN currency = ? THEN 0 WHEN currency = 'USD' THEN 1 WHEN currency = 'GBP' THEN 2 WHEN currency = 'BDT' THEN 3 WHEN currency = 'EUR' THEN 4 WHEN currency = 'AED' THEN 5 WHEN currency = 'SAR' THEN 6 ELSE 7 END, currency ASC
+	`, baseCur).Scan(&rates).Error
+	attachRateFromBase(rates, baseCur)
+	response.Success(w, http.StatusOK, "", map[string]interface{}{
+		"base_currency": baseCur,
+		"currencies":    rates,
+	})
 }
 
 func (h *Handler) AdminListCurrencyRates(w http.ResponseWriter, r *http.Request) {
+	baseCur := h.getBaseCurrency(r.Context())
 	var rates []currencyRateRow
 	_ = h.db.Raw(`
-		SELECT currency, name, symbol, rate_from_bdt, vat_pct, commission_pct, country_code, is_active,
+		SELECT currency, name, symbol, rate_from_bdt,
+		       COALESCE(NULLIF(rate_from_usd, 0), 1.0) AS rate_from_usd,
+		       vat_pct, commission_pct, country_code, is_active,
 		       COALESCE(is_manual_override, false) AS is_manual_override,
 		       COALESCE(NULLIF(source, ''), 'seed') AS source,
 		       updated_at
 		FROM currency_rates
-		ORDER BY CASE currency WHEN 'BDT' THEN 0 WHEN 'USD' THEN 1 WHEN 'GBP' THEN 2 WHEN 'EUR' THEN 3 WHEN 'AED' THEN 4 WHEN 'SAR' THEN 5 ELSE 6 END, currency ASC
-	`).Scan(&rates).Error
-	response.Success(w, http.StatusOK, "", map[string]interface{}{"currencies": rates})
+		ORDER BY CASE WHEN currency = ? THEN 0 WHEN currency = 'USD' THEN 1 WHEN currency = 'GBP' THEN 2 WHEN currency = 'BDT' THEN 3 WHEN currency = 'EUR' THEN 4 WHEN currency = 'AED' THEN 5 WHEN currency = 'SAR' THEN 6 ELSE 7 END, currency ASC
+	`, baseCur).Scan(&rates).Error
+	attachRateFromBase(rates, baseCur)
+	response.Success(w, http.StatusOK, "", map[string]interface{}{
+		"base_currency": baseCur,
+		"currencies":    rates,
+	})
+}
+
+func (h *Handler) AdminSetBaseCurrency(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		BaseCurrency string `json:"base_currency"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	code := strings.ToUpper(strings.TrimSpace(req.BaseCurrency))
+	if len(code) != 3 {
+		response.Error(w, http.StatusBadRequest, "base_currency must be a 3-letter ISO currency code")
+		return
+	}
+	var exists int64
+	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM currency_rates WHERE currency = ?`, code).Scan(&exists).Error
+	if exists == 0 {
+		response.Error(w, http.StatusNotFound, "currency not found in currency_rates")
+		return
+	}
+	res := h.db.WithContext(r.Context()).Exec(`
+		UPDATE system_settings SET value = ?, updated_at = now() WHERE key = 'localization.base_currency'
+	`, code)
+	if res.RowsAffected == 0 {
+		_ = h.db.WithContext(r.Context()).Exec(`
+			INSERT INTO system_settings (id, key, value, description, setting_group, created_at, updated_at)
+			VALUES (gen_random_uuid(), 'localization.base_currency', ?, 'Default base/pivot currency for FX rate display and live sync', 'localization', now(), now())
+		`, code).Error
+	}
+	// Best-effort refresh from live market FX anchored on the new base currency
+	synced, _ := h.SyncLiveFXRates(r.Context())
+	response.Success(w, http.StatusOK, fmt.Sprintf("Base currency updated to %s", code), map[string]interface{}{
+		"base_currency": code,
+		"synced":        synced,
+	})
 }
 
 func (h *Handler) QuoteCurrencyAmount(w http.ResponseWriter, r *http.Request) {
@@ -135,9 +223,26 @@ func (h *Handler) QuoteCurrencyAmount(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) recalculateBDTRatesFromUSD(ctx context.Context) {
+	var bdtPerUSD float64
+	if err := h.db.WithContext(ctx).Raw(`SELECT COALESCE(NULLIF(rate_from_usd, 0), 0) FROM currency_rates WHERE currency = 'BDT' LIMIT 1`).Scan(&bdtPerUSD).Error; err != nil || bdtPerUSD <= 0 {
+		return
+	}
+	_ = h.db.WithContext(ctx).Exec(`
+		UPDATE currency_rates
+		SET rate_from_bdt = CASE
+			WHEN currency = 'BDT' THEN 1.0
+			ELSE ROUND((rate_from_usd / ?)::numeric, 6)::double precision
+		END
+		WHERE COALESCE(rate_from_usd, 0) > 0
+	`, bdtPerUSD).Error
+}
+
 func (h *Handler) AdminUpdateCurrencyRate(w http.ResponseWriter, r *http.Request) {
 	code := strings.ToUpper(strings.TrimSpace(chi.URLParam(r, "code")))
 	var req struct {
+		RateFromBase     *float64 `json:"rate_from_base"`
+		RateFromUSD      *float64 `json:"rate_from_usd"`
 		RateFromBDT      *float64 `json:"rate_from_bdt"`
 		VatPct           *float64 `json:"vat_pct"`
 		CommissionPct    *float64 `json:"commission_pct"`
@@ -148,33 +253,51 @@ func (h *Handler) AdminUpdateCurrencyRate(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	if req.RateFromBDT != nil && *req.RateFromBDT > 0 {
-		pinned := true
-		if req.IsManualOverride != nil {
-			pinned = *req.IsManualOverride
+
+	pinned := true
+	if req.IsManualOverride != nil {
+		pinned = *req.IsManualOverride
+	}
+	src := "manual"
+	if !pinned {
+		src = "open.er-api"
+	}
+
+	if req.RateFromBase != nil && *req.RateFromBase > 0 {
+		baseCur := h.getBaseCurrency(r.Context())
+		var baseUSD float64 = 1.0
+		if baseCur != "USD" {
+			_ = h.db.WithContext(r.Context()).Raw(`SELECT COALESCE(NULLIF(rate_from_usd, 0), 1.0) FROM currency_rates WHERE currency = ? LIMIT 1`, baseCur).Scan(&baseUSD).Error
 		}
-		src := "manual"
-		if !pinned {
-			src = "open.er-api"
+		newUSD := math.Round((*req.RateFromBase*baseUSD)*1000000) / 1000000
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET rate_from_usd = ?, is_manual_override = ?, source = ?, updated_at = now() WHERE currency = ?`, newUSD, pinned, src, code).Error
+		h.recalculateBDTRatesFromUSD(r.Context())
+	} else if req.RateFromUSD != nil && *req.RateFromUSD > 0 {
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET rate_from_usd = ?, is_manual_override = ?, source = ?, updated_at = now() WHERE currency = ?`, *req.RateFromUSD, pinned, src, code).Error
+		h.recalculateBDTRatesFromUSD(r.Context())
+	} else if req.RateFromBDT != nil && *req.RateFromBDT > 0 {
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET rate_from_bdt = ?, is_manual_override = ?, source = ?, updated_at = now() WHERE currency = ?`, *req.RateFromBDT, pinned, src, code).Error
+		var bdtPerUSD float64
+		if err := h.db.WithContext(r.Context()).Raw(`SELECT COALESCE(NULLIF(rate_from_usd, 0), 0) FROM currency_rates WHERE currency = 'BDT' LIMIT 1`).Scan(&bdtPerUSD).Error; err == nil && bdtPerUSD > 0 {
+			_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET rate_from_usd = ROUND((? * ?)::numeric, 6)::double precision WHERE currency = ?`, *req.RateFromBDT, bdtPerUSD, code).Error
 		}
-		_ = h.db.Exec(`UPDATE currency_rates SET rate_from_bdt = ?, is_manual_override = ?, source = ?, updated_at = now() WHERE currency = ?`, *req.RateFromBDT, pinned, src, code).Error
 	} else if req.IsManualOverride != nil {
-		_ = h.db.Exec(`UPDATE currency_rates SET is_manual_override = ?, updated_at = now() WHERE currency = ?`, *req.IsManualOverride, code).Error
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET is_manual_override = ?, updated_at = now() WHERE currency = ?`, *req.IsManualOverride, code).Error
 	}
 	if req.VatPct != nil {
-		_ = h.db.Exec(`UPDATE currency_rates SET vat_pct = ?, updated_at = now() WHERE currency = ?`, *req.VatPct, code).Error
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET vat_pct = ?, updated_at = now() WHERE currency = ?`, *req.VatPct, code).Error
 	}
 	if req.CommissionPct != nil {
-		_ = h.db.Exec(`UPDATE currency_rates SET commission_pct = ?, updated_at = now() WHERE currency = ?`, *req.CommissionPct, code).Error
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET commission_pct = ?, updated_at = now() WHERE currency = ?`, *req.CommissionPct, code).Error
 	}
 	if req.IsActive != nil {
-		_ = h.db.Exec(`UPDATE currency_rates SET is_active = ?, updated_at = now() WHERE currency = ?`, *req.IsActive, code).Error
+		_ = h.db.WithContext(r.Context()).Exec(`UPDATE currency_rates SET is_active = ?, updated_at = now() WHERE currency = ?`, *req.IsActive, code).Error
 	}
 	response.Success(w, http.StatusOK, "", map[string]interface{}{"currency": code, "updated": true})
 }
 
-// SyncLiveFXRates fetches market rates from open.er-api.com (base BDT) and updates
-// all non-BDT currencies in currency_rates that are not pinned with is_manual_override = true.
+// SyncLiveFXRates fetches market rates from open.er-api.com (anchored on USD, with ±25% anomaly guard)
+// and updates all unpinned currencies in currency_rates (maintaining both rate_from_usd and rate_from_bdt).
 func (h *Handler) SyncLiveFXRates(ctx context.Context) (int, error) {
 	if h == nil || h.db == nil {
 		return 0, fmt.Errorf("db not initialized")
@@ -182,7 +305,7 @@ func (h *Handler) SyncLiveFXRates(ctx context.Context) (int, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, "https://open.er-api.com/v6/latest/BDT", nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, "https://open.er-api.com/v6/latest/USD", nil)
 	if err != nil {
 		return 0, err
 	}
@@ -208,13 +331,13 @@ func (h *Handler) SyncLiveFXRates(ctx context.Context) (int, error) {
 	}
 
 	var rows []struct {
-		Currency         string `gorm:"column:currency"`
-		IsManualOverride bool   `gorm:"column:is_manual_override"`
+		Currency         string  `gorm:"column:currency"`
+		RateFromUSD      float64 `gorm:"column:rate_from_usd"`
+		IsManualOverride bool    `gorm:"column:is_manual_override"`
 	}
 	if err := h.db.WithContext(ctx).Raw(`
-		SELECT currency, COALESCE(is_manual_override, false) AS is_manual_override
+		SELECT currency, COALESCE(rate_from_usd, 0) AS rate_from_usd, COALESCE(is_manual_override, false) AS is_manual_override
 		FROM currency_rates
-		WHERE currency <> 'BDT'
 	`).Scan(&rows).Error; err != nil {
 		return 0, err
 	}
@@ -229,15 +352,24 @@ func (h *Handler) SyncLiveFXRates(ctx context.Context) (int, error) {
 		if !ok || marketRate <= 0 {
 			continue
 		}
+		// ±25% anomaly guard against malformed upstream FX responses
+		if row.RateFromUSD > 0 && code != "USD" {
+			delta := math.Abs(marketRate-row.RateFromUSD) / row.RateFromUSD
+			if delta > 0.25 {
+				log.Printf("[fx-sync] anomaly guard skipped %s: existing=%.6f upstream=%.6f (delta=%.1f%%)", code, row.RateFromUSD, marketRate, delta*100)
+				continue
+			}
+		}
 		res := h.db.WithContext(ctx).Exec(`
 			UPDATE currency_rates
-			SET rate_from_bdt = ?, source = 'open.er-api', updated_at = now()
+			SET rate_from_usd = ?, source = 'open.er-api', updated_at = now()
 			WHERE currency = ? AND COALESCE(is_manual_override, false) = false
-		`, marketRate, code)
+		`, math.Round(marketRate*1000000)/1000000, code)
 		if res.Error == nil && res.RowsAffected > 0 {
 			updated++
 		}
 	}
+	h.recalculateBDTRatesFromUSD(ctx)
 	return updated, nil
 }
 
