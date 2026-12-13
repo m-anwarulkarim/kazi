@@ -74,7 +74,7 @@
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
             <div
-              class="absolute inset-0 bg-gradient-to-br from-black/50 via-transparent to-transparent pointer-events-none"
+              class="absolute inset-0 bg-gradient-to-br from-black/30 via-transparent to-transparent pointer-events-none"
             ></div>
             <!-- Iconic Careem Bold Rank Number (1, 2, 3, 4...) -->
             <span

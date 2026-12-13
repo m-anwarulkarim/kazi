@@ -471,7 +471,7 @@
             >
               <ProductImage fill src={merchantBannerUrl(r.cover_image_url || r.banner_url, r.business_type, r.slug || r.business_name)} alt={r.business_name} class="transition-transform duration-500 group-hover/img:scale-105 pointer-events-none" />
               <div
-                class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"
+                class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/45 via-transparent to-transparent pointer-events-none"
               ></div>
 
               <!-- Store Logo Avatar -->

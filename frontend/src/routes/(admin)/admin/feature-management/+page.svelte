@@ -274,8 +274,11 @@
 		if (/(parcel|courier|logistics|moving)/.test(s)) {
 			return { key: 'parcel_courier', label: 'Parcel & Courier' };
 		}
-		if (/(grocery|super|mart|shop|store|fashion|cloth|electronic|hardware|book|pet|flower|retail|beauty|cosmetic|pound|corner|convenience)/.test(s)) {
-			return { key: 'grocery_retail', label: 'Grocery & Retail' };
+		if (/(fashion|cloth|electronic|hardware|book|pet|flower|retail|beauty|cosmetic)/.test(s)) {
+			return { key: 'retail', label: 'Retail & Shopping' };
+		}
+		if (/(grocery|super|mart|shop|store|pound|corner|convenience)/.test(s)) {
+			return { key: 'grocery', label: 'Grocery & Convenience' };
 		}
 		return { key: 'services', label: 'Services & Other' };
 	}

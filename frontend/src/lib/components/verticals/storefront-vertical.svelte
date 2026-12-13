@@ -538,7 +538,7 @@
 				class="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none"
 				style="background-image: url('https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=1600&q=80');"
 			></div>
-			<div class="absolute inset-0 bg-gradient-to-r from-[#041813]/95 via-[#072B22]/85 to-[#041813]/75 pointer-events-none"></div>
+			<div class="absolute inset-0 bg-gradient-to-r from-[#041813]/82 via-[#072B22]/50 to-transparent pointer-events-none"></div>
 		{/if}
 		<div class="relative z-10 space-y-4 max-w-2xl">
 			<Badge class="bg-[#00EB79]/20 text-[#00EB79] border-[#00EB79]/30 text-xs font-bold px-3 py-1">
@@ -885,7 +885,7 @@
 										{/if}
 									</div>
 								{/if}
-								<div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent pointer-events-none"></div>
+								<div class="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent pointer-events-none"></div>
 
 								<!-- Delivery ETA & Verified Badges -->
 								<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">

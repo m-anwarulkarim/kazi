@@ -41,9 +41,14 @@ export interface GlobalCategoryItem {
   vertical_id?: string | null;
   vertical_name?: string;
   service_id?: string | null;
+  service_ids?: string[];
   service_name?: string;
   allow_merchant_subcategories?: boolean;
   is_locked_by_admin?: boolean;
+  meta_title?: string;
+  meta_description?: string;
+  meta_keywords?: string[];
+  filter_attributes?: string[];
   sort_order: number;
   is_active: boolean;
   store_count: number;

@@ -251,7 +251,7 @@
     if (verticalKey === "food" && FOOD_SERVICE_SLUGS.has(cv)) return true;
     if (
       verticalKey === "grocery" &&
-      ["grocery", "grocery_mart", "supermarket", "super_store", "convenience_store", "corner_shop", "pound_store", "retail"].includes(cv)
+      ["grocery", "grocery_mart", "supermarket", "super_store", "convenience_store", "corner_shop", "pound_store"].includes(cv)
     ) {
       return true;
     }

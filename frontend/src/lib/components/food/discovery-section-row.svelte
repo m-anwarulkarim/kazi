@@ -126,7 +126,7 @@
               class="w-full h-full"
               imgClass="group-hover:scale-105 duration-500"
             />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none z-10"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent pointer-events-none z-10"></div>
 
             {#if showRank}
               <span class="absolute top-1.5 left-3 text-4xl sm:text-5xl font-black text-white leading-none select-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]">

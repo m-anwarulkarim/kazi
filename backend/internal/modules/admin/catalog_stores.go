@@ -203,9 +203,14 @@ func (r *adminRepo) GetGlobalCategoriesFiltered(ctx context.Context, filter Glob
 			mc.vertical_id,
 			COALESCE(v.name, '') AS vertical_name,
 			mc.service_id,
+			COALESCE(to_jsonb(mc.service_ids), '[]'::jsonb) AS service_ids,
 			COALESCE(sv.name, '') AS service_name,
 			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
 			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
+			COALESCE(mc.meta_title, '') AS meta_title,
+			COALESCE(mc.meta_description, '') AS meta_description,
+			COALESCE(to_jsonb(mc.meta_keywords), '[]'::jsonb) AS meta_keywords,
+			COALESCE(mc.filter_attributes, '[]'::jsonb) AS filter_attributes,
 			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
@@ -346,9 +351,14 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			mc.vertical_id,
 			COALESCE(v.name, '') AS vertical_name,
 			mc.service_id,
+			COALESCE(to_jsonb(mc.service_ids), '[]'::jsonb) AS service_ids,
 			COALESCE(sv.name, '') AS service_name,
 			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
 			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
+			COALESCE(mc.meta_title, '') AS meta_title,
+			COALESCE(mc.meta_description, '') AS meta_description,
+			COALESCE(to_jsonb(mc.meta_keywords), '[]'::jsonb) AS meta_keywords,
+			COALESCE(mc.filter_attributes, '[]'::jsonb) AS filter_attributes,
 			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
@@ -449,6 +459,11 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		vertical = "food"
 	}
 
+	serviceIDs, primaryServiceID := normalizeServiceIDs(req.ServiceIDs, req.ServiceID)
+	metaKeywordsJSON := marshalCategoryStringSliceJSON(req.MetaKeywords)
+	filterAttrsJSON := marshalCategoryStringSliceJSON(req.FilterAttributes)
+	serviceIDsJSON := marshalUUIDSliceJSON(serviceIDs)
+
 	cat := &models.MerchantCategory{
 		ID:                         uuid.New(),
 		Name:                       name,
@@ -466,19 +481,88 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		Vertical:                   vertical,
 		TaxonomyType:               taxType,
 		VerticalID:                 req.VerticalID,
-		ServiceID:                  req.ServiceID,
+		ServiceID:                  primaryServiceID,
 		CountryID:                  normalizeScopeCountryID(req.Scope, req.CountryID, nil),
 		AllowMerchantSubcategories: allowSubs,
 		IsLockedByAdmin:            lockedByAdmin,
+		MetaTitle:                  nullIfEmptyString(strings.TrimSpace(req.MetaTitle)),
+		MetaDescription:            nullIfEmptyString(strings.TrimSpace(req.MetaDescription)),
+		FilterAttributes:           models.JSON(filterAttrsJSON),
 		Translations:               models.JSON(translations),
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
 	}
+	_ = r.db.WithContext(ctx).Exec(`
+		UPDATE merchant_categories
+		SET service_ids = ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::uuid),
+		    meta_keywords = ARRAY(SELECT jsonb_array_elements_text(?::jsonb))
+		WHERE id = ?
+	`, serviceIDsJSON, metaKeywordsJSON, cat.ID).Error
 	if len(req.SuggestedCategories) > 0 {
 		r.saveCuisineSuggestions(ctx, cat.ID, req.SuggestedCategories)
 	}
 	return r.GetGlobalCategoryByID(ctx, cat.ID)
+}
+
+func normalizeServiceIDs(ids []uuid.UUID, fallback *uuid.UUID) ([]uuid.UUID, *uuid.UUID) {
+	seen := make(map[uuid.UUID]struct{}, len(ids)+1)
+	out := make([]uuid.UUID, 0, len(ids)+1)
+	for _, id := range ids {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	if len(out) == 0 && fallback != nil && *fallback != uuid.Nil {
+		out = append(out, *fallback)
+	}
+	var primary *uuid.UUID
+	if len(out) > 0 {
+		first := out[0]
+		primary = &first
+	}
+	return out, primary
+}
+
+func marshalCategoryStringSliceJSON(items []string) string {
+	cleaned := make([]string, 0, len(items))
+	seen := make(map[string]struct{}, len(items))
+	for _, s := range items {
+		v := strings.TrimSpace(s)
+		if v == "" {
+			continue
+		}
+		k := strings.ToLower(v)
+		if _, ok := seen[k]; ok {
+			continue
+		}
+		seen[k] = struct{}{}
+		cleaned = append(cleaned, v)
+	}
+	b, err := json.Marshal(cleaned)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func marshalUUIDSliceJSON(ids []uuid.UUID) string {
+	strs := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id != uuid.Nil {
+			strs = append(strs, id.String())
+		}
+	}
+	b, err := json.Marshal(strs)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }
 
 func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
@@ -526,24 +610,34 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"description": desc,
 	}, req.Translations)
 
+	serviceIDs, primaryServiceID := normalizeServiceIDs(req.ServiceIDs, req.ServiceID)
+	serviceIDsJSON := marshalUUIDSliceJSON(serviceIDs)
+	metaKeywordsJSON := marshalCategoryStringSliceJSON(req.MetaKeywords)
+	filterAttrsJSON := marshalCategoryStringSliceJSON(req.FilterAttributes)
+
 	updates := map[string]interface{}{
-		"name":           name,
-		"name_bn":        nullIfEmptyString(nameBn),
-		"slug":           slug,
-		"vertical":       vertical,
-		"vertical_id":    req.VerticalID,
-		"service_id":     req.ServiceID,
-		"parent_id":      req.ParentID,
-		"icon_url":       nullIfEmptyString(req.IconURL),
-		"cover_url":      nullIfEmptyString(req.CoverURL),
-		"description":    nullIfEmptyString(desc),
-		"description_bn": nullIfEmptyString(descBn),
-		"color_hex":      nullIfEmptyString(req.ColorHex),
-		"sort_order":     req.SortOrder,
-		"is_active":      req.IsActive,
-		"is_featured":    req.IsFeatured,
-		"country_id":     normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
-		"translations":   gorm.Expr("?::jsonb", string(translations)),
+		"name":              name,
+		"name_bn":           nullIfEmptyString(nameBn),
+		"slug":              slug,
+		"vertical":          vertical,
+		"vertical_id":       req.VerticalID,
+		"service_id":        primaryServiceID,
+		"service_ids":       gorm.Expr("ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::uuid)", serviceIDsJSON),
+		"parent_id":         req.ParentID,
+		"icon_url":          nullIfEmptyString(req.IconURL),
+		"cover_url":         nullIfEmptyString(req.CoverURL),
+		"description":       nullIfEmptyString(desc),
+		"description_bn":    nullIfEmptyString(descBn),
+		"color_hex":         nullIfEmptyString(req.ColorHex),
+		"sort_order":        req.SortOrder,
+		"is_active":         req.IsActive,
+		"is_featured":       req.IsFeatured,
+		"country_id":        normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
+		"meta_title":        nullIfEmptyString(strings.TrimSpace(req.MetaTitle)),
+		"meta_description":  nullIfEmptyString(strings.TrimSpace(req.MetaDescription)),
+		"meta_keywords":     gorm.Expr("ARRAY(SELECT jsonb_array_elements_text(?::jsonb))", metaKeywordsJSON),
+		"filter_attributes": gorm.Expr("?::jsonb", filterAttrsJSON),
+		"translations":      gorm.Expr("?::jsonb", string(translations)),
 	}
 	if tt := strings.ToLower(strings.TrimSpace(req.TaxonomyType)); tt == "category" || tt == "cuisine" {
 		updates["taxonomy_type"] = tt

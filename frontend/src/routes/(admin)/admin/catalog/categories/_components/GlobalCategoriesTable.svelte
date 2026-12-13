@@ -308,9 +308,10 @@
                   type="button"
                   onclick={() => handleToggleGlobalStatus(item)}
                   disabled={togglingId === item.id}
+                  title={item.is_active ? 'Click to put on hold (hide from storefront)' : 'Click to restore live on storefront'}
                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer {item.is_active
                     ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
-                    : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/25'}"
+                    : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25'}"
                 >
                   {#if togglingId === item.id}
                     <RefreshCw
@@ -320,14 +321,10 @@
                     <span
                       class="w-2 h-2 rounded-full {item.is_active
                         ? 'bg-emerald-500'
-                        : 'bg-rose-500'}"
+                        : 'bg-amber-500'}"
                     ></span>
                   {/if}
-                  <span
-                    >{item.is_active
-                      ? t("admin_status_active")
-                      : t("admin_status_disabled")}</span
-                  >
+                  <span>{item.is_active ? 'Live' : 'Hidden (On Hold)'}</span>
                 </button>
               </Table.Cell>
 

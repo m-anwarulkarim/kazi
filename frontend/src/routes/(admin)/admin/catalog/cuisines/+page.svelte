@@ -608,6 +608,9 @@
                 <td class="py-3 px-4">
                   <div class="flex items-center gap-2">
                     <Switch checked={c.is_active} onCheckedChange={() => toggleStatus(c)} />
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {c.is_active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'}">
+                      {c.is_active ? 'Live' : 'Hidden'}
+                    </span>
                     <button
                       type="button"
                       onclick={() => toggleFeatured(c)}

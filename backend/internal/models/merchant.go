@@ -149,6 +149,9 @@ type MerchantCategory struct {
 	CountryID                  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
 	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
 	IsLockedByAdmin            bool       `gorm:"not null;default:true;column:is_locked_by_admin" json:"is_locked_by_admin"`
+	MetaTitle                  *string    `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription            *string    `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	FilterAttributes           JSON       `gorm:"type:jsonb;default:'[]';column:filter_attributes" json:"filter_attributes,omitempty"`
 	Translations               JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 
 	VerticalRef *Vertical `gorm:"foreignKey:VerticalID" json:"vertical_ref,omitempty"`

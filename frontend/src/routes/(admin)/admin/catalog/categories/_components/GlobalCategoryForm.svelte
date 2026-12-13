@@ -1,12 +1,17 @@
 <script lang="ts">
 	import {
+		ChevronDown,
+		ChevronUp,
 		FolderTree,
 		Globe,
 		Layers,
 		Loader2,
 		Lock,
+		Plus,
+		Search,
 		Tag,
-		Upload
+		Upload,
+		X
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
@@ -56,8 +61,13 @@
 		vertical: string;
 		vertical_id: string | null;
 		service_id: string | null;
+		service_ids: string[];
 		allow_merchant_subcategories: boolean;
 		is_locked_by_admin: boolean;
+		meta_title: string;
+		meta_description: string;
+		meta_keywords: string[];
+		filter_attributes: string[];
 		scope: 'global' | 'country';
 		country_id: string | null;
 	}
@@ -81,8 +91,10 @@
 	} = $props();
 
 	function mapVerticalSlugToLegacy(slug: string): string {
-		if (slug.includes('grocery') || slug.includes('retail')) return 'grocery_mart';
-		if (slug.includes('pharmacy') || slug.includes('health')) return 'pharmacy';
+		const s = slug.toLowerCase();
+		if (s === 'retail' || s.includes('retail') || s.includes('fashion') || s.includes('electronics')) return 'retail';
+		if (s.includes('grocery') || s.includes('convenience') || s.includes('mart')) return 'grocery_mart';
+		if (s.includes('pharmacy') || s.includes('health')) return 'pharmacy';
 		return 'food';
 	}
 
@@ -144,9 +156,17 @@
 	let isActive = $state(true);
 	let verticalId = $state('');
 	let serviceId = $state('');
+	let serviceIds = $state<string[]>([]);
 	let legacyVertical = $state('food');
 	let allowMerchantSubcategories = $state(true);
 	let isLockedByAdmin = $state(true);
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
+	let keywordInput = $state('');
+	let filterAttributes = $state<string[]>([]);
+	let attrInput = $state('');
+	let seoOpen = $state(false);
 	let scope = $state<'global' | 'country'>('global');
 	let countryId = $state('');
 	let uploadingIcon = $state(false);
@@ -182,9 +202,19 @@
 			isActive = initial.is_active ?? true;
 			verticalId = initial.vertical_id || '';
 			serviceId = initial.service_id || '';
+			serviceIds = Array.isArray(initial.service_ids) && initial.service_ids.length > 0
+				? [...initial.service_ids]
+				: initial.service_id
+					? [initial.service_id]
+					: [];
 			legacyVertical = initial.vertical || 'food';
 			allowMerchantSubcategories = initial.allow_merchant_subcategories ?? true;
 			isLockedByAdmin = initial.is_locked_by_admin ?? true;
+			metaTitle = initial.meta_title || '';
+			metaDescription = initial.meta_description || '';
+			metaKeywords = Array.isArray(initial.meta_keywords) ? [...initial.meta_keywords] : [];
+			filterAttributes = Array.isArray(initial.filter_attributes) ? [...initial.filter_attributes] : [];
+			seoOpen = Boolean(metaTitle || metaDescription || metaKeywords.length > 0 || filterAttributes.length > 0);
 			if (initial.country_id) {
 				scope = 'country';
 				countryId = initial.country_id;
@@ -223,6 +253,11 @@
 				const inherited = resolveInheritedMeta(parent.id);
 				if (inherited.verticalId) verticalId = inherited.verticalId;
 				if (inherited.serviceId) serviceId = inherited.serviceId;
+				if (Array.isArray(parent.service_ids) && parent.service_ids.length > 0) {
+					serviceIds = [...parent.service_ids];
+				} else if (inherited.serviceId) {
+					serviceIds = [inherited.serviceId];
+				}
 				if (inherited.legacyVertical) legacyVertical = inherited.legacyVertical;
 			} else if (!verticalId && verticalsTree.length > 0) {
 				verticalId = verticalsTree[0].id;
@@ -290,10 +325,56 @@
 		const nextId = (e.currentTarget as HTMLSelectElement).value;
 		verticalId = nextId;
 		serviceId = '';
+		serviceIds = [];
 		const found = verticalsTree.find((v) => v.id === nextId);
 		if (found) {
 			legacyVertical = mapVerticalSlugToLegacy(found.slug);
 		}
+	}
+
+	function toggleServiceId(id: string) {
+		if (parentId) return;
+		if (serviceIds.includes(id)) {
+			serviceIds = serviceIds.filter((s) => s !== id);
+		} else {
+			serviceIds = [...serviceIds, id];
+		}
+		serviceId = serviceIds[0] || '';
+	}
+
+	function addKeyword() {
+		const parts = keywordInput
+			.split(',')
+			.map((s) => s.trim())
+			.filter(Boolean);
+		if (parts.length === 0) return;
+		const existing = new Set(metaKeywords.map((k) => k.toLowerCase()));
+		const next = [...metaKeywords];
+		for (const p of parts) {
+			if (!existing.has(p.toLowerCase())) {
+				existing.add(p.toLowerCase());
+				next.push(p);
+			}
+		}
+		metaKeywords = next;
+		keywordInput = '';
+	}
+
+	function removeKeyword(kw: string) {
+		metaKeywords = metaKeywords.filter((k) => k !== kw);
+	}
+
+	function addFilterAttr(raw?: string) {
+		const val = (raw ?? attrInput).trim();
+		if (!val) return;
+		if (!filterAttributes.some((a) => a.toLowerCase() === val.toLowerCase())) {
+			filterAttributes = [...filterAttributes, val];
+		}
+		if (!raw) attrInput = '';
+	}
+
+	function removeFilterAttr(attr: string) {
+		filterAttributes = filterAttributes.filter((a) => a !== attr);
 	}
 
 	function handleScopeChange(e: Event) {
@@ -365,9 +446,14 @@
 				parent_id: parentId || null,
 				vertical: effectiveLegacyVertical,
 				vertical_id: effectiveVerticalId || null,
-				service_id: effectiveServiceId || null,
+				service_id: (serviceIds[0] || effectiveServiceId) || null,
+				service_ids: serviceIds,
 				allow_merchant_subcategories: allowMerchantSubcategories,
 				is_locked_by_admin: isLockedByAdmin,
+				meta_title: metaTitle.trim(),
+				meta_description: metaDescription.trim(),
+				meta_keywords: metaKeywords,
+				filter_attributes: filterAttributes,
 				scope,
 				country_id: scope === 'country' ? countryId : null
 			});
@@ -610,23 +696,45 @@
 					</div>
 
 					<div>
-						<label for="gc-service" class="mb-1.5 block text-xs font-bold text-slate-700">
-							Specific Service (Optional)
-						</label>
-						<select
-							id="gc-service"
-							value={effectiveServiceId}
-							disabled={Boolean(parentId) || availableServices.length === 0}
-							onchange={(e) => (serviceId = (e.currentTarget as HTMLSelectElement).value)}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 disabled:opacity-60"
-						>
-							<option value="">All services in vertical</option>
-							{#each availableServices as s (s.id)}
-								<option value={s.id}>{s.name}</option>
-							{/each}
-						</select>
+						<span class="mb-1.5 block text-xs font-bold text-slate-700">
+							Specific Services (Optional Multi-Select)
+						</span>
+						{#if availableServices.length === 0}
+							<div class="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-400">
+								Select a vertical to target specific services
+							</div>
+						{:else}
+							<div class="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5">
+								<button
+									type="button"
+									disabled={Boolean(parentId)}
+									onclick={() => {
+										serviceIds = [];
+										serviceId = '';
+									}}
+									class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 {serviceIds.length === 0
+										? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+										: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}"
+								>
+									All Services
+								</button>
+								{#each availableServices as s (s.id)}
+									{@const active = serviceIds.includes(s.id)}
+									<button
+										type="button"
+										disabled={Boolean(parentId)}
+										onclick={() => toggleServiceId(s.id)}
+										class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 {active
+											? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF]'
+											: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}"
+									>
+										{s.name}
+									</button>
+								{/each}
+							</div>
+						{/if}
 						<p class="mt-1 text-[11px] text-slate-400">
-							Leave as all services to sync across the whole vertical.
+							Select one or more services (e.g. Convenience Store + Pound Store), or leave on All Services.
 						</p>
 					</div>
 				</div>
@@ -673,6 +781,152 @@
 					{/if}
 				</div>
 			</div>
+		</section>
+
+		<!-- Collapsible SEO Meta & Filter Attributes -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
+			<button
+				type="button"
+				onclick={() => (seoOpen = !seoOpen)}
+				class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-slate-50/70 transition-colors cursor-pointer"
+			>
+				<div class="flex items-center gap-2.5">
+					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+						<Search class="h-4 w-4" />
+					</div>
+					<div>
+						<h2 class="text-sm font-black text-slate-900">SEO Meta &amp; Filter Attributes</h2>
+						<p class="text-xs text-slate-500">Optional search metadata and storefront filter chips (Size, Color, Brand, Weight)</p>
+					</div>
+				</div>
+				{#if seoOpen}
+					<ChevronUp class="h-4 w-4 text-slate-400 shrink-0" />
+				{:else}
+					<ChevronDown class="h-4 w-4 text-slate-400 shrink-0" />
+				{/if}
+			</button>
+
+			{#if seoOpen}
+				<div class="border-t border-slate-100 p-5 space-y-4">
+					<div>
+						<label for="gc-meta-title" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Meta Title
+						</label>
+						<Input
+							id="gc-meta-title"
+							bind:value={metaTitle}
+							maxlength={160}
+							placeholder="e.g. Fresh Groceries & Daily Essentials Delivered Fast | KAZI"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-900"
+						/>
+						<p class="mt-1 text-[11px] text-slate-400">{metaTitle.length}/160 characters</p>
+					</div>
+
+					<div>
+						<label for="gc-meta-desc" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Meta Description
+						</label>
+						<textarea
+							id="gc-meta-desc"
+							rows="2"
+							bind:value={metaDescription}
+							placeholder="Concise search engine summary for this category page..."
+							class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+						></textarea>
+					</div>
+
+					<div>
+						<label for="gc-meta-kw" class="mb-1.5 block text-xs font-bold text-slate-700">
+							SEO Keywords
+						</label>
+						<div class="flex gap-2">
+							<Input
+								id="gc-meta-kw"
+								bind:value={keywordInput}
+								onkeydown={(e: KeyboardEvent) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addKeyword();
+									}
+								}}
+								placeholder="Type keyword(s) separated by commas and press Enter"
+								class="h-9 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
+							/>
+							<button
+								type="button"
+								onclick={addKeyword}
+								class="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+							>
+								<Plus class="h-3.5 w-3.5" /> Add
+							</button>
+						</div>
+						{#if metaKeywords.length > 0}
+							<div class="mt-2 flex flex-wrap gap-1.5">
+								{#each metaKeywords as kw (kw)}
+									<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+										{kw}
+										<button type="button" onclick={() => removeKeyword(kw)} class="text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Remove {kw}">
+											<X class="h-3 w-3" />
+										</button>
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+
+					<div>
+						<label for="gc-filter-attr" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Storefront Filter Attributes
+						</label>
+						<div class="flex gap-2">
+							<Input
+								id="gc-filter-attr"
+								bind:value={attrInput}
+								onkeydown={(e: KeyboardEvent) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addFilterAttr();
+									}
+								}}
+								placeholder="e.g. Size, Color, Weight, Pack Size, Dietary"
+								class="h-9 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
+							/>
+							<button
+								type="button"
+								onclick={() => addFilterAttr()}
+								class="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+							>
+								<Plus class="h-3.5 w-3.5" /> Add
+							</button>
+						</div>
+						<div class="mt-2 flex flex-wrap items-center gap-1.5">
+							{#each ['Size', 'Color', 'Brand', 'Weight', 'Pack Size', 'Material'] as preset}
+								{#if !filterAttributes.some((a) => a.toLowerCase() === preset.toLowerCase())}
+									<button
+										type="button"
+										onclick={() => addFilterAttr(preset)}
+										class="rounded-lg border border-dashed border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:border-[#5B4DFF] hover:text-[#5B4DFF] cursor-pointer"
+									>
+										+ {preset}
+									</button>
+								{/if}
+							{/each}
+						</div>
+						{#if filterAttributes.length > 0}
+							<div class="mt-2 flex flex-wrap gap-1.5">
+								{#each filterAttributes as attr (attr)}
+									<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-[#5B4DFF]">
+										{attr}
+										<button type="button" onclick={() => removeFilterAttr(attr)} class="text-indigo-400 hover:text-rose-600 cursor-pointer" aria-label="Remove {attr}">
+											<X class="h-3 w-3" />
+										</button>
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				</div>
+			{/if}
 		</section>
 	{/snippet}
 

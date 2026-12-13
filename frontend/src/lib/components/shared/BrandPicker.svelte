@@ -43,11 +43,17 @@
 		try {
 			const params = new URLSearchParams();
 			if (q.trim()) params.set('q', q.trim());
-			if (vSlug?.trim()) params.set('vertical', vSlug.trim());
+			// When searching explicitly or if vertical-filtered list is empty, fall back to all active brands
+			if (vSlug?.trim() && !q.trim()) params.set('vertical', vSlug.trim());
 			const qs = params.toString() ? `?${params.toString()}` : '';
 			const res = await api.get<BrandOption[] | { brands: BrandOption[] }>(`${endpoint}${qs}`);
 			const raw = res?.data;
-			const list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
+			let list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
+			if (list.length === 0 && vSlug?.trim() && !q.trim()) {
+				const fbRes = await api.get<BrandOption[] | { brands: BrandOption[] }>(endpoint);
+				const fbRaw = fbRes?.data;
+				list = Array.isArray(fbRaw) ? fbRaw : Array.isArray(fbRaw?.brands) ? fbRaw.brands : [];
+			}
 			brands = list;
 		} catch {
 			// non-blocking

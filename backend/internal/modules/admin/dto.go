@@ -908,9 +908,14 @@ type GlobalCategoryItem struct {
 	VerticalID                 *uuid.UUID               `json:"vertical_id,omitempty"`
 	VerticalName               string                   `json:"vertical_name,omitempty"`
 	ServiceID                  *uuid.UUID               `json:"service_id,omitempty"`
+	ServiceIDs                 json.RawMessage          `json:"service_ids,omitempty"`
 	ServiceName                string                   `json:"service_name,omitempty"`
 	AllowMerchantSubcategories bool                     `json:"allow_merchant_subcategories"`
 	IsLockedByAdmin            bool                     `json:"is_locked_by_admin"`
+	MetaTitle                  string                   `json:"meta_title,omitempty"`
+	MetaDescription            string                   `json:"meta_description,omitempty"`
+	MetaKeywords               json.RawMessage          `json:"meta_keywords,omitempty"`
+	FilterAttributes           json.RawMessage          `json:"filter_attributes,omitempty"`
 	StoreCount                 int64                    `json:"store_count"`
 	Translations               json.RawMessage          `json:"translations,omitempty"`
 	SuggestedCategories        []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
@@ -938,8 +943,13 @@ type GlobalCategoryFormInput struct {
 	CountryID                  *uuid.UUID               `json:"country_id,omitempty"`
 	VerticalID                 *uuid.UUID               `json:"vertical_id,omitempty"`
 	ServiceID                  *uuid.UUID               `json:"service_id,omitempty"`
+	ServiceIDs                 []uuid.UUID              `json:"service_ids,omitempty"`
 	AllowMerchantSubcategories *bool                    `json:"allow_merchant_subcategories,omitempty"`
 	IsLockedByAdmin            *bool                    `json:"is_locked_by_admin,omitempty"`
+	MetaTitle                  string                   `json:"meta_title,omitempty"`
+	MetaDescription            string                   `json:"meta_description,omitempty"`
+	MetaKeywords               []string                 `json:"meta_keywords,omitempty"`
+	FilterAttributes           []string                 `json:"filter_attributes,omitempty"`
 	SuggestedCategories        []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 	Translations               json.RawMessage          `json:"translations,omitempty"`
 }

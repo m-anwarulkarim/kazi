@@ -257,9 +257,10 @@
 										type="button"
 										disabled={togglingId === brand.id}
 										onclick={() => toggleActive(brand)}
+										title={brand.is_active ? 'Click to put on hold (hide from storefront)' : 'Click to restore live on storefront'}
 										class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer {brand.is_active
 											? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-											: 'border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}"
+											: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'}"
 									>
 										{#if togglingId === brand.id}
 											<Loader2 class="h-3 w-3 animate-spin" />
@@ -268,7 +269,7 @@
 										{:else}
 											<Circle class="h-3 w-3" />
 										{/if}
-										{brand.is_active ? 'Active' : 'Inactive'}
+										{brand.is_active ? 'Live' : 'Hidden (On Hold)'}
 									</button>
 								</td>
 								<td class="py-3 pl-3 pr-4 text-right">

@@ -66,9 +66,9 @@
     extra_hot: {
       labelEn: "Extra Hot",
       labelBn: "অতিরিক্ত ঝাল",
-      chilies: ["#b91c1c", "#dc2626", "#ef4444", "#b91c1c"],
+      chilies: ["#dc2626", "#ef4444", "#f97316", "#dc2626"],
       badgeClass:
-        "bg-red-100 dark:bg-red-950/70 text-red-800 dark:text-red-300 border-red-300/80 dark:border-red-800",
+        "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-200 border-red-300 dark:border-red-700/80",
     },
   };
 
@@ -88,9 +88,9 @@
     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold leading-none {cfg.badgeClass}"
     title={labelText}
   >
-    <span class="inline-flex items-center -space-x-0.5" aria-hidden="true">
+    <span class="inline-flex items-center gap-0.5" aria-hidden="true">
       {#each cfg.chilies as fill}
-        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]" fill="none">
           <path
             d="M17.5 4.2c-.9-.9-2.2-1.1-3.3-.6.5.6.8 1.4.8 2.2 0 .3-.1.6-.2.9 1.1-.2 2.2.1 3 .9.5-.9.4-2.5-.3-3.4Z"
             fill="#15803d"

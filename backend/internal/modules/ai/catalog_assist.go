@@ -334,8 +334,14 @@ func buildCatalogAssistSystemPrompt(entityType, bucket, countryCode, tone string
 - description: 1-2 scannable sentences (max 170 characters) highlighting key specs and practical use.
 - suggested_tags: 2-4 discovery tags.
 - suggested_allergens: MUST be an empty array [].`
+		case "retail":
+			verticalRule = `You are a retail & shopping catalog copywriter.
+- title: clean, commercial product title including brand/model if given (2-7 words).
+- description: 1-2 crisp sentences (max 170 characters) highlighting build quality, key features, and everyday utility.
+- suggested_tags: 2-4 discovery tags.
+- suggested_allergens: MUST be an empty array [].`
 		default:
-			verticalRule = `You are a grocery & retail catalog copywriter.
+			verticalRule = `You are a grocery & convenience catalog copywriter.
 - title: clean, commercial product title (2-7 words).
 - description: 1-2 scannable sentences (max 170 characters) highlighting pack size, freshness, quality, or everyday utility.
 - suggested_tags: 2-4 discovery tags.
