@@ -94,23 +94,25 @@ export function roleBadge(role: unknown): string | null {
 export function startTabTitleBadge(getRole: () => unknown): () => void {
 	if (typeof document === 'undefined') return () => {};
 	let applying = false;
+	let observer: MutationObserver | null = null;
 
 	const apply = () => {
 		if (applying) return;
 		const badge = roleBadge(getRole());
-		const bare = document.title.replace(/^\[(Admin|Merchant|Rider)\]\s*/, '');
-		const next = badge ? `[${badge}] ${bare}` : bare;
-		if (next !== document.title) {
+		const bare = document.title.trim().replace(/^\[(Admin|Merchant|Rider)\]\s*/, '').trim();
+		const next = (badge ? (bare ? `[${badge}] ${bare}` : `[${badge}] KAZI`) : bare).trim();
+		if (next !== document.title.trim()) {
 			applying = true;
 			document.title = next;
+			observer?.takeRecords();
 			applying = false;
 		}
 	};
 
-	const observer = new MutationObserver(apply);
+	observer = new MutationObserver(apply);
 	observer.observe(document.head, { childList: true, subtree: true, characterData: true });
 	apply();
-	return () => observer.disconnect();
+	return () => observer?.disconnect();
 }
 
 /**
