@@ -70,7 +70,7 @@
 		const isMobile = window.innerWidth < 1024;
 		const minX = 8;
 		const maxX = Math.max(minX, window.innerWidth - w - 8);
-		const minY = 64;
+		const minY = 120;
 		const maxY = Math.max(minY, window.innerHeight - h - (isMobile ? 84 : 16));
 		return {
 			x: Math.round(Math.min(Math.max(x, minX), maxX)),
@@ -182,7 +182,7 @@
 				const clamped = clampCoords(rect.left, rect.top, 28, 44);
 				fabY = clamped.y;
 			} else if (fabY === null) {
-				fabY = Math.round(window.innerHeight * 0.55);
+				fabY = Math.max(120, window.innerHeight - 112);
 			}
 		}
 		edgeDocked = true;
@@ -421,8 +421,8 @@
 			onclick={handleRestoreFromEdge}
 			aria-label="Restore Kazi AI"
 			title="Restore Kazi AI"
-			style={fabY !== null ? `top: ${fabY}px;` : 'top: 55%;'}
-			class="fixed z-20 w-7 h-11 flex items-center justify-center bg-gradient-to-b from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 touch-none select-none cursor-pointer transition-opacity opacity-85 hover:opacity-100 print:hidden {dockSide === 'left'
+			style={fabY !== null ? `top: ${fabY}px;` : undefined}
+			class="fixed z-20 {fabY === null ? 'bottom-28 lg:bottom-20' : ''} w-7 h-11 flex items-center justify-center bg-gradient-to-b from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 touch-none select-none cursor-pointer transition-opacity opacity-85 hover:opacity-100 print:hidden {dockSide === 'left'
 				? 'left-0 rounded-r-full pr-0.5'
 				: 'right-0 rounded-l-full pl-0.5'}"
 		>

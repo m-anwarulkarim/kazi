@@ -40,6 +40,7 @@
 	let maxMarkupPct = $state<number>(25);
 	let approvalMode = $state<'auto_approve' | 'admin_review'>('admin_review');
 	let currencyCode = $state('BDT');
+	let searchError = $state('');
 	let candidates = $state<MerchantCandidate[]>([]);
 	let categories = $state<MenuCategory[]>([]);
 	let importingUrl = $state<string | null>(null);
@@ -82,6 +83,7 @@
 		}
 		searching = true;
 		disabledReason = '';
+		let searchErr = '';
 		try {
 			const res = await api.post<{
 				normalized_query: string;
@@ -107,16 +109,19 @@
 				priceDrafts = nextPrices;
 				categoryDrafts = nextCats;
 			} else {
-				toast.error(res.message || 'Search failed');
+				searchErr = res.message || 'Search failed';
+				toast.error(searchErr);
 			}
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 403) {
 				disabledReason = err.message;
 				candidates = [];
 			} else {
-				toast.error(err instanceof ApiError ? err.message : 'External search failed');
+				searchErr = err instanceof ApiError ? err.message : 'External search failed';
+				toast.error(searchErr);
 			}
 		} finally {
+			searchError = searchErr;
 			searching = false;
 		}
 	}
@@ -226,6 +231,14 @@
 			<div>
 				<p class="font-black">External Product Sourcing Disabled</p>
 				<p class="mt-0.5">{disabledReason}</p>
+			</div>
+		</div>
+	{:else if searchError}
+		<div class="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/30 p-4 text-xs text-rose-900 dark:text-rose-200" role="alert">
+			<AlertTriangle class="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+			<div>
+				<p class="font-black">External Product Search Failed</p>
+				<p class="mt-0.5">{searchError}</p>
 			</div>
 		</div>
 	{/if}

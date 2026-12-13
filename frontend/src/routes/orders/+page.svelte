@@ -375,7 +375,7 @@
 	<title>{t('my_orders')} | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-8 pb-28 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-4xl mx-auto space-y-6">
 		<!-- Header -->
 		<div class="flex items-center justify-between">
@@ -589,7 +589,7 @@
 				</div>
 			</div>
 
-			<div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold">
+			<div class="flex items-center gap-2 overflow-x-auto pb-1 pr-14 sm:pr-0 text-xs font-semibold">
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'ALL')}
