@@ -221,7 +221,7 @@
 	let isDetachingToMaster = $derived(mode === 'edit' && catalogKind === 'store' && !merchantId);
 	let isMasterMode = $derived(catalogKind === 'master' || !merchantId);
 
-	let backHref = $derived(catalogKind === 'master' ? '/admin/catalog/master-products' : '/admin/catalog/products');
+	let backHref = $derived(catalogKind === 'master' ? '/admin/catalog/products?tab=unassigned' : '/admin/catalog/products');
 
 	let pageTitle = $derived(
 		mode === 'create'
@@ -859,7 +859,7 @@
 								? 'Master product updated'
 								: 'Product saved to Master Catalog'
 					);
-					goto('/admin/catalog/master-products');
+					goto('/admin/catalog/products?tab=unassigned');
 				} else {
 					const fallback = isDetachingToMaster
 						? 'Could not move product to Master Catalog. Please try again.'
@@ -1726,7 +1726,7 @@
 									type="button"
 									variant="outline"
 									size="sm"
-									href="/admin/catalog/master-products"
+									href="/admin/catalog/products?tab=unassigned"
 									class="w-full gap-1.5 text-xs font-bold"
 								>
 									<Store class="h-3.5 w-3.5" />

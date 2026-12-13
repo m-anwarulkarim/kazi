@@ -207,7 +207,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			hasSubmenu: true,
 			submenu: [
 				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
-				{ title: 'Master Catalog', href: '/admin/catalog/master-products', icon: Globe2 },
 				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
 				{ title: t('ui_cuisines'), href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
 				{ title: 'Brands', href: '/admin/catalog/brands', icon: Tag },

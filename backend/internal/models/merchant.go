@@ -258,8 +258,11 @@ type Product struct {
 	SKUVariants    []ProductSKUVariant    `gorm:"foreignKey:ProductID" json:"sku_variants,omitempty"`
 	Addons         []ProductAddon         `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
 	ModifierGroups []ProductModifierGroup `gorm:"foreignKey:ProductID" json:"modifier_groups,omitempty"`
-	CuisineIDs     []uuid.UUID            `gorm:"-" json:"cuisine_ids,omitempty"`
-	CategoryIDs    []uuid.UUID            `gorm:"-" json:"category_ids,omitempty"`
+	CuisineIDs          []uuid.UUID            `gorm:"-" json:"cuisine_ids,omitempty"`
+	CategoryIDs         []uuid.UUID            `gorm:"-" json:"category_ids,omitempty"`
+	AssignedStoreCount  int                    `gorm:"-" json:"assigned_store_count,omitempty"`
+	AssignedMerchantIDs []uuid.UUID            `gorm:"-" json:"assigned_merchant_ids,omitempty"`
+	AssignedStoreNames  []string               `gorm:"-" json:"assigned_store_names,omitempty"`
 }
 
 func (Product) TableName() string { return "products" }

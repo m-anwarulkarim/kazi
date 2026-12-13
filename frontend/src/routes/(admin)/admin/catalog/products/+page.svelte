@@ -64,11 +64,16 @@
     is_template?: boolean;
     vertical?: string;
     assigned_store_count?: number;
+    assigned_merchant_ids?: string[];
+    assigned_store_names?: string[];
     merchant?: {
       id: string;
       business_name: string;
       slug?: string;
       logo_url?: string;
+      country?: {
+        code?: string;
+      };
     };
     category?: {
       id: string;
@@ -117,6 +122,12 @@
   async function loadCatalog() {
     try {
       loading = true;
+      const tabParam = page.url.searchParams.get("tab")?.toLowerCase();
+      if (tabParam === "unassigned" || tabParam === "templates") {
+        catalogTab = "TEMPLATES";
+      } else if (tabParam === "store") {
+        catalogTab = "STORE";
+      }
       const [prodRes, masterRes, storeRes, catRes] = await Promise.all([
         api.get<ProductItem[]>("/admin/catalog/products"),
         api.get<any[]>("/admin/catalog/master-products").catch(() => ({ success: false, data: [] as any[] })),
@@ -638,19 +649,26 @@
                       <div class="mt-1 text-[10px] text-slate-400 capitalize">{prod.vertical.replace('_', ' ')}</div>
                     {/if}
                   {:else}
-                    {@const linkedCount = prod.master_product_id ? (masterStoreCounts.get(prod.master_product_id) ?? 1) : 1}
+                    {@const linkedCount = prod.assigned_store_count ?? (prod.master_product_id ? (masterStoreCounts.get(prod.master_product_id) ?? 1) : 1)}
+                    {@const countryCode = prod.merchant?.country?.code}
+                    {@const allNames = prod.assigned_store_names?.length ? prod.assigned_store_names : [prod.merchant?.business_name || getStoreName(prod.merchant_id)]}
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="font-bold text-slate-800 line-clamp-1">
                         {prod.merchant?.business_name || getStoreName(prod.merchant_id)}
                       </span>
+                      {#if countryCode}
+                        <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                          {countryCode}
+                        </span>
+                      {/if}
                       {#if linkedCount > 1}
-                        <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-1.5 py-0">
-                          {linkedCount} stores
+                        <Badge
+                          title={allNames.join(', ')}
+                          class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-1.5 py-0"
+                        >
+                          +{linkedCount - 1} more
                         </Badge>
                       {/if}
-                    </div>
-                    <div class="text-[10px] text-slate-400 font-mono">
-                      ID: {prod.merchant_id.substring(0, 8)}...
                     </div>
                   {/if}
                 </Table.Cell>
@@ -896,20 +914,30 @@
         />
 
         <div class="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2">
-          {#each stores.filter((s) => s.id !== assignTarget?.merchant_id && (!assignSearch.trim() || s.business_name.toLowerCase().includes(assignSearch.trim().toLowerCase()))) as st (st.id)}
-            {@const checked = assignMerchantIds.includes(st.id)}
-            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs hover:bg-white {checked ? 'bg-indigo-50 font-semibold text-indigo-800' : 'text-slate-700'}">
-              <input
-                type="checkbox"
-                {checked}
-                onchange={() => {
-                  assignMerchantIds = checked
-                    ? assignMerchantIds.filter((id) => id !== st.id)
-                    : [...assignMerchantIds, st.id];
-                }}
-                class="h-4 w-4 rounded accent-[#5B4DFF]"
-              />
-              <span class="truncate">{st.business_name}</span>
+          {#each stores.filter((s) => !assignSearch.trim() || s.business_name.toLowerCase().includes(assignSearch.trim().toLowerCase())) as st (st.id)}
+            {@const alreadyAssigned = Boolean(assignTarget?.merchant_id === st.id || assignTarget?.assigned_merchant_ids?.includes(st.id))}
+            {@const checked = alreadyAssigned || assignMerchantIds.includes(st.id)}
+            <label class="flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-xs {alreadyAssigned ? 'cursor-not-allowed bg-slate-100/80 text-slate-400' : checked ? 'cursor-pointer bg-indigo-50 font-semibold text-indigo-800' : 'cursor-pointer hover:bg-white text-slate-700'}">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <input
+                  type="checkbox"
+                  {checked}
+                  disabled={alreadyAssigned}
+                  onchange={() => {
+                    if (alreadyAssigned) return;
+                    assignMerchantIds = assignMerchantIds.includes(st.id)
+                      ? assignMerchantIds.filter((id) => id !== st.id)
+                      : [...assignMerchantIds, st.id];
+                  }}
+                  class="h-4 w-4 rounded accent-[#5B4DFF]"
+                />
+                <span class="truncate">{st.business_name}</span>
+              </span>
+              {#if alreadyAssigned}
+                <Badge variant="outline" class="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">
+                  Assigned
+                </Badge>
+              {/if}
             </label>
           {/each}
         </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import {
 		Package,
 		Plus,
@@ -271,7 +272,7 @@
 	}
 
 	onMount(() => {
-		void loadMasterProducts();
+		void goto('/admin/catalog/products?tab=unassigned', { replaceState: true });
 	});
 
 	async function deleteMasterProduct(item: MasterProduct) {

@@ -12,12 +12,65 @@ import (
 
 func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
 	var items []models.Product
-	tx := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons").Where("archived_at IS NULL")
+	tx := r.db.WithContext(ctx).Preload("Merchant.Country").Preload("Category").Preload("Addons").Where("archived_at IS NULL")
 	if merchantID != uuid.Nil {
 		tx = tx.Where("merchant_id = ?", merchantID)
 	}
 	err := tx.Order("sort_order DESC, created_at DESC").Find(&items).Error
-	return items, err
+	if err != nil || len(items) == 0 {
+		return items, err
+	}
+
+	masterSet := make(map[uuid.UUID]struct{})
+	masterIDs := make([]uuid.UUID, 0)
+	for _, it := range items {
+		if it.MasterProductID != nil && *it.MasterProductID != uuid.Nil {
+			if _, ok := masterSet[*it.MasterProductID]; !ok {
+				masterSet[*it.MasterProductID] = struct{}{}
+				masterIDs = append(masterIDs, *it.MasterProductID)
+			}
+		}
+	}
+	if len(masterIDs) > 0 {
+		type assignRow struct {
+			MasterProductID uuid.UUID `gorm:"column:master_product_id"`
+			MerchantID      uuid.UUID `gorm:"column:merchant_id"`
+			BusinessName    string    `gorm:"column:business_name"`
+		}
+		var rows []assignRow
+		if qErr := r.db.WithContext(ctx).
+			Table("products p").
+			Select("p.master_product_id, p.merchant_id, COALESCE(m.business_name, '') AS business_name").
+			Joins("JOIN merchants m ON m.id = p.merchant_id").
+			Where("p.master_product_id IN ? AND p.deleted_at IS NULL AND p.archived_at IS NULL", masterIDs).
+			Order("m.business_name ASC").
+			Scan(&rows).Error; qErr == nil {
+			byMasterIDs := make(map[uuid.UUID][]uuid.UUID, len(masterIDs))
+			byMasterNames := make(map[uuid.UUID][]string, len(masterIDs))
+			seenPerMaster := make(map[string]struct{}, len(rows))
+			for _, rw := range rows {
+				k := rw.MasterProductID.String() + "|" + rw.MerchantID.String()
+				if _, dup := seenPerMaster[k]; dup {
+					continue
+				}
+				seenPerMaster[k] = struct{}{}
+				byMasterIDs[rw.MasterProductID] = append(byMasterIDs[rw.MasterProductID], rw.MerchantID)
+				if strings.TrimSpace(rw.BusinessName) != "" {
+					byMasterNames[rw.MasterProductID] = append(byMasterNames[rw.MasterProductID], rw.BusinessName)
+				}
+			}
+			for i := range items {
+				if items[i].MasterProductID != nil {
+					if mids := byMasterIDs[*items[i].MasterProductID]; len(mids) > 0 {
+						items[i].AssignedMerchantIDs = mids
+						items[i].AssignedStoreNames = byMasterNames[*items[i].MasterProductID]
+						items[i].AssignedStoreCount = len(mids)
+					}
+				}
+			}
+		}
+	}
+	return items, nil
 }
 
 func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error) {
