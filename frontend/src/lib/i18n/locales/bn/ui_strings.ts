@@ -4094,6 +4094,8 @@ const uiStrings = {
 	ui_add_more_to_unlock: "আনলক করতে আরও {p0} যোগ করুন",
 	ui_apply_voucher: "ভাউচার প্রয়োগ করুন",
 	ui_vouchers_available: "ভাউচার ({p0}টি উপলব্ধ)",
+	single_merchant_cart: "{name} থেকে অর্ডার",
+	multi_merchant_cart: "মাল্টি-স্টোর অর্ডার ({count}টি স্টোর)",
 } as const;
 
 export default uiStrings;

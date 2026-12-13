@@ -333,6 +333,7 @@ func main() {
 	// Realtime frames published by the Kafka worker (order/ride/parcel alerts) reach connected sockets via Redis.
 	notifHub.StartRedisBridge(bgCtx)
 	notifHub.StartAdminBadgeBridge(bgCtx)
+	platformHandler.StartFXSyncWorker(bgCtx)
 	platformHandler.StartDispatchWatcher(bgCtx)
 	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	platformHandler.SetPushSender(pushSender)

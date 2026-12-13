@@ -221,6 +221,7 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 					"product_id":   {Type: "string", Description: "Product UUID from search_stores_and_items (or product name fallback)"},
 					"product_name": {Type: "string", Description: "Optional exact product or dish name if product_id UUID is not available"},
 					"quantity":     {Type: "integer", Description: "Quantity to add (default 1)"},
+					"modifiers":    {Type: "string", Description: "Optional comma-separated chosen option names for required modifiers (e.g. 'Large, Extra Spicy')"},
 				},
 			},
 		}
@@ -942,10 +943,128 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 		if item.ID == uuid.Nil {
 			return map[string]any{"error": "Product not found or currently unavailable."}, nil, nil
 		}
+
+		// Inspect mandatory modifier groups (e.g. Portion Size) so required choices are never silently dropped
+		type modGroupRow struct {
+			ID          uuid.UUID `gorm:"column:id"`
+			Name        string    `gorm:"column:name"`
+			IsMandatory bool      `gorm:"column:is_mandatory"`
+			MinSelect   int       `gorm:"column:min_select"`
+		}
+		type modOptRow struct {
+			ID         uuid.UUID `gorm:"column:id"`
+			GroupID    uuid.UUID `gorm:"column:group_id"`
+			Name       string    `gorm:"column:name"`
+			PriceDelta int64     `gorm:"column:price_delta"`
+			IsDefault  bool      `gorm:"column:is_default"`
+		}
+		var reqGroups []modGroupRow
+		if s.db != nil {
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT id, name, is_mandatory, min_select
+				FROM product_modifier_groups
+				WHERE product_id = ? AND is_active = true AND (is_mandatory = true OR min_select > 0)
+				ORDER BY sort_order ASC
+			`, item.ID).Scan(&reqGroups).Error
+		}
+
+		chosenHints := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["modifiers"])))
+		if chosenHints == "<nil>" {
+			chosenHints = ""
+		}
+
+		var selectedModifiers []map[string]any
+		var missingRequired []map[string]any
+		var extraUnitPaisa int64
+		var modSummaryParts []string
+
+		if len(reqGroups) > 0 && s.db != nil {
+			groupIDs := make([]uuid.UUID, len(reqGroups))
+			for i, g := range reqGroups {
+				groupIDs[i] = g.ID
+			}
+			var allOpts []modOptRow
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT id, group_id, name, COALESCE(price_delta, 0) AS price_delta, is_default
+				FROM product_modifier_options
+				WHERE group_id IN ? AND is_available = true
+				ORDER BY is_default DESC, sort_order ASC
+			`, groupIDs).Scan(&allOpts).Error
+
+			optsByGroup := make(map[uuid.UUID][]modOptRow)
+			for _, o := range allOpts {
+				optsByGroup[o.GroupID] = append(optsByGroup[o.GroupID], o)
+			}
+
+			for _, g := range reqGroups {
+				opts := optsByGroup[g.ID]
+				if len(opts) == 0 {
+					continue
+				}
+				var picked *modOptRow
+				if chosenHints != "" {
+					for i := range opts {
+						if strings.Contains(chosenHints, strings.ToLower(opts[i].Name)) {
+							picked = &opts[i]
+							break
+						}
+					}
+				}
+				if picked == nil {
+					for i := range opts {
+						if opts[i].IsDefault {
+							picked = &opts[i]
+							break
+						}
+					}
+				}
+				if picked == nil && len(opts) == 1 {
+					picked = &opts[0]
+				}
+				if picked == nil {
+					optList := make([]map[string]any, 0, len(opts))
+					for _, o := range opts {
+						optList = append(optList, map[string]any{
+							"name":        o.Name,
+							"price_delta": float64(o.PriceDelta) / 100.0,
+						})
+					}
+					missingRequired = append(missingRequired, map[string]any{
+						"group_name": g.Name,
+						"options":    optList,
+					})
+					continue
+				}
+				extraUnitPaisa += picked.PriceDelta
+				modSummaryParts = append(modSummaryParts, g.Name+": "+picked.Name)
+				selectedModifiers = append(selectedModifiers, map[string]any{
+					"group_id":   g.ID.String(),
+					"group_name": g.Name,
+					"option_ids": []string{picked.ID.String()},
+					"options": []map[string]any{{
+						"id":    picked.ID.String(),
+						"name":  picked.Name,
+						"price": float64(picked.PriceDelta) / 100.0,
+					}},
+				})
+			}
+		}
+
+		if len(missingRequired) > 0 {
+			return map[string]any{
+				"needs_selection":    true,
+				"product_id":         item.ID.String(),
+				"product_name":       item.Name,
+				"required_modifiers": missingRequired,
+				"instruction":        "Ask the customer to choose one option for each required modifier before calling prepare_add_to_cart again with the 'modifiers' argument.",
+			}, nil, nil
+		}
+
 		img := ""
 		if item.ImageURL != nil {
 			img = *item.ImageURL
 		}
+		unitTotalPaisa := item.Price + extraUnitPaisa
 		clientData := map[string]any{
 			"product_id":    item.ID.String(),
 			"name":          item.Name,
@@ -955,18 +1074,26 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 			"restaurant":    item.MerchantName,
 			"image":         img,
 			"currency":      caller.CurrencyCode,
+			"modifiers":     selectedModifiers,
 		}
+		fields := []CopilotField{
+			{Label: "Item", Value: item.Name},
+			{Label: "Store", Value: item.MerchantName},
+			{Label: "Quantity", Value: fmt.Sprintf("%d", qty)},
+		}
+		if len(modSummaryParts) > 0 {
+			fields = append(fields, CopilotField{Label: "Options", Value: strings.Join(modSummaryParts, ", ")})
+		}
+		fields = append(fields, CopilotField{
+			Label: "Subtotal",
+			Value: formatMinorCurrency(unitTotalPaisa*int64(qty), caller.CurrencySymbol, caller.CurrencyCode),
+		})
 		card := ConfirmationCard{
-			ActionID:   actionID,
-			ActionType: "add_to_cart",
-			Title:      "Add to Cart",
-			Summary:    fmt.Sprintf("Add %d × %s from %s", qty, item.Name, item.MerchantName),
-			Fields: []CopilotField{
-				{Label: "Item", Value: item.Name},
-				{Label: "Store", Value: item.MerchantName},
-				{Label: "Quantity", Value: fmt.Sprintf("%d", qty)},
-				{Label: "Subtotal", Value: formatMinorCurrency(item.Price*int64(qty), caller.CurrencySymbol, caller.CurrencyCode)},
-			},
+			ActionID:    actionID,
+			ActionType:  "add_to_cart",
+			Title:       "Add to Cart",
+			Summary:     fmt.Sprintf("Add %d × %s from %s", qty, item.Name, item.MerchantName),
+			Fields:      fields,
 			EditHref:    "/restaurants/" + item.MerchantID.String(),
 			DangerLevel: "low",
 			ClientData:  clientData,

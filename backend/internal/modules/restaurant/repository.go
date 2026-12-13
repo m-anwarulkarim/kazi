@@ -204,8 +204,44 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		return nil, err
 	}
 
-	// No fallback to global merchants — if no merchants within delivery radius,
-	// return empty list. Users should only see merchants within configured radius.
+	// Country-scoped fallback: if no merchants are within the strict radius (e.g., Central London 15km
+	// missing Romford stores at 25.8km), return nearest active stores in the matching country within 150km.
+	if len(results) == 0 {
+		var countryID uuid.UUID
+		_ = r.db.WithContext(ctx).Raw(`
+			SELECT id FROM countries
+			WHERE is_active = true AND default_lat IS NOT NULL AND default_lng IS NOT NULL
+			ORDER BY ((default_lat - ?) * (default_lat - ?) + (default_lng - ?) * (default_lng - ?)) ASC
+			LIMIT 1
+		`, lat, lat, lng, lng).Scan(&countryID).Error
+
+		if countryID != uuid.Nil {
+			fbQuery := `
+				SELECT *,
+					ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
+				FROM merchants
+				WHERE status IN ('active', 'closed') AND deleted_at IS NULL
+					AND country_id = ?
+					AND location IS NOT NULL
+					AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 150000)
+					AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
+			`
+			fbArgs := []interface{}{lng, lat, countryID, lng, lat}
+			if businessType != nil {
+				slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
+				if len(slugs) > 0 {
+					fbQuery += " AND business_type IN ?"
+					fbArgs = append(fbArgs, slugs)
+				}
+			}
+			fbQuery += `
+				ORDER BY (status = 'active') DESC, distance_km ASC
+				LIMIT ?
+			`
+			fbArgs = append(fbArgs, limit)
+			_ = r.db.WithContext(ctx).Raw(fbQuery, fbArgs...).Scan(&results).Error
+		}
+	}
 
 	if results == nil {
 		results = []NearbyMerchant{}

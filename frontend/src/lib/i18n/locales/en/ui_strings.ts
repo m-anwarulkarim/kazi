@@ -4102,6 +4102,8 @@ const uiStrings = {
 	ui_add_more_to_unlock: "Add {p0} more to unlock",
 	ui_apply_voucher: "Apply Voucher",
 	ui_vouchers_available: "Vouchers ({p0} available)",
+	single_merchant_cart: "Order from {name}",
+	multi_merchant_cart: "Multi-store order ({count} stores)",
 } as const;
 
 export default uiStrings;

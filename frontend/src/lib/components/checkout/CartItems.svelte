@@ -268,7 +268,7 @@
 						<div class="flex-1 min-w-0">
 							<div class="font-bold text-slate-900 dark:text-white text-sm">{item.name}</div>
 							<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-								{t('unit_price')}: {formatPrice(item.price, quote?.currency)}
+								{t('unit_price')}: {formatPrice(item.price, quote?.currency || item.currency || country.current.currency)}
 							</div>
 							{#if item.modifiers && item.modifiers.length > 0}
 								<div class="mt-1.5 space-y-1">
@@ -278,7 +278,7 @@
 												<span class="font-bold text-slate-600 dark:text-slate-300">{mod.group_name}:</span>
 												{#each mod.options as opt}
 													<span class="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md font-semibold">
-														{opt.name}{#if opt.price > 0} (+{formatPrice(opt.price, quote?.currency)}){/if}
+														{opt.name}{#if opt.price > 0} (+{formatPrice(opt.price, quote?.currency || item.currency || country.current.currency)}){/if}
 													</span>
 												{/each}
 											</div>
@@ -290,7 +290,7 @@
 								<div class="text-[11px] mt-1 flex flex-wrap gap-1">
 									{#each extraAddons as ad}
 										<span class="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md font-semibold">
-											+ {ad.name}{#if (ad.quantity ?? 1) > 1} ×{ad.quantity}{/if}{#if ad.price > 0} ({formatPrice(ad.price, quote?.currency)}){/if}
+											+ {ad.name}{#if (ad.quantity ?? 1) > 1} ×{ad.quantity}{/if}{#if ad.price > 0} ({formatPrice(ad.price, quote?.currency || item.currency || country.current.currency)}){/if}
 										</span>
 									{/each}
 								</div>
@@ -323,7 +323,7 @@
 								</button>
 							</div>
 							<div class="text-right min-w-[56px] font-black text-slate-900 dark:text-white text-sm">
-								{formatPrice(itemSubtotal, quote?.currency)}
+								{formatPrice(itemSubtotal, quote?.currency || item.currency || country.current.currency)}
 							</div>
 							<button
 								type="button"

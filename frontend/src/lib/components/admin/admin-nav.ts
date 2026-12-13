@@ -227,6 +227,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					icon: Globe2
 				},
 				{
+					title: 'FX & Currency Rates',
+					href: '/admin/localization',
+					icon: ArrowLeftRight
+				},
+				{
 					title: 'Verticals & Services',
 					href: '/admin/verticals-tree',
 					icon: Layers

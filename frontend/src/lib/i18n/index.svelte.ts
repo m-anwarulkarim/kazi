@@ -21,12 +21,12 @@ class I18nEngine {
 	currentCurrency = $state<string>('BDT');
 	currentTimezone = $state<string>('');
 	fxRates = $state<Record<string, CurrencyRateInfo>>({
-		BDT: { currency: 'BDT', name: 'Bangladeshi Taka', symbol: '৳', rate_from_bdt: 1.0, vat_pct: 5, commission_pct: 15, country_code: 'BD' },
-		USD: { currency: 'USD', name: 'US Dollar', symbol: '$', rate_from_bdt: 0.0084, vat_pct: 8.25, commission_pct: 18, country_code: 'US' },
-		GBP: { currency: 'GBP', name: 'British Pound', symbol: '£', rate_from_bdt: 0.0066, vat_pct: 20, commission_pct: 18, country_code: 'GB' },
-		EUR: { currency: 'EUR', name: 'Euro', symbol: '€', rate_from_bdt: 0.0077, vat_pct: 19, commission_pct: 17.5, country_code: 'EU' },
-		AED: { currency: 'AED', name: 'UAE Dirham', symbol: 'د.إ', rate_from_bdt: 0.0308, vat_pct: 5, commission_pct: 16, country_code: 'AE' },
-		SAR: { currency: 'SAR', name: 'Saudi Riyal', symbol: '﷼', rate_from_bdt: 0.0315, vat_pct: 15, commission_pct: 16, country_code: 'SA' }
+		BDT: { currency: 'BDT', name: 'Bangladeshi Taka', symbol: '৳', rate_from_bdt: 1.0, vat_pct: 5, commission_pct: 0, country_code: 'BD' },
+		USD: { currency: 'USD', name: 'US Dollar', symbol: '$', rate_from_bdt: 0.0084, vat_pct: 8.25, commission_pct: 0, country_code: 'US' },
+		GBP: { currency: 'GBP', name: 'British Pound', symbol: '£', rate_from_bdt: 0.0066, vat_pct: 20, commission_pct: 0, country_code: 'GB' },
+		EUR: { currency: 'EUR', name: 'Euro', symbol: '€', rate_from_bdt: 0.0077, vat_pct: 19, commission_pct: 0, country_code: 'EU' },
+		AED: { currency: 'AED', name: 'UAE Dirham', symbol: 'د.إ', rate_from_bdt: 0.0308, vat_pct: 5, commission_pct: 0, country_code: 'AE' },
+		SAR: { currency: 'SAR', name: 'Saudi Riyal', symbol: '﷼', rate_from_bdt: 0.0315, vat_pct: 15, commission_pct: 0, country_code: 'SA' }
 	});
 	private translations = $state.raw<Partial<Record<Locale, LocaleDict>>>({ en });
 	private pendingLoads: Partial<Record<Locale, Promise<void>>> = {};
@@ -307,8 +307,13 @@ class I18nEngine {
 			const sourceRate = sourceCur === 'BDT' ? 1.0 : this.fxRates[sourceCur]?.rate_from_bdt;
 			const targetRate = targetCur === 'BDT' ? 1.0 : this.fxRates[targetCur]?.rate_from_bdt;
 			if (sourceRate && sourceRate > 0 && targetRate && targetRate > 0) {
-				const withCommission = this.fxCommissionPct > 0 ? numeric * (1 + this.fxCommissionPct / 100) : numeric;
-				const amountInBdt = withCommission / sourceRate;
+				const perCurrencyBuffer =
+					targetCur !== 'BDT'
+						? (this.fxRates[targetCur]?.commission_pct ?? 0)
+						: (this.fxRates[sourceCur]?.commission_pct ?? 0);
+				const bufferPct = perCurrencyBuffer > 0 ? perCurrencyBuffer : this.fxCommissionPct;
+				const withBuffer = bufferPct > 0 ? numeric * (1 + bufferPct / 100) : numeric;
+				const amountInBdt = withBuffer / sourceRate;
 				numeric = amountInBdt * targetRate;
 			}
 		}

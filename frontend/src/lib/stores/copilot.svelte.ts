@@ -1,5 +1,6 @@
 import { api, ApiError } from '$lib/api';
-import { cart } from '$lib/stores/cart.svelte';
+import { auth } from '$lib/stores/auth.svelte';
+import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 import { country } from '$lib/stores/country.svelte';
 import { SESSION_RESET_EVENT } from '$lib/utils/session-events';
 import { toast } from 'svelte-sonner';
@@ -243,13 +244,15 @@ class KaziCopilotStore {
 			const cur = typeof d.currency === 'string' ? d.currency : country.current.currency_code;
 
 			if (restId && prodId) {
+				const modifiers = Array.isArray(d.modifiers) ? (d.modifiers as CartItemModifier[]) : [];
+				const addons = Array.isArray(d.addons) ? (d.addons as CartAddon[]) : [];
 				cart.addItem(
 					restId,
 					restName,
 					{ id: prodId, name: prodName, price: priceMajor, image: img, currency: cur },
 					qty,
-					[],
-					[],
+					addons,
+					modifiers,
 					country.current.id,
 					country.current.code,
 					null
@@ -260,8 +263,10 @@ class KaziCopilotStore {
 					result_link: '/cart'
 				});
 				toast.success(`Added ${prodName} to cart`);
-				// Best-effort consume server-side token if signed in
-				void api.post('/ai/copilot/confirm', { action_id: card.action_id, portal }).catch(() => {});
+				// Only consume server-side token when signed in (avoids spurious 401 for guest shoppers)
+				if (auth.isLoggedIn) {
+					void api.post('/ai/copilot/confirm', { action_id: card.action_id, portal }).catch(() => {});
+				}
 				return;
 			}
 		}
