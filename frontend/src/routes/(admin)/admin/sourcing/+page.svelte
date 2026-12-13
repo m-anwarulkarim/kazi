@@ -28,14 +28,81 @@
 		Lock,
 		Layers,
 		Search,
-		Calculator
+		Calculator,
+		FlaskConical,
+		ExternalLink,
+		Ban,
+		Zap,
+		Clock
 	} from 'lucide-svelte';
 
 	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
 	type CommissionType = 'fixed' | 'percentage' | 'tiered';
 	type ApprovalMode = 'auto_approve' | 'admin_review';
 	type AdapterType = 'shopify' | 'woocommerce' | 'rest_json' | 'affiliate_feed' | 'custom';
-	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners';
+	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester';
+
+	interface TestPriceBreakdown {
+		raw_source_price_minor: number;
+		raw_source_shipping_minor: number;
+		source_currency: string;
+		target_currency: string;
+		fx_rate_applied: number;
+		source_cost_minor: number;
+		commission_minor: number;
+		inbound_shipping_minor: number;
+		last_mile_fee_minor: number;
+		total_price_minor: number;
+		advance_pct: number;
+		advance_required_minor: number;
+		balance_on_delivery_minor: number;
+	}
+
+	interface TestSourcingCandidate {
+		tier: number;
+		source_name: string;
+		source_domain: string;
+		source_url?: string;
+		merchant_name?: string;
+		title: string;
+		brand?: string;
+		image_url?: string;
+		in_stock: boolean;
+		confidence_score: number;
+		pricing?: TestPriceBreakdown;
+	}
+
+	interface TestFilteredCandidate {
+		tier: number;
+		stage: string;
+		source_domain: string;
+		source_url?: string;
+		title?: string;
+		reason: string;
+	}
+
+	interface TestSearchResponse {
+		raw_query: string;
+		normalized_query: string;
+		core_product: string;
+		excluded_terms: string[];
+		target_currency: string;
+		target_country: string;
+		cache_hit: boolean;
+		resolved_scope?: SourcingSettingsItem;
+		tier1_results: TestSourcingCandidate[];
+		tier2_results: TestSourcingCandidate[];
+		tier3_results: TestSourcingCandidate[];
+		accepted: TestSourcingCandidate[];
+		filtered: TestFilteredCandidate[];
+		timings: {
+			normalize_ms: number;
+			tier1_ms: number;
+			tier2_ms: number;
+			tier3_ms: number;
+			total_ms: number;
+		};
+	}
 
 	interface CommissionTier {
 		min_amount_minor: number;
@@ -170,6 +237,79 @@
 	let pIsEnabled = $state(true);
 	let pPriority = $state<number>(100);
 	let pRateLimitRPM = $state<number>(60);
+
+	// Live Sourcing Tester state
+	let testQuery = $state('');
+	let testForceAllTiers = $state(true);
+	let testBypassCache = $state(true);
+	let runningTest = $state(false);
+	let blockingDomain = $state<string | null>(null);
+	let testResult = $state<TestSearchResponse | null>(null);
+
+	function fmtMinor(minor: number | undefined, cur?: string): string {
+		const val = ((minor || 0) / 100).toFixed(2);
+		const code = (cur || '').toUpperCase();
+		const sym =
+			code === 'GBP' ? '£' : code === 'USD' ? '$' : code === 'EUR' ? '€' : code === 'BDT' ? '৳' : currSymbol;
+		return `${sym}${val}`;
+	}
+
+	async function runLiveTestSearch(e?: SubmitEvent) {
+		e?.preventDefault();
+		if (runningTest) return;
+		if (!testQuery.trim()) {
+			toast.error('Enter a product query to test (English, Bangla, or Banglish)');
+			return;
+		}
+		runningTest = true;
+		try {
+			const res = await api.post<TestSearchResponse>('/admin/sourcing/test-search', {
+				query: testQuery.trim(),
+				scope_type: scopeType,
+				scope_id: scopeType === 'global' ? '' : scopeId,
+				country_code: country.current?.code || 'BD',
+				force_all_tiers: testForceAllTiers,
+				bypass_cache: testBypassCache,
+				max_results: 8
+			});
+			if (res.success && res.data) {
+				testResult = res.data;
+			} else {
+				toast.error(res.message || 'Live sourcing test failed');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Live sourcing test failed');
+		} finally {
+			runningTest = false;
+		}
+	}
+
+	async function quickBlockDomain(domain: string) {
+		if (!canEdit || !domain || domain === 'kazi.internal' || blockingDomain) return;
+		blockingDomain = domain;
+		try {
+			const res = await api.post<{ domain: string; blocked_domains: string[] }>('/admin/sourcing/block-domain', {
+				domain,
+				scope_type: scopeType,
+				scope_id: scopeType === 'global' ? '' : scopeId
+			});
+			if (res.success) {
+				if (Array.isArray(res.data?.blocked_domains)) {
+					blockedDomains = res.data.blocked_domains;
+				} else if (!blockedDomains.includes(domain)) {
+					blockedDomains = [...blockedDomains, domain];
+				}
+				toast.success(`Blocked ${domain}`);
+				void loadAll();
+			} else {
+				toast.error(res.message || 'Failed to block domain');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to block domain');
+		} finally {
+			blockingDomain = null;
+		}
+	}
 
 	const activeSavedOverride = $derived.by(() => {
 		if (scopeType === 'global') {
@@ -530,7 +670,8 @@
 		{ id: 'domains', label: 'Domains', icon: ShieldCheck },
 		{ id: 'pricing', label: 'Pricing & Advance', icon: BadgeDollarSign },
 		{ id: 'merchant', label: 'Merchant Controls', icon: Store },
-		{ id: 'partners', label: 'Partner APIs', icon: Plug }
+		{ id: 'partners', label: 'Partner APIs', icon: Plug },
+		{ id: 'tester', label: 'Live Tester', icon: FlaskConical }
 	];
 </script>
 
@@ -1050,6 +1191,239 @@
 					</button>
 				</div>
 			</section>
+		</div>
+	{:else if activeTab === 'tester'}
+		<!-- TAB 6: Live Sourcing Tester -->
+		<div class="space-y-5">
+			<form
+				onsubmit={runLiveTestSearch}
+				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3.5 shadow-2xs"
+			>
+				<div class="flex flex-col gap-2.5 sm:flex-row">
+					<div class="relative flex-1 min-w-0">
+						<Search class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+						<Input
+							bind:value={testQuery}
+							placeholder="Test any product query (e.g. 'আইফোন ১৬ প্রো ২৫৬', 'Sony WH-1000XM5', 'Napa Extra')..."
+							class="pl-9 h-10"
+						/>
+					</div>
+					<Button
+						type="submit"
+						disabled={runningTest}
+						class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
+					>
+						{#if runningTest}
+							<RefreshCw class="h-4 w-4 animate-spin" />
+							<span>Running 3-Tier Search...</span>
+						{:else}
+							<FlaskConical class="h-4 w-4" />
+							<span>Run Live Test</span>
+						{/if}
+					</Button>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-4 text-xs">
+					<label class="inline-flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-300 font-semibold">
+						<input type="checkbox" bind:checked={testForceAllTiers} class="rounded border-slate-300 text-[#5B4DFF]" />
+						<span>Force All Tiers (test Tier 1 + 2 + 3 even if Tier 1 matches or toggles are off)</span>
+					</label>
+					<label class="inline-flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-300 font-semibold">
+						<input type="checkbox" bind:checked={testBypassCache} class="rounded border-slate-300 text-[#5B4DFF]" />
+						<span>Bypass 30m Redis Cache</span>
+					</label>
+				</div>
+			</form>
+
+			{#if testResult}
+				<!-- Diagnostic Summary Strip -->
+				<div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs">
+					<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 font-bold">
+						Normalized: {testResult.normalized_query}
+					</Badge>
+					<Badge variant="outline" class="font-bold">
+						Scope: {testResult.resolved_scope?.scope_label || 'Global'}
+					</Badge>
+					<Badge variant="outline" class="font-bold">
+						Market: {testResult.target_country} ({testResult.target_currency})
+					</Badge>
+					<Badge
+						class="font-bold {testResult.cache_hit
+							? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+							: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200'}"
+					>
+						<Zap class="h-3 w-3 mr-1" />
+						{testResult.cache_hit ? 'Redis Cache HIT' : 'Live Run'}
+					</Badge>
+					<span class="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 ml-auto">
+						<Clock class="h-3.5 w-3.5" />
+						Total {testResult.timings.total_ms}ms (Norm {testResult.timings.normalize_ms}ms · T1 {testResult.timings.tier1_ms}ms · T2 {testResult.timings.tier2_ms}ms · T3 {testResult.timings.tier3_ms}ms)
+					</span>
+				</div>
+
+				<!-- Accepted Candidates -->
+				<section class="space-y-3">
+					<div class="flex items-center justify-between">
+						<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+							<CheckCircle2 class="h-4 w-4 text-emerald-600" />
+							<span>Accepted Matches ({testResult.accepted.length})</span>
+						</h3>
+						<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+							<Badge variant="outline">T1: {testResult.tier1_results.length}</Badge>
+							<Badge variant="outline">T2: {testResult.tier2_results.length}</Badge>
+							<Badge variant="outline">T3: {testResult.tier3_results.length}</Badge>
+						</div>
+					</div>
+
+					<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+						{#each testResult.accepted as item, idx (idx + (item.source_url || item.title))}
+							<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-2xs">
+								<div class="flex gap-3">
+									{#if item.image_url}
+										<img
+											src={item.image_url}
+											alt={item.title}
+											class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover bg-slate-50"
+										/>
+									{:else}
+										<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
+											<Globe2 class="h-6 w-6" />
+										</div>
+									{/if}
+									<div class="min-w-0 flex-1 space-y-1">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<Badge
+												class="text-[10px] font-black {item.tier === 1
+													? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+													: item.tier === 2
+														? 'bg-sky-50 text-sky-700 border border-sky-200'
+														: 'bg-violet-50 text-violet-700 border border-violet-200'}"
+											>
+												TIER {item.tier}
+											</Badge>
+											<Badge variant="outline" class="text-[10px] font-mono">{item.source_domain}</Badge>
+											<Badge variant="outline" class="text-[10px] font-bold">
+												Match {item.confidence_score}%
+											</Badge>
+										</div>
+										<p class="text-xs font-black text-slate-900 dark:text-white line-clamp-2">{item.title}</p>
+										{#if item.merchant_name || item.brand}
+											<p class="text-[11px] text-slate-500">{item.merchant_name || item.brand}</p>
+										{/if}
+									</div>
+								</div>
+
+								{#if item.pricing}
+									<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 p-2.5 text-[11px]">
+										<div>
+											<div class="text-slate-400">Source Cost</div>
+											<div class="font-mono font-bold text-slate-800 dark:text-slate-100">
+												{fmtMinor(item.pricing.source_cost_minor, item.pricing.target_currency)}
+											</div>
+										</div>
+										<div>
+											<div class="text-slate-400">Commission</div>
+											<div class="font-mono font-bold text-slate-800 dark:text-slate-100">
+												{fmtMinor(item.pricing.commission_minor, item.pricing.target_currency)}
+											</div>
+										</div>
+										<div>
+											<div class="text-slate-400">Total Landed</div>
+											<div class="font-mono font-black text-[#5B4DFF]">
+												{fmtMinor(item.pricing.total_price_minor, item.pricing.target_currency)}
+											</div>
+										</div>
+										<div>
+											<div class="text-slate-400">Advance ({item.pricing.advance_pct}%)</div>
+											<div class="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+												{fmtMinor(item.pricing.advance_required_minor, item.pricing.target_currency)}
+											</div>
+										</div>
+									</div>
+								{/if}
+
+								<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+									{#if item.source_url}
+										<a
+											href={item.source_url}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline"
+										>
+											<ExternalLink class="h-3 w-3" />
+											<span>Open Source URL</span>
+										</a>
+									{:else}
+										<span class="text-[11px] text-slate-400">Internal KAZI Catalog</span>
+									{/if}
+
+									{#if canEdit && item.source_domain && item.source_domain !== 'kazi.internal'}
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											disabled={blockingDomain === item.source_domain}
+											onclick={() => quickBlockDomain(item.source_domain)}
+											class="h-7 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold gap-1 cursor-pointer"
+										>
+											<Ban class="h-3 w-3" />
+											<span>Block {item.source_domain}</span>
+										</Button>
+									{/if}
+								</div>
+							</div>
+						{:else}
+							<div class="lg:col-span-2 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center text-xs text-slate-400">
+								No accepted matches for this query. Check the Filtered / Rejected log below for details.
+							</div>
+						{/each}
+					</div>
+				</section>
+
+				<!-- Filtered / Rejected Candidates Log -->
+				<section class="space-y-2.5">
+					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<XCircle class="h-4 w-4 text-rose-500" />
+						<span>Filtered & Rejected Log ({testResult.filtered.length})</span>
+					</h3>
+					{#if testResult.filtered.length > 0}
+						<div class="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+							{#each testResult.filtered as f, idx (idx + f.source_domain + f.stage)}
+								<div class="flex flex-col gap-2 p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs">
+									<div class="space-y-0.5 min-w-0">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<Badge variant="outline" class="text-[10px] font-bold">TIER {f.tier}</Badge>
+											<Badge class="bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 text-[10px] font-bold uppercase">
+												{f.stage}
+											</Badge>
+											<span class="font-mono font-bold text-slate-700 dark:text-slate-200">{f.source_domain}</span>
+										</div>
+										{#if f.title}
+											<p class="font-semibold text-slate-800 dark:text-slate-100 truncate">{f.title}</p>
+										{/if}
+										<p class="text-[11px] text-rose-600 dark:text-rose-400">{f.reason}</p>
+									</div>
+									{#if canEdit && f.source_domain && !['searxng', 'partner_apis', 'web_search', 'kazi.internal'].includes(f.source_domain) && f.stage !== 'domain_blacklist'}
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											disabled={blockingDomain === f.source_domain}
+											onclick={() => quickBlockDomain(f.source_domain)}
+											class="h-7 shrink-0 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold gap-1 cursor-pointer"
+										>
+											<Ban class="h-3 w-3" />
+											<span>Block Domain</span>
+										</Button>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{:else}
+						<p class="text-xs text-slate-400">No items were filtered out during this run.</p>
+					{/if}
+				</section>
+			{/if}
 		</div>
 	{:else}
 		<!-- TAB 5: Partner API Sources (Full-Page Inline Editor — Zero Modals) -->

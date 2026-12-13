@@ -1,0 +1,258 @@
+package sourcing
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/config"
+	"github.com/kazi/delivery-platform/internal/search"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+)
+
+const searchCacheTTL = 30 * time.Minute
+
+type Engine struct {
+	db           *gorm.DB
+	rdb          *redis.Client
+	searchClient *search.SearchClient
+	aiProvider   aicore.AIProvider
+	cfg          *config.Config
+}
+
+func NewEngine(
+	db *gorm.DB,
+	rdb *redis.Client,
+	searchClient *search.SearchClient,
+	aiProvider aicore.AIProvider,
+	cfg *config.Config,
+) *Engine {
+	return &Engine{
+		db:           db,
+		rdb:          rdb,
+		searchClient: searchClient,
+		aiProvider:   aiProvider,
+		cfg:          cfg,
+	}
+}
+
+func (e *Engine) resolveTargetCountryAndCurrency(ctx context.Context, req SearchRequest) (countryID *uuid.UUID, countryCode, currency string) {
+	countryID = req.CountryID
+	countryCode = strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	currency = "BDT"
+
+	if e.db == nil {
+		if countryCode == "GB" {
+			return nil, "GB", "GBP"
+		}
+		if countryCode == "" {
+			countryCode = "BD"
+		}
+		return nil, countryCode, currency
+	}
+
+	// Derive country_id from scope if scope_type is country/zone/merchant
+	if countryID == nil && req.ScopeID != nil && *req.ScopeID != uuid.Nil {
+		switch strings.ToLower(req.ScopeType) {
+		case "country":
+			id := *req.ScopeID
+			countryID = &id
+		case "zone":
+			var cid uuid.UUID
+			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+				countryID = &cid
+			}
+		case "merchant":
+			var cid uuid.UUID
+			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+				countryID = &cid
+			}
+		}
+	}
+
+	var cRow struct {
+		ID       uuid.UUID `gorm:"column:id"`
+		Code     string    `gorm:"column:code"`
+		Currency string    `gorm:"column:currency"`
+	}
+	if countryID != nil && *countryID != uuid.Nil {
+		_ = e.db.WithContext(ctx).Raw(`SELECT id, UPPER(code) AS code, COALESCE(NULLIF(UPPER(currency_code),''), NULLIF(UPPER(currency),''), 'BDT') AS currency FROM countries WHERE id = ? LIMIT 1`, *countryID).Scan(&cRow).Error
+	} else if countryCode != "" {
+		_ = e.db.WithContext(ctx).Raw(`SELECT id, UPPER(code) AS code, COALESCE(NULLIF(UPPER(currency_code),''), NULLIF(UPPER(currency),''), 'BDT') AS currency FROM countries WHERE UPPER(code) = ? LIMIT 1`, countryCode).Scan(&cRow).Error
+	}
+	if cRow.ID != uuid.Nil {
+		id := cRow.ID
+		return &id, cRow.Code, cRow.Currency
+	}
+	if countryCode == "" {
+		countryCode = "BD"
+	}
+	return countryID, countryCode, currency
+}
+
+// Search runs the full 3-Tier Zero-Miss Sourcing orchestration pipeline.
+func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse, error) {
+	totalStart := time.Now()
+	rawQ := strings.TrimSpace(req.Query)
+	if rawQ == "" {
+		return nil, fmt.Errorf("search query is required")
+	}
+
+	// Map explicit scope_type/scope_id into merchant/zone/country IDs for cascade resolution
+	merchantID := req.MerchantID
+	zoneID := req.ZoneID
+	countryID := req.CountryID
+	if req.ScopeID != nil && *req.ScopeID != uuid.Nil {
+		id := *req.ScopeID
+		switch strings.ToLower(strings.TrimSpace(req.ScopeType)) {
+		case "merchant":
+			merchantID = &id
+		case "zone":
+			zoneID = &id
+		case "country":
+			countryID = &id
+		}
+	}
+
+	resolvedCountryID, targetCountry, targetCurrency := e.resolveTargetCountryAndCurrency(ctx, req)
+	if countryID == nil {
+		countryID = resolvedCountryID
+	}
+
+	settings, _ := ResolveEffectiveSettings(ctx, e.db, merchantID, zoneID, countryID)
+	rates := LoadFXRates(ctx, e.db)
+
+	// Step 1: Query Normalization (Bangla/Banglish/typos -> clean query)
+	normStart := time.Now()
+	norm := NormalizeSearchQuery(ctx, e.aiProvider, rawQ, targetCountry)
+	normMS := time.Since(normStart).Milliseconds()
+
+	// Step 2: Check 30-min Redis Cache
+	scopeKey := settings.ScopeType
+	if settings.ScopeID != nil {
+		scopeKey += ":" + settings.ScopeID.String()
+	}
+	qHash := sha256.Sum256([]byte(strings.ToLower(norm.NormalizedQuery)))
+	cacheKey := fmt.Sprintf("sourcing:search:v1:%s:%s:%t:%s", scopeKey, targetCountry, req.ForceAllTiers, hex.EncodeToString(qHash[:8]))
+
+	if e.rdb != nil && !req.BypassCache {
+		if cached, err := e.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(cached) > 0 {
+			var cachedResp SearchResponse
+			if err := json.Unmarshal(cached, &cachedResp); err == nil {
+				cachedResp.CacheHit = true
+				cachedResp.Timings.TotalMS = time.Since(totalStart).Milliseconds()
+				return &cachedResp, nil
+			}
+		}
+	}
+
+	filtered := make([]FilteredCandidate, 0)
+
+	// Step 3: Tier 1 — KAZI Internal Catalog
+	t1Start := time.Now()
+	tier1 := searchTier1Internal(ctx, e.db, e.searchClient, norm.NormalizedQuery, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
+	// If translated query returned 0 internal hits and differs from raw query (e.g. Bengali product name), also search raw query
+	if len(tier1) == 0 && !strings.EqualFold(norm.NormalizedQuery, rawQ) {
+		tier1 = searchTier1Internal(ctx, e.db, e.searchClient, rawQ, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
+	}
+	t1MS := time.Since(t1Start).Milliseconds()
+
+	// Step 4: Tier 2 — Partner APIs
+	t2Start := time.Now()
+	tier2 := []SourcingCandidate{}
+	runTier2 := req.ForceAllTiers || (settings.Tier2PartnerAPIsEnabled && len(tier1) == 0)
+	if runTier2 {
+		t2Acc, t2Filt := searchTier2PartnerAPIs(ctx, e.db, e.rdb, norm.NormalizedQuery, targetCountry, targetCurrency, settings, rates)
+		tier2 = t2Acc
+		filtered = append(filtered, t2Filt...)
+	} else if !settings.Tier2PartnerAPIsEnabled && len(tier1) == 0 {
+		filtered = append(filtered, FilteredCandidate{
+			Tier: 2, Stage: "tier_disabled", SourceDomain: "partner_apis",
+			Reason: "Tier-2 Partner APIs disabled in resolved scope (" + settings.ScopeLabel + ")",
+		})
+	}
+	t2MS := time.Since(t2Start).Milliseconds()
+
+	// Step 5: Tier 3 — Private-Network SearXNG + Crawl4AI + AI Match Guard
+	t3Start := time.Now()
+	tier3 := []SourcingCandidate{}
+	runTier3 := req.ForceAllTiers || (settings.Tier3WebSearchEnabled && len(tier1) == 0 && len(tier2) == 0)
+	if runTier3 {
+		searxURL, crawlURL, crawlToken := "", "", ""
+		if e.cfg != nil {
+			searxURL = e.cfg.SearXNGURL
+			crawlURL = e.cfg.Crawl4AIURL
+			crawlToken = e.cfg.Crawl4AIAPIToken
+		}
+		t3Acc, t3Filt := searchTier3Web(ctx, e.db, e.aiProvider, norm, targetCountry, targetCurrency, settings, rates, searxURL, crawlURL, crawlToken)
+		tier3 = t3Acc
+		filtered = append(filtered, t3Filt...)
+	} else if !settings.Tier3WebSearchEnabled && len(tier1) == 0 && len(tier2) == 0 {
+		filtered = append(filtered, FilteredCandidate{
+			Tier: 3, Stage: "tier_disabled", SourceDomain: "web_search",
+			Reason: "Tier-3 Web Search disabled in resolved scope (" + settings.ScopeLabel + ")",
+		})
+	}
+	t3MS := time.Since(t3Start).Milliseconds()
+
+	// Combine and rank accepted items: Tier 1 first, then lowest landed total price
+	accepted := make([]SourcingCandidate, 0, len(tier1)+len(tier2)+len(tier3))
+	accepted = append(accepted, tier1...)
+	accepted = append(accepted, tier2...)
+	accepted = append(accepted, tier3...)
+
+	sort.SliceStable(accepted, func(i, j int) bool {
+		if accepted[i].Tier != accepted[j].Tier {
+			return accepted[i].Tier < accepted[j].Tier
+		}
+		pi := int64(0)
+		pj := int64(0)
+		if accepted[i].Pricing != nil {
+			pi = accepted[i].Pricing.TotalPriceMinor
+		}
+		if accepted[j].Pricing != nil {
+			pj = accepted[j].Pricing.TotalPriceMinor
+		}
+		return pi < pj
+	})
+
+	resp := &SearchResponse{
+		RawQuery:        rawQ,
+		NormalizedQuery: norm.NormalizedQuery,
+		CoreProduct:     norm.CoreProduct,
+		ExcludedTerms:   norm.ExcludedTerms,
+		TargetCurrency:  targetCurrency,
+		TargetCountry:   targetCountry,
+		CacheHit:        false,
+		ResolvedScope:   settings,
+		Tier1Results:    tier1,
+		Tier2Results:    tier2,
+		Tier3Results:    tier3,
+		Accepted:        accepted,
+		Filtered:        filtered,
+		Timings: TierTimings{
+			NormalizeMS: normMS,
+			Tier1MS:     t1MS,
+			Tier2MS:     t2MS,
+			Tier3MS:     t3MS,
+			TotalMS:     time.Since(totalStart).Milliseconds(),
+		},
+		SearchedAt: time.Now().UTC(),
+	}
+
+	if e.rdb != nil {
+		if b, err := json.Marshal(resp); err == nil {
+			_ = e.rdb.Set(ctx, cacheKey, b, searchCacheTTL).Err()
+		}
+	}
+
+	return resp, nil
+}

@@ -42,6 +42,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/modules/review"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
+	"github.com/kazi/delivery-platform/internal/modules/sourcing"
 	"github.com/kazi/delivery-platform/internal/modules/support"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/modules/upload"
@@ -311,6 +312,8 @@ func main() {
 
 	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
 	wireAIOrdering(aiService, orderService)
+	sourcingEngine := sourcing.NewEngine(db, rdb, searchClient, aiProvider, cfg)
+	adminHandler.SetSourcingEngine(sourcingEngine)
 	aiHandler := ai.NewAIHandler(aiService)
 	aiHandler.SetRedis(rdb)
 	platformHandler := platform.NewHandler(db, rdb, aiService)

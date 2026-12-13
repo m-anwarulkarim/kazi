@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/sourcing"
 	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
@@ -876,4 +877,126 @@ func (h *AdminHandler) DeletePartnerAPISource(w http.ResponseWriter, r *http.Req
 		_ = writeAudit(h.db(), actorID, "admin.sourcing.partner_source.delete", "partner_api_source", &id, nil)
 	}
 	response.Success(w, http.StatusOK, "Partner API source deleted", map[string]any{"id": id})
+}
+
+type adminSourcingTestSearchReq struct {
+	Query         string `json:"query"`
+	ScopeType     string `json:"scope_type"`
+	ScopeID       string `json:"scope_id"`
+	CountryCode   string `json:"country_code"`
+	ForceAllTiers bool   `json:"force_all_tiers"`
+	BypassCache   bool   `json:"bypass_cache"`
+	MaxResults    int    `json:"max_results"`
+}
+
+// TestSourcingSearch executes a live 3-tier diagnostic search from the Admin Control Center.
+func (h *AdminHandler) TestSourcingSearch(w http.ResponseWriter, r *http.Request) {
+	if h.sourcingEngine == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine is not initialized")
+		return
+	}
+	var req adminSourcingTestSearchReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if strings.TrimSpace(req.Query) == "" {
+		response.Error(w, http.StatusBadRequest, "Search query is required")
+		return
+	}
+
+	sReq := sourcing.SearchRequest{
+		Query:         strings.TrimSpace(req.Query),
+		ScopeType:     strings.ToLower(strings.TrimSpace(req.ScopeType)),
+		CountryCode:   strings.ToUpper(strings.TrimSpace(req.CountryCode)),
+		ForceAllTiers: req.ForceAllTiers,
+		BypassCache:   req.BypassCache,
+		MaxResults:    req.MaxResults,
+	}
+	if strings.TrimSpace(req.ScopeID) != "" {
+		if parsed, err := uuid.Parse(strings.TrimSpace(req.ScopeID)); err == nil {
+			sReq.ScopeID = &parsed
+		}
+	}
+
+	result, err := h.sourcingEngine.Search(r.Context(), sReq)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Live sourcing test completed", result)
+}
+
+type adminBlockSourcingDomainReq struct {
+	Domain    string `json:"domain"`
+	ScopeType string `json:"scope_type"`
+	ScopeID   string `json:"scope_id"`
+}
+
+// BlockSourcingDomain adds a domain to blocked_domains for the selected scope (1-click block from Live Tester).
+func (h *AdminHandler) BlockSourcingDomain(w http.ResponseWriter, r *http.Request) {
+	var req adminBlockSourcingDomainReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	dom := sourcing.NormalizeDomain(req.Domain)
+	if dom == "" || !strings.Contains(dom, ".") {
+		response.Error(w, http.StatusBadRequest, "Invalid domain")
+		return
+	}
+	scopeType := strings.ToLower(strings.TrimSpace(req.ScopeType))
+	if scopeType == "" {
+		scopeType = "global"
+	}
+	var scopeUUID *uuid.UUID
+	if scopeType != "global" {
+		if parsed, err := uuid.Parse(strings.TrimSpace(req.ScopeID)); err == nil {
+			scopeUUID = &parsed
+		} else {
+			scopeType = "global"
+		}
+	}
+
+	// Load target row or global fallback
+	var target sourcingSettingsScanRow
+	if scopeType == "global" {
+		_ = h.db().WithContext(r.Context()).Raw(sourcingSettingsSelectSQL + ` WHERE s.scope_type = 'global' AND s.scope_id IS NULL LIMIT 1`).Scan(&target).Error
+	} else {
+		_ = h.db().WithContext(r.Context()).Raw(sourcingSettingsSelectSQL+` WHERE s.scope_type = ? AND s.scope_id = ? LIMIT 1`, scopeType, *scopeUUID).Scan(&target).Error
+		if target.ID == uuid.Nil {
+			// Fall back to global row for 1-click block if scoped override doesn't exist yet
+			scopeType = "global"
+			scopeUUID = nil
+			_ = h.db().WithContext(r.Context()).Raw(sourcingSettingsSelectSQL + ` WHERE s.scope_type = 'global' AND s.scope_id IS NULL LIMIT 1`).Scan(&target).Error
+		}
+	}
+	if target.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Sourcing settings row not found")
+		return
+	}
+
+	dto := target.toDTO()
+	merged := sanitizeDomains(append(dto.BlockedDomains, dom))
+	blockedJSON, _ := json.Marshal(merged)
+
+	if err := h.db().WithContext(r.Context()).Exec(
+		`UPDATE sourcing_settings SET blocked_domains = ?::jsonb, updated_at = now() WHERE id = ?`,
+		string(blockedJSON), target.ID,
+	).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update blocked domains")
+		return
+	}
+	if actorID := middleware.GetUserID(r); actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.domain.block", "sourcing_settings", &target.ID, map[string]any{
+			"domain":     dom,
+			"scope_type": scopeType,
+		})
+	}
+	response.Success(w, http.StatusOK, "Domain blocked", map[string]any{
+		"domain":          dom,
+		"scope_type":      scopeType,
+		"settings_id":     target.ID,
+		"blocked_domains": merged,
+	})
 }

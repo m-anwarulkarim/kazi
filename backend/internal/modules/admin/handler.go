@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/sourcing"
 	"github.com/kazi/delivery-platform/internal/storage"
 	"net/http"
 
@@ -11,9 +12,10 @@ import (
 )
 
 type AdminHandler struct {
-	service  AdminService
-	s3Client *storage.S3Client
-	mailer   email.Mailer
+	service        AdminService
+	s3Client       *storage.S3Client
+	mailer         email.Mailer
+	sourcingEngine *sourcing.Engine
 }
 
 func NewAdminHandler(service AdminService, s3Client *storage.S3Client) *AdminHandler {
@@ -22,6 +24,10 @@ func NewAdminHandler(service AdminService, s3Client *storage.S3Client) *AdminHan
 
 func (h *AdminHandler) SetMailer(mailer email.Mailer) {
 	h.mailer = mailer
+}
+
+func (h *AdminHandler) SetSourcingEngine(eng *sourcing.Engine) {
+	h.sourcingEngine = eng
 }
 
 func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -68,6 +74,8 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("settings.view")).Get("/sourcing/settings", h.GetSourcingSettings)
 		r.With(h.requirePerm("settings.edit")).Put("/sourcing/settings", h.UpsertSourcingSettings)
 		r.With(h.requirePerm("settings.edit")).Delete("/sourcing/settings/{id}", h.DeleteSourcingSettingsOverride)
+		r.With(h.requirePerm("settings.view")).Post("/sourcing/test-search", h.TestSourcingSearch)
+		r.With(h.requirePerm("settings.edit")).Post("/sourcing/block-domain", h.BlockSourcingDomain)
 		r.With(h.requirePerm("settings.view")).Get("/sourcing/partner-sources", h.ListPartnerAPISources)
 		r.With(h.requirePerm("settings.edit")).Post("/sourcing/partner-sources", h.CreatePartnerAPISource)
 		r.With(h.requirePerm("settings.edit")).Put("/sourcing/partner-sources/{id}", h.UpdatePartnerAPISource)
