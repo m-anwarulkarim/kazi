@@ -262,7 +262,7 @@ services:
       MINIO_ENDPOINT: seaweedfs:8333
       SEARXNG_URL: http://searxng:8080
       CRAWL4AI_URL: http://crawl4ai:11235
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
       CLIENT_URL: ${CLIENT_URL:-http://localhost}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes:
@@ -310,7 +310,7 @@ services:
       MEILISEARCH_URL: http://meilisearch:7700
       SEARXNG_URL: http://searxng:8080
       CRAWL4AI_URL: http://crawl4ai:11235
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
     volumes:
       - ./serviceAccountKey.json:/home/kazi/serviceAccountKey.json:ro
     deploy:
@@ -500,7 +500,8 @@ services:
     restart: unless-stopped
     shm_size: 1gb
     environment:
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
+      HOST: "0.0.0.0"
       MAX_CONCURRENT_TASKS: "2"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:11235/health || exit 1"]
