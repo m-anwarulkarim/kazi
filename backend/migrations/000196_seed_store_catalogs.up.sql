@@ -28,8 +28,8 @@ BEGIN
         END IF;
         v_slug := regexp_replace(lower(trim(p_name)), '[^a-z0-9]+', '-', 'g');
         v_slug := trim(both '-' from v_slug);
-        INSERT INTO product_categories (merchant_id, name, slug, sort_order, is_active, translations, created_at, updated_at)
-        VALUES (p_mid, p_name, v_slug, p_sort, true, '{}'::jsonb, now(), now())
+        INSERT INTO product_categories (merchant_id, name, slug, sort_order, is_active, translations)
+        VALUES (p_mid, p_name, v_slug, p_sort, true, '{}'::jsonb)
         RETURNING id INTO v_id;
         RETURN v_id;
     END;
