@@ -82,7 +82,9 @@ func (h *UploadHandler) SetRedis(rdb *redis.Client) {
 func (h *UploadHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
-		protected.With(middleware.RateLimitMiddleware(h.rdb, "upload", 40, 15*time.Minute)).Post("/", h.Upload)
+		rl := middleware.RateLimitMiddleware(h.rdb, "upload", 40, 15*time.Minute)
+		protected.With(rl).Post("/", h.Upload)
+		protected.With(rl).Post("/image", h.Upload)
 	})
 }
 

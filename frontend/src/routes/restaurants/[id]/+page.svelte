@@ -14,6 +14,7 @@
   import { callStore } from "$lib/stores/call.svelte";
   import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
   import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
+  import ProductImageGallery from "$lib/components/shared/ProductImageGallery.svelte";
   import { groupOrder } from "$lib/stores/group-order.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
@@ -911,6 +912,11 @@
                             #{toBengaliNum(idx + 1)}
                           </div>
                         </div>
+                        {#if (item.image_urls?.length ?? 0) > 1}
+                          <span class="absolute bottom-1 right-1 z-10 px-1.5 py-0.5 rounded-md bg-slate-950/80 text-white text-[9px] font-black backdrop-blur-xs">
+                            +{item.image_urls!.length - 1}
+                          </span>
+                        {/if}
                       </button>
 
                       <!-- Dish Info & Pricing -->
@@ -1142,21 +1148,25 @@
         onclick={(e) => e.stopPropagation()}
         role="document"
       >
-        <div class="relative h-44 sm:h-52 bg-slate-100 dark:bg-slate-800 shrink-0">
-          <img
-            src={getItemImage(modalItem)}
-            alt={modalItem.name}
-            class="w-full h-full object-cover"
-          />
+        <div class="relative shrink-0 bg-slate-100 dark:bg-slate-800">
+          <div class="p-0">
+            <ProductImageGallery
+              images={modalItem.image_urls && modalItem.image_urls.length > 0 ? modalItem.image_urls : [getItemImage(modalItem)]}
+              alt={modalItem.name}
+              heightClass="h-48 sm:h-56"
+              roundedClass="rounded-none"
+              showThumbnails={(modalItem.image_urls?.length ?? 0) > 1}
+            />
+          </div>
           <button
             type="button"
             onclick={() => (detailItem = null)}
-            class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center hover:bg-slate-950 cursor-pointer"
+            class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center hover:bg-slate-950 cursor-pointer"
             aria-label="Close"
           >
             <X class="w-4 h-4" />
           </button>
-          <div class="absolute bottom-3 left-3 flex items-center gap-2">
+          <div class="absolute top-3 left-3 z-10 flex items-center gap-1.5">
             <span
               class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-cyan-300 text-xs font-bold flex items-center gap-1"
             >

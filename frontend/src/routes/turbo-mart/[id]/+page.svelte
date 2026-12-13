@@ -28,6 +28,8 @@
 	import { imageFromClipboard } from '$lib/utils/clipboard-image';
 	import VoiceGuidePopover from '$lib/components/shared/voice-guide-popover.svelte';
 	import StoreVoucherNudge from '$lib/components/shared/StoreVoucherNudge.svelte';
+	import ProductImageGallery from '$lib/components/shared/ProductImageGallery.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -49,6 +51,7 @@
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let liveProducts = $state<TurboProduct[]>([]);
 	let loadingLive = $state(true);
+	let quickViewProduct = $state<TurboProduct | null>(null);
 
 	// AI Search & Voice Ordering State
 	let isListening = $state(false);
@@ -173,7 +176,12 @@
 						originalPrice: old,
 						unit: p.unit || '',
 						unitBn: p.unit || '',
-						image: (Array.isArray(p.image_urls) && p.image_urls[0]) || p.image_url || PLACEHOLDER_IMG,
+						image: mediaUrl((Array.isArray(p.image_urls) && p.image_urls[0]) || p.image_url || '') || PLACEHOLDER_IMG,
+						images: Array.isArray(p.image_urls) && p.image_urls.length > 0
+							? p.image_urls.filter(Boolean)
+							: p.image_url
+								? [p.image_url]
+								: [],
 						inStock: p.is_available !== false,
 						rating: 0,
 						isFeatured: !!p.is_featured
@@ -769,7 +777,12 @@
 
 					<div class="group bg-white dark:bg-[#0b1f16] rounded-2xl p-3 border border-slate-200/90 dark:border-emerald-500/20 shadow-xs hover:shadow-lg hover:border-emerald-500/40 transition-all flex flex-col justify-between">
 						<!-- Product Visual -->
-						<div class="relative overflow-hidden rounded-xl bg-slate-100 dark:bg-emerald-950/40 aspect-square">
+						<button
+							type="button"
+							onclick={() => (quickViewProduct = product)}
+							class="relative overflow-hidden rounded-xl bg-slate-100 dark:bg-emerald-950/40 aspect-square w-full text-left cursor-pointer"
+							aria-label={`View ${product.name}`}
+						>
 							<img
 								src={product.image}
 								alt={product.name}
@@ -794,7 +807,14 @@
 							<span class="absolute bottom-1.5 left-2 text-[9px] font-semibold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-black/60 backdrop-blur-sm px-1.5 py-0.2 rounded">
 								{i18n.isBangla ? product.categoryNameBn : product.categoryName}
 							</span>
-						</div>
+
+							<!-- Multi-photo count badge -->
+							{#if (product.images?.length ?? 0) > 1}
+								<span class="absolute bottom-1.5 right-2 bg-slate-950/80 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md backdrop-blur-xs">
+									+{product.images!.length - 1}
+								</span>
+							{/if}
+						</button>
 
 						<!-- Details -->
 						<div class="mt-2.5 flex-1 flex flex-col justify-between space-y-2">
@@ -1035,6 +1055,74 @@
 						{/if}
 					</div>
 				{/if}
+			</div>
+		</div>
+	{/if}
+
+	{#if quickViewProduct}
+		{@const qv = quickViewProduct}
+		<div
+			class="fixed inset-0 z-[110] bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+			role="dialog"
+			aria-modal="true"
+			tabindex="-1"
+			onclick={() => (quickViewProduct = null)}
+			onkeydown={(e) => { if (e.key === 'Escape') quickViewProduct = null; }}
+		>
+			<div
+				class="bg-white dark:bg-[#0b1f16] rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-emerald-500/20 flex flex-col"
+				onclick={(e) => e.stopPropagation()}
+				role="document"
+			>
+				<div class="relative shrink-0">
+					<ProductImageGallery
+						images={qv.images && qv.images.length > 0 ? qv.images : [qv.image]}
+						alt={qv.name}
+						heightClass="h-56 sm:h-64"
+						roundedClass="rounded-none"
+						showThumbnails={(qv.images?.length ?? 0) > 1}
+					/>
+					<button
+						type="button"
+						onclick={() => (quickViewProduct = null)}
+						class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center hover:bg-slate-950 cursor-pointer"
+						aria-label="Close"
+					>
+						<X class="w-4 h-4" />
+					</button>
+				</div>
+				<div class="p-4 sm:p-5 space-y-3 overflow-y-auto">
+					<div>
+						<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+							{i18n.isBangla ? qv.categoryNameBn : qv.categoryName}
+						</span>
+						<h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug mt-0.5">
+							{i18n.isBangla ? qv.nameBn : qv.name}
+						</h3>
+						{#if qv.unit}
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{i18n.isBangla ? qv.unitBn : qv.unit}</p>
+						{/if}
+					</div>
+					<div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-emerald-500/15">
+						<div>
+							<span class="text-lg font-black text-emerald-600 dark:text-[#00EB79]">{money(qv.price)}</span>
+							{#if qv.originalPrice > qv.price}
+								<span class="ml-1.5 text-xs text-slate-400 line-through">{money(qv.originalPrice)}</span>
+							{/if}
+						</div>
+						<button
+							type="button"
+							onclick={() => {
+								handleAddToCart(qv);
+								quickViewProduct = null;
+							}}
+							class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-md shadow-[#00EB79]/25 cursor-pointer"
+						>
+							<ShoppingCart class="w-3.5 h-3.5" />
+							<span>{t('add_to_cart')}</span>
+						</button>
+					</div>
+				</div>
 			</div>
 		</div>
 	{/if}

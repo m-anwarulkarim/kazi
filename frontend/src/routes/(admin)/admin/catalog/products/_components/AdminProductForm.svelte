@@ -381,24 +381,49 @@
 		fieldErrors = { ...fieldErrors, image_url: '' };
 	}
 
+	function moveImage(idx: number, delta: -1 | 1) {
+		const nextIdx = idx + delta;
+		if (nextIdx < 0 || nextIdx >= imageUrls.length) return;
+		const copy = [...imageUrls];
+		const [moved] = copy.splice(idx, 1);
+		copy.splice(nextIdx, 0, moved);
+		imageUrls = copy;
+	}
+
 	async function handleImageUpload(e: Event) {
 		const target = e.target as HTMLInputElement;
 		const files = target.files;
 		if (!files || files.length === 0) return;
+		const fileList = Array.from(files);
 		uploadingImage = true;
+		let uploadedCount = 0;
+		const errors: string[] = [];
 		try {
-			for (const file of Array.from(files)) {
-				const form = new FormData();
-				form.append('file', file);
-				const res = await api.upload<{ url: string }>('/upload/image?folder=products', form);
-				if (res.success && res.data?.url) {
-					imageUrls = [...imageUrls, res.data.url];
+			for (const file of fileList) {
+				try {
+					const form = new FormData();
+					form.append('file', file);
+					const res = await api.upload<{ url: string }>('/upload?folder=products', form);
+					if (res.success && res.data?.url) {
+						imageUrls = [...imageUrls, res.data.url];
+						uploadedCount++;
+					} else {
+						errors.push(`${file.name}: ${res.error || res.message || 'Upload rejected'}`);
+					}
+				} catch (err: any) {
+					errors.push(`${file.name}: ${err?.message || 'Upload failed'}`);
 				}
 			}
-			fieldErrors = { ...fieldErrors, image_url: '' };
-			toast.success('Image(s) uploaded');
-		} catch {
-			toast.error('Image upload failed');
+			if (uploadedCount > 0) {
+				fieldErrors = { ...fieldErrors, image_url: '' };
+				if (errors.length === 0) {
+					toast.success(uploadedCount === 1 ? 'Image uploaded' : `${uploadedCount} images uploaded`);
+				} else {
+					toast.warning(`${uploadedCount} of ${fileList.length} images uploaded. ${errors[0]}`);
+				}
+			} else if (errors.length > 0) {
+				toast.error(errors[0]);
+			}
 		} finally {
 			uploadingImage = false;
 			target.value = '';
@@ -1452,6 +1477,30 @@
 										>
 											<X class="h-3.5 w-3.5" />
 										</button>
+										{#if imageUrls.length > 1}
+											<div class="absolute bottom-1.5 right-1.5 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+												<button
+													type="button"
+													disabled={idx === 0}
+													onclick={() => moveImage(idx, -1)}
+													class="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900/80 text-white text-xs font-bold disabled:opacity-35 cursor-pointer"
+													aria-label="Move image left"
+													title="Move left"
+												>
+													←
+												</button>
+												<button
+													type="button"
+													disabled={idx === imageUrls.length - 1}
+													onclick={() => moveImage(idx, 1)}
+													class="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900/80 text-white text-xs font-bold disabled:opacity-35 cursor-pointer"
+													aria-label="Move image right"
+													title="Move right"
+												>
+													→
+												</button>
+											</div>
+										{/if}
 									</div>
 								{/each}
 							</div>

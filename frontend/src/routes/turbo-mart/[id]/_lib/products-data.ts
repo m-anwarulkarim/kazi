@@ -11,6 +11,7 @@ export interface TurboProduct {
 	unit: string;
 	unitBn: string;
 	image: string;
+	images?: string[];
 	inStock: boolean;
 	rating: number;
 	isFeatured?: boolean;
