@@ -575,6 +575,7 @@ func main() {
 
 		api.Route("/sourcing", func(r chi.Router) {
 			sourcingHandler.RegisterPublicRoutes(r, optionalAuthMiddleware)
+			sourcingHandler.RegisterCustomerRoutes(r, authMiddleware)
 		})
 
 		api.Route("/merchant", func(r chi.Router) {

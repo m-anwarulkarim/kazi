@@ -9,11 +9,13 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
 )
 
 type Handler struct {
@@ -30,6 +32,14 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Hand
 			r.Use(optionalAuth)
 		}
 		r.Post("/search", h.CustomerSearch)
+	})
+}
+
+func (h *Handler) RegisterCustomerRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	r.Group(func(r chi.Router) {
+		r.Use(authMiddleware)
+		r.Post("/orders", h.CreateConciergeOrder)
+		r.Get("/orders/my", h.ListMyConciergeOrders)
 	})
 }
 
@@ -138,8 +148,14 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		if item.Tier == 2 {
 			eta = "2–4 days"
 		}
+		key := makeCandidateKey(item.SourceURL, item.Title)
+		if h.engine.rdb != nil {
+			if rawSnap, merr := json.Marshal(item); merr == nil {
+				_ = h.engine.rdb.Set(r.Context(), "sourcing:candidate:"+key, rawSnap, 60*time.Minute).Err()
+			}
+		}
 		cards = append(cards, CustomerSourcingCard{
-			CandidateKey:           makeCandidateKey(item.SourceURL, item.Title),
+			CandidateKey:           key,
 			Title:                  item.Title,
 			Brand:                  item.Brand,
 			ImageURL:               item.ImageURL,
@@ -444,4 +460,350 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		"is_available":    isAvailable,
 		"markup_pct":      math.Round(markupPct*100) / 100,
 	})
+}
+
+type createConciergeOrderReq struct {
+	CandidateKey    string `json:"candidate_key"`
+	Quantity        int    `json:"quantity"`
+	DeliveryAddress string `json:"delivery_address"`
+	DeliveryNotes   string `json:"delivery_notes"`
+	CustomerPhone   string `json:"customer_phone"`
+	PaymentMethod   string `json:"payment_method"` // "wallet" | "cod_advance_pending" | "manual_bank"
+	CountryCode     string `json:"country_code"`
+	ZoneID          string `json:"zone_id"`
+}
+
+type CustomerConciergeOrderDTO struct {
+	ID                     uuid.UUID  `json:"id"`
+	OrderCode              string     `json:"order_code"`
+	Title                  string     `json:"title"`
+	Brand                  string     `json:"brand,omitempty"`
+	ImageURL               string     `json:"image_url,omitempty"`
+	Quantity               int        `json:"quantity"`
+	TotalPriceMinor        int64      `json:"total_price_minor"`
+	AdvanceRequiredMinor   int64      `json:"advance_required_minor"`
+	AdvancePaidMinor       int64      `json:"advance_paid_minor"`
+	BalanceOnDeliveryMinor int64      `json:"balance_on_delivery_minor"`
+	Currency               string     `json:"currency"`
+	PaymentMethod          string     `json:"payment_method"`
+	DeliveryAddress        string     `json:"delivery_address"`
+	Status                 string     `json:"status"`
+	RiderName              string     `json:"rider_name,omitempty"`
+	RiderPhone             string     `json:"rider_phone,omitempty"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	DeliveredAt            *time.Time `json:"delivered_at,omitempty"`
+}
+
+// CreateConciergeOrder re-verifies candidate pricing server-side, enforces customer_sourcing_enabled,
+// debits KAZI Wallet when payment_method == "wallet", and creates an isolated external_sourcing_orders row.
+func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.db == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Please sign in to place a Concierge Sourcing order")
+		return
+	}
+
+	var req createConciergeOrderReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	candKey := strings.TrimSpace(req.CandidateKey)
+	if candKey == "" {
+		response.Error(w, http.StatusBadRequest, "candidate_key is required")
+		return
+	}
+	qty := req.Quantity
+	if qty < 1 {
+		qty = 1
+	}
+	if qty > 20 {
+		response.Error(w, http.StatusBadRequest, "Maximum quantity per concierge order is 20")
+		return
+	}
+	address := strings.TrimSpace(req.DeliveryAddress)
+	if len(address) < 5 {
+		response.Error(w, http.StatusBadRequest, "Please enter a complete delivery address")
+		return
+	}
+	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
+	if payMethod == "" {
+		payMethod = "wallet"
+	}
+	switch payMethod {
+	case "wallet", "cod_advance_pending", "manual_bank":
+	default:
+		response.Error(w, http.StatusBadRequest, "payment_method must be wallet, cod_advance_pending, or manual_bank")
+		return
+	}
+
+	var countryID *uuid.UUID
+	countryCode := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	if gc := middleware.GetGeoContextFromContext(r.Context()); gc != nil {
+		if !gc.IsGlobal && gc.CountryID != uuid.Nil {
+			cid := gc.CountryID
+			countryID = &cid
+		}
+		if countryCode == "" && gc.CountryCode != "" {
+			countryCode = strings.ToUpper(gc.CountryCode)
+		}
+	}
+	var zoneID *uuid.UUID
+	if strings.TrimSpace(req.ZoneID) != "" {
+		if zid, err := uuid.Parse(strings.TrimSpace(req.ZoneID)); err == nil {
+			zoneID = &zid
+		}
+	}
+
+	settings, _ := ResolveEffectiveSettings(r.Context(), h.engine.db, nil, zoneID, countryID)
+	if !settings.CustomerSourcingEnabled {
+		response.Error(w, http.StatusForbidden, "Customer Concierge Sourcing is currently disabled for your region")
+		return
+	}
+
+	// Reload authoritative server-side candidate snapshot from Redis
+	var cand SourcingCandidate
+	loaded := false
+	if h.engine.rdb != nil {
+		if raw, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+candKey).Bytes(); err == nil && len(raw) > 0 {
+			if err := json.Unmarshal(raw, &cand); err == nil && cand.Title != "" {
+				loaded = true
+			}
+		}
+	}
+	if !loaded || cand.Pricing == nil {
+		response.Error(w, http.StatusGone, "This sourcing quote has expired. Please search again to refresh live pricing.")
+		return
+	}
+
+	// Re-verify Domain Policy & recalculate live pricing for requested quantity
+	if cand.SourceURL != "" {
+		if ok, _, reason := CheckDomainPolicy(cand.SourceURL, settings.AllowedDomains, settings.BlockedDomains); !ok {
+			response.Error(w, http.StatusForbidden, reason)
+			return
+		}
+	}
+	resolvedCountryID, _, targetCurrency := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
+		CountryID:   countryID,
+		CountryCode: countryCode,
+	})
+	if countryID == nil {
+		countryID = resolvedCountryID
+	}
+	rates := LoadFXRates(r.Context(), h.engine.db)
+	pricing := CalculatePricing(
+		cand.Tier,
+		cand.Pricing.RawSourcePriceMinor*int64(qty),
+		cand.Pricing.RawSourceShippingMinor*int64(qty),
+		cand.Pricing.SourceCurrency,
+		targetCurrency,
+		settings,
+		rates,
+	)
+
+	snapshotJSON, _ := json.Marshal(map[string]any{
+		"title":     cand.Title,
+		"brand":     cand.Brand,
+		"image_url": cand.ImageURL,
+		"tier":      cand.Tier,
+		"quantity":  qty,
+	})
+
+	orderID := uuid.New()
+	orderCode := fmt.Sprintf("SRC-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(orderID.String()[:4]))
+	status := "quoted"
+	var advancePaid int64 = 0
+
+	txErr := h.engine.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if pricing.AdvanceRequiredMinor <= 0 {
+			status = "advance_paid"
+		} else if payMethod == "wallet" {
+			var wRow struct {
+				ID      uuid.UUID `gorm:"column:id"`
+				Balance int64     `gorm:"column:balance"`
+			}
+			if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? AND is_active = true FOR UPDATE`, userID).Scan(&wRow).Error; err != nil {
+				return err
+			}
+			if wRow.ID == uuid.Nil {
+				return fmt.Errorf("insufficient_wallet:no active KAZI wallet found")
+			}
+			if wRow.Balance < pricing.AdvanceRequiredMinor {
+				return fmt.Errorf("insufficient_wallet:insufficient KAZI wallet balance for advance payment")
+			}
+			newBal := wRow.Balance - pricing.AdvanceRequiredMinor
+			if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wRow.ID).Error; err != nil {
+				return err
+			}
+			desc := fmt.Sprintf("Concierge sourcing advance for %s (%s)", orderCode, cand.Title)
+			if err := tx.Exec(`
+				INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
+				VALUES (gen_random_uuid(), ?, 'debit', ?, ?, 'sourcing_order', ?, ?, now())
+			`, wRow.ID, pricing.AdvanceRequiredMinor, newBal, orderID, desc).Error; err != nil {
+				return err
+			}
+			advancePaid = pricing.AdvanceRequiredMinor
+			status = "advance_paid"
+		}
+
+		sourceTier := cand.Tier
+		if sourceTier != 2 && sourceTier != 3 {
+			sourceTier = 3
+		}
+		return tx.Exec(`
+			INSERT INTO external_sourcing_orders (
+				id, order_code, customer_id, country_id,
+				source_tier, partner_source_id, source_url, source_domain,
+				product_snapshot, quantity,
+				source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
+				total_price_minor, advance_required_minor, advance_paid_minor,
+				currency, status, payment_method, delivery_address, delivery_notes, customer_phone,
+				created_at, updated_at
+			) VALUES (
+				?, ?, ?, ?,
+				?, ?, ?, ?,
+				?::jsonb, ?,
+				?, ?, ?, ?,
+				?, ?, ?,
+				?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''),
+				now(), now()
+			)
+		`,
+			orderID, orderCode, userID, countryID,
+			sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
+			string(snapshotJSON), qty,
+			pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
+			pricing.TotalPriceMinor, pricing.AdvanceRequiredMinor, advancePaid,
+			pricing.TargetCurrency, status, payMethod, address, strings.TrimSpace(req.DeliveryNotes), strings.TrimSpace(req.CustomerPhone),
+		).Error
+	})
+	if txErr != nil {
+		if strings.HasPrefix(txErr.Error(), "insufficient_wallet:") {
+			response.Error(w, http.StatusPaymentRequired, strings.TrimPrefix(txErr.Error(), "insufficient_wallet:"))
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to create Concierge Sourcing order")
+		return
+	}
+
+	now := time.Now().UTC()
+	response.Success(w, http.StatusCreated, "Concierge Sourcing order placed", CustomerConciergeOrderDTO{
+		ID:                     orderID,
+		OrderCode:              orderCode,
+		Title:                  cand.Title,
+		Brand:                  cand.Brand,
+		ImageURL:               cand.ImageURL,
+		Quantity:               qty,
+		TotalPriceMinor:        pricing.TotalPriceMinor,
+		AdvanceRequiredMinor:   pricing.AdvanceRequiredMinor,
+		AdvancePaidMinor:       advancePaid,
+		BalanceOnDeliveryMinor: pricing.TotalPriceMinor - advancePaid,
+		Currency:               pricing.TargetCurrency,
+		PaymentMethod:          payMethod,
+		DeliveryAddress:        address,
+		Status:                 status,
+		CreatedAt:              now,
+		UpdatedAt:              now,
+	})
+}
+
+// ListMyConciergeOrders returns the authenticated customer's concierge orders without leaking raw supplier URLs/domains.
+func (h *Handler) ListMyConciergeOrders(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.db == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	var rows []struct {
+		ID                   uuid.UUID  `gorm:"column:id"`
+		OrderCode            string     `gorm:"column:order_code"`
+		ProductSnapshotRaw   []byte     `gorm:"column:product_snapshot"`
+		Quantity             int        `gorm:"column:quantity"`
+		TotalPriceMinor      int64      `gorm:"column:total_price_minor"`
+		AdvanceRequiredMinor int64      `gorm:"column:advance_required_minor"`
+		AdvancePaidMinor     int64      `gorm:"column:advance_paid_minor"`
+		Currency             string     `gorm:"column:currency"`
+		PaymentMethod        string     `gorm:"column:payment_method"`
+		DeliveryAddress      string     `gorm:"column:delivery_address"`
+		Status               string     `gorm:"column:status"`
+		RiderName            string     `gorm:"column:rider_name"`
+		RiderPhone           string     `gorm:"column:rider_phone"`
+		CreatedAt            time.Time  `gorm:"column:created_at"`
+		UpdatedAt            time.Time  `gorm:"column:updated_at"`
+		DeliveredAt          *time.Time `gorm:"column:delivered_at"`
+	}
+	if err := h.engine.db.WithContext(r.Context()).Raw(`
+		SELECT
+			o.id,
+			COALESCE(o.order_code, 'SRC-' || UPPER(LEFT(o.id::text, 8))) AS order_code,
+			o.product_snapshot,
+			COALESCE(o.quantity, 1) AS quantity,
+			o.total_price_minor,
+			o.advance_required_minor,
+			o.advance_paid_minor,
+			o.currency,
+			COALESCE(o.payment_method, 'wallet') AS payment_method,
+			COALESCE(o.delivery_address, '') AS delivery_address,
+			o.status,
+			COALESCE(du.full_name, '') AS rider_name,
+			COALESCE(du.phone, '') AS rider_phone,
+			o.created_at,
+			o.updated_at,
+			o.delivered_at
+		FROM external_sourcing_orders o
+		LEFT JOIN drivers d ON d.id = o.driver_id
+		LEFT JOIN users du ON du.id = d.user_id
+		WHERE o.customer_id = ?
+		ORDER BY o.created_at DESC
+		LIMIT 50
+	`, userID).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load concierge orders")
+		return
+	}
+
+	items := make([]CustomerConciergeOrderDTO, 0, len(rows))
+	for _, rw := range rows {
+		var snap struct {
+			Title    string `json:"title"`
+			Brand    string `json:"brand"`
+			ImageURL string `json:"image_url"`
+		}
+		_ = json.Unmarshal(rw.ProductSnapshotRaw, &snap)
+		bal := rw.TotalPriceMinor - rw.AdvancePaidMinor
+		if bal < 0 {
+			bal = 0
+		}
+		items = append(items, CustomerConciergeOrderDTO{
+			ID:                     rw.ID,
+			OrderCode:              rw.OrderCode,
+			Title:                  snap.Title,
+			Brand:                  snap.Brand,
+			ImageURL:               snap.ImageURL,
+			Quantity:               rw.Quantity,
+			TotalPriceMinor:        rw.TotalPriceMinor,
+			AdvanceRequiredMinor:   rw.AdvanceRequiredMinor,
+			AdvancePaidMinor:       rw.AdvancePaidMinor,
+			BalanceOnDeliveryMinor: bal,
+			Currency:               rw.Currency,
+			PaymentMethod:          rw.PaymentMethod,
+			DeliveryAddress:        rw.DeliveryAddress,
+			Status:                 rw.Status,
+			RiderName:              rw.RiderName,
+			RiderPhone:             rw.RiderPhone,
+			CreatedAt:              rw.CreatedAt,
+			UpdatedAt:              rw.UpdatedAt,
+			DeliveredAt:            rw.DeliveredAt,
+		})
+	}
+	response.Success(w, http.StatusOK, "Concierge orders loaded", map[string]any{"items": items})
 }

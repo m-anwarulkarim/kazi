@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
-	import { toast } from 'svelte-sonner';
 	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package } from 'lucide-svelte';
 
 	interface CustomerSourcingCard {
@@ -48,7 +48,7 @@
 		} catch {
 			// ignore storage errors
 		}
-		toast.success(`Concierge sourcing selected: ${item.title} (${fmtMoney(item.total_price_minor, item.currency)}). Concierge checkout coming next.`);
+		void goto('/sourcing/checkout');
 	}
 
 	$effect(() => {

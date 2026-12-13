@@ -1,0 +1,292 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { api, ApiError } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { toast } from 'svelte-sonner';
+	import {
+		ArrowLeft,
+		ShieldCheck,
+		Clock,
+		Package,
+		Wallet,
+		FileText,
+		MapPin,
+		Phone,
+		Minus,
+		Plus,
+		CheckCircle2,
+		Loader2
+	} from 'lucide-svelte';
+
+	interface ConciergeDraft {
+		candidate_key: string;
+		title: string;
+		brand?: string;
+		image_url?: string;
+		in_stock: boolean;
+		badge: string;
+		eta_label: string;
+		total_price_minor: number;
+		currency: string;
+		advance_pct: number;
+		advance_required_minor: number;
+		balance_on_delivery_minor: number;
+	}
+
+	let draft = $state<ConciergeDraft | null>(null);
+	let quantity = $state<number>(1);
+	let deliveryAddress = $state('');
+	let customerPhone = $state('');
+	let deliveryNotes = $state('');
+	let paymentMethod = $state<'wallet' | 'cod_advance_pending'>('wallet');
+	let submitting = $state(false);
+
+	const totalMinor = $derived((draft?.total_price_minor || 0) * quantity);
+	const advanceMinor = $derived(
+		draft ? Math.round((totalMinor * (draft.advance_pct || 0)) / 100) : 0
+	);
+	const balanceMinor = $derived(Math.max(0, totalMinor - advanceMinor));
+
+	function fmtMoney(minor: number, cur?: string): string {
+		const code = (cur || draft?.currency || country.current?.currency_code || 'BDT').toUpperCase();
+		const sym = code === 'GBP' ? '£' : code === 'USD' ? '$' : code === 'EUR' ? '€' : '৳';
+		return `${sym}${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+	}
+
+	onMount(() => {
+		try {
+			const raw = sessionStorage.getItem('kazi_concierge_draft');
+			if (raw) draft = JSON.parse(raw);
+		} catch {
+			draft = null;
+		}
+		deliveryAddress = userLocation.address || userLocation.areaName || '';
+		customerPhone = auth.user?.phone || '';
+	});
+
+	async function handleSubmit(e: SubmitEvent) {
+		e.preventDefault();
+		if (!draft || submitting) return;
+		if (!auth.isLoggedIn) {
+			toast.error('Please sign in to place a Concierge Sourcing order');
+			void goto('/auth/login?redirect=/sourcing/checkout');
+			return;
+		}
+		if (deliveryAddress.trim().length < 5) {
+			toast.error('Please enter your complete delivery address');
+			return;
+		}
+		submitting = true;
+		try {
+			const res = await api.post('/sourcing/orders', {
+				candidate_key: draft.candidate_key,
+				quantity,
+				delivery_address: deliveryAddress.trim(),
+				delivery_notes: deliveryNotes.trim(),
+				customer_phone: customerPhone.trim(),
+				payment_method: paymentMethod,
+				country_code: country.code || 'BD'
+			});
+			if (res.success) {
+				try {
+					sessionStorage.removeItem('kazi_concierge_draft');
+				} catch {
+					// ignore
+				}
+				toast.success('Concierge Sourcing order placed successfully!');
+				await goto('/orders?tab=sourcing');
+			} else {
+				toast.error(res.message || 'Failed to place Concierge order');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to place Concierge order');
+		} finally {
+			submitting = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Concierge Sourcing Checkout | KAZI SuperApp</title>
+</svelte:head>
+
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-10 px-4">
+	<div class="mx-auto max-w-3xl space-y-5">
+		<div class="flex items-center gap-3">
+			<a
+				href="/search"
+				class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+			>
+				<ArrowLeft class="h-4 w-4" />
+			</a>
+			<div>
+				<h1 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+					KAZI Verified Sourcing Checkout
+				</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					All-inclusive landed price — sourced, verified, and delivered by KAZI Concierge.
+				</p>
+			</div>
+		</div>
+
+		{#if !draft}
+			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
+				<Package class="h-10 w-10 text-slate-300 mx-auto" />
+				<p class="text-sm font-bold text-slate-700 dark:text-slate-200">No sourcing item selected</p>
+				<p class="text-xs text-slate-400">Search for a product first and click "Request Order" on a Verified Sourcing card.</p>
+				<a href="/search">
+					<Button class="bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-black rounded-xl text-xs">
+						Back to Search
+					</Button>
+				</a>
+			</div>
+		{:else}
+			<form onsubmit={handleSubmit} class="space-y-5">
+				<!-- Item Summary -->
+				<section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+					<div class="flex gap-3.5">
+						{#if draft.image_url}
+							<img src={draft.image_url} alt={draft.title} class="h-20 w-20 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" />
+						{:else}
+							<div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
+								<Package class="h-7 w-7" />
+							</div>
+						{/if}
+						<div class="min-w-0 flex-1 space-y-1.5">
+							<div class="flex flex-wrap items-center gap-1.5">
+								<span class="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+									<ShieldCheck class="h-3 w-3" />
+									{draft.badge || 'Verified Sourcing'}
+								</span>
+								<span class="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+									<Clock class="h-3 w-3" />
+									ETA: {draft.eta_label}
+								</span>
+							</div>
+							<h2 class="text-sm font-black text-slate-900 dark:text-white">{draft.title}</h2>
+							{#if draft.brand}
+								<p class="text-xs text-slate-500">{draft.brand}</p>
+							{/if}
+						</div>
+					</div>
+
+					<div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Quantity</span>
+						<div class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-1">
+							<button
+								type="button"
+								onclick={() => (quantity = Math.max(1, quantity - 1))}
+								class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+							>
+								<Minus class="h-3.5 w-3.5" />
+							</button>
+							<span class="w-8 text-center text-xs font-black font-mono text-slate-900 dark:text-white">{quantity}</span>
+							<button
+								type="button"
+								onclick={() => (quantity = Math.min(20, quantity + 1))}
+								class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+							>
+								<Plus class="h-3.5 w-3.5" />
+							</button>
+						</div>
+					</div>
+				</section>
+
+				<!-- Delivery Details -->
+				<section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3.5">
+					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<MapPin class="h-4 w-4 text-[#00EB79]" />
+						<span>Delivery Details</span>
+					</h3>
+					<div class="space-y-1">
+						<label for="c-addr" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Full Delivery Address *</label>
+						<Input id="c-addr" bind:value={deliveryAddress} placeholder="House, road, area, city / postcode" required />
+					</div>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<div class="space-y-1">
+							<label for="c-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+								<Phone class="h-3 w-3 text-slate-400" /> Contact Phone
+							</label>
+							<Input id="c-phone" type="tel" bind:value={customerPhone} placeholder="+880... / +44..." />
+						</div>
+						<div class="space-y-1">
+							<label for="c-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Notes (optional)</label>
+							<Input id="c-notes" bind:value={deliveryNotes} placeholder="Preferred color, size, or delivery note" />
+						</div>
+					</div>
+				</section>
+
+				<!-- Payment Method & Price Breakdown -->
+				<section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Advance Payment Method</h3>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+						<button
+							type="button"
+							onclick={() => (paymentMethod = 'wallet')}
+							class="rounded-xl border p-3 text-left transition-all cursor-pointer {paymentMethod === 'wallet'
+								? 'border-[#00EB79] bg-emerald-50/70 dark:bg-emerald-950/30'
+								: 'border-slate-200 dark:border-slate-700'}"
+						>
+							<div class="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
+								<Wallet class="h-4 w-4 text-emerald-600" />
+								<span>Pay Advance via KAZI Wallet</span>
+							</div>
+							<p class="text-[11px] text-slate-500 mt-1">Instant confirmation — Concierge starts purchasing right away.</p>
+						</button>
+						<button
+							type="button"
+							onclick={() => (paymentMethod = 'cod_advance_pending')}
+							class="rounded-xl border p-3 text-left transition-all cursor-pointer {paymentMethod === 'cod_advance_pending'
+								? 'border-[#00EB79] bg-emerald-50/70 dark:bg-emerald-950/30'
+								: 'border-slate-200 dark:border-slate-700'}"
+						>
+							<div class="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
+								<FileText class="h-4 w-4 text-indigo-600" />
+								<span>Request Quote / Pay Advance Later</span>
+							</div>
+							<p class="text-[11px] text-slate-500 mt-1">Lock your request — KAZI Concierge will confirm before purchase.</p>
+						</button>
+					</div>
+
+					<div class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 p-3.5 space-y-2 text-xs">
+						<div class="flex justify-between">
+							<span class="text-slate-500">All-Inclusive Landed Total ({quantity}x)</span>
+							<span class="font-mono font-black text-slate-900 dark:text-white">{fmtMoney(totalMinor)}</span>
+						</div>
+						<div class="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+							<span>Advance Due Now ({draft.advance_pct}%)</span>
+							<span class="font-mono">{fmtMoney(advanceMinor)}</span>
+						</div>
+						<div class="flex justify-between text-slate-500">
+							<span>Balance Payable on Delivery</span>
+							<span class="font-mono">{fmtMoney(balanceMinor)}</span>
+						</div>
+					</div>
+
+					<Button
+						type="submit"
+						disabled={submitting}
+						class="w-full h-11 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-black text-xs gap-2 cursor-pointer"
+					>
+						{#if submitting}
+							<Loader2 class="h-4 w-4 animate-spin" />
+							<span>Confirming Concierge Order...</span>
+						{:else}
+							<CheckCircle2 class="h-4 w-4" />
+							<span>
+								{paymentMethod === 'wallet' && advanceMinor > 0
+									? `Pay ${fmtMoney(advanceMinor)} Advance & Place Order`
+									: 'Submit Concierge Sourcing Request'}
+							</span>
+						{/if}
+					</Button>
+				</section>
+			</form>
+		{/if}
+	</div>
+</div>

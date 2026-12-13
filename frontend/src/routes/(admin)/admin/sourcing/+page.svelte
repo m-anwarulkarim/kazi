@@ -33,14 +33,56 @@
 		ExternalLink,
 		Ban,
 		Zap,
-		Clock
+		Clock,
+		ShoppingBag,
+		Bike
 	} from 'lucide-svelte';
 
 	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
 	type CommissionType = 'fixed' | 'percentage' | 'tiered';
 	type ApprovalMode = 'auto_approve' | 'admin_review';
 	type AdapterType = 'shopify' | 'woocommerce' | 'rest_json' | 'affiliate_feed' | 'custom';
-	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports';
+	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports' | 'orders';
+
+	interface AdminConciergeOrder {
+		id: string;
+		order_code: string;
+		customer_id: string;
+		customer_name: string;
+		customer_phone: string;
+		title: string;
+		brand?: string;
+		image_url?: string;
+		quantity: number;
+		source_tier: number;
+		source_domain: string;
+		source_url: string;
+		source_cost_minor: number;
+		commission_minor: number;
+		inbound_shipping_minor: number;
+		last_mile_fee_minor: number;
+		total_price_minor: number;
+		advance_required_minor: number;
+		advance_paid_minor: number;
+		balance_on_delivery_minor: number;
+		currency: string;
+		payment_method: string;
+		delivery_address: string;
+		delivery_notes?: string;
+		status: string;
+		admin_notes?: string;
+		driver_id?: string | null;
+		rider_name?: string;
+		rider_phone?: string;
+		created_at: string;
+	}
+
+	interface RiderOption {
+		id: string;
+		full_name: string;
+		phone: string;
+		status?: string;
+	}
 
 	interface AdminSourcingImportItem {
 		id: string;
@@ -273,6 +315,150 @@
 	let importPriceOverrides = $state<Record<string, string>>({});
 	let importRejectReasons = $state<Record<string, string>>({});
 	let actingImportId = $state<string | null>(null);
+
+	// Concierge Order Desk state
+	let conciergeFilter = $state<string>('all');
+	let conciergeOrders = $state<AdminConciergeOrder[]>([]);
+	let activeConciergeCount = $state<number>(0);
+	let loadingConcierge = $state(false);
+	let riders = $state<RiderOption[]>([]);
+	let statusDrafts = $state<Record<string, string>>({});
+	let noteDrafts = $state<Record<string, string>>({});
+	let priceOverrideDrafts = $state<Record<string, string>>({});
+	let riderDrafts = $state<Record<string, string>>({});
+	let actingOrderId = $state<string | null>(null);
+
+	const CONCIERGE_STATUS_OPTIONS = [
+		'quoted',
+		'advance_paid',
+		'purchasing',
+		'inbound_transit',
+		'arrived_hub',
+		'out_for_delivery',
+		'delivered',
+		'cancelled',
+		'refunded'
+	];
+
+	async function loadConciergeOrders(st = conciergeFilter) {
+		loadingConcierge = true;
+		try {
+			const [ordRes, drvRes] = await Promise.all([
+				api.get<{ items: AdminConciergeOrder[]; active_count: number }>(
+					`/admin/sourcing/orders?status=${encodeURIComponent(st)}`
+				),
+				riders.length === 0 ? api.get<any>('/admin/fleet/drivers').catch(() => null) : Promise.resolve(null)
+			]);
+			if (ordRes.success && ordRes.data) {
+				conciergeOrders = Array.isArray(ordRes.data.items) ? ordRes.data.items : [];
+				activeConciergeCount = ordRes.data.active_count ?? 0;
+				const nextSt: Record<string, string> = {};
+				const nextNotes: Record<string, string> = {};
+				const nextRiders: Record<string, string> = {};
+				for (const o of conciergeOrders) {
+					nextSt[o.id] = o.status;
+					nextNotes[o.id] = o.admin_notes || '';
+					nextRiders[o.id] = o.driver_id || '';
+				}
+				statusDrafts = nextSt;
+				noteDrafts = nextNotes;
+				riderDrafts = nextRiders;
+			}
+			if (drvRes?.success) {
+				const raw = Array.isArray(drvRes.data)
+					? drvRes.data
+					: Array.isArray(drvRes.data?.drivers)
+						? drvRes.data.drivers
+						: Array.isArray(drvRes.data?.items)
+							? drvRes.data.items
+							: [];
+				riders = raw.map((d: any) => ({
+					id: d.id,
+					full_name: d.full_name || d.name || d.user?.full_name || 'Rider',
+					phone: d.phone || d.user?.phone || '',
+					status: d.status || ''
+				}));
+			}
+		} catch {
+			// non-blocking
+		} finally {
+			loadingConcierge = false;
+		}
+	}
+
+	async function saveConciergeOrderStatus(ord: AdminConciergeOrder, markAdvancePaid = false) {
+		if (!canEdit || actingOrderId) return;
+		actingOrderId = ord.id;
+		try {
+			const res = await api.patch(`/admin/sourcing/orders/${ord.id}/status`, {
+				status: statusDrafts[ord.id] || ord.status,
+				admin_notes: noteDrafts[ord.id] || '',
+				mark_advance_paid: markAdvancePaid
+			});
+			if (res.success) {
+				toast.success(`Updated ${ord.order_code}`);
+				await loadConciergeOrders();
+			} else {
+				toast.error(res.message || 'Failed to update status');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to update status');
+		} finally {
+			actingOrderId = null;
+		}
+	}
+
+	async function overrideConciergePrice(ord: AdminConciergeOrder) {
+		if (!canEdit || actingOrderId) return;
+		const raw = (priceOverrideDrafts[ord.id] || '').trim();
+		if (!raw || !Number.isFinite(Number(raw)) || Number(raw) <= 0) {
+			toast.error('Enter a valid override total price');
+			return;
+		}
+		actingOrderId = ord.id;
+		try {
+			const res = await api.post(`/admin/sourcing/orders/${ord.id}/override-price`, {
+				total_price_minor: Math.round(Number(raw) * 100),
+				admin_notes: noteDrafts[ord.id] || ''
+			});
+			if (res.success) {
+				toast.success(`Price updated for ${ord.order_code}`);
+				priceOverrideDrafts = { ...priceOverrideDrafts, [ord.id]: '' };
+				await loadConciergeOrders();
+			} else {
+				toast.error(res.message || 'Failed to override price');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to override price');
+		} finally {
+			actingOrderId = null;
+		}
+	}
+
+	async function assignConciergeRider(ord: AdminConciergeOrder) {
+		if (!canEdit || actingOrderId) return;
+		const drvId = (riderDrafts[ord.id] || '').trim();
+		if (!drvId) {
+			toast.error('Select a KAZI Rider first');
+			return;
+		}
+		actingOrderId = ord.id;
+		try {
+			const res = await api.post(`/admin/sourcing/orders/${ord.id}/assign-rider`, {
+				driver_id: drvId
+			});
+			if (res.success) {
+				toast.success(`Rider assigned to ${ord.order_code}`);
+				await loadConciergeOrders();
+			} else {
+				toast.error(res.message || 'Failed to assign rider');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to assign rider');
+		} finally {
+			actingOrderId = null;
+		}
+	}
 
 	async function loadImports(status = importFilter) {
 		loadingImports = true;
@@ -751,6 +937,7 @@
 		void loadAll();
 		void loadHealth();
 		void loadImports('pending_review');
+		void loadConciergeOrders('all');
 	});
 
 	const tabs: Array<{ id: ActiveTab; label: string; icon: any }> = [
@@ -760,7 +947,8 @@
 		{ id: 'merchant', label: 'Merchant Controls', icon: Store },
 		{ id: 'partners', label: 'Partner APIs', icon: Plug },
 		{ id: 'tester', label: 'Live Tester', icon: FlaskConical },
-		{ id: 'imports', label: 'Merchant Imports', icon: Layers }
+		{ id: 'imports', label: 'Merchant Imports', icon: Layers },
+		{ id: 'orders', label: 'Concierge Orders', icon: ShoppingBag }
 	];
 </script>
 
@@ -944,6 +1132,10 @@
 				{:else if tab.id === 'imports' && pendingImportsCount > 0}
 					<span class="ml-0.5 rounded-full bg-amber-500 text-white px-1.5 py-0.2 text-[10px] font-black">
 						{pendingImportsCount}
+					</span>
+				{:else if tab.id === 'orders' && activeConciergeCount > 0}
+					<span class="ml-0.5 rounded-full bg-emerald-500 text-white px-1.5 py-0.2 text-[10px] font-black">
+						{activeConciergeCount}
 					</span>
 				{/if}
 			</button>
@@ -1647,6 +1839,198 @@
 									</div>
 								{/if}
 							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{:else if activeTab === 'orders'}
+		<!-- TAB 8: Admin Concierge Order Desk -->
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex flex-wrap items-center gap-1.5">
+					{#each (['all', 'quoted', 'advance_paid', 'purchasing', 'inbound_transit', 'arrived_hub', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'] as const) as st}
+						<button
+							type="button"
+							onclick={() => {
+								conciergeFilter = st;
+								void loadConciergeOrders(st);
+							}}
+							class="rounded-xl border px-2.5 py-1 text-[11px] font-bold capitalize transition-colors cursor-pointer {conciergeFilter === st
+								? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+								: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+						>
+							{st.replace(/_/g, ' ')}
+						</button>
+					{/each}
+				</div>
+				<Button type="button" size="sm" variant="outline" disabled={loadingConcierge} onclick={() => loadConciergeOrders()} class="h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+					<RefreshCw class="h-3.5 w-3.5 {loadingConcierge ? 'animate-spin' : ''}" />
+					<span>Refresh</span>
+				</Button>
+			</div>
+
+			{#if loadingConcierge}
+				<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center text-xs text-slate-400">
+					Loading Concierge Order Desk...
+				</div>
+			{:else if conciergeOrders.length === 0}
+				<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-1.5">
+					<ShoppingBag class="h-8 w-8 text-slate-300 mx-auto" />
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">No Concierge Sourcing orders in this view</p>
+					<p class="text-xs text-slate-400">Customer Concierge Sourcing requests will appear here for full purchasing & rider fulfillment.</p>
+				</div>
+			{:else}
+				<div class="space-y-3.5">
+					{#each conciergeOrders as ord (ord.id)}
+						<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4 shadow-2xs">
+							<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+								<div class="flex gap-3 min-w-0">
+									{#if ord.image_url}
+										<img src={ord.image_url} alt={ord.title} class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" />
+									{/if}
+									<div class="min-w-0 space-y-1">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<span class="font-mono text-xs font-black text-[#5B4DFF]">{ord.order_code}</span>
+											<Badge variant="outline" class="text-[10px] font-bold uppercase">{ord.status.replace(/_/g, ' ')}</Badge>
+											<Badge variant="outline" class="text-[10px] font-bold">TIER {ord.source_tier}</Badge>
+											{#if ord.source_domain}
+												<Badge variant="outline" class="text-[10px] font-mono">{ord.source_domain}</Badge>
+											{/if}
+										</div>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{ord.title} × {ord.quantity}</p>
+										<p class="text-xs text-slate-500">
+											Customer: <strong class="text-slate-800 dark:text-slate-100">{ord.customer_name}</strong> ({ord.customer_phone || '—'}) · {ord.delivery_address}
+										</p>
+										{#if ord.source_url}
+											<a href={ord.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
+												<ExternalLink class="h-3 w-3" /> Open Supplier Purchase URL
+											</a>
+										{/if}
+									</div>
+								</div>
+
+								<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 p-2.5 text-[11px] shrink-0">
+									<div>
+										<div class="text-slate-400">Source Cost</div>
+										<div class="font-mono font-bold text-slate-800 dark:text-slate-100">{fmtMinor(ord.source_cost_minor, ord.currency)}</div>
+									</div>
+									<div>
+										<div class="text-slate-400">Quoted Total</div>
+										<div class="font-mono font-black text-[#5B4DFF]">{fmtMinor(ord.total_price_minor, ord.currency)}</div>
+									</div>
+									<div>
+										<div class="text-slate-400">Advance Paid</div>
+										<div class="font-mono font-bold text-emerald-700 dark:text-emerald-400">{fmtMinor(ord.advance_paid_minor, ord.currency)}</div>
+									</div>
+									<div>
+										<div class="text-slate-400">Balance Due</div>
+										<div class="font-mono font-bold text-slate-800 dark:text-slate-100">{fmtMinor(ord.balance_on_delivery_minor, ord.currency)}</div>
+									</div>
+								</div>
+							</div>
+
+							{#if canEdit}
+								<div class="grid grid-cols-1 gap-3 md:grid-cols-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+									<!-- Status + Notes -->
+									<div class="space-y-1.5">
+										<span class="block text-[10px] font-bold uppercase text-slate-400">Status & Notes</span>
+										<div class="flex gap-1.5">
+											<select
+												bind:value={statusDrafts[ord.id]}
+												class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+											>
+												{#each CONCIERGE_STATUS_OPTIONS as st}
+													<option value={st}>{st.replace(/_/g, ' ')}</option>
+												{/each}
+											</select>
+											<Button
+												type="button"
+												size="sm"
+												disabled={actingOrderId === ord.id}
+												onclick={() => saveConciergeOrderStatus(ord, false)}
+												class="h-8 rounded-lg bg-[#5B4DFF] text-white text-xs font-bold shrink-0 cursor-pointer"
+											>
+												Update
+											</Button>
+										</div>
+										<Input bind:value={noteDrafts[ord.id]} placeholder="Admin notes (e.g. supplier order #)" class="h-8 text-xs" />
+									</div>
+
+									<!-- Price Override -->
+									<div class="space-y-1.5">
+										<span class="block text-[10px] font-bold uppercase text-slate-400">Override Quoted Total</span>
+										<div class="flex gap-1.5">
+											<Input
+												type="number"
+												min="0"
+												step="1"
+												bind:value={priceOverrideDrafts[ord.id]}
+												placeholder={`New total (${(ord.total_price_minor / 100).toFixed(0)})`}
+												class="h-8 text-xs font-mono"
+											/>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												disabled={actingOrderId === ord.id}
+												onclick={() => overrideConciergePrice(ord)}
+												class="h-8 rounded-lg text-xs font-bold shrink-0 cursor-pointer"
+											>
+												Override
+											</Button>
+										</div>
+										{#if ord.advance_paid_minor < ord.advance_required_minor}
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												disabled={actingOrderId === ord.id}
+												onclick={() => {
+													statusDrafts[ord.id] = 'advance_paid';
+													void saveConciergeOrderStatus(ord, true);
+												}}
+												class="h-7 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold cursor-pointer"
+											>
+												Mark Advance Paid
+											</Button>
+										{/if}
+									</div>
+
+									<!-- Assign KAZI Rider -->
+									<div class="space-y-1.5">
+										<span class="block text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+											<Bike class="h-3 w-3" /> Assign KAZI Rider (at Hub)
+										</span>
+										<div class="flex gap-1.5">
+											<select
+												bind:value={riderDrafts[ord.id]}
+												class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+											>
+												<option value="">Select Rider...</option>
+												{#each riders as r (r.id)}
+													<option value={r.id}>{r.full_name} {r.phone ? `(${r.phone})` : ''}</option>
+												{/each}
+											</select>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												disabled={actingOrderId === ord.id}
+												onclick={() => assignConciergeRider(ord)}
+												class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold shrink-0 cursor-pointer"
+											>
+												Assign
+											</Button>
+										</div>
+										{#if ord.rider_name}
+											<p class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+												Assigned: {ord.rider_name} {ord.rider_phone ? `(${ord.rider_phone})` : ''}
+											</p>
+										{/if}
+									</div>
+								</div>
+							{/if}
 						</div>
 					{/each}
 				</div>

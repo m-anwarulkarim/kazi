@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/sourcing"
 	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
 )
 
 type sourcingCommissionTier struct {
@@ -1221,5 +1222,424 @@ func (h *AdminHandler) RejectMerchantSourcingImport(w http.ResponseWriter, r *ht
 	response.Success(w, http.StatusOK, "Imported product rejected", map[string]any{
 		"id":     id,
 		"reason": reason,
+	})
+}
+
+type adminConciergeOrderDTO struct {
+	ID                     uuid.UUID  `json:"id"`
+	OrderCode              string     `json:"order_code"`
+	CustomerID             uuid.UUID  `json:"customer_id"`
+	CustomerName           string     `json:"customer_name"`
+	CustomerPhone          string     `json:"customer_phone"`
+	Title                  string     `json:"title"`
+	Brand                  string     `json:"brand,omitempty"`
+	ImageURL               string     `json:"image_url,omitempty"`
+	Quantity               int        `json:"quantity"`
+	SourceTier             int        `json:"source_tier"`
+	SourceDomain           string     `json:"source_domain"`
+	SourceURL              string     `json:"source_url"`
+	SourceCostMinor        int64      `json:"source_cost_minor"`
+	CommissionMinor        int64      `json:"commission_minor"`
+	InboundShippingMinor   int64      `json:"inbound_shipping_minor"`
+	LastMileFeeMinor       int64      `json:"last_mile_fee_minor"`
+	TotalPriceMinor        int64      `json:"total_price_minor"`
+	AdvanceRequiredMinor   int64      `json:"advance_required_minor"`
+	AdvancePaidMinor       int64      `json:"advance_paid_minor"`
+	BalanceOnDeliveryMinor int64      `json:"balance_on_delivery_minor"`
+	Currency               string     `json:"currency"`
+	PaymentMethod          string     `json:"payment_method"`
+	DeliveryAddress        string     `json:"delivery_address"`
+	DeliveryNotes          string     `json:"delivery_notes,omitempty"`
+	Status                 string     `json:"status"`
+	AdminNotes             string     `json:"admin_notes,omitempty"`
+	DriverID               *uuid.UUID `json:"driver_id,omitempty"`
+	RiderName              string     `json:"rider_name,omitempty"`
+	RiderPhone             string     `json:"rider_phone,omitempty"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	DeliveredAt            *time.Time `json:"delivered_at,omitempty"`
+}
+
+// ListAdminConciergeOrders lists all Concierge Sourcing orders for the Admin Sourcing Order Desk.
+func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.Request) {
+	statusFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
+	if statusFilter == "" {
+		statusFilter = "all"
+	}
+
+	sql := `
+		SELECT
+			o.id,
+			COALESCE(o.order_code, 'SRC-' || UPPER(LEFT(o.id::text, 8))) AS order_code,
+			o.customer_id,
+			COALESCE(cu.full_name, 'Customer') AS customer_name,
+			COALESCE(NULLIF(o.customer_phone, ''), cu.phone, '') AS customer_phone,
+			o.product_snapshot,
+			COALESCE(o.quantity, 1) AS quantity,
+			o.source_tier,
+			COALESCE(o.source_domain, '') AS source_domain,
+			COALESCE(o.source_url, '') AS source_url,
+			o.source_cost_minor,
+			o.commission_minor,
+			o.inbound_shipping_minor,
+			o.last_mile_fee_minor,
+			o.total_price_minor,
+			o.advance_required_minor,
+			o.advance_paid_minor,
+			o.currency,
+			COALESCE(o.payment_method, 'wallet') AS payment_method,
+			COALESCE(o.delivery_address, '') AS delivery_address,
+			COALESCE(o.delivery_notes, '') AS delivery_notes,
+			o.status,
+			COALESCE(o.admin_notes, '') AS admin_notes,
+			o.driver_id,
+			COALESCE(du.full_name, '') AS rider_name,
+			COALESCE(du.phone, '') AS rider_phone,
+			o.created_at,
+			o.updated_at,
+			o.delivered_at
+		FROM external_sourcing_orders o
+		LEFT JOIN users cu ON cu.id = o.customer_id
+		LEFT JOIN drivers d ON d.id = o.driver_id
+		LEFT JOIN users du ON du.id = d.user_id
+		WHERE 1=1
+	`
+	args := []any{}
+	if statusFilter != "all" {
+		sql += ` AND o.status = ? `
+		args = append(args, statusFilter)
+	}
+	sql += ` ORDER BY o.created_at DESC LIMIT 100 `
+
+	var rows []struct {
+		ID                   uuid.UUID  `gorm:"column:id"`
+		OrderCode            string     `gorm:"column:order_code"`
+		CustomerID           uuid.UUID  `gorm:"column:customer_id"`
+		CustomerName         string     `gorm:"column:customer_name"`
+		CustomerPhone        string     `gorm:"column:customer_phone"`
+		ProductSnapshotRaw   []byte     `gorm:"column:product_snapshot"`
+		Quantity             int        `gorm:"column:quantity"`
+		SourceTier           int        `gorm:"column:source_tier"`
+		SourceDomain         string     `gorm:"column:source_domain"`
+		SourceURL            string     `gorm:"column:source_url"`
+		SourceCostMinor      int64      `gorm:"column:source_cost_minor"`
+		CommissionMinor      int64      `gorm:"column:commission_minor"`
+		InboundShippingMinor int64      `gorm:"column:inbound_shipping_minor"`
+		LastMileFeeMinor     int64      `gorm:"column:last_mile_fee_minor"`
+		TotalPriceMinor      int64      `gorm:"column:total_price_minor"`
+		AdvanceRequiredMinor int64      `gorm:"column:advance_required_minor"`
+		AdvancePaidMinor     int64      `gorm:"column:advance_paid_minor"`
+		Currency             string     `gorm:"column:currency"`
+		PaymentMethod        string     `gorm:"column:payment_method"`
+		DeliveryAddress      string     `gorm:"column:delivery_address"`
+		DeliveryNotes        string     `gorm:"column:delivery_notes"`
+		Status               string     `gorm:"column:status"`
+		AdminNotes           string     `gorm:"column:admin_notes"`
+		DriverID             *uuid.UUID `gorm:"column:driver_id"`
+		RiderName            string     `gorm:"column:rider_name"`
+		RiderPhone           string     `gorm:"column:rider_phone"`
+		CreatedAt            time.Time  `gorm:"column:created_at"`
+		UpdatedAt            time.Time  `gorm:"column:updated_at"`
+		DeliveredAt          *time.Time `gorm:"column:delivered_at"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(sql, args...).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load concierge orders")
+		return
+	}
+
+	items := make([]adminConciergeOrderDTO, 0, len(rows))
+	for _, rw := range rows {
+		var snap struct {
+			Title    string `json:"title"`
+			Brand    string `json:"brand"`
+			ImageURL string `json:"image_url"`
+		}
+		_ = json.Unmarshal(rw.ProductSnapshotRaw, &snap)
+		bal := rw.TotalPriceMinor - rw.AdvancePaidMinor
+		if bal < 0 {
+			bal = 0
+		}
+		items = append(items, adminConciergeOrderDTO{
+			ID:                     rw.ID,
+			OrderCode:              rw.OrderCode,
+			CustomerID:             rw.CustomerID,
+			CustomerName:           rw.CustomerName,
+			CustomerPhone:          rw.CustomerPhone,
+			Title:                  snap.Title,
+			Brand:                  snap.Brand,
+			ImageURL:               snap.ImageURL,
+			Quantity:               rw.Quantity,
+			SourceTier:             rw.SourceTier,
+			SourceDomain:           rw.SourceDomain,
+			SourceURL:              rw.SourceURL,
+			SourceCostMinor:        rw.SourceCostMinor,
+			CommissionMinor:        rw.CommissionMinor,
+			InboundShippingMinor:   rw.InboundShippingMinor,
+			LastMileFeeMinor:       rw.LastMileFeeMinor,
+			TotalPriceMinor:        rw.TotalPriceMinor,
+			AdvanceRequiredMinor:   rw.AdvanceRequiredMinor,
+			AdvancePaidMinor:       rw.AdvancePaidMinor,
+			BalanceOnDeliveryMinor: bal,
+			Currency:               rw.Currency,
+			PaymentMethod:          rw.PaymentMethod,
+			DeliveryAddress:        rw.DeliveryAddress,
+			DeliveryNotes:          rw.DeliveryNotes,
+			Status:                 rw.Status,
+			AdminNotes:             rw.AdminNotes,
+			DriverID:               rw.DriverID,
+			RiderName:              rw.RiderName,
+			RiderPhone:             rw.RiderPhone,
+			CreatedAt:              rw.CreatedAt,
+			UpdatedAt:              rw.UpdatedAt,
+			DeliveredAt:            rw.DeliveredAt,
+		})
+	}
+
+	var activeCount int64
+	_ = h.db().WithContext(r.Context()).Raw(`
+		SELECT COUNT(*) FROM external_sourcing_orders
+		WHERE status NOT IN ('delivered', 'cancelled', 'refunded')
+	`).Scan(&activeCount).Error
+
+	response.Success(w, http.StatusOK, "Concierge orders loaded", map[string]any{
+		"items":        items,
+		"active_count": activeCount,
+	})
+}
+
+type adminConciergeStatusReq struct {
+	Status          string `json:"status"`
+	AdminNotes      string `json:"admin_notes"`
+	MarkAdvancePaid bool   `json:"mark_advance_paid"`
+}
+
+// UpdateAdminConciergeOrderStatus updates concierge order status and handles automatic KAZI Wallet refunds when refunded.
+func (h *AdminHandler) UpdateAdminConciergeOrderStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid concierge order ID")
+		return
+	}
+	var req adminConciergeStatusReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	nextStatus := strings.ToLower(strings.TrimSpace(req.Status))
+	switch nextStatus {
+	case "quoted", "advance_paid", "purchasing", "inbound_transit", "arrived_hub", "out_for_delivery", "delivered", "cancelled", "refunded":
+	default:
+		response.Error(w, http.StatusBadRequest, "Invalid concierge order status")
+		return
+	}
+
+	txErr := h.db().WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		var cur struct {
+			ID                   uuid.UUID `gorm:"column:id"`
+			OrderCode            string    `gorm:"column:order_code"`
+			CustomerID           uuid.UUID `gorm:"column:customer_id"`
+			Status               string    `gorm:"column:status"`
+			PaymentMethod        string    `gorm:"column:payment_method"`
+			AdvanceRequiredMinor int64     `gorm:"column:advance_required_minor"`
+			AdvancePaidMinor     int64     `gorm:"column:advance_paid_minor"`
+		}
+		if err := tx.Raw(`
+			SELECT id, COALESCE(order_code, id::text) AS order_code, customer_id, status,
+			       COALESCE(payment_method, 'wallet') AS payment_method,
+			       advance_required_minor, advance_paid_minor
+			FROM external_sourcing_orders
+			WHERE id = ? FOR UPDATE
+		`, id).Scan(&cur).Error; err != nil {
+			return err
+		}
+		if cur.ID == uuid.Nil {
+			return gorm.ErrRecordNotFound
+		}
+
+		advPaid := cur.AdvancePaidMinor
+		if req.MarkAdvancePaid && advPaid < cur.AdvanceRequiredMinor {
+			advPaid = cur.AdvanceRequiredMinor
+		}
+
+		// Automatic atomic KAZI Wallet refund when transitioning a wallet-paid order to refunded
+		if nextStatus == "refunded" && cur.Status != "refunded" && cur.PaymentMethod == "wallet" && cur.AdvancePaidMinor > 0 {
+			var wRow struct {
+				ID      uuid.UUID `gorm:"column:id"`
+				Balance int64     `gorm:"column:balance"`
+			}
+			if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, cur.CustomerID).Scan(&wRow).Error; err == nil && wRow.ID != uuid.Nil {
+				newBal := wRow.Balance + cur.AdvancePaidMinor
+				if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wRow.ID).Error; err != nil {
+					return err
+				}
+				desc := fmt.Sprintf("Refund for concierge order %s", cur.OrderCode)
+				if err := tx.Exec(`
+					INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
+					VALUES (gen_random_uuid(), ?, 'credit', ?, ?, 'sourcing_order_refund', ?, ?, now())
+				`, wRow.ID, cur.AdvancePaidMinor, newBal, cur.ID, desc).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		deliveredAtExpr := "delivered_at"
+		if nextStatus == "delivered" {
+			deliveredAtExpr = "COALESCE(delivered_at, now())"
+		}
+		return tx.Exec(`
+			UPDATE external_sourcing_orders
+			SET status = ?,
+			    advance_paid_minor = ?,
+			    admin_notes = COALESCE(NULLIF(?, ''), admin_notes),
+			    delivered_at = `+deliveredAtExpr+`,
+			    updated_at = now()
+			WHERE id = ?
+		`, nextStatus, advPaid, strings.TrimSpace(req.AdminNotes), id).Error
+	})
+	if txErr != nil {
+		if txErr == gorm.ErrRecordNotFound {
+			response.Error(w, http.StatusNotFound, "Concierge order not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update concierge order status")
+		return
+	}
+
+	if actorID := middleware.GetUserID(r); actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.order.status", "external_sourcing_order", &id, map[string]any{
+			"status":            nextStatus,
+			"mark_advance_paid": req.MarkAdvancePaid,
+		})
+	}
+	response.Success(w, http.StatusOK, "Concierge order status updated", map[string]any{"id": id, "status": nextStatus})
+}
+
+type adminConciergeOverridePriceReq struct {
+	TotalPriceMinor      *int64 `json:"total_price_minor"`
+	SourceCostMinor      *int64 `json:"source_cost_minor"`
+	AdvanceRequiredMinor *int64 `json:"advance_required_minor"`
+	AdminNotes           string `json:"admin_notes"`
+}
+
+// OverrideAdminConciergeOrderPrice lets Super Admin adjust pricing or notes on a concierge order.
+func (h *AdminHandler) OverrideAdminConciergeOrderPrice(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid concierge order ID")
+		return
+	}
+	var req adminConciergeOverridePriceReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	var cur struct {
+		ID                   uuid.UUID `gorm:"column:id"`
+		SourceCostMinor      int64     `gorm:"column:source_cost_minor"`
+		TotalPriceMinor      int64     `gorm:"column:total_price_minor"`
+		AdvanceRequiredMinor int64     `gorm:"column:advance_required_minor"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(`
+		SELECT id, source_cost_minor, total_price_minor, advance_required_minor
+		FROM external_sourcing_orders WHERE id = ? LIMIT 1
+	`, id).Scan(&cur).Error; err != nil || cur.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Concierge order not found")
+		return
+	}
+
+	srcCost := cur.SourceCostMinor
+	total := cur.TotalPriceMinor
+	advReq := cur.AdvanceRequiredMinor
+	if req.SourceCostMinor != nil && *req.SourceCostMinor >= 0 {
+		srcCost = *req.SourceCostMinor
+	}
+	if req.TotalPriceMinor != nil && *req.TotalPriceMinor > 0 {
+		total = *req.TotalPriceMinor
+	}
+	if req.AdvanceRequiredMinor != nil && *req.AdvanceRequiredMinor >= 0 {
+		advReq = *req.AdvanceRequiredMinor
+	}
+
+	if err := h.db().WithContext(r.Context()).Exec(`
+		UPDATE external_sourcing_orders
+		SET source_cost_minor = ?,
+		    total_price_minor = ?,
+		    advance_required_minor = ?,
+		    admin_notes = COALESCE(NULLIF(?, ''), admin_notes),
+		    updated_at = now()
+		WHERE id = ?
+	`, srcCost, total, advReq, strings.TrimSpace(req.AdminNotes), id).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to override concierge order price")
+		return
+	}
+
+	if actorID := middleware.GetUserID(r); actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.order.override_price", "external_sourcing_order", &id, map[string]any{
+			"total_price_minor":      total,
+			"source_cost_minor":      srcCost,
+			"advance_required_minor": advReq,
+		})
+	}
+	response.Success(w, http.StatusOK, "Concierge order pricing updated", map[string]any{
+		"id":                     id,
+		"total_price_minor":      total,
+		"advance_required_minor": advReq,
+	})
+}
+
+type adminConciergeAssignRiderReq struct {
+	DriverID string `json:"driver_id"`
+}
+
+// AssignAdminConciergeOrderRider assigns a KAZI Rider to a concierge order and advances arrived_hub -> out_for_delivery.
+func (h *AdminHandler) AssignAdminConciergeOrderRider(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid concierge order ID")
+		return
+	}
+	var req adminConciergeAssignRiderReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	driverID, err := uuid.Parse(strings.TrimSpace(req.DriverID))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Valid driver_id is required")
+		return
+	}
+
+	var curStatus string
+	if err := h.db().WithContext(r.Context()).Raw(`SELECT status FROM external_sourcing_orders WHERE id = ? LIMIT 1`, id).Scan(&curStatus).Error; err != nil || curStatus == "" {
+		response.Error(w, http.StatusNotFound, "Concierge order not found")
+		return
+	}
+	nextStatus := curStatus
+	if curStatus == "arrived_hub" {
+		nextStatus = "out_for_delivery"
+	}
+
+	if err := h.db().WithContext(r.Context()).Exec(`
+		UPDATE external_sourcing_orders
+		SET driver_id = ?,
+		    driver_assigned_at = now(),
+		    status = ?,
+		    updated_at = now()
+		WHERE id = ?
+	`, driverID, nextStatus, id).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to assign rider")
+		return
+	}
+
+	if actorID := middleware.GetUserID(r); actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.order.assign_rider", "external_sourcing_order", &id, map[string]any{
+			"driver_id": driverID.String(),
+			"status":    nextStatus,
+		})
+	}
+	response.Success(w, http.StatusOK, "KAZI Rider assigned to concierge order", map[string]any{
+		"id":        id,
+		"driver_id": driverID,
+		"status":    nextStatus,
 	})
 }

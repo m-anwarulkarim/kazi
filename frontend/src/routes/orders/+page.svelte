@@ -25,7 +25,11 @@
 		Phone,
 		Search,
 		LogOut,
-		PackageCheck
+		PackageCheck,
+		Sparkles,
+		CheckCircle2,
+		Truck,
+		ShieldCheck
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -56,12 +60,84 @@
 		items?: OrderItem[];
 	}
 
+	interface ConciergeOrder {
+		id: string;
+		order_code: string;
+		title: string;
+		brand?: string;
+		image_url?: string;
+		quantity: number;
+		total_price_minor: number;
+		advance_required_minor: number;
+		advance_paid_minor: number;
+		balance_on_delivery_minor: number;
+		currency: string;
+		payment_method: string;
+		delivery_address: string;
+		status: string;
+		rider_name?: string;
+		rider_phone?: string;
+		created_at: string;
+		updated_at: string;
+		delivered_at?: string | null;
+	}
+
 	let orders = $state<Order[]>([]);
+	let conciergeOrders = $state<ConciergeOrder[]>([]);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
 
-	type StatusTab = 'ALL' | 'ACTIVE' | 'DELIVERED' | 'CANCELLED';
+	type StatusTab = 'ALL' | 'ACTIVE' | 'DELIVERED' | 'CANCELLED' | 'SOURCING';
 	let selectedTab = $state<StatusTab>('ALL');
+
+	const CONCIERGE_STEPS = [
+		{ key: 'quoted', label: 'Quoted' },
+		{ key: 'advance_paid', label: 'Advance Paid' },
+		{ key: 'purchased_from_source', label: 'Purchased' },
+		{ key: 'arrived_at_hub', label: 'At KAZI Hub' },
+		{ key: 'out_for_delivery', label: 'Out for Delivery' },
+		{ key: 'delivered', label: 'Delivered' }
+	] as const;
+
+	function conciergeStepIndex(status: string): number {
+		const idx = CONCIERGE_STEPS.findIndex((s) => s.key === status);
+		return idx >= 0 ? idx : 0;
+	}
+
+	function conciergeStatusMeta(status: string): { label: string; cls: string } {
+		switch (status) {
+			case 'quoted':
+				return { label: 'Quoted (Advance Pending)', cls: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+			case 'advance_paid':
+				return { label: 'Advance Paid', cls: 'bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800' };
+			case 'purchased_from_source':
+				return { label: 'Purchased by KAZI', cls: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' };
+			case 'arrived_at_hub':
+				return { label: 'Arrived at KAZI Hub', cls: 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800' };
+			case 'out_for_delivery':
+				return { label: 'Out for Delivery', cls: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+			case 'delivered':
+				return { label: 'Delivered', cls: 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-800' };
+			case 'cancelled':
+				return { label: 'Cancelled', cls: 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
+			case 'refunded':
+				return { label: 'Refunded', cls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' };
+			default:
+				return { label: status, cls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' };
+		}
+	}
+
+	function formatConciergeMoney(minor: number, currency: string): string {
+		const major = (Number(minor || 0) / 100).toLocaleString(undefined, {
+			minimumFractionDigits: 0,
+			maximumFractionDigits: 2
+		});
+		const c = (currency || 'BDT').toUpperCase();
+		if (c === 'BDT') return `৳${major}`;
+		if (c === 'GBP') return `£${major}`;
+		if (c === 'USD') return `$${major}`;
+		return `${c} ${major}`;
+	}
 
 	let guestOrderInput = $state('');
 	let loginPhone = $state('');
@@ -180,6 +256,21 @@
 		}
 	}
 
+	async function fetchConciergeOrders() {
+		if (!auth.isLoggedIn) {
+			conciergeOrders = [];
+			return;
+		}
+		try {
+			const res = await api.get<{ items?: ConciergeOrder[] }>('/sourcing/orders/my');
+			if (res.success && res.data && Array.isArray(res.data.items)) {
+				conciergeOrders = res.data.items;
+			}
+		} catch {
+			// non-fatal
+		}
+	}
+
 	async function fetchOrders(showToast = false) {
 		if (!auth.isLoggedIn) {
 			loading = false;
@@ -189,7 +280,10 @@
 		loading = true;
 		error = null;
 		try {
-			const res = await api.get<Order[]>('/orders/customer');
+			const [res] = await Promise.all([
+				api.get<Order[]>('/orders/customer'),
+				fetchConciergeOrders()
+			]);
 			if (res.success && Array.isArray(res.data)) {
 				orders = res.data.map((o) => ({ ...o, status: normalizeStatus(o.status) }));
 				if (showToast) {
@@ -235,6 +329,7 @@
 		removeCurrentPushToken().catch(() => {});
 		auth.logout();
 		orders = [];
+		conciergeOrders = [];
 		toast.info(t('signed_out_successfully'));
 	}
 
@@ -262,6 +357,12 @@
 	const cancelledCount = $derived(orders.filter((o) => o.status === 'CANCELLED').length);
 
 	onMount(() => {
+		if (typeof window !== 'undefined') {
+			const tabParam = new URLSearchParams(window.location.search).get('tab');
+			if (tabParam === 'sourcing') {
+				selectedTab = 'SOURCING';
+			}
+		}
 		if (auth.isLoggedIn) {
 			fetchOrders();
 		} else {
@@ -517,9 +618,147 @@
 				>
 					{t('ui_cancelled_2', { p0: cancelledCount })}
 				</button>
+				<button
+					type="button"
+					onclick={() => (selectedTab = 'SOURCING')}
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 inline-flex items-center gap-1.5 {selectedTab === 'SOURCING' ? 'bg-[#00EB79] text-[#04110D] shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+				>
+					<Sparkles class="w-3.5 h-3.5" />
+					<span>Concierge Sourcing ({conciergeOrders.length})</span>
+				</button>
 			</div>
 
-			{#if filteredOrders.length === 0}
+			{#if selectedTab === 'SOURCING'}
+				{#if conciergeOrders.length === 0}
+					<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-sm p-10 text-center bg-white dark:bg-slate-900">
+						<div class="flex flex-col items-center justify-center space-y-3">
+							<Sparkles class="w-11 h-11 text-emerald-500/70" />
+							<p class="text-base font-bold text-slate-800 dark:text-white">No Concierge Sourcing orders yet</p>
+							<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
+								Search for any product on KAZI — if it isn't in local stores yet, our Concierge team sources, inspects, and delivers it to your door.
+							</p>
+							<a href="/search">
+								<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9 mt-2 font-bold">
+									Search Products
+								</Button>
+							</a>
+						</div>
+					</Card>
+				{:else}
+					<div class="space-y-4">
+						{#each conciergeOrders as co (co.id)}
+							{@const meta = conciergeStatusMeta(co.status)}
+							{@const isTerminalBad = co.status === 'cancelled' || co.status === 'refunded'}
+							{@const stepIdx = conciergeStepIndex(co.status)}
+							<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+								<div class="p-4 sm:p-6 space-y-4">
+									<div class="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+										<div class="flex items-start gap-3 min-w-0">
+											{#if co.image_url}
+												<img
+													src={co.image_url}
+													alt={co.title}
+													class="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+												/>
+											{:else}
+												<div class="w-14 h-14 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
+													<Sparkles class="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+												</div>
+											{/if}
+											<div class="min-w-0">
+												<div class="flex flex-wrap items-center gap-2">
+													<span class="text-xs font-black font-mono text-slate-900 dark:text-white">#{co.order_code}</span>
+													<Badge class="{meta.cls} text-[10px] px-2 py-0.5 font-bold">{meta.label}</Badge>
+													<Badge class="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[10px] px-2 py-0.5 font-semibold inline-flex items-center gap-1">
+														<ShieldCheck class="w-3 h-3" />
+														Verified Sourcing
+													</Badge>
+												</div>
+												<h3 class="text-sm font-bold text-slate-900 dark:text-white mt-1 line-clamp-2">
+													{co.title || 'Concierge Sourced Item'}
+												</h3>
+												<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+													{#if co.brand}
+														<span class="font-medium text-slate-700 dark:text-slate-300">{co.brand}</span>
+														<span>•</span>
+													{/if}
+													<span>Qty: {co.quantity}</span>
+													<span>•</span>
+													<span class="inline-flex items-center gap-1">
+														<Clock class="w-3 h-3" />
+														{new Date(co.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
+													</span>
+												</p>
+											</div>
+										</div>
+
+										<div class="text-left sm:text-right shrink-0">
+											<div class="text-base font-black text-slate-900 dark:text-white">
+												{formatConciergeMoney(co.total_price_minor, co.currency)}
+											</div>
+											<div class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+												Advance paid: {formatConciergeMoney(co.advance_paid_minor, co.currency)}
+											</div>
+											<div class="text-[11px] text-slate-500 dark:text-slate-400">
+												Balance on delivery: {formatConciergeMoney(co.balance_on_delivery_minor, co.currency)}
+											</div>
+										</div>
+									</div>
+
+									<!-- 6-Step Visual Status Timeline -->
+									{#if isTerminalBad}
+										<div class="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+											<AlertCircle class="w-4 h-4 shrink-0" />
+											<span>
+												{co.status === 'refunded'
+													? 'This concierge order was refunded to your KAZI Wallet.'
+													: 'This concierge order has been cancelled.'}
+											</span>
+										</div>
+									{:else}
+										<div class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
+											{#each CONCIERGE_STEPS as step, idx (step.key)}
+												{@const reached = idx <= stepIdx}
+												{@const current = idx === stepIdx}
+												<div class="flex items-center sm:flex-col sm:items-center gap-2 sm:gap-1.5 text-left sm:text-center">
+													<div
+														class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-colors {reached
+															? 'bg-[#00EB79] text-[#04110D]'
+															: 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'} {current ? 'ring-4 ring-[#00EB79]/25' : ''}"
+													>
+														{#if reached}
+															<CheckCircle2 class="w-3.5 h-3.5" />
+														{:else}
+															{idx + 1}
+														{/if}
+													</div>
+													<span class="text-[10px] leading-tight {reached ? 'font-bold text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}">
+														{step.label}
+													</span>
+												</div>
+											{/each}
+										</div>
+									{/if}
+
+									<!-- Delivery & Rider Footer -->
+									<div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+										<div class="flex items-center gap-1.5 min-w-0">
+											<MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+											<span class="truncate">{co.delivery_address}</span>
+										</div>
+										{#if co.rider_name}
+											<div class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg">
+												<Truck class="w-3.5 h-3.5 shrink-0" />
+												<span>Rider: {co.rider_name}{co.rider_phone ? ` (${co.rider_phone})` : ''}</span>
+											</div>
+										{/if}
+									</div>
+								</div>
+							</Card>
+						{/each}
+					</div>
+				{/if}
+			{:else if filteredOrders.length === 0}
 				<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 					<div class="flex flex-col items-center justify-center space-y-3">
 						<ShoppingBag class="w-12 h-12 text-slate-300" />
