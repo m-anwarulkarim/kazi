@@ -486,7 +486,7 @@ func searchTier3Web(
 	}
 
 	filtered := make([]FilteredCandidate, 0)
-	targets := make([]crawlTarget, 0, 8)
+	targets := make([]crawlTarget, 0, 12)
 	seenDomains := make(map[string]struct{})
 
 	for _, r := range sx.Results {
@@ -527,7 +527,7 @@ func searchTier3Web(
 			Snippet: strings.TrimSpace(r.Content),
 			ImgSrc:  strings.TrimSpace(r.ImgSrc),
 		})
-		if len(targets) >= 8 {
+		if len(targets) >= 12 {
 			break
 		}
 	}
@@ -536,13 +536,13 @@ func searchTier3Web(
 		return []SourcingCandidate{}, filtered
 	}
 
-	// Match Crawl4AI MAX_CONCURRENT_TASKS=2 and stop early once 3 valid matches are found
+	// Match Crawl4AI MAX_CONCURRENT_TASKS=2 and stop early once 6 valid matches are found
 	searchCtx, cancelSearch := context.WithCancel(ctx)
 	defer cancelSearch()
 
 	sem := make(chan struct{}, 2)
 	var mu sync.Mutex
-	accepted := make([]SourcingCandidate, 0, 3)
+	accepted := make([]SourcingCandidate, 0, 6)
 	var wg sync.WaitGroup
 
 	for _, t := range targets {
@@ -560,7 +560,7 @@ func searchTier3Web(
 			}
 
 			mu.Lock()
-			alreadyEnough := len(accepted) >= 3
+			alreadyEnough := len(accepted) >= 6
 			mu.Unlock()
 			if alreadyEnough || searchCtx.Err() != nil {
 				return
@@ -664,7 +664,7 @@ func searchTier3Web(
 			mu.Lock()
 			if len(accepted) < 3 {
 				accepted = append(accepted, cand)
-				if len(accepted) >= 3 {
+				if len(accepted) >= 6 {
 					cancelSearch()
 				}
 			}

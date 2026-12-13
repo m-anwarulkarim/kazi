@@ -38,6 +38,7 @@
 	let loading = $state(false);
 	let enabled = $state(false);
 	let items = $state<CustomerSourcingCard[]>([]);
+	let visibleCount = $state(4);
 	let lastQueryKey = $state('');
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let reqSeq = 0;
@@ -63,6 +64,7 @@
 		if (timer) clearTimeout(timer);
 		if (q.length < 2) {
 			items = [];
+			visibleCount = 4;
 			loading = false;
 			lastQueryKey = '';
 			return;
@@ -72,13 +74,14 @@
 
 		timer = setTimeout(async () => {
 			lastQueryKey = key;
+			visibleCount = 4;
 			const seq = ++reqSeq;
 			loading = true;
 			try {
 				const res = await api.post<{ enabled: boolean; items: CustomerSourcingCard[] }>('/sourcing/search', {
 					query: q,
 					country_code: cc,
-					max_results: compact ? 4 : 6
+					max_results: compact ? 8 : 16
 				});
 				if (seq !== reqSeq) return;
 				if (res.success && res.data) {
@@ -129,9 +132,10 @@
 			</span>
 		</div>
 
-		<div class="grid grid-cols-1 {compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'} gap-3">
-			{#each items as item (item.candidate_key)}
-				<div class="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs hover:border-[#00EB79]/50 transition-all">
+		<div class="grid grid-cols-1 {compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3">
+			{#each items.slice(0, visibleCount) as item, idx (item.candidate_key)}
+				{@const isBestPrice = idx === 0 || item.badge === 'Best Price'}
+				<div class="flex flex-col justify-between gap-3 rounded-2xl border {isBestPrice ? 'border-emerald-400/70 dark:border-emerald-500/60 ring-1 ring-emerald-400/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-3.5 shadow-2xs hover:border-[#00EB79]/50 transition-all">
 					<div class="flex gap-3">
 						{#if item.image_url}
 							<img
@@ -146,9 +150,9 @@
 						{/if}
 						<div class="min-w-0 flex-1 space-y-1">
 							<div class="flex flex-wrap items-center gap-1">
-								<span class="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+								<span class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold {isBestPrice ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'}">
 									<ShieldCheck class="h-2.5 w-2.5" />
-									{item.badge || 'Verified Sourcing'}
+									{isBestPrice ? 'Best Price' : item.badge || 'Verified Sourcing'}
 								</span>
 								<span class="inline-flex items-center gap-0.5 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:text-slate-300">
 									<Clock class="h-2.5 w-2.5" />
@@ -185,5 +189,17 @@
 				</div>
 			{/each}
 		</div>
+
+		{#if items.length > visibleCount}
+			<div class="flex justify-center pt-1">
+				<button
+					type="button"
+					onclick={() => (visibleCount += 4)}
+					class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 shadow-2xs transition-colors cursor-pointer"
+				>
+					Load More ({items.length - visibleCount} more options)
+				</button>
+			</div>
+		{/if}
 	</section>
 {/if}

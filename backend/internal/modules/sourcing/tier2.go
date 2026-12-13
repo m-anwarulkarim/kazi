@@ -271,10 +271,10 @@ func parseSerpApiShoppingItems(
 		return nil
 	}
 	_, _, marketCur := serpApiMarketForCountry(targetCountry)
-	out := make([]SourcingCandidate, 0, 6)
+	out := make([]SourcingCandidate, 0, 12)
 	pid := src.ID
 	for _, it := range resp.ShoppingResults {
-		if len(out) >= 6 {
+		if len(out) >= 12 {
 			break
 		}
 		title := strings.TrimSpace(it.Title)
@@ -351,10 +351,10 @@ func parseSerpApiAmazonItems(
 	if amzDomain == "amazon.com" {
 		marketCur = "USD"
 	}
-	out := make([]SourcingCandidate, 0, 6)
+	out := make([]SourcingCandidate, 0, 12)
 	pid := src.ID
 	for _, it := range resp.OrganicResults {
-		if len(out) >= 6 {
+		if len(out) >= 12 {
 			break
 		}
 		title := strings.TrimSpace(it.Title)

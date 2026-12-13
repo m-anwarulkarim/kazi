@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -171,53 +172,100 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 	}
 	t1MS := time.Since(t1Start).Milliseconds()
 
-	// Step 4: Tier 2 — Partner APIs
-	t2Start := time.Now()
+	// Step 4 & 5: Run Tier 2 (Partner APIs) + Tier 3 (SearXNG + Crawl4AI) concurrently
+	// whenever ExternalOnly / ForceAllTiers is requested or Tier 1 has < 10 matches.
+	wantExternal := req.ForceAllTiers || req.ExternalOnly || len(tier1) < 10
+	runTier2 := req.ForceAllTiers || (settings.Tier2PartnerAPIsEnabled && wantExternal)
+	runTier3 := req.ForceAllTiers || (settings.Tier3WebSearchEnabled && wantExternal)
+
 	tier2 := []SourcingCandidate{}
-	runTier2 := req.ForceAllTiers || (settings.Tier2PartnerAPIsEnabled && (req.ExternalOnly || len(tier1) == 0))
+	tier3 := []SourcingCandidate{}
+	var t2Filt, t3Filt []FilteredCandidate
+	var t2MS, t3MS int64
+
+	var wg sync.WaitGroup
 	if runTier2 {
-		t2Acc, t2Filt := searchTier2PartnerAPIs(ctx, e.db, e.rdb, norm.NormalizedQuery, targetCountry, targetCurrency, settings, rates)
-		tier2 = t2Acc
-		filtered = append(filtered, t2Filt...)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t2Start := time.Now()
+			tier2, t2Filt = searchTier2PartnerAPIs(ctx, e.db, e.rdb, norm.NormalizedQuery, targetCountry, targetCurrency, settings, rates)
+			t2MS = time.Since(t2Start).Milliseconds()
+		}()
 	} else if !settings.Tier2PartnerAPIsEnabled && len(tier1) == 0 {
 		filtered = append(filtered, FilteredCandidate{
 			Tier: 2, Stage: "tier_disabled", SourceDomain: "partner_apis",
 			Reason: "Tier-2 Partner APIs disabled in resolved scope (" + settings.ScopeLabel + ")",
 		})
 	}
-	t2MS := time.Since(t2Start).Milliseconds()
 
-	// Step 5: Tier 3 — Private-Network SearXNG + Crawl4AI + AI Match Guard
-	t3Start := time.Now()
-	tier3 := []SourcingCandidate{}
-	runTier3 := req.ForceAllTiers || (settings.Tier3WebSearchEnabled && (req.ExternalOnly || (len(tier1) == 0 && len(tier2) == 0)))
 	if runTier3 {
-		searxURL, crawlURL, crawlToken := "", "", ""
-		if e.cfg != nil {
-			searxURL = e.cfg.SearXNGURL
-			crawlURL = e.cfg.Crawl4AIURL
-			crawlToken = e.cfg.Crawl4AIAPIToken
-		}
-		t3Acc, t3Filt := searchTier3Web(ctx, e.db, e.aiProvider, norm, targetCountry, targetCurrency, settings, rates, searxURL, crawlURL, crawlToken)
-		tier3 = t3Acc
-		filtered = append(filtered, t3Filt...)
-	} else if !settings.Tier3WebSearchEnabled && len(tier1) == 0 && len(tier2) == 0 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t3Start := time.Now()
+			searxURL, crawlURL, crawlToken := "", "", ""
+			if e.cfg != nil {
+				searxURL = e.cfg.SearXNGURL
+				crawlURL = e.cfg.Crawl4AIURL
+				crawlToken = e.cfg.Crawl4AIAPIToken
+			}
+			tier3, t3Filt = searchTier3Web(ctx, e.db, e.aiProvider, norm, targetCountry, targetCurrency, settings, rates, searxURL, crawlURL, crawlToken)
+			t3MS = time.Since(t3Start).Milliseconds()
+		}()
+	} else if !settings.Tier3WebSearchEnabled && len(tier1) == 0 {
 		filtered = append(filtered, FilteredCandidate{
 			Tier: 3, Stage: "tier_disabled", SourceDomain: "web_search",
 			Reason: "Tier-3 Web Search disabled in resolved scope (" + settings.ScopeLabel + ")",
 		})
 	}
-	t3MS := time.Since(t3Start).Milliseconds()
+	wg.Wait()
+	if len(t2Filt) > 0 {
+		filtered = append(filtered, t2Filt...)
+	}
+	if len(t3Filt) > 0 {
+		filtered = append(filtered, t3Filt...)
+	}
 
-	// Combine and rank accepted items: Tier 1 first, then lowest landed total price
-	accepted := make([]SourcingCandidate, 0, len(tier1)+len(tier2)+len(tier3))
-	accepted = append(accepted, tier1...)
-	accepted = append(accepted, tier2...)
-	accepted = append(accepted, tier3...)
+	// Combine, deduplicate by canonicalized (domain + title), and rank:
+	// Tier 1 internal items first (when present), then all external items (Tier 2 & Tier 3)
+	// strictly by lowest landed total price (TotalPriceMinor ASC).
+	rawAccepted := make([]SourcingCandidate, 0, len(tier1)+len(tier2)+len(tier3))
+	rawAccepted = append(rawAccepted, tier1...)
+	rawAccepted = append(rawAccepted, tier2...)
+	rawAccepted = append(rawAccepted, tier3...)
+
+	dedupIdx := make(map[string]int, len(rawAccepted))
+	accepted := make([]SourcingCandidate, 0, len(rawAccepted))
+	for _, cand := range rawAccepted {
+		dom := NormalizeDomain(cand.SourceURL)
+		if dom == "" {
+			dom = strings.ToLower(strings.TrimSpace(cand.SourceDomain))
+		}
+		dedupKey := dom + "|" + strings.ToLower(strings.Join(strings.Fields(cand.Title), " "))
+		if existingIdx, ok := dedupIdx[dedupKey]; ok {
+			curPrice := int64(0)
+			if accepted[existingIdx].Pricing != nil {
+				curPrice = accepted[existingIdx].Pricing.TotalPriceMinor
+			}
+			newPrice := int64(0)
+			if cand.Pricing != nil {
+				newPrice = cand.Pricing.TotalPriceMinor
+			}
+			if newPrice > 0 && (curPrice == 0 || newPrice < curPrice) {
+				accepted[existingIdx] = cand
+			}
+			continue
+		}
+		dedupIdx[dedupKey] = len(accepted)
+		accepted = append(accepted, cand)
+	}
 
 	sort.SliceStable(accepted, func(i, j int) bool {
-		if accepted[i].Tier != accepted[j].Tier {
-			return accepted[i].Tier < accepted[j].Tier
+		t1i := accepted[i].Tier == 1
+		t1j := accepted[j].Tier == 1
+		if t1i != t1j {
+			return t1i
 		}
 		pi := int64(0)
 		pj := int64(0)
@@ -227,7 +275,10 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 		if accepted[j].Pricing != nil {
 			pj = accepted[j].Pricing.TotalPriceMinor
 		}
-		return pi < pj
+		if pi != pj {
+			return pi < pj
+		}
+		return accepted[i].Tier < accepted[j].Tier
 	})
 
 	resp := &SearchResponse{

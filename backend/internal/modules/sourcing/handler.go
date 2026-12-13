@@ -153,6 +153,14 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	limit := req.MaxResults
+	if limit < 12 {
+		limit = 12
+	}
+	if limit > 20 {
+		limit = 20
+	}
+
 	cards := make([]CustomerSourcingCard, 0, len(res.Accepted))
 	for _, item := range res.Accepted {
 		if item.Tier == 1 || item.Pricing == nil || item.Pricing.TotalPriceMinor <= 0 {
@@ -172,13 +180,17 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(item.ImageURL) != "" {
 			proxyImageURL = "/api/v1/sourcing/image?key=" + url.QueryEscape(key)
 		}
+		badge := "Verified Sourcing"
+		if len(cards) == 0 {
+			badge = "Best Price"
+		}
 		cards = append(cards, CustomerSourcingCard{
 			CandidateKey:           key,
 			Title:                  item.Title,
 			Brand:                  item.Brand,
 			ImageURL:               proxyImageURL,
 			InStock:                item.InStock,
-			Badge:                  "Verified Sourcing",
+			Badge:                  badge,
 			ETALabel:               eta,
 			TotalPriceMinor:        item.Pricing.TotalPriceMinor,
 			Currency:               item.Pricing.TargetCurrency,
@@ -186,6 +198,9 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 			AdvanceRequiredMinor:   item.Pricing.AdvanceRequiredMinor,
 			BalanceOnDeliveryMinor: item.Pricing.BalanceOnDeliveryMinor,
 		})
+		if len(cards) >= limit {
+			break
+		}
 	}
 
 	response.Success(w, http.StatusOK, "Verified sourcing results", map[string]any{
