@@ -156,13 +156,13 @@ func RunAIMatchGuard(
 		}
 	}
 
-	// Truncate markdown to keep LLM calls fast and cheap
+	// Truncate markdown to keep LLM calls fast while retaining product body past nav/headers
 	snippet := strings.TrimSpace(pageMarkdown)
-	if len(snippet) > 3500 {
-		snippet = snippet[:3500]
+	if len(snippet) > 8000 {
+		snippet = snippet[:8000]
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
 	sys := `You are the KAZI AI Match Guard & Product Extractor.

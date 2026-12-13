@@ -55,7 +55,7 @@ func searchTier2PartnerAPIs(
 
 	accepted := make([]SourcingCandidate, 0)
 	filtered := make([]FilteredCandidate, 0)
-	client := &http.Client{Timeout: 6 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second}
 
 	for _, src := range sources {
 		var codes []string
@@ -106,13 +106,14 @@ func searchTier2PartnerAPIs(
 			}
 		}
 
-		reqURL := buildPartnerSearchURL(src.AdapterType, src.BaseURL, query)
+		cred := strings.TrimSpace(settingscrypt.MustDecrypt(src.CredentialsEncrypted))
+		reqURL := buildPartnerSearchURL(src.AdapterType, src.BaseURL, query, targetCountry, cred)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 		if err != nil {
 			continue
 		}
 		req.Header.Set("Accept", "application/json")
-		if cred := strings.TrimSpace(settingscrypt.MustDecrypt(src.CredentialsEncrypted)); cred != "" {
+		if cred != "" && src.AdapterType != "serpapi_shopping" && src.AdapterType != "serpapi_amazon" {
 			if strings.HasPrefix(strings.ToLower(cred), "bearer ") || strings.HasPrefix(strings.ToLower(cred), "basic ") {
 				req.Header.Set("Authorization", cred)
 			} else {
@@ -147,17 +148,92 @@ func searchTier2PartnerAPIs(
 			continue
 		}
 
-		parsed := parsePartnerJSONItems(body, src, domain, targetCurrency, settings, rates)
+		var parsed []SourcingCandidate
+		switch src.AdapterType {
+		case "serpapi_shopping":
+			parsed = parseSerpApiShoppingItems(body, src, targetCountry, targetCurrency, settings, rates)
+		case "serpapi_amazon":
+			parsed = parseSerpApiAmazonItems(body, src, targetCountry, targetCurrency, settings, rates)
+		default:
+			parsed = parsePartnerJSONItems(body, src, domain, targetCurrency, settings, rates)
+		}
 		accepted = append(accepted, parsed...)
 	}
 
 	return accepted, filtered
 }
 
-func buildPartnerSearchURL(adapterType, baseURL, query string) string {
+func serpApiMarketForCountry(countryCode string) (gl string, amazonDomain string, defaultCur string) {
+	switch strings.ToUpper(strings.TrimSpace(countryCode)) {
+	case "GB", "UK":
+		return "uk", "amazon.co.uk", "GBP"
+	case "BD":
+		return "bd", "amazon.com", "BDT"
+	case "AE":
+		return "ae", "amazon.ae", "AED"
+	case "SA":
+		return "sa", "amazon.sa", "SAR"
+	case "DE", "FR", "EU":
+		return "de", "amazon.de", "EUR"
+	default:
+		return "us", "amazon.com", "USD"
+	}
+}
+
+func inferCurrencyFromPriceText(priceText, fallback string) string {
+	t := strings.TrimSpace(priceText)
+	switch {
+	case strings.Contains(t, "£") || strings.Contains(strings.ToUpper(t), "GBP"):
+		return "GBP"
+	case strings.Contains(t, "৳") || strings.Contains(strings.ToUpper(t), "BDT") || strings.Contains(strings.ToUpper(t), "TK"):
+		return "BDT"
+	case strings.Contains(t, "€") || strings.Contains(strings.ToUpper(t), "EUR"):
+		return "EUR"
+	case strings.Contains(t, "$") || strings.Contains(strings.ToUpper(t), "USD"):
+		return "USD"
+	case strings.Contains(strings.ToUpper(t), "AED"):
+		return "AED"
+	case strings.Contains(strings.ToUpper(t), "SAR"):
+		return "SAR"
+	default:
+		if fallback != "" {
+			return strings.ToUpper(fallback)
+		}
+		return "USD"
+	}
+}
+
+func buildPartnerSearchURL(adapterType, baseURL, query, targetCountry, apiKey string) string {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	q := url.QueryEscape(strings.TrimSpace(query))
 	switch adapterType {
+	case "serpapi_shopping":
+		if base == "" || base == "https://serpapi.com" {
+			base = "https://serpapi.com/search.json"
+		}
+		gl, _, _ := serpApiMarketForCountry(targetCountry)
+		params := url.Values{}
+		params.Set("engine", "google_shopping")
+		params.Set("q", strings.TrimSpace(query))
+		params.Set("gl", gl)
+		params.Set("hl", "en")
+		if apiKey != "" {
+			params.Set("api_key", apiKey)
+		}
+		return base + "?" + params.Encode()
+	case "serpapi_amazon":
+		if base == "" || base == "https://serpapi.com" {
+			base = "https://serpapi.com/search.json"
+		}
+		_, amzDomain, _ := serpApiMarketForCountry(targetCountry)
+		params := url.Values{}
+		params.Set("engine", "amazon")
+		params.Set("k", strings.TrimSpace(query))
+		params.Set("amazon_domain", amzDomain)
+		if apiKey != "" {
+			params.Set("api_key", apiKey)
+		}
+		return base + "?" + params.Encode()
 	case "shopify":
 		return base + "/search/suggest.json?q=" + q + "&resources[type]=product&resources[limit]=5"
 	case "woocommerce":
@@ -168,6 +244,155 @@ func buildPartnerSearchURL(adapterType, baseURL, query string) string {
 		}
 		return base + "?q=" + q
 	}
+}
+
+func parseSerpApiShoppingItems(
+	body []byte,
+	src partnerSourceRow,
+	targetCountry string,
+	targetCurrency string,
+	settings *ResolvedSettings,
+	rates FXRates,
+) []SourcingCandidate {
+	var resp struct {
+		ShoppingResults []struct {
+			Title          string  `json:"title"`
+			Link           string  `json:"link"`
+			ProductLink    string  `json:"product_link"`
+			ProductID      string  `json:"product_id"`
+			Source         string  `json:"source"`
+			Price          string  `json:"price"`
+			ExtractedPrice float64 `json:"extracted_price"`
+			Thumbnail      string  `json:"thumbnail"`
+			Delivery       string  `json:"delivery"`
+		} `json:"shopping_results"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil || len(resp.ShoppingResults) == 0 {
+		return nil
+	}
+	_, _, marketCur := serpApiMarketForCountry(targetCountry)
+	out := make([]SourcingCandidate, 0, 6)
+	pid := src.ID
+	for _, it := range resp.ShoppingResults {
+		if len(out) >= 6 {
+			break
+		}
+		title := strings.TrimSpace(it.Title)
+		priceMajor := it.ExtractedPrice
+		if priceMajor <= 0 {
+			priceMajor = parsePositiveFloat(it.Price)
+		}
+		if title == "" || priceMajor <= 0 {
+			continue
+		}
+		itemURL := strings.TrimSpace(it.Link)
+		if itemURL == "" {
+			itemURL = strings.TrimSpace(it.ProductLink)
+		}
+		dom := NormalizeDomain(itemURL)
+		if dom == "" {
+			dom = strings.ToLower(strings.TrimSpace(it.Source))
+		}
+		if itemURL != "" {
+			if ok, _, _ := CheckDomainPolicy(itemURL, settings.AllowedDomains, settings.BlockedDomains); !ok {
+				continue
+			}
+		}
+		cur := inferCurrencyFromPriceText(it.Price, marketCur)
+		rawMinor := int64(math.Round(priceMajor * 100))
+		sourceName := strings.TrimSpace(it.Source)
+		if sourceName == "" {
+			sourceName = src.Name
+		}
+		out = append(out, SourcingCandidate{
+			Tier:            2,
+			SourceName:      sourceName,
+			SourceDomain:    dom,
+			SourceURL:       itemURL,
+			PartnerSourceID: &pid,
+			ExternalID:      strings.TrimSpace(it.ProductID),
+			Title:           title,
+			ImageURL:        strings.TrimSpace(it.Thumbnail),
+			InStock:         true,
+			ConfidenceScore: 92,
+			Pricing:         CalculatePricing(2, rawMinor, 0, cur, targetCurrency, settings, rates),
+		})
+	}
+	return out
+}
+
+func parseSerpApiAmazonItems(
+	body []byte,
+	src partnerSourceRow,
+	targetCountry string,
+	targetCurrency string,
+	settings *ResolvedSettings,
+	rates FXRates,
+) []SourcingCandidate {
+	var resp struct {
+		OrganicResults []struct {
+			ASIN           string  `json:"asin"`
+			Title          string  `json:"title"`
+			Link           string  `json:"link"`
+			LinkClean      string  `json:"link_clean"`
+			Thumbnail      string  `json:"thumbnail"`
+			Price          string  `json:"price"`
+			ExtractedPrice float64 `json:"extracted_price"`
+			Prices         []struct {
+				Raw       string  `json:"raw"`
+				Extracted float64 `json:"extracted"`
+			} `json:"prices"`
+		} `json:"organic_results"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil || len(resp.OrganicResults) == 0 {
+		return nil
+	}
+	_, amzDomain, marketCur := serpApiMarketForCountry(targetCountry)
+	if amzDomain == "amazon.com" {
+		marketCur = "USD"
+	}
+	out := make([]SourcingCandidate, 0, 6)
+	pid := src.ID
+	for _, it := range resp.OrganicResults {
+		if len(out) >= 6 {
+			break
+		}
+		title := strings.TrimSpace(it.Title)
+		priceMajor := it.ExtractedPrice
+		priceRaw := it.Price
+		if priceMajor <= 0 && len(it.Prices) > 0 {
+			priceMajor = it.Prices[0].Extracted
+			if priceRaw == "" {
+				priceRaw = it.Prices[0].Raw
+			}
+		}
+		if priceMajor <= 0 {
+			priceMajor = parsePositiveFloat(priceRaw)
+		}
+		if title == "" || priceMajor <= 0 {
+			continue
+		}
+		itemURL := strings.TrimSpace(it.LinkClean)
+		if itemURL == "" {
+			itemURL = strings.TrimSpace(it.Link)
+		}
+		cur := inferCurrencyFromPriceText(priceRaw, marketCur)
+		rawMinor := int64(math.Round(priceMajor * 100))
+		out = append(out, SourcingCandidate{
+			Tier:            2,
+			SourceName:      "Amazon (" + amzDomain + ")",
+			SourceDomain:    amzDomain,
+			SourceURL:       itemURL,
+			PartnerSourceID: &pid,
+			ExternalID:      strings.TrimSpace(it.ASIN),
+			Title:           title,
+			ImageURL:        strings.TrimSpace(it.Thumbnail),
+			InStock:         true,
+			ConfidenceScore: 94,
+			Pricing:         CalculatePricing(2, rawMinor, 0, cur, targetCurrency, settings, rates),
+		})
+	}
+	return out
 }
 
 func parsePartnerJSONItems(

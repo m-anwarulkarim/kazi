@@ -657,12 +657,16 @@ func (h *AdminHandler) CreatePartnerAPISource(w http.ResponseWriter, r *http.Req
 		adapterType = "rest_json"
 	}
 	switch adapterType {
-	case "shopify", "woocommerce", "rest_json", "affiliate_feed", "custom":
+	case "shopify", "woocommerce", "rest_json", "affiliate_feed", "serpapi_shopping", "serpapi_amazon", "custom":
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid adapter_type")
 		return
 	}
-	baseURL, err := validatePartnerURL(req.BaseURL)
+	rawBaseURL := strings.TrimSpace(req.BaseURL)
+	if rawBaseURL == "" && (adapterType == "serpapi_shopping" || adapterType == "serpapi_amazon") {
+		rawBaseURL = "https://serpapi.com/search.json"
+	}
+	baseURL, err := validatePartnerURL(rawBaseURL)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -774,7 +778,7 @@ func (h *AdminHandler) UpdatePartnerAPISource(w http.ResponseWriter, r *http.Req
 		adapterType = existing.AdapterType
 	}
 	switch adapterType {
-	case "shopify", "woocommerce", "rest_json", "affiliate_feed", "custom":
+	case "shopify", "woocommerce", "rest_json", "affiliate_feed", "serpapi_shopping", "serpapi_amazon", "custom":
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid adapter_type")
 		return

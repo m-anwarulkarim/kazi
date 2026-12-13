@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,10 +32,14 @@ type searxSearchResponse struct {
 type crawl4AIResponse struct {
 	Success bool `json:"success"`
 	Results []struct {
-		URL      string `json:"url"`
-		Success  bool   `json:"success"`
-		Markdown any    `json:"markdown"`
-		Metadata struct {
+		URL          string `json:"url"`
+		Success      bool   `json:"success"`
+		StatusCode   int    `json:"status_code"`
+		ErrorMessage string `json:"error_message"`
+		HTML         string `json:"html"`
+		CleanedHTML  string `json:"cleaned_html"`
+		Markdown     any    `json:"markdown"`
+		Metadata     struct {
 			Title string `json:"title"`
 		} `json:"metadata"`
 		Media struct {
@@ -45,19 +51,359 @@ type crawl4AIResponse struct {
 	Markdown any `json:"markdown"`
 }
 
+type structuredProductData struct {
+	Title    string
+	Brand    string
+	Price    float64
+	Currency string
+	ImageURL string
+	InStock  bool
+	Source   string // "json_ld" | "open_graph" | "shopify_json"
+}
+
+var (
+	reJSONLDScript   = regexp.MustCompile(`(?is)<script[^>]*type=["']application/ld\+json["'][^>]*>(.*?)</script>`)
+	reMetaTag        = regexp.MustCompile(`(?is)<meta\s+[^>]*>`)
+	reMetaProp       = regexp.MustCompile(`(?is)(?:property|name)=["']([^"']+)["']`)
+	reMetaContent    = regexp.MustCompile(`(?is)content=["']([^"']+)["']`)
+	reShopifyProduct = regexp.MustCompile(`^/products/([a-zA-Z0-9_-]+)`)
+)
+
+// extractMarkdownText prefers fit_markdown (boilerplate-stripped) over raw_markdown.
 func extractMarkdownText(m any) string {
 	switch v := m.(type) {
 	case string:
 		return v
 	case map[string]any:
-		if raw, ok := v["raw_markdown"].(string); ok && strings.TrimSpace(raw) != "" {
-			return raw
-		}
 		if fit, ok := v["fit_markdown"].(string); ok && strings.TrimSpace(fit) != "" {
 			return fit
 		}
+		if raw, ok := v["raw_markdown"].(string); ok && strings.TrimSpace(raw) != "" {
+			return raw
+		}
 	}
 	return ""
+}
+
+// isNonProductURL filters out search-result pages, social/forum/wiki hosts, and generic category listings.
+func isNonProductURL(rawURL string) (bool, string) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Host == "" {
+		return true, "Malformed URL"
+	}
+	host := strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
+	blockedHosts := []string{
+		"wikipedia.org", "reddit.com", "youtube.com", "youtu.be",
+		"quora.com", "facebook.com", "instagram.com", "tiktok.com",
+		"pinterest.com", "pinterest.co.uk", "twitter.com", "x.com",
+		"linkedin.com", "trustpilot.com",
+	}
+	for _, bh := range blockedHosts {
+		if host == bh || strings.HasSuffix(host, "."+bh) {
+			return true, "Non-shopping site (" + bh + ")"
+		}
+	}
+	pathLower := strings.ToLower(u.Path)
+	queryLower := strings.ToLower(u.RawQuery)
+	if strings.HasPrefix(pathLower, "/s") && (strings.Contains(queryLower, "k=") || pathLower == "/s") {
+		return true, "Search listing page (/s?k=)"
+	}
+	if strings.Contains(pathLower, "/search") || strings.Contains(pathLower, "/s?") {
+		return true, "Search listing page"
+	}
+	if strings.Contains(pathLower, "/collections/") && !strings.Contains(pathLower, "/products/") {
+		return true, "Collection listing page (not a product detail page)"
+	}
+	return false, ""
+}
+
+func parsePositiveFloat(val any) float64 {
+	switch v := val.(type) {
+	case float64:
+		if v > 0 && !math.IsNaN(v) {
+			return v
+		}
+	case int:
+		if v > 0 {
+			return float64(v)
+		}
+	case string:
+		cleaned := strings.TrimSpace(v)
+		cleaned = strings.TrimLeft(cleaned, "£$€৳")
+		cleaned = strings.ReplaceAll(cleaned, ",", "")
+		if f, err := strconv.ParseFloat(strings.TrimSpace(cleaned), 64); err == nil && f > 0 {
+			return f
+		}
+	}
+	return 0
+}
+
+func extractProductFromJSONLDObject(obj map[string]any) *structuredProductData {
+	if obj == nil {
+		return nil
+	}
+	// Handle @graph arrays
+	if graph, ok := obj["@graph"].([]any); ok {
+		for _, el := range graph {
+			if m, ok := el.(map[string]any); ok {
+				if found := extractProductFromJSONLDObject(m); found != nil {
+					return found
+				}
+			}
+		}
+	}
+
+	isProduct := false
+	switch t := obj["@type"].(type) {
+	case string:
+		if strings.EqualFold(t, "Product") {
+			isProduct = true
+		}
+	case []any:
+		for _, el := range t {
+			if s, ok := el.(string); ok && strings.EqualFold(s, "Product") {
+				isProduct = true
+				break
+			}
+		}
+	}
+	if !isProduct {
+		return nil
+	}
+
+	out := &structuredProductData{InStock: true, Source: "json_ld"}
+	if name, ok := obj["name"].(string); ok {
+		out.Title = strings.TrimSpace(name)
+	}
+	switch b := obj["brand"].(type) {
+	case string:
+		out.Brand = strings.TrimSpace(b)
+	case map[string]any:
+		if bn, ok := b["name"].(string); ok {
+			out.Brand = strings.TrimSpace(bn)
+		}
+	}
+	switch img := obj["image"].(type) {
+	case string:
+		out.ImageURL = strings.TrimSpace(img)
+	case []any:
+		if len(img) > 0 {
+			if s, ok := img[0].(string); ok {
+				out.ImageURL = strings.TrimSpace(s)
+			} else if m, ok := img[0].(map[string]any); ok {
+				if u, ok := m["url"].(string); ok {
+					out.ImageURL = strings.TrimSpace(u)
+				}
+			}
+		}
+	case map[string]any:
+		if u, ok := img["url"].(string); ok {
+			out.ImageURL = strings.TrimSpace(u)
+		}
+	}
+
+	extractOffer := func(o map[string]any) {
+		if o == nil {
+			return
+		}
+		if out.Price <= 0 {
+			for _, pk := range []string{"price", "lowPrice", "highPrice"} {
+				if p := parsePositiveFloat(o[pk]); p > 0 {
+					out.Price = p
+					break
+				}
+			}
+		}
+		if out.Currency == "" {
+			if cur, ok := o["priceCurrency"].(string); ok {
+				out.Currency = strings.ToUpper(strings.TrimSpace(cur))
+			}
+		}
+		if avail, ok := o["availability"].(string); ok {
+			al := strings.ToLower(avail)
+			if strings.Contains(al, "outofstock") || strings.Contains(al, "discontinued") || strings.Contains(al, "soldout") {
+				out.InStock = false
+			}
+		}
+	}
+
+	switch offers := obj["offers"].(type) {
+	case map[string]any:
+		extractOffer(offers)
+		if nested, ok := offers["offers"].([]any); ok && out.Price <= 0 {
+			for _, el := range nested {
+				if m, ok := el.(map[string]any); ok {
+					extractOffer(m)
+					if out.Price > 0 {
+						break
+					}
+				}
+			}
+		}
+	case []any:
+		for _, el := range offers {
+			if m, ok := el.(map[string]any); ok {
+				extractOffer(m)
+				if out.Price > 0 {
+					break
+				}
+			}
+		}
+	}
+
+	if out.Price > 0 {
+		return out
+	}
+	return nil
+}
+
+// extractStructuredProduct parses Schema.org JSON-LD and OpenGraph/product meta tags from HTML.
+func extractStructuredProduct(html string) *structuredProductData {
+	if strings.TrimSpace(html) == "" {
+		return nil
+	}
+	// 1. Schema.org JSON-LD
+	matches := reJSONLDScript.FindAllStringSubmatch(html, 12)
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		raw := strings.TrimSpace(m[1])
+		if raw == "" {
+			continue
+		}
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(raw), &obj); err == nil {
+			if found := extractProductFromJSONLDObject(obj); found != nil {
+				return found
+			}
+		} else {
+			var arr []any
+			if err2 := json.Unmarshal([]byte(raw), &arr); err2 == nil {
+				for _, el := range arr {
+					if em, ok := el.(map[string]any); ok {
+						if found := extractProductFromJSONLDObject(em); found != nil {
+							return found
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 2. OpenGraph / product:price meta tags
+	og := &structuredProductData{InStock: true, Source: "open_graph"}
+	for _, tag := range reMetaTag.FindAllString(html, 120) {
+		pm := reMetaProp.FindStringSubmatch(tag)
+		cm := reMetaContent.FindStringSubmatch(tag)
+		if len(pm) < 2 || len(cm) < 2 {
+			continue
+		}
+		prop := strings.ToLower(strings.TrimSpace(pm[1]))
+		val := strings.TrimSpace(cm[1])
+		switch prop {
+		case "og:price:amount", "product:price:amount":
+			if og.Price <= 0 {
+				og.Price = parsePositiveFloat(val)
+			}
+		case "og:price:currency", "product:price:currency":
+			if og.Currency == "" {
+				og.Currency = strings.ToUpper(val)
+			}
+		case "og:title":
+			if og.Title == "" {
+				og.Title = val
+			}
+		case "og:image":
+			if og.ImageURL == "" && strings.HasPrefix(val, "http") {
+				og.ImageURL = val
+			}
+		case "og:availability", "product:availability":
+			al := strings.ToLower(val)
+			if strings.Contains(al, "out of stock") || strings.Contains(al, "outofstock") {
+				og.InStock = false
+			}
+		}
+	}
+	if og.Price > 0 {
+		return og
+	}
+	return nil
+}
+
+// tryShopifyProductJSON fetches /products/<handle>.json for Shopify storefronts as a fast structured fallback.
+func tryShopifyProductJSON(ctx context.Context, rawURL string) *structuredProductData {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return nil
+	}
+	m := reShopifyProduct.FindStringSubmatch(u.Path)
+	if len(m) < 2 {
+		return nil
+	}
+	jsonURL := fmt.Sprintf("%s://%s/products/%s.json", u.Scheme, u.Host, m[1])
+	reqCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, jsonURL, nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("Accept", "application/json")
+	client := &http.Client{Timeout: 4 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+	var parsed struct {
+		Product struct {
+			Title    string `json:"title"`
+			Vendor   string `json:"vendor"`
+			Image    *struct {
+				Src string `json:"src"`
+			} `json:"image"`
+			Variants []struct {
+				Price     string `json:"price"`
+				Available *bool  `json:"available"`
+			} `json:"variants"`
+		} `json:"product"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil || strings.TrimSpace(parsed.Product.Title) == "" {
+		return nil
+	}
+	var bestPrice float64
+	inStock := true
+	for _, v := range parsed.Product.Variants {
+		p := parsePositiveFloat(v.Price)
+		if p > 0 {
+			bestPrice = p
+			if v.Available != nil {
+				inStock = *v.Available
+			}
+			if inStock {
+				break
+			}
+		}
+	}
+	if bestPrice <= 0 {
+		return nil
+	}
+	img := ""
+	if parsed.Product.Image != nil {
+		img = strings.TrimSpace(parsed.Product.Image.Src)
+	}
+	return &structuredProductData{
+		Title:    strings.TrimSpace(parsed.Product.Title),
+		Brand:    strings.TrimSpace(parsed.Product.Vendor),
+		Price:    bestPrice,
+		ImageURL: img,
+		InStock:  inStock,
+		Source:   "shopify_json",
+	}
 }
 
 func searchTier3Web(
@@ -106,6 +452,8 @@ func searchTier3Web(
 		}}
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-Forwarded-For", "127.0.0.1")
+	req.Header.Set("X-Real-IP", "127.0.0.1")
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -138,7 +486,7 @@ func searchTier3Web(
 	}
 
 	filtered := make([]FilteredCandidate, 0)
-	targets := make([]crawlTarget, 0, 3)
+	targets := make([]crawlTarget, 0, 8)
 	seenDomains := make(map[string]struct{})
 
 	for _, r := range sx.Results {
@@ -157,6 +505,17 @@ func searchTier3Web(
 			})
 			continue
 		}
+		if skip, skipReason := isNonProductURL(r.URL); skip {
+			filtered = append(filtered, FilteredCandidate{
+				Tier:         3,
+				Stage:        "url_filter",
+				SourceDomain: dom,
+				SourceURL:    r.URL,
+				Title:        r.Title,
+				Reason:       skipReason,
+			})
+			continue
+		}
 		if _, dup := seenDomains[dom]; dup {
 			continue
 		}
@@ -168,7 +527,7 @@ func searchTier3Web(
 			Snippet: strings.TrimSpace(r.Content),
 			ImgSrc:  strings.TrimSpace(r.ImgSrc),
 		})
-		if len(targets) >= 3 {
+		if len(targets) >= 8 {
 			break
 		}
 	}
@@ -177,21 +536,79 @@ func searchTier3Web(
 		return []SourcingCandidate{}, filtered
 	}
 
+	// Match Crawl4AI MAX_CONCURRENT_TASKS=2 and stop early once 3 valid matches are found
+	searchCtx, cancelSearch := context.WithCancel(ctx)
+	defer cancelSearch()
+
+	sem := make(chan struct{}, 2)
 	var mu sync.Mutex
-	accepted := make([]SourcingCandidate, 0, len(targets))
+	accepted := make([]SourcingCandidate, 0, 3)
 	var wg sync.WaitGroup
 
 	for _, t := range targets {
+		if searchCtx.Err() != nil {
+			break
+		}
 		wg.Add(1)
 		go func(tgt crawlTarget) {
 			defer wg.Done()
-			md, crawledImg := crawlSingleURL(ctx, crawlBaseURL, crawlToken, tgt.URL)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-searchCtx.Done():
+				return
+			}
+
+			mu.Lock()
+			alreadyEnough := len(accepted) >= 3
+			mu.Unlock()
+			if alreadyEnough || searchCtx.Err() != nil {
+				return
+			}
+
+			// Fast-path: check Shopify /products/<handle>.json before heavy browser crawl
+			structured := tryShopifyProductJSON(searchCtx, tgt.URL)
+			var md, rawHTML, crawledImg, blockedReason string
+			if structured == nil {
+				md, rawHTML, crawledImg, blockedReason = crawlSingleURL(searchCtx, crawlBaseURL, crawlToken, tgt.URL)
+				if blockedReason != "" {
+					mu.Lock()
+					filtered = append(filtered, FilteredCandidate{
+						Tier:         3,
+						Stage:        "blocked_by_site",
+						SourceDomain: tgt.Domain,
+						SourceURL:    tgt.URL,
+						Title:        tgt.Title,
+						Reason:       blockedReason,
+					})
+					mu.Unlock()
+					return
+				}
+				structured = extractStructuredProduct(rawHTML)
+			}
+
 			contentForAI := md
 			if strings.TrimSpace(contentForAI) == "" {
 				contentForAI = tgt.Snippet
 			}
+			if structured != nil {
+				curLabel := structured.Currency
+				if curLabel == "" {
+					curLabel = targetCurrency
+				}
+				header := fmt.Sprintf(
+					"[STRUCTURED PRODUCT DATA (%s)]\nTitle: %s\nBrand: %s\nPrice: %.2f %s\nInStock: %v\nImage: %s\n\n",
+					structured.Source, structured.Title, structured.Brand, structured.Price, curLabel, structured.InStock, structured.ImageURL,
+				)
+				contentForAI = header + contentForAI
+			}
 
-			guard := RunAIMatchGuard(ctx, provider, normQuery, tgt.URL, tgt.Title, contentForAI, targetCurrency)
+			titleForAI := tgt.Title
+			if structured != nil && structured.Title != "" {
+				titleForAI = structured.Title
+			}
+
+			guard := RunAIMatchGuard(searchCtx, provider, normQuery, tgt.URL, titleForAI, contentForAI, targetCurrency)
 			if !guard.IsExactMatch {
 				mu.Lock()
 				filtered = append(filtered, FilteredCandidate{
@@ -199,11 +616,24 @@ func searchTier3Web(
 					Stage:        "ai_match_guard",
 					SourceDomain: tgt.Domain,
 					SourceURL:    tgt.URL,
-					Title:        tgt.Title,
+					Title:        titleForAI,
 					Reason:       guard.RejectionReason,
 				})
 				mu.Unlock()
 				return
+			}
+
+			// Prefer authoritative structured fields if AI omitted them
+			if structured != nil {
+				if guard.PriceMajor <= 0 && structured.Price > 0 {
+					guard.PriceMajor = structured.Price
+				}
+				if guard.Brand == "" && structured.Brand != "" {
+					guard.Brand = structured.Brand
+				}
+				if guard.ImageURL == "" && structured.ImageURL != "" {
+					guard.ImageURL = structured.ImageURL
+				}
 			}
 
 			rawPriceMinor := int64(math.Round(guard.PriceMajor * 100))
@@ -232,7 +662,12 @@ func searchTier3Web(
 			upsertExternalProductCache(ctx, db, cand, rawPriceMinor, guard.Currency)
 
 			mu.Lock()
-			accepted = append(accepted, cand)
+			if len(accepted) < 3 {
+				accepted = append(accepted, cand)
+				if len(accepted) >= 3 {
+					cancelSearch()
+				}
+			}
 			mu.Unlock()
 		}(t)
 	}
@@ -241,49 +676,71 @@ func searchTier3Web(
 	return accepted, filtered
 }
 
-func crawlSingleURL(ctx context.Context, crawlBaseURL, crawlToken, targetURL string) (markdown string, imageURL string) {
-	crawlCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+func crawlSingleURL(ctx context.Context, crawlBaseURL, crawlToken, targetURL string) (markdown string, rawHTML string, imageURL string, blockedReason string) {
+	crawlCtx, cancel := context.WithTimeout(ctx, 16*time.Second)
 	defer cancel()
 
 	payload, _ := json.Marshal(map[string]any{
 		"urls": []string{targetURL},
+		"crawler_config": map[string]any{
+			"type": "CrawlerRunConfig",
+			"params": map[string]any{
+				"excluded_tags": []string{"nav", "header", "footer", "aside", "script", "style"},
+				"wait_until":    "domcontentloaded",
+				"page_timeout":  15000,
+			},
+		},
 	})
 	req, err := http.NewRequestWithContext(crawlCtx, http.MethodPost, strings.TrimRight(crawlBaseURL, "/")+"/crawl", bytes.NewReader(payload))
 	if err != nil {
-		return "", ""
+		return "", "", "", ""
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if crawlToken != "" {
 		req.Header.Set("Authorization", "Bearer "+crawlToken)
 	}
 
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := &http.Client{Timeout: 16 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", ""
+		return "", "", "", ""
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		return "", ""
+		return "", "", "", fmt.Sprintf("Crawler service HTTP %d", resp.StatusCode)
 	}
 
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
 	var cr crawl4AIResponse
 	if err := json.Unmarshal(body, &cr); err != nil {
-		return "", ""
+		return "", "", "", ""
 	}
 	if len(cr.Results) > 0 {
-		md := extractMarkdownText(cr.Results[0].Markdown)
+		res0 := cr.Results[0]
+		errLower := strings.ToLower(res0.ErrorMessage)
+		if !res0.Success || res0.StatusCode == 403 || res0.StatusCode == 503 ||
+			strings.Contains(errLower, "anti-bot") || strings.Contains(errLower, "captcha") || strings.Contains(errLower, "cloudflare") {
+			reason := strings.TrimSpace(res0.ErrorMessage)
+			if reason == "" {
+				reason = fmt.Sprintf("Blocked by site anti-bot protection (HTTP %d)", res0.StatusCode)
+			}
+			return "", "", "", reason
+		}
+		md := extractMarkdownText(res0.Markdown)
+		htmlOut := res0.HTML
+		if htmlOut == "" {
+			htmlOut = res0.CleanedHTML
+		}
 		img := ""
-		for _, im := range cr.Results[0].Media.Images {
+		for _, im := range res0.Media.Images {
 			if strings.HasPrefix(im.Src, "http") {
 				img = im.Src
 				break
 			}
 		}
-		return md, img
+		return md, htmlOut, img, ""
 	}
-	return extractMarkdownText(cr.Markdown), ""
+	return extractMarkdownText(cr.Markdown), "", "", ""
 }
 
 func upsertExternalProductCache(ctx context.Context, db *gorm.DB, c SourcingCandidate, rawPriceMinor int64, rawCurrency string) {

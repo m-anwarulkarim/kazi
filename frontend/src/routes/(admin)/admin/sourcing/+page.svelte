@@ -41,7 +41,14 @@
 	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
 	type CommissionType = 'fixed' | 'percentage' | 'tiered';
 	type ApprovalMode = 'auto_approve' | 'admin_review';
-	type AdapterType = 'shopify' | 'woocommerce' | 'rest_json' | 'affiliate_feed' | 'custom';
+	type AdapterType =
+		| 'shopify'
+		| 'woocommerce'
+		| 'rest_json'
+		| 'affiliate_feed'
+		| 'serpapi_shopping'
+		| 'serpapi_amazon'
+		| 'custom';
 	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports' | 'orders';
 
 	interface AdminConciergeOrder {
@@ -2169,14 +2176,26 @@
 							<select
 								id="p-adapter"
 								bind:value={pAdapter}
+								onchange={() => {
+									if ((pAdapter === 'serpapi_shopping' || pAdapter === 'serpapi_amazon') && !pBaseURL.trim()) {
+										pBaseURL = 'https://serpapi.com/search.json';
+									}
+								}}
 								class="h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
 							>
+								<option value="serpapi_shopping">SerpApi (Google Shopping — UK/BD/US Retailers)</option>
+								<option value="serpapi_amazon">SerpApi (Amazon UK / US / Global)</option>
 								<option value="rest_json">REST JSON API</option>
 								<option value="shopify">Shopify Storefront / Admin</option>
 								<option value="woocommerce">WooCommerce REST</option>
 								<option value="affiliate_feed">Affiliate / Catalog Feed</option>
 								<option value="custom">Custom Adapter</option>
 							</select>
+							{#if pAdapter === 'serpapi_shopping' || pAdapter === 'serpapi_amazon'}
+								<p class="text-[11px] text-indigo-600 dark:text-indigo-400">
+									Paste your SerpApi key below to unlock real-time Amazon, Argos, Currys, John Lewis &amp; major retailer prices in 1–2s (encrypted at rest).
+								</p>
+							{/if}
 						</div>
 						<div class="space-y-1">
 							<label for="p-url" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Base URL *</label>
