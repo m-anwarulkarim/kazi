@@ -313,6 +313,7 @@ func main() {
 	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
 	wireAIOrdering(aiService, orderService)
 	sourcingEngine := sourcing.NewEngine(db, rdb, searchClient, aiProvider, cfg)
+	sourcingHandler := sourcing.NewHandler(sourcingEngine)
 	adminHandler.SetSourcingEngine(sourcingEngine)
 	aiHandler := ai.NewAIHandler(aiService)
 	aiHandler.SetRedis(rdb)
@@ -572,9 +573,14 @@ func main() {
 			})
 		})
 
+		api.Route("/sourcing", func(r chi.Router) {
+			sourcingHandler.RegisterPublicRoutes(r, optionalAuthMiddleware)
+		})
+
 		api.Route("/merchant", func(r chi.Router) {
 			importExportHandler.RegisterMerchantRoutes(r, authMiddleware)
 			restHandler.RegisterPharmacyMerchantRoutes(r, authMiddleware, db)
+			sourcingHandler.RegisterMerchantRoutes(r, authMiddleware)
 		})
 
 		api.Route("/pharmacy", func(r chi.Router) {

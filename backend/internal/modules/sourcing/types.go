@@ -87,6 +87,7 @@ type SearchRequest struct {
 	ZoneID        *uuid.UUID `json:"zone_id,omitempty"`
 	MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
 	ForceAllTiers bool       `json:"force_all_tiers,omitempty"`
+	ExternalOnly  bool       `json:"external_only,omitempty"`
 	BypassCache   bool       `json:"bypass_cache,omitempty"`
 	MaxResults    int        `json:"max_results,omitempty"`
 }

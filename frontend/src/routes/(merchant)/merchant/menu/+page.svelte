@@ -339,6 +339,14 @@
 			<Button
 				variant="outline"
 				size="sm"
+				onclick={() => goto('/merchant/menu/sourcing')}
+				class="rounded-xl border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 h-9 gap-1.5 text-xs font-bold cursor-pointer"
+			>
+				<Sparkles class="w-3.5 h-3.5" /> Source External Products
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
 				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5 cursor-pointer"
 				onclick={loadMenu}
 				disabled={loading}

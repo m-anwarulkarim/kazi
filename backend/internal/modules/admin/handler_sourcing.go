@@ -1000,3 +1000,226 @@ func (h *AdminHandler) BlockSourcingDomain(w http.ResponseWriter, r *http.Reques
 		"blocked_domains": merged,
 	})
 }
+
+type adminSourcingImportRow struct {
+	ID              uuid.UUID  `gorm:"column:id" json:"id"`
+	MerchantID      uuid.UUID  `gorm:"column:merchant_id" json:"merchant_id"`
+	MerchantName    string     `gorm:"column:merchant_name" json:"merchant_name"`
+	Name            string     `gorm:"column:name" json:"name"`
+	Brand           string     `gorm:"column:brand" json:"brand"`
+	ImageURL        string     `gorm:"column:image_url" json:"image_url"`
+	PriceMinor      int64      `gorm:"column:price" json:"price_minor"`
+	SourceCostMinor int64      `gorm:"column:sourcing_source_cost_minor" json:"source_cost_minor"`
+	MarkupPct       float64    `gorm:"column:sourcing_markup_pct" json:"markup_pct"`
+	Currency        string     `gorm:"column:currency" json:"currency"`
+	SourceDomain    string     `gorm:"column:sourcing_source_domain" json:"source_domain"`
+	SourceURL       string     `gorm:"column:sourcing_source_url" json:"source_url"`
+	ApprovalStatus  string     `gorm:"column:sourcing_approval_status" json:"approval_status"`
+	RejectionReason string     `gorm:"column:sourcing_rejection_reason" json:"rejection_reason,omitempty"`
+	IsAvailable     bool       `gorm:"column:is_available" json:"is_available"`
+	ReviewedAt      *time.Time `gorm:"column:sourcing_reviewed_at" json:"reviewed_at,omitempty"`
+	CreatedAt       time.Time  `gorm:"column:created_at" json:"created_at"`
+}
+
+// ListMerchantSourcingImports lists merchant-imported sourced products for Admin review & control.
+func (h *AdminHandler) ListMerchantSourcingImports(w http.ResponseWriter, r *http.Request) {
+	statusFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
+	if statusFilter == "" {
+		statusFilter = "pending_review"
+	}
+
+	sql := `
+		SELECT
+			p.id, p.merchant_id, COALESCE(m.business_name, 'Store') AS merchant_name,
+			p.name, COALESCE(p.brand, '') AS brand,
+			COALESCE(p.image_urls[1], '') AS image_url,
+			COALESCE(p.price, 0) AS price,
+			COALESCE(p.sourcing_source_cost_minor, 0) AS sourcing_source_cost_minor,
+			COALESCE(p.sourcing_markup_pct, 0) AS sourcing_markup_pct,
+			COALESCE(NULLIF(UPPER(p.currency), ''), 'BDT') AS currency,
+			COALESCE(p.sourcing_source_domain, '') AS sourcing_source_domain,
+			COALESCE(p.sourcing_source_url, '') AS sourcing_source_url,
+			p.sourcing_approval_status,
+			COALESCE(p.sourcing_rejection_reason, '') AS sourcing_rejection_reason,
+			COALESCE(p.is_available, false) AS is_available,
+			p.sourcing_reviewed_at,
+			p.created_at
+		FROM products p
+		LEFT JOIN merchants m ON m.id = p.merchant_id
+		WHERE p.deleted_at IS NULL
+		  AND p.sourcing_approval_status IS NOT NULL
+	`
+	args := []any{}
+	if statusFilter != "all" {
+		sql += ` AND p.sourcing_approval_status = ? `
+		args = append(args, statusFilter)
+	}
+	sql += ` ORDER BY p.created_at DESC LIMIT 100 `
+
+	var items []adminSourcingImportRow
+	if err := h.db().WithContext(r.Context()).Raw(sql, args...).Scan(&items).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load merchant sourcing imports")
+		return
+	}
+	if items == nil {
+		items = []adminSourcingImportRow{}
+	}
+
+	var pendingCount int64
+	_ = h.db().WithContext(r.Context()).Raw(`
+		SELECT COUNT(*) FROM products
+		WHERE deleted_at IS NULL AND sourcing_approval_status = 'pending_review'
+	`).Scan(&pendingCount).Error
+
+	response.Success(w, http.StatusOK, "Merchant sourcing imports loaded", map[string]any{
+		"items":         items,
+		"pending_count": pendingCount,
+	})
+}
+
+type adminApproveImportReq struct {
+	OverridePriceMinor *int64 `json:"override_price_minor"`
+}
+
+// ApproveMerchantSourcingImport approves a merchant-imported sourced product (with optional price override).
+func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var req adminApproveImportReq
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	var prod struct {
+		ID              uuid.UUID `gorm:"column:id"`
+		MerchantID      uuid.UUID `gorm:"column:merchant_id"`
+		Price           int64     `gorm:"column:price"`
+		SourceCostMinor int64     `gorm:"column:sourcing_source_cost_minor"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(`
+		SELECT id, merchant_id, price, COALESCE(sourcing_source_cost_minor, 0) AS sourcing_source_cost_minor
+		FROM products
+		WHERE id = ? AND deleted_at IS NULL AND sourcing_approval_status IS NOT NULL
+		LIMIT 1
+	`, id).Scan(&prod).Error; err != nil || prod.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Sourced product import not found")
+		return
+	}
+
+	finalPrice := prod.Price
+	if req.OverridePriceMinor != nil && *req.OverridePriceMinor > 0 {
+		finalPrice = *req.OverridePriceMinor
+	}
+	markupPct := 0.0
+	if prod.SourceCostMinor > 0 && finalPrice > prod.SourceCostMinor {
+		markupPct = (float64(finalPrice-prod.SourceCostMinor) / float64(prod.SourceCostMinor)) * 100.0
+	}
+
+	actorID := middleware.GetUserID(r)
+	var reviewer *uuid.UUID
+	if actorID != uuid.Nil {
+		reviewer = &actorID
+	}
+
+	if err := h.db().WithContext(r.Context()).Exec(`
+		UPDATE products
+		SET price = ?,
+		    sourcing_markup_pct = ?,
+		    sourcing_approval_status = 'approved',
+		    sourcing_rejection_reason = NULL,
+		    sourcing_reviewed_by = ?,
+		    sourcing_reviewed_at = now(),
+		    is_available = true,
+		    status = 'active',
+		    updated_at = now()
+		WHERE id = ?
+	`, finalPrice, markupPct, reviewer, id).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to approve imported product")
+		return
+	}
+
+	if rdb := h.service.GetRDB(); rdb != nil {
+		_ = rdb.Del(r.Context(),
+			fmt.Sprintf("rest:menu:%s", prod.MerchantID.String()),
+			fmt.Sprintf("restaurant:menu:%s", prod.MerchantID.String()),
+		).Err()
+	}
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.import.approve", "product", &id, map[string]any{
+			"merchant_id": prod.MerchantID.String(),
+			"final_price": finalPrice,
+		})
+	}
+	response.Success(w, http.StatusOK, "Imported product approved and published", map[string]any{
+		"id":          id,
+		"price_minor": finalPrice,
+	})
+}
+
+type adminRejectImportReq struct {
+	Reason string `json:"reason"`
+}
+
+// RejectMerchantSourcingImport rejects a merchant-imported sourced product with a reason.
+func (h *AdminHandler) RejectMerchantSourcingImport(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var req adminRejectImportReq
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		reason = "Rejected by Admin"
+	}
+
+	var merchantID uuid.UUID
+	if err := h.db().WithContext(r.Context()).Raw(`
+		SELECT merchant_id FROM products
+		WHERE id = ? AND deleted_at IS NULL AND sourcing_approval_status IS NOT NULL
+		LIMIT 1
+	`, id).Scan(&merchantID).Error; err != nil || merchantID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Sourced product import not found")
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	var reviewer *uuid.UUID
+	if actorID != uuid.Nil {
+		reviewer = &actorID
+	}
+
+	if err := h.db().WithContext(r.Context()).Exec(`
+		UPDATE products
+		SET sourcing_approval_status = 'rejected',
+		    sourcing_rejection_reason = ?,
+		    sourcing_reviewed_by = ?,
+		    sourcing_reviewed_at = now(),
+		    is_available = false,
+		    status = 'rejected',
+		    updated_at = now()
+		WHERE id = ?
+	`, reason, reviewer, id).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to reject imported product")
+		return
+	}
+
+	if rdb := h.service.GetRDB(); rdb != nil {
+		_ = rdb.Del(r.Context(),
+			fmt.Sprintf("rest:menu:%s", merchantID.String()),
+			fmt.Sprintf("restaurant:menu:%s", merchantID.String()),
+		).Err()
+	}
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.import.reject", "product", &id, map[string]any{
+			"merchant_id": merchantID.String(),
+			"reason":      reason,
+		})
+	}
+	response.Success(w, http.StatusOK, "Imported product rejected", map[string]any{
+		"id":     id,
+		"reason": reason,
+	})
+}

@@ -40,7 +40,26 @@
 	type CommissionType = 'fixed' | 'percentage' | 'tiered';
 	type ApprovalMode = 'auto_approve' | 'admin_review';
 	type AdapterType = 'shopify' | 'woocommerce' | 'rest_json' | 'affiliate_feed' | 'custom';
-	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester';
+	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports';
+
+	interface AdminSourcingImportItem {
+		id: string;
+		merchant_id: string;
+		merchant_name: string;
+		name: string;
+		brand?: string;
+		image_url?: string;
+		price_minor: number;
+		source_cost_minor: number;
+		markup_pct: number;
+		currency: string;
+		source_domain: string;
+		source_url: string;
+		approval_status: 'pending_review' | 'approved' | 'rejected';
+		rejection_reason?: string;
+		is_available: boolean;
+		created_at: string;
+	}
 
 	interface TestPriceBreakdown {
 		raw_source_price_minor: number;
@@ -245,6 +264,74 @@
 	let runningTest = $state(false);
 	let blockingDomain = $state<string | null>(null);
 	let testResult = $state<TestSearchResponse | null>(null);
+
+	// Merchant Import Approval Queue state
+	let importFilter = $state<'pending_review' | 'approved' | 'rejected' | 'all'>('pending_review');
+	let importItems = $state<AdminSourcingImportItem[]>([]);
+	let pendingImportsCount = $state<number>(0);
+	let loadingImports = $state(false);
+	let importPriceOverrides = $state<Record<string, string>>({});
+	let importRejectReasons = $state<Record<string, string>>({});
+	let actingImportId = $state<string | null>(null);
+
+	async function loadImports(status = importFilter) {
+		loadingImports = true;
+		try {
+			const res = await api.get<{ items: AdminSourcingImportItem[]; pending_count: number }>(
+				`/admin/sourcing/imports?status=${encodeURIComponent(status)}`
+			);
+			if (res.success && res.data) {
+				importItems = Array.isArray(res.data.items) ? res.data.items : [];
+				pendingImportsCount = res.data.pending_count ?? 0;
+			}
+		} catch {
+			// non-blocking
+		} finally {
+			loadingImports = false;
+		}
+	}
+
+	async function approveImport(item: AdminSourcingImportItem) {
+		if (!canEdit || actingImportId) return;
+		actingImportId = item.id;
+		try {
+			const rawOv = (importPriceOverrides[item.id] || '').trim();
+			const body: Record<string, unknown> = {};
+			if (rawOv !== '' && Number.isFinite(Number(rawOv)) && Number(rawOv) > 0) {
+				body.override_price_minor = Math.round(Number(rawOv) * 100);
+			}
+			const res = await api.post(`/admin/sourcing/imports/${item.id}/approve`, body);
+			if (res.success) {
+				toast.success(`Approved "${item.name}"`);
+				await loadImports();
+			} else {
+				toast.error(res.message || 'Failed to approve import');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to approve import');
+		} finally {
+			actingImportId = null;
+		}
+	}
+
+	async function rejectImport(item: AdminSourcingImportItem) {
+		if (!canEdit || actingImportId) return;
+		actingImportId = item.id;
+		try {
+			const reason = (importRejectReasons[item.id] || '').trim() || 'Rejected by Admin';
+			const res = await api.post(`/admin/sourcing/imports/${item.id}/reject`, { reason });
+			if (res.success) {
+				toast.success(`Rejected "${item.name}"`);
+				await loadImports();
+			} else {
+				toast.error(res.message || 'Failed to reject import');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to reject import');
+		} finally {
+			actingImportId = null;
+		}
+	}
 
 	function fmtMinor(minor: number | undefined, cur?: string): string {
 		const val = ((minor || 0) / 100).toFixed(2);
@@ -663,6 +750,7 @@
 	onMount(() => {
 		void loadAll();
 		void loadHealth();
+		void loadImports('pending_review');
 	});
 
 	const tabs: Array<{ id: ActiveTab; label: string; icon: any }> = [
@@ -671,7 +759,8 @@
 		{ id: 'pricing', label: 'Pricing & Advance', icon: BadgeDollarSign },
 		{ id: 'merchant', label: 'Merchant Controls', icon: Store },
 		{ id: 'partners', label: 'Partner APIs', icon: Plug },
-		{ id: 'tester', label: 'Live Tester', icon: FlaskConical }
+		{ id: 'tester', label: 'Live Tester', icon: FlaskConical },
+		{ id: 'imports', label: 'Merchant Imports', icon: Layers }
 	];
 </script>
 
@@ -851,6 +940,10 @@
 				{#if tab.id === 'partners'}
 					<span class="ml-0.5 rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-black">
 						{partnerSources.length}
+					</span>
+				{:else if tab.id === 'imports' && pendingImportsCount > 0}
+					<span class="ml-0.5 rounded-full bg-amber-500 text-white px-1.5 py-0.2 text-[10px] font-black">
+						{pendingImportsCount}
 					</span>
 				{/if}
 			</button>
@@ -1423,6 +1516,140 @@
 						<p class="text-xs text-slate-400">No items were filtered out during this run.</p>
 					{/if}
 				</section>
+			{/if}
+		</div>
+	{:else if activeTab === 'imports'}
+		<!-- TAB 7: Merchant Import Approval Queue -->
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+					{#each ([
+						{ id: 'pending_review', label: 'Pending Review' },
+						{ id: 'approved', label: 'Approved' },
+						{ id: 'rejected', label: 'Rejected' },
+						{ id: 'all', label: 'All' }
+					] as const) as f}
+						<button
+							type="button"
+							onclick={() => {
+								importFilter = f.id;
+								void loadImports(f.id);
+							}}
+							class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer {importFilter === f.id
+								? 'bg-[#5B4DFF] text-white'
+								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
+						>
+							{f.label}
+						</button>
+					{/each}
+				</div>
+				<Button type="button" size="sm" variant="outline" disabled={loadingImports} onclick={() => loadImports()} class="h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+					<RefreshCw class="h-3.5 w-3.5 {loadingImports ? 'animate-spin' : ''}" />
+					<span>Refresh</span>
+				</Button>
+			</div>
+
+			{#if loadingImports}
+				<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center text-xs text-slate-400">
+					Loading merchant import queue...
+				</div>
+			{:else if importItems.length === 0}
+				<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-1.5">
+					<CheckCircle2 class="h-8 w-8 text-emerald-400 mx-auto" />
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">No merchant imports in this view</p>
+					<p class="text-xs text-slate-400">External products imported by merchants will appear here for review.</p>
+				</div>
+			{:else}
+				<div class="space-y-3">
+					{#each importItems as imp (imp.id)}
+						<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-2xs">
+							<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+								<div class="flex gap-3 min-w-0">
+									{#if imp.image_url}
+										<img src={imp.image_url} alt={imp.name} class="h-14 w-14 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" />
+									{:else}
+										<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
+											<Globe2 class="h-5 w-5" />
+										</div>
+									{/if}
+									<div class="min-w-0 space-y-1">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<Badge variant="outline" class="text-[10px] font-bold">{imp.merchant_name}</Badge>
+											<Badge
+												class="text-[10px] font-bold uppercase {imp.approval_status === 'approved'
+													? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+													: imp.approval_status === 'rejected'
+														? 'bg-rose-50 text-rose-700 border border-rose-200'
+														: 'bg-amber-50 text-amber-800 border border-amber-200'}"
+											>
+												{imp.approval_status.replace('_', ' ')}
+											</Badge>
+											{#if imp.source_domain}
+												<Badge variant="outline" class="text-[10px] font-mono">{imp.source_domain}</Badge>
+											{/if}
+										</div>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{imp.name}</p>
+										<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+											<span>Source Cost: <strong class="font-mono text-slate-800 dark:text-slate-100">{fmtMinor(imp.source_cost_minor, imp.currency)}</strong></span>
+											<span>Merchant Price: <strong class="font-mono text-[#5B4DFF]">{fmtMinor(imp.price_minor, imp.currency)}</strong></span>
+											<span>Markup: <strong class="font-mono">{Number(imp.markup_pct || 0).toFixed(1)}%</strong></span>
+										</div>
+										{#if imp.source_url}
+											<a href={imp.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
+												<ExternalLink class="h-3 w-3" /> Inspect External Source
+											</a>
+										{/if}
+										{#if imp.rejection_reason}
+											<p class="text-[11px] font-semibold text-rose-600">Rejection reason: {imp.rejection_reason}</p>
+										{/if}
+									</div>
+								</div>
+
+								{#if canEdit}
+									<div class="flex flex-col gap-2 sm:w-72 shrink-0">
+										<div class="flex gap-1.5">
+											<Input
+												type="number"
+												min="0"
+												step="1"
+												bind:value={importPriceOverrides[imp.id]}
+												placeholder={`Override (${(imp.price_minor / 100).toFixed(0)})`}
+												class="h-8 text-xs font-mono"
+											/>
+											<Button
+												type="button"
+												size="sm"
+												disabled={actingImportId === imp.id}
+												onclick={() => approveImport(imp)}
+												class="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+											>
+												Approve
+											</Button>
+										</div>
+										<div class="flex gap-1.5">
+											<Input
+												type="text"
+												bind:value={importRejectReasons[imp.id]}
+												placeholder="Rejection reason (optional)"
+												class="h-8 text-xs"
+											/>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												disabled={actingImportId === imp.id}
+												onclick={() => rejectImport(imp)}
+												class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer"
+											>
+												Reject
+											</Button>
+										</div>
+									</div>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</div>
 			{/if}
 		</div>
 	{:else}

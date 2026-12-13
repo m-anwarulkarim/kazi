@@ -21,6 +21,7 @@
 	import DishResults from "./search/DishResults.svelte";
 	import ViewAllBanner from "./search/ViewAllBanner.svelte";
 	import NoResultsFallback from "./search/NoResultsFallback.svelte";
+	import CustomerSourcingCards from "$lib/components/sourcing/CustomerSourcingCards.svelte";
 	import DefaultTrending from "./search/DefaultTrending.svelte";
 	import AiFeaturesHint from "./search/AiFeaturesHint.svelte";
 	import { resizeImageFile } from "$lib/utils/image-resize";
@@ -779,6 +780,10 @@
 				<DishResults {apiProducts} {detectedFoods} {filteredDishes} {handleAddToCart} {handleProductClick} {selectedIds} onToggleSelect={toggleSelectItem} />
 
 				<ViewAllBanner {handleSearchSubmit} {hasResults} {searchQuery} />
+
+				{#if showNoResults}
+					<CustomerSourcingCards query={searchQuery} compact={true} />
+				{/if}
 
 				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} {dishes} {trendingDishes} {handleAddToCart} />
 			{:else}

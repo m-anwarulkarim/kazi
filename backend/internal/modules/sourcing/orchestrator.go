@@ -141,7 +141,7 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 		scopeKey += ":" + settings.ScopeID.String()
 	}
 	qHash := sha256.Sum256([]byte(strings.ToLower(norm.NormalizedQuery)))
-	cacheKey := fmt.Sprintf("sourcing:search:v1:%s:%s:%t:%s", scopeKey, targetCountry, req.ForceAllTiers, hex.EncodeToString(qHash[:8]))
+	cacheKey := fmt.Sprintf("sourcing:search:v1:%s:%s:%t:%t:%s", scopeKey, targetCountry, req.ForceAllTiers, req.ExternalOnly, hex.EncodeToString(qHash[:8]))
 
 	if e.rdb != nil && !req.BypassCache {
 		if cached, err := e.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(cached) > 0 {
@@ -156,19 +156,21 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 
 	filtered := make([]FilteredCandidate, 0)
 
-	// Step 3: Tier 1 — KAZI Internal Catalog
+	// Step 3: Tier 1 — KAZI Internal Catalog (skipped when ExternalOnly is requested, e.g. Merchant External Importer)
 	t1Start := time.Now()
-	tier1 := searchTier1Internal(ctx, e.db, e.searchClient, norm.NormalizedQuery, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
-	// If translated query returned 0 internal hits and differs from raw query (e.g. Bengali product name), also search raw query
-	if len(tier1) == 0 && !strings.EqualFold(norm.NormalizedQuery, rawQ) {
-		tier1 = searchTier1Internal(ctx, e.db, e.searchClient, rawQ, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
+	tier1 := []SourcingCandidate{}
+	if !req.ExternalOnly {
+		tier1 = searchTier1Internal(ctx, e.db, e.searchClient, norm.NormalizedQuery, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
+		if len(tier1) == 0 && !strings.EqualFold(norm.NormalizedQuery, rawQ) {
+			tier1 = searchTier1Internal(ctx, e.db, e.searchClient, rawQ, countryID, merchantID, targetCurrency, settings, rates, req.MaxResults)
+		}
 	}
 	t1MS := time.Since(t1Start).Milliseconds()
 
 	// Step 4: Tier 2 — Partner APIs
 	t2Start := time.Now()
 	tier2 := []SourcingCandidate{}
-	runTier2 := req.ForceAllTiers || (settings.Tier2PartnerAPIsEnabled && len(tier1) == 0)
+	runTier2 := req.ForceAllTiers || (settings.Tier2PartnerAPIsEnabled && (req.ExternalOnly || len(tier1) == 0))
 	if runTier2 {
 		t2Acc, t2Filt := searchTier2PartnerAPIs(ctx, e.db, e.rdb, norm.NormalizedQuery, targetCountry, targetCurrency, settings, rates)
 		tier2 = t2Acc
@@ -184,7 +186,7 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 	// Step 5: Tier 3 — Private-Network SearXNG + Crawl4AI + AI Match Guard
 	t3Start := time.Now()
 	tier3 := []SourcingCandidate{}
-	runTier3 := req.ForceAllTiers || (settings.Tier3WebSearchEnabled && len(tier1) == 0 && len(tier2) == 0)
+	runTier3 := req.ForceAllTiers || (settings.Tier3WebSearchEnabled && (req.ExternalOnly || (len(tier1) == 0 && len(tier2) == 0)))
 	if runTier3 {
 		searxURL, crawlURL, crawlToken := "", "", ""
 		if e.cfg != nil {

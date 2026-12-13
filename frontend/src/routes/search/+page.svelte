@@ -14,6 +14,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import VoiceGuidePopover from "$lib/components/shared/voice-guide-popover.svelte";
   import VerticalAdsSlot from "$lib/components/ads/VerticalAdsSlot.svelte";
+  import CustomerSourcingCards from "$lib/components/sourcing/CustomerSourcingCards.svelte";
   import { toast } from "svelte-sonner";
   import {
     Search,
@@ -895,6 +896,9 @@
             {/each}
           </div>
         {/if}
+      {/if}
+      {#if !loading && query.trim().length >= 2 && (products.length < 3 || merchants.length === 0)}
+        <CustomerSourcingCards query={query} countryCode={country.code} />
       {/if}
     {:else}
       <!-- Initial State - Popular Suggestions -->
