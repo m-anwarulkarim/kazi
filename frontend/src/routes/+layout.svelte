@@ -136,7 +136,8 @@
                 (p) => path === p || path.startsWith(p + "/"),
               ));
           if (needsAuth) {
-            goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
+            const fullTarget = path + (page.url.search || "");
+            goto(`/auth/login?redirect=${encodeURIComponent(fullTarget)}`);
           }
         }
       } else {

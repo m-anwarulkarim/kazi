@@ -221,10 +221,12 @@
         ]);
 
         if (merchants.length === 0 && mRes?.success && mRes.data) {
-          merchants = (mRes.data as any).hits ?? (mRes.data as any) ?? [];
+          const raw = (mRes.data as any).hits ?? mRes.data;
+          merchants = Array.isArray(raw) ? raw : [];
         }
         if (products.length === 0 && pRes?.success && pRes.data) {
-          products = (pRes.data as any).hits ?? (pRes.data as any) ?? [];
+          const raw = (pRes.data as any).hits ?? pRes.data;
+          products = Array.isArray(raw) ? raw : [];
         }
         if (!mRes?.success && !pRes?.success) {
           searchError = t('could_not_reach_the_search_server_check_your_conne');

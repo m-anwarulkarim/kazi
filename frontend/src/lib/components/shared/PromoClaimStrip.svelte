@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
@@ -136,7 +137,10 @@
 	$effect(() => {
 		void country.code;
 		void userLocation.isServiceable;
-		loadStrip();
+		void verticalSlug;
+		untrack(() => {
+			void loadStrip();
+		});
 	});
 
 	async function handleCouponAction(c: StripCoupon) {

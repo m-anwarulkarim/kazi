@@ -102,7 +102,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 		}
 	}
 
-	var hits []NearbyMerchant
+	hits := make([]NearbyMerchant, 0)
 	cleanQ := strings.TrimSpace(query)
 	q := "%" + cleanQ + "%"
 	qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
@@ -175,7 +175,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		fallbackCurrency = "BDT"
 	}
 
-	var hits []productSearchHit
+	hits := make([]productSearchHit, 0)
 	sqlQuery := `
 		SELECT p.id, p.merchant_id, COALESCE(m.business_name, '') as merchant_name,
 			COALESCE(m.full_address, '') as merchant_address,
