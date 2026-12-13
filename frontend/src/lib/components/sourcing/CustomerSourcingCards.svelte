@@ -29,6 +29,12 @@
 		compact?: boolean;
 	} = $props();
 
+	function proxyImageSrc(rawUrl?: string, key?: string): string {
+		if (rawUrl && rawUrl.startsWith('/api/')) return rawUrl;
+		if (key && rawUrl) return `/api/v1/sourcing/image?key=${encodeURIComponent(key)}`;
+		return rawUrl || '';
+	}
+
 	let loading = $state(false);
 	let enabled = $state(false);
 	let items = $state<CustomerSourcingCard[]>([]);
@@ -129,7 +135,7 @@
 					<div class="flex gap-3">
 						{#if item.image_url}
 							<img
-								src={item.image_url}
+								src={proxyImageSrc(item.image_url, item.candidate_key)}
 								alt={item.title}
 								class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover bg-slate-50"
 							/>

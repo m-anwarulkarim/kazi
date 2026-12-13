@@ -1138,7 +1138,7 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 		_ = tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'credit', ?, ?, 'rider_ewa', ?, ?, now())`,
-			walID, netPaisa, newWalBal, advID, fmt.Sprintf("Earned Wage Access (EWA) Advance BDT %.0f", req.AmountBDT),
+			walID, netPaisa, newWalBal, advID, fmt.Sprintf("Earned Wage Access (EWA) Advance %s %.0f", currencyCode, reqAmt),
 		).Error
 		netBDT = float64(netPaisa) / 100.0
 		return nil
@@ -1147,5 +1147,5 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, fmt.Sprintf("BDT %.2f EWA added to your wallet!", netBDT), map[string]interface{}{"net_bdt": netBDT})
+	response.Success(w, http.StatusCreated, fmt.Sprintf("%s %.2f EWA added to your wallet!", currencyCode, netBDT), map[string]interface{}{"net_bdt": netBDT, "currency_code": currencyCode})
 }

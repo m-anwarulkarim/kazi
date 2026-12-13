@@ -6,8 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,6 +30,7 @@ func NewHandler(engine *Engine) *Handler {
 }
 
 func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Handler) http.Handler) {
+	r.Get("/image", h.ProxyCandidateImage)
 	r.Group(func(r chi.Router) {
 		if optionalAuth != nil {
 			r.Use(optionalAuth)
@@ -100,8 +104,18 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 
 	var countryID *uuid.UUID
 	countryCode := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	if countryCode != "" && h.engine.db != nil {
+		var cidStr string
+		if err := h.engine.db.WithContext(r.Context()).Raw(`
+			SELECT id::text FROM countries WHERE UPPER(code) = ? AND is_active = true LIMIT 1
+		`, countryCode).Scan(&cidStr).Error; err == nil {
+			if cid, perr := uuid.Parse(strings.TrimSpace(cidStr)); perr == nil && cid != uuid.Nil {
+				countryID = &cid
+			}
+		}
+	}
 	if gc := middleware.GetGeoContextFromContext(r.Context()); gc != nil {
-		if !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		if countryID == nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
 			cid := gc.CountryID
 			countryID = &cid
 		}
@@ -154,11 +168,15 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 				_ = h.engine.rdb.Set(r.Context(), "sourcing:candidate:"+key, rawSnap, 60*time.Minute).Err()
 			}
 		}
+		proxyImageURL := ""
+		if strings.TrimSpace(item.ImageURL) != "" {
+			proxyImageURL = "/api/v1/sourcing/image?key=" + url.QueryEscape(key)
+		}
 		cards = append(cards, CustomerSourcingCard{
 			CandidateKey:           key,
 			Title:                  item.Title,
 			Brand:                  item.Brand,
-			ImageURL:               item.ImageURL,
+			ImageURL:               proxyImageURL,
 			InStock:                item.InStock,
 			Badge:                  "Verified Sourcing",
 			ETALabel:               eta,
@@ -176,6 +194,96 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		"currency":         res.TargetCurrency,
 		"items":            cards,
 	})
+}
+
+func isPrivateOrLoopbackHost(host string) bool {
+	if host == "" || strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil || len(ips) == 0 {
+		return true
+	}
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+			return true
+		}
+	}
+	return false
+}
+
+// ProxyCandidateImage streams external candidate product images through our backend
+// using the Redis-cached candidate snapshot so third-party supplier domains are never leaked.
+func (h *Handler) ProxyCandidateImage(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.rdb == nil {
+		http.NotFound(w, r)
+		return
+	}
+	key := strings.TrimSpace(r.URL.Query().Get("key"))
+	if key == "" || len(key) > 64 {
+		http.NotFound(w, r)
+		return
+	}
+	raw, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+key).Bytes()
+	if err != nil || len(raw) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	var item SourcingCandidate
+	if err := json.Unmarshal(raw, &item); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	imgURL := strings.TrimSpace(item.ImageURL)
+	parsed, err := url.Parse(imgURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if isPrivateOrLoopbackHost(parsed.Hostname()) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, imgURL, nil)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; KaziMediaProxy/1.0)")
+	req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8")
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		http.NotFound(w, r)
+		return
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 5<<20))
+	if err != nil || len(data) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	ct := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		ct = http.DetectContentType(data)
+	}
+	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 type merchantInfoRow struct {
@@ -547,8 +655,18 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 
 	var countryID *uuid.UUID
 	countryCode := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	if countryCode != "" && h.engine.db != nil {
+		var cidStr string
+		if err := h.engine.db.WithContext(r.Context()).Raw(`
+			SELECT id::text FROM countries WHERE UPPER(code) = ? AND is_active = true LIMIT 1
+		`, countryCode).Scan(&cidStr).Error; err == nil {
+			if cid, perr := uuid.Parse(strings.TrimSpace(cidStr)); perr == nil && cid != uuid.Nil {
+				countryID = &cid
+			}
+		}
+	}
 	if gc := middleware.GetGeoContextFromContext(r.Context()); gc != nil {
-		if !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		if countryID == nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
 			cid := gc.CountryID
 			countryID = &cid
 		}

@@ -54,6 +54,7 @@
   }
 
   let query = $state("");
+  let submittedQuery = $state("");
   let activeTab = $state<"merchants" | "products">("merchants");
   let merchants = $state<Merchant[]>([]);
   let products = $state<Product[]>([]);
@@ -165,7 +166,8 @@
 
   async function performSearch() {
     if (!query.trim()) return;
-    pixel.trackSearch(query.trim());
+    submittedQuery = query.trim();
+    pixel.trackSearch(submittedQuery);
     loading = true;
     searched = true;
     aiIntent = null;
@@ -899,8 +901,8 @@
           </div>
         {/if}
       {/if}
-      {#if !loading && query.trim().length >= 2 && (products.length < 3 || merchants.length === 0)}
-        <CustomerSourcingCards query={query} countryCode={country.code} />
+      {#if searched && submittedQuery.length >= 2 && (products.length < 3 || merchants.length === 0)}
+        <CustomerSourcingCards query={submittedQuery} countryCode={country.code} />
       {/if}
     {:else}
       <!-- Initial State - Popular Suggestions -->

@@ -491,7 +491,7 @@
     if (!c) return "";
     if (c.type === "percentage") return t('ui_off_2', { p0: c.value / 100 });
     if (c.type === "free_delivery") return t("free_delivery");
-    return t('ui_off_3', { p0: i18n.formatPrice(c.value / 100) });
+    return t('ui_off_3', { p0: i18n.formatPrice(c.value / 100, (c as any).currency || country.current.currency_code) });
   });
   let campaignDealRestaurants = $derived(
     activeCampaign && (!activeCampaign.applicable_to || activeCampaign.applicable_to === "all")
@@ -1210,7 +1210,7 @@
         subtitle="{t('use_code')} {camp.code}{camp.max_discount
           ? `, ${t('max')} ${i18n.formatPrice(camp.max_discount / 100, (camp as any).currency || country.current.currency_code)}`
           : ''}{camp.min_order_amount
-          ? `, ${t('min_order_30')} ${i18n.formatPrice(camp.min_order_amount / 100)}`
+          ? `, ${t('min_order_30')} ${i18n.formatPrice(camp.min_order_amount / 100, (camp as any).currency || country.current.currency_code)}`
           : ''}"
         discountPercent={camp.type === "percentage" ? camp.value / 100 : 0}
         expiresAt={camp.expires_at}

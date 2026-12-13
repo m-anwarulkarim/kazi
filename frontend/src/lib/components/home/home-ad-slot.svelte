@@ -9,7 +9,8 @@
 	 * A homepage ad slot. Ads come from the one ad system (admin and merchant campaigns alike) and are
 	 * already filtered by country, city, schedule and frequency cap on the server. A slot with no ad takes no space.
 	 */
-	let { placement = 'banner', limit = 3 }: { placement?: 'banner' | 'featured'; limit?: number } = $props();
+	let { placement = 'banner', limit }: { placement?: 'banner' | 'featured'; limit?: number } = $props();
+	const effectiveLimit = $derived(limit ?? (placement === 'banner' ? 4 : 3));
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let ads = $state<any[]>([]);
@@ -45,7 +46,7 @@
 		lastCountry = curCountry;
 		const params = new URLSearchParams({
 			type: placement,
-			limit: String(limit),
+			limit: String(effectiveLimit),
 			country: curCountry,
 			city: userLocation.areaName || '',
 			device: 'web'

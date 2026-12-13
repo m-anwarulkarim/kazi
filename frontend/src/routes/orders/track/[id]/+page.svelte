@@ -979,7 +979,16 @@
 						</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
-						<OrderLiveChatDrawer orderId={order.id} orderNumber={order.order_number} roleHint="customer" />
+						{#if auth.isLoggedIn}
+							<OrderLiveChatDrawer orderId={order.id} orderNumber={order.order_number} roleHint="customer" />
+						{:else}
+							<a
+								href="/auth/login?redirect={encodeURIComponent(`/orders/track/${order.id}`)}"
+								class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+							>
+								<span>Sign in to chat with rider/store</span>
+							</a>
+						{/if}
 						{#if callStore.policy.master_enabled && callStore.policy.allow_customer_to_support}
 						<button
 							type="button"

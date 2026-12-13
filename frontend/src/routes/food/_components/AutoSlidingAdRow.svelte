@@ -11,6 +11,7 @@
     ChevronLeft,
     ChevronRight,
     Megaphone,
+    Clock,
   } from "lucide-svelte";
 
   interface AdSlide {
@@ -24,7 +25,21 @@
     ctaText: string;
     href: string;
     imageUrl?: string;
+    endsAt?: string | null;
     gradient: string;
+  }
+
+  function formatTimeLeft(endsAt?: string | null): string | null {
+    if (!endsAt) return null;
+    const diffMs = new Date(endsAt).getTime() - Date.now();
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return null;
+    const totalMins = Math.floor(diffMs / 60000);
+    const days = Math.floor(totalMins / (60 * 24));
+    const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+    const mins = totalMins % 60;
+    if (days >= 1) return `${days}d ${hrs}h left`;
+    if (hrs >= 1) return `${hrs}h ${mins}m left`;
+    return `${Math.max(1, mins)}m left`;
   }
 
   let isBn = $derived(i18n.isBangla);
@@ -113,6 +128,7 @@
           ctaText: ad.cta_text || (t('ui_view_offer')),
           href: resolveAdHref(ad),
           imageUrl: ad.media_url ? mediaUrl(ad.media_url) : ad.banner_url ? mediaUrl(ad.banner_url) : undefined,
+          endsAt: ad.ends_at ?? null,
           gradient:
             idx % 3 === 0
               ? "from-emerald-600 via-teal-600 to-cyan-700"
@@ -196,10 +212,18 @@
             />
           {/if}
           <div class="relative z-10 space-y-1.5 max-w-xl">
-            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-black uppercase tracking-wider">
-              <Sparkles class="w-3 h-3" />
-              {slide.badge}
-            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-black uppercase tracking-wider">
+                <Sparkles class="w-3 h-3" />
+                {slide.badge}
+              </span>
+              {#if formatTimeLeft(slide.endsAt)}
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-600/90 text-white text-[10px] font-extrabold font-mono">
+                  <Clock class="w-3 h-3" />
+                  {formatTimeLeft(slide.endsAt)}
+                </span>
+              {/if}
+            </div>
             <h3 class="text-base sm:text-xl font-black leading-snug">
               {slide.title}
             </h3>
