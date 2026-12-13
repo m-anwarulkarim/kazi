@@ -52,9 +52,10 @@
 
 	onMount(async () => {
 		try {
-			const [sysRes, emailRes] = await Promise.all([
+			const [sysRes, emailRes, serpRes] = await Promise.all([
 				api.get<Array<{ key: string; setting_group: string }>>('/admin/system-settings'),
-				api.get<{ is_configured?: boolean; enabled?: boolean }>('/admin/email/settings')
+				api.get<{ is_configured?: boolean; enabled?: boolean }>('/admin/email/settings'),
+				api.get<{ has_api_key?: boolean; enable_shopping?: boolean; enable_amazon?: boolean }>('/admin/sourcing/serpapi/status').catch(() => ({ success: false, data: null }))
 			]);
 			const set = new Set<string>();
 			if (sysRes.success && Array.isArray(sysRes.data)) {
@@ -65,6 +66,9 @@
 			}
 			if (emailRes.success && emailRes.data?.is_configured) {
 				set.add('email');
+			}
+			if (serpRes.success && serpRes.data?.has_api_key && (serpRes.data.enable_shopping || serpRes.data.enable_amazon)) {
+				set.add('serpapi');
 			}
 			configuredGroups = set;
 		} catch {
@@ -426,6 +430,18 @@
 			category: 'integration',
 			desc_bn: 'Business automation ERP, cloud accounting, and inventory sync',
 			desc_en: 'Business automation ERP, cloud accounting, and inventory sync'
+		},
+		{
+			id: 'serpapi',
+			title: 'SerpApi Sourcing',
+			href: '/admin/settings/serpapi',
+			icon: Globe,
+			iconBg: 'bg-[#5B4DFF]',
+			cardBg: 'bg-[#F5F3FF]',
+			borderColor: 'border-[#DDD6FE]',
+			category: 'integration',
+			desc_bn: 'Google Shopping & Amazon live product sourcing API (synced with Tier-2)',
+			desc_en: 'Google Shopping & Amazon live product sourcing API (synced with Tier-2)'
 		}
 	];
 

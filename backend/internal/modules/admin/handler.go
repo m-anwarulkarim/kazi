@@ -88,6 +88,9 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("settings.edit")).Put("/sourcing/partner-sources/{id}", h.UpdatePartnerAPISource)
 		r.With(h.requirePerm("settings.edit")).Patch("/sourcing/partner-sources/{id}/toggle", h.TogglePartnerAPISource)
 		r.With(h.requirePerm("settings.edit")).Delete("/sourcing/partner-sources/{id}", h.DeletePartnerAPISource)
+		r.With(h.requirePerm("settings.view")).Get("/sourcing/serpapi/status", h.GetSerpApiStatus)
+		r.With(h.requirePerm("settings.edit")).Put("/sourcing/serpapi", h.SaveSerpApiSettings)
+		r.With(h.requirePerm("settings.edit")).Post("/sourcing/serpapi/test", h.TestSerpApiConnection)
 
 		r.With(h.requirePerm("riders.view")).Get("/ride-penalty/settings", h.GetRidePenaltySettings)
 		r.With(h.requirePerm("riders.edit")).Put("/ride-penalty/settings", h.SaveRidePenaltySettings)

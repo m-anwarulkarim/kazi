@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -902,6 +903,337 @@ func (h *AdminHandler) DeletePartnerAPISource(w http.ResponseWriter, r *http.Req
 		_ = writeAudit(h.db(), actorID, "admin.sourcing.partner_source.delete", "partner_api_source", &id, nil)
 	}
 	response.Success(w, http.StatusOK, "Partner API source deleted", map[string]any{"id": id})
+}
+
+type serpApiStatusDTO struct {
+	HasAPIKey         bool       `json:"has_api_key"`
+	CredentialsHint   string     `json:"credentials_hint"`
+	EnableShopping    bool       `json:"enable_shopping"`
+	EnableAmazon      bool       `json:"enable_amazon"`
+	CountryCodes      []string   `json:"country_codes"`
+	RateLimitRPM      int        `json:"rate_limit_rpm"`
+	Tier2Enabled      bool       `json:"tier2_enabled"`
+	SyncStatus        string     `json:"sync_status"`
+	LastSyncedAt      *time.Time `json:"last_synced_at,omitempty"`
+	LastError         *string    `json:"last_error,omitempty"`
+}
+
+func (h *AdminHandler) loadSerpApiState(ctx context.Context) (serpApiStatusDTO, []partnerSourceScanRow, error) {
+	var rows []partnerSourceScanRow
+	if err := h.db().WithContext(ctx).Raw(`
+		SELECT id, name, slug, adapter_type, base_url, credentials_encrypted, credentials_hint,
+		       country_codes, is_enabled, sync_status, last_synced_at, last_error,
+		       priority, rate_limit_rpm, created_at, updated_at
+		FROM partner_api_sources
+		WHERE deleted_at IS NULL AND adapter_type IN ('serpapi_shopping', 'serpapi_amazon')
+		ORDER BY priority ASC, created_at DESC
+	`).Scan(&rows).Error; err != nil {
+		return serpApiStatusDTO{}, nil, err
+	}
+
+	out := serpApiStatusDTO{
+		CountryCodes: []string{"GB", "BD", "US"},
+		RateLimitRPM: 60,
+		SyncStatus:   "idle",
+	}
+	for _, rw := range rows {
+		if strings.TrimSpace(rw.CredentialsEncrypted) != "" {
+			out.HasAPIKey = true
+		}
+		if out.CredentialsHint == "" && strings.TrimSpace(rw.CredentialsHint) != "" {
+			out.CredentialsHint = rw.CredentialsHint
+		}
+		if rw.AdapterType == "serpapi_shopping" && rw.IsEnabled {
+			out.EnableShopping = true
+		}
+		if rw.AdapterType == "serpapi_amazon" && rw.IsEnabled {
+			out.EnableAmazon = true
+		}
+		if rw.RateLimitRPM > 0 {
+			out.RateLimitRPM = rw.RateLimitRPM
+		}
+		if len(rw.CountryCodesRaw) > 0 {
+			var codes []string
+			if json.Unmarshal(rw.CountryCodesRaw, &codes) == nil && len(codes) > 0 {
+				out.CountryCodes = codes
+			}
+		}
+		if rw.SyncStatus != "" && out.SyncStatus == "idle" {
+			out.SyncStatus = rw.SyncStatus
+		}
+		if out.LastSyncedAt == nil && rw.LastSyncedAt != nil {
+			out.LastSyncedAt = rw.LastSyncedAt
+		}
+		if out.LastError == nil && rw.LastError != nil {
+			out.LastError = rw.LastError
+		}
+	}
+
+	var tier2 bool
+	_ = h.db().WithContext(ctx).Raw(`
+		SELECT COALESCE(tier2_partner_apis_enabled, false)
+		FROM sourcing_settings
+		WHERE scope_type = 'global'
+		LIMIT 1
+	`).Scan(&tier2).Error
+	out.Tier2Enabled = tier2
+	return out, rows, nil
+}
+
+// GetSerpApiStatus returns the synced SerpApi setup & Tier-2 Partner API status from partner_api_sources.
+func (h *AdminHandler) GetSerpApiStatus(w http.ResponseWriter, r *http.Request) {
+	status, _, err := h.loadSerpApiState(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load SerpApi status")
+		return
+	}
+	response.Success(w, http.StatusOK, "SerpApi status loaded", status)
+}
+
+type saveSerpApiReq struct {
+	APIKey         string   `json:"api_key"`
+	EnableShopping bool     `json:"enable_shopping"`
+	EnableAmazon   bool     `json:"enable_amazon"`
+	CountryCodes   []string `json:"country_codes"`
+	RateLimitRPM   *int     `json:"rate_limit_rpm"`
+	EnableTier2    *bool    `json:"enable_tier2"`
+}
+
+// SaveSerpApiSettings upserts canonical serpapi_shopping & serpapi_amazon rows in partner_api_sources.
+func (h *AdminHandler) SaveSerpApiSettings(w http.ResponseWriter, r *http.Request) {
+	var req saveSerpApiReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	_, existingRows, err := h.loadSerpApiState(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load existing SerpApi configuration")
+		return
+	}
+
+	var encCreds, credHint string
+	if cleanKey := strings.TrimSpace(req.APIKey); cleanKey != "" {
+		enc, cerr := settingscrypt.Encrypt(cleanKey)
+		if cerr != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to encrypt SerpApi key")
+			return
+		}
+		encCreds = enc
+		credHint = maskCredentialHint(cleanKey)
+	} else {
+		for _, rw := range existingRows {
+			if strings.TrimSpace(rw.CredentialsEncrypted) != "" {
+				encCreds = rw.CredentialsEncrypted
+				credHint = rw.CredentialsHint
+				break
+			}
+		}
+	}
+
+	if encCreds == "" && (req.EnableShopping || req.EnableAmazon) {
+		response.Error(w, http.StatusBadRequest, "SerpApi API key is required before enabling engines")
+		return
+	}
+
+	rpm := 60
+	if req.RateLimitRPM != nil && *req.RateLimitRPM > 0 {
+		rpm = *req.RateLimitRPM
+	}
+	codes := sanitizeCountryCodes(req.CountryCodes)
+	if len(codes) == 0 {
+		codes = []string{"GB", "BD", "US"}
+	}
+	codesJSON, _ := json.Marshal(codes)
+
+	actorID := middleware.GetUserID(r)
+	var createdBy *uuid.UUID
+	if actorID != uuid.Nil {
+		createdBy = &actorID
+	}
+
+	type engineSpec struct {
+		AdapterType string
+		Name        string
+		Slug        string
+		Enabled     bool
+		Priority    int
+	}
+	specs := []engineSpec{
+		{AdapterType: "serpapi_shopping", Name: "SerpApi — Google Shopping", Slug: "serpapi-google-shopping", Enabled: req.EnableShopping, Priority: 10},
+		{AdapterType: "serpapi_amazon", Name: "SerpApi — Amazon", Slug: "serpapi-amazon", Enabled: req.EnableAmazon, Priority: 20},
+	}
+
+	existingByAdapter := make(map[string]partnerSourceScanRow, len(existingRows))
+	for _, rw := range existingRows {
+		if _, ok := existingByAdapter[rw.AdapterType]; !ok {
+			existingByAdapter[rw.AdapterType] = rw
+		}
+	}
+
+	txErr := h.db().WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		for _, sp := range specs {
+			if cur, ok := existingByAdapter[sp.AdapterType]; ok {
+				if err := tx.Exec(`
+					UPDATE partner_api_sources
+					SET credentials_encrypted = ?, credentials_hint = ?,
+					    country_codes = ?::jsonb, is_enabled = ?,
+					    rate_limit_rpm = ?, base_url = 'https://serpapi.com/search.json',
+					    updated_at = now()
+					WHERE id = ? AND deleted_at IS NULL
+				`, encCreds, credHint, string(codesJSON), sp.Enabled, rpm, cur.ID).Error; err != nil {
+					return err
+				}
+			} else if encCreds != "" {
+				if err := tx.Exec(`
+					INSERT INTO partner_api_sources (
+						name, slug, adapter_type, base_url, credentials_encrypted, credentials_hint,
+						country_codes, is_enabled, sync_status, priority, rate_limit_rpm,
+						created_by, created_at, updated_at
+					) VALUES (
+						?, ?, ?, 'https://serpapi.com/search.json', ?, ?,
+						?::jsonb, ?, 'idle', ?, ?,
+						?, now(), now()
+					)
+				`, sp.Name, sp.Slug, sp.AdapterType, encCreds, credHint, string(codesJSON), sp.Enabled, sp.Priority, rpm, createdBy).Error; err != nil {
+					return err
+				}
+			}
+		}
+		if req.EnableTier2 != nil {
+			if err := tx.Exec(`
+				UPDATE sourcing_settings
+				SET tier2_partner_apis_enabled = ?, updated_at = now()
+				WHERE scope_type = 'global'
+			`, *req.EnableTier2).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if txErr != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save SerpApi settings")
+		return
+	}
+
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.sourcing.serpapi.update", "partner_api_source", nil, map[string]any{
+			"enable_shopping": req.EnableShopping,
+			"enable_amazon":   req.EnableAmazon,
+			"enable_tier2":    req.EnableTier2,
+		})
+	}
+
+	status, _, _ := h.loadSerpApiState(r.Context())
+	response.Success(w, http.StatusOK, "SerpApi settings saved", status)
+}
+
+type testSerpApiReq struct {
+	APIKey string `json:"api_key"`
+}
+
+// TestSerpApiConnection checks SerpApi account & monthly quota without consuming search credits.
+func (h *AdminHandler) TestSerpApiConnection(w http.ResponseWriter, r *http.Request) {
+	var req testSerpApiReq
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+
+	status, rows, err := h.loadSerpApiState(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load SerpApi configuration")
+		return
+	}
+
+	apiKey := strings.TrimSpace(req.APIKey)
+	if apiKey == "" {
+		for _, rw := range rows {
+			if strings.TrimSpace(rw.CredentialsEncrypted) != "" {
+				apiKey = strings.TrimSpace(settingscrypt.MustDecrypt(rw.CredentialsEncrypted))
+				if apiKey != "" {
+					break
+				}
+			}
+		}
+	}
+	if apiKey == "" {
+		response.Error(w, http.StatusBadRequest, "No SerpApi API key provided or saved yet")
+		return
+	}
+
+	accountURL := "https://serpapi.com/account.json?api_key=" + url.QueryEscape(apiKey)
+	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodGet, accountURL, nil)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid SerpApi request")
+		return
+	}
+	client := &http.Client{Timeout: 6 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		errMsg := "SerpApi unreachable: " + err.Error()
+		_ = h.db().WithContext(r.Context()).Exec(`
+			UPDATE partner_api_sources
+			SET sync_status = 'error', last_error = ?, last_synced_at = now(), updated_at = now()
+			WHERE deleted_at IS NULL AND adapter_type IN ('serpapi_shopping', 'serpapi_amazon')
+		`, errMsg).Error
+		response.Success(w, http.StatusOK, "SerpApi test completed", map[string]any{
+			"connected":      false,
+			"rate_limit_rpm": status.RateLimitRPM,
+			"tier2_enabled":  status.Tier2Enabled,
+			"last_error":     errMsg,
+		})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	var parsed struct {
+		AccountEmail      string `json:"account_email"`
+		PlanName          string `json:"plan_name"`
+		SearchesPerMonth  int    `json:"searches_per_month"`
+		ThisMonthUsage    int    `json:"this_month_usage"`
+		TotalSearchesLeft int    `json:"total_searches_left"`
+		Error             string `json:"error"`
+	}
+	_ = json.Unmarshal(body, &parsed)
+
+	if resp.StatusCode >= 400 || parsed.Error != "" {
+		errMsg := parsed.Error
+		if errMsg == "" {
+			errMsg = fmt.Sprintf("SerpApi returned HTTP %d", resp.StatusCode)
+		}
+		_ = h.db().WithContext(r.Context()).Exec(`
+			UPDATE partner_api_sources
+			SET sync_status = 'error', last_error = ?, last_synced_at = now(), updated_at = now()
+			WHERE deleted_at IS NULL AND adapter_type IN ('serpapi_shopping', 'serpapi_amazon')
+		`, errMsg).Error
+		response.Success(w, http.StatusOK, "SerpApi test completed", map[string]any{
+			"connected":      false,
+			"rate_limit_rpm": status.RateLimitRPM,
+			"tier2_enabled":  status.Tier2Enabled,
+			"last_error":     errMsg,
+		})
+		return
+	}
+
+	_ = h.db().WithContext(r.Context()).Exec(`
+		UPDATE partner_api_sources
+		SET sync_status = 'healthy', last_error = NULL, last_synced_at = now(), updated_at = now()
+		WHERE deleted_at IS NULL AND adapter_type IN ('serpapi_shopping', 'serpapi_amazon')
+	`).Error
+
+	response.Success(w, http.StatusOK, "SerpApi connected", map[string]any{
+		"connected":           true,
+		"account_email":       parsed.AccountEmail,
+		"plan_name":           parsed.PlanName,
+		"searches_per_month":  parsed.SearchesPerMonth,
+		"this_month_usage":    parsed.ThisMonthUsage,
+		"total_searches_left": parsed.TotalSearchesLeft,
+		"rate_limit_rpm":      status.RateLimitRPM,
+		"tier2_enabled":       status.Tier2Enabled,
+		"last_error":          nil,
+	})
 }
 
 type adminSourcingTestSearchReq struct {
