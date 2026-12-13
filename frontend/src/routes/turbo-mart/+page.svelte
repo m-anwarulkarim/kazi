@@ -87,8 +87,8 @@
 		showingAllRegions = allRegions;
 		try {
 			const url = allRegions
-				? `/restaurants/nearby?business_type=grocery_mart&limit=20`
-				: `/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart&limit=20`;
+				? `/restaurants/nearby?business_type=grocery_mart,retail&limit=20`
+				: `/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart,retail&limit=20`;
 			const near = await api.get<MartStore[]>(url);
 			stores = Array.isArray(near?.data) ? near.data : [];
 		} catch (e) {

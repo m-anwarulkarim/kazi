@@ -188,25 +188,46 @@ func resolveBusinessTypeSlugs(ctx context.Context, db *gorm.DB, raw string) []st
 	if bt == "" || bt == "all" {
 		return nil
 	}
-	var base []string
-	switch bt {
-	case "food", "restaurant":
-		base = []string{"restaurant", "cloud_kitchen"}
-	case "grocery_mart", "grocery", "mart", "dark_store", "turbo_mart":
-		base = []string{"grocery", "grocery_mart", "dark_store", "mart"}
-	case "retail":
-		base = []string{"retail", "super_store", "pound_store", "corner_shop"}
-	default:
-		base = []string{bt}
-	}
 
-	seen := make(map[string]bool, len(base)+4)
-	out := make([]string, 0, len(base)+4)
-	for _, s := range base {
-		if !seen[s] {
+	// Support comma-separated business types (e.g. "grocery_mart,retail")
+	parts := strings.Split(bt, ",")
+	seen := make(map[string]bool, len(parts)*4+4)
+	out := make([]string, 0, len(parts)*4+4)
+	addSlug := func(s string) {
+		s = strings.TrimSpace(s)
+		if s != "" && !seen[s] {
 			seen[s] = true
 			out = append(out, s)
 		}
+	}
+
+	for _, part := range parts {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		if p == "all" {
+			return nil
+		}
+		switch p {
+		case "food", "restaurant":
+			for _, s := range []string{"restaurant", "cloud_kitchen"} {
+				addSlug(s)
+			}
+		case "grocery_mart", "grocery", "mart", "dark_store", "turbo_mart":
+			for _, s := range []string{"grocery", "grocery_mart", "dark_store", "mart"} {
+				addSlug(s)
+			}
+		case "retail":
+			for _, s := range []string{"retail", "super_store", "pound_store", "corner_shop"} {
+				addSlug(s)
+			}
+		default:
+			addSlug(p)
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 
 	if db != nil {

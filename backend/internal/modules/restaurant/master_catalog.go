@@ -2,6 +2,7 @@ package restaurant
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -290,7 +291,7 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 				return lErr
 			}
 		}
-		if mErr := materializeAdoptedMasterCustomizationsTx(tx, created.ID, &mp); mErr != nil {
+		if mErr := materializeAdoptedMasterCustomizationsTx(tx, created.ID, &mp, targetCurrency); mErr != nil {
 			return mErr
 		}
 		return nil
@@ -303,8 +304,39 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 	response.Success(w, http.StatusCreated, "Product added to your store catalog", created)
 }
 
-func materializeAdoptedMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, mp *models.MasterProduct) error {
+func resolveMasterAdoptFXFactor(tx *gorm.DB, sourceCurrency, targetCurrency string) float64 {
+	src := strings.ToUpper(strings.TrimSpace(sourceCurrency))
+	if src == "" {
+		src = "BDT"
+	}
+	dst := strings.ToUpper(strings.TrimSpace(targetCurrency))
+	if dst == "" {
+		dst = src
+	}
+	if src == dst {
+		return 1.0
+	}
+	var srcRate, dstRate float64 = 1.0, 1.0
+	if src != "BDT" {
+		var r float64
+		if err := tx.Raw(`SELECT rate_from_bdt FROM currency_rates WHERE currency = ? LIMIT 1`, src).Scan(&r).Error; err != nil || r <= 0 {
+			return 1.0
+		}
+		srcRate = r
+	}
+	if dst != "BDT" {
+		var r float64
+		if err := tx.Raw(`SELECT rate_from_bdt FROM currency_rates WHERE currency = ? LIMIT 1`, dst).Scan(&r).Error; err != nil || r <= 0 {
+			return 1.0
+		}
+		dstRate = r
+	}
+	return dstRate / srcRate
+}
+
+func materializeAdoptedMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, mp *models.MasterProduct, targetCurrency string) error {
 	now := time.Now().UTC()
+	fxFactor := resolveMasterAdoptFXFactor(tx, mp.Currency, targetCurrency)
 
 	if len(mp.DefaultModifierGroups) > 2 {
 		var groups []ProductModifierGroupInput
@@ -355,11 +387,15 @@ func materializeAdoptedMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, 
 					if opt.IsAvailable != nil {
 						optAvail = *opt.IsAvailable
 					}
+					convertedDelta := opt.PriceDelta
+					if fxFactor != 1.0 && opt.PriceDelta > 0 {
+						convertedDelta = int64(math.Round(float64(opt.PriceDelta) * fxFactor))
+					}
 					mo := models.ProductModifierOption{
 						ID:          uuid.New(),
 						GroupID:     mg.ID,
 						Name:        oname,
-						PriceDelta:  opt.PriceDelta,
+						PriceDelta:  convertedDelta,
 						IsDefault:   opt.IsDefault,
 						IsAvailable: optAvail,
 						SortOrder:   oi,
@@ -392,12 +428,16 @@ func materializeAdoptedMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, 
 				if nb := strings.TrimSpace(a.NameBn); nb != "" {
 					nameBn = &nb
 				}
+				addonPrice := a.Price
+				if fxFactor != 1.0 && addonPrice > 0 {
+					addonPrice = math.Round(addonPrice*fxFactor*100) / 100
+				}
 				row := models.ProductAddon{
 					ID:          uuid.New(),
 					ProductID:   productID,
 					Name:        name,
 					NameBn:      nameBn,
-					Price:       restoFixToPaisa(a.Price),
+					Price:       restoFixToPaisa(addonPrice),
 					IsAvailable: a.IsAvailable,
 					SortOrder:   ai,
 				}

@@ -83,9 +83,11 @@ export function formatExpiryShort(iso?: string | null): string {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return '';
 	try {
+		const sameYear = d.getFullYear() === new Date().getFullYear();
 		const fmt = new Intl.DateTimeFormat('en-US', {
 			month: 'short',
 			day: 'numeric',
+			...(sameYear ? {} : { year: 'numeric' }),
 			timeZone: country.current.timezone || 'UTC'
 		});
 		return `Expires ${fmt.format(d)}`;
