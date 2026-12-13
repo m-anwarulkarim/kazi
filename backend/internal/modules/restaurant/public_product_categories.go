@@ -71,7 +71,7 @@ func (h *RestaurantHandler) GetPublicProductCategoriesTree(w http.ResponseWriter
 	} else if len(slugs) > 0 {
 		q = q.Where("m.business_type IN ?", slugs)
 	}
-	if err := q.Order("pc.sort_order ASC, pc.name ASC").Scan(&rows).Error; err != nil {
+	if err := q.Order("sort_order ASC, name ASC").Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load categories")
 		return
 	}
