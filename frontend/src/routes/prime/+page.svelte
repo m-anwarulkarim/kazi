@@ -111,19 +111,83 @@
 		return Number(p.price_monthly_bdt ?? p.price_yearly_bdt ?? 0);
 	}
 
+	function titleCaseKey(key: string): string {
+		return key
+			.replace(/_/g, ' ')
+			.replace(/\b\w/g, (c) => c.toUpperCase());
+	}
+
 	function planBenefitsList(p: PlanInfo): string[] {
-		if (Array.isArray(p.benefits)) {
-			return p.benefits.map((b) => String(b)).filter(Boolean);
-		}
-		if (p.benefits && typeof p.benefits === 'object') {
-			return Object.values(p.benefits).map((b) => String(b)).filter(Boolean);
-		}
-		return [
+		const fallbackPerks = [
 			'Free doorstep delivery on eligible orders',
 			'Priority customer support',
 			'Exclusive member-only deals',
 			'Early access to flash sales'
 		];
+
+		if (Array.isArray(p.benefits)) {
+			const list = p.benefits
+				.filter((b) => typeof b === 'string' && b.trim().length > 0)
+				.map((b) => b.trim());
+			return list.length > 0 ? list : fallbackPerks;
+		}
+
+		if (p.benefits && typeof p.benefits === 'object') {
+			const entries = Object.entries(p.benefits);
+			const formatted: string[] = [];
+
+			for (const [rawKey, value] of entries) {
+				if (value === false || value === null || value === undefined || value === '' || value === 0) {
+					continue;
+				}
+				const key = rawKey.trim().toLowerCase();
+				switch (key) {
+					case 'free_deliveries': {
+						const num = Number(value);
+						if (String(value).toLowerCase() === 'unlimited' || (Number.isFinite(num) && num < 0)) {
+							formatted.push('Unlimited free deliveries');
+						} else if (Number.isFinite(num) && num > 0) {
+							formatted.push(`Up to ${num} free deliveries per month`);
+						}
+						break;
+					}
+					case 'discount_pct': {
+						const num = Number(value);
+						if (Number.isFinite(num) && num > 0) {
+							formatted.push(`Extra ${num}% off on eligible orders`);
+						}
+						break;
+					}
+					case 'priority_support':
+						if (value === true) formatted.push('Priority 24/7 customer support');
+						break;
+					case 'cashback_pct': {
+						const num = Number(value);
+						if (Number.isFinite(num) && num > 0) {
+							formatted.push(`${num}% cashback on every order`);
+						}
+						break;
+					}
+					case 'early_access':
+						if (value === true) formatted.push('Early access to flash sales & deals');
+						break;
+					case 'zero_surge':
+						if (value === true) formatted.push('Zero surge fees on peak hours');
+						break;
+					default:
+						if (typeof value === 'boolean') {
+							formatted.push(titleCaseKey(rawKey));
+						} else {
+							formatted.push(`${titleCaseKey(rawKey)}: ${value}`);
+						}
+						break;
+				}
+			}
+
+			return formatted.length > 0 ? formatted : fallbackPerks;
+		}
+
+		return fallbackPerks;
 	}
 
 	async function subscribe(planId: string) {
