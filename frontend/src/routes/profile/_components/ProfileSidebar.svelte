@@ -15,6 +15,8 @@
     orders: CustomerOrder[];
     profile: UserProfile | null;
     rides?: RideTrip[];
+    loyaltyPoints?: number;
+    referralBonusPts?: number;
     onSelectTab?: (tab: FoodpandaTab) => void;
   }
 
@@ -25,6 +27,8 @@
     orders,
     profile,
     rides = [],
+    loyaltyPoints = 0,
+    referralBonusPts = 0,
     onSelectTab,
   }: Props = $props();
 
@@ -197,7 +201,7 @@
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-					{t('450_pts')}
+					{loyaltyPoints} pts
 				</span>
 				<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 			</div>
@@ -215,7 +219,7 @@
 				<span class="text-xs sm:text-sm">{t('invite_earn')}</span>
 			</div>
 			<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
-				{t('ui_lbl_100_bonus')}
+				{referralBonusPts > 0 ? `${referralBonusPts} pts earned` : '50 pts / invite'}
 			</span>
 		</button>
 

@@ -13,6 +13,8 @@
     handleAvatarUpload: (...args: any[]) => any;
     profile: UserProfile | null;
     uploadingAvatar: boolean;
+    loyaltyPoints?: number;
+    activeVouchersCount?: number;
     onSelectTab?: (tab: FoodpandaTab) => void;
   }
 
@@ -22,6 +24,8 @@
     handleAvatarUpload,
     profile,
     uploadingAvatar,
+    loyaltyPoints = 0,
+    activeVouchersCount = 0,
     onSelectTab,
   }: Props = $props();
 
@@ -182,7 +186,7 @@
 					<span class="truncate">{t('points')}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					{t('450_pts')}
+					{loyaltyPoints} pts
 				</div>
 				<span class="text-[9px] sm:text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">{t('redeem')}</span>
 			</button>
@@ -198,7 +202,7 @@
 					<span class="truncate">{t('vouchers')}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					{t('3_active')}
+					{activeVouchersCount} Active
 				</div>
 				<span class="text-[9px] sm:text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">{t('offers')}</span>
 			</button>

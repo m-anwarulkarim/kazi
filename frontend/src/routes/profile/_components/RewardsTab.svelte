@@ -5,10 +5,12 @@
 
   interface Props {
     activeTab: FoodpandaTab;
+    loyaltyPoints?: number;
   }
 
   let {
     activeTab,
+    loyaltyPoints = 0,
   }: Props = $props();
 </script>
 
@@ -27,8 +29,8 @@
 								</div>
 
 								<div class="text-right">
-									<div class="text-2xl font-black text-amber-500">450 Points</div>
-									<span class="text-[10px] text-slate-400 font-bold">Equivalent value {i18n.formatPrice(45, 'BDT')}</span>
+									<div class="text-2xl font-black text-amber-500">{loyaltyPoints} Points</div>
+									<span class="text-[10px] text-slate-400 font-bold">Equivalent value {i18n.formatPrice(Math.round(loyaltyPoints / 10), 'BDT')}</span>
 								</div>
 							</div>
 

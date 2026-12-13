@@ -108,7 +108,7 @@
 	const availableClaims = $derived(myClaims.filter((c) => c.wallet_status === 'available'));
 	const usedClaims = $derived(myClaims.filter((c) => c.wallet_status === 'used'));
 	const expiredClaims = $derived(myClaims.filter((c) => c.wallet_status === 'expired'));
-	const hasCartItems = $derived(cart.items.length > 0);
+	const hasCartItems = $derived(cart.totalCount > 0);
 
 	async function loadStrip() {
 		loading = true;

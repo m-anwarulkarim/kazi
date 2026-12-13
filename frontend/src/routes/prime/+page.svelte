@@ -8,11 +8,13 @@
 	import { toast } from 'svelte-sonner';
 	import { Sparkles, Crown, Zap, Shield, Clock, Star, CheckCircle2, XCircle, ArrowRight, Bike, Gift, History } from 'lucide-svelte';
 
-	interface VIPPlanInfo {
-		plan: string;
-		price_bdt: number;
-		duration_days: number;
-		free_deliveries: number;
+	interface PlanInfo {
+		id: string;
+		name: string;
+		name_bn?: string;
+		price_monthly_bdt?: number;
+		price_yearly_bdt?: number;
+		benefits?: string[] | Record<string, any> | null;
 	}
 
 	interface VIPSubscription {
@@ -31,7 +33,8 @@
 	}
 
 	let loading = $state(true);
-	let plans = $state<VIPPlanInfo[]>([]);
+	let plans = $state<PlanInfo[]>([]);
+	let billingCycle = $state<'monthly' | 'yearly'>('monthly');
 	let currentSub = $state<VIPSubscription | null>(null);
 	let history = $state<VIPSubscription[]>([]);
 	let subscribing = $state<string | null>(null);
@@ -82,7 +85,7 @@
 		try {
 			loading = true;
 			const [plansRes, statusRes, historyRes] = await Promise.all([
-				api.get<VIPPlanInfo[]>('/payments/subscriptions/plans').catch(() => null),
+				api.get<PlanInfo[]>('/payments/subscriptions/plans').catch(() => null),
 				api.get<VIPSubscription>('/payments/subscriptions/status').catch(() => null),
 				api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
 			]);
@@ -101,10 +104,35 @@
 		}
 	}
 
-	async function subscribe(plan: string) {
+	function planPriceBDT(p: PlanInfo): number {
+		if (billingCycle === 'yearly' && (p.price_yearly_bdt ?? 0) > 0) {
+			return Number(p.price_yearly_bdt || 0);
+		}
+		return Number(p.price_monthly_bdt ?? p.price_yearly_bdt ?? 0);
+	}
+
+	function planBenefitsList(p: PlanInfo): string[] {
+		if (Array.isArray(p.benefits)) {
+			return p.benefits.map((b) => String(b)).filter(Boolean);
+		}
+		if (p.benefits && typeof p.benefits === 'object') {
+			return Object.values(p.benefits).map((b) => String(b)).filter(Boolean);
+		}
+		return [
+			'Free doorstep delivery on eligible orders',
+			'Priority customer support',
+			'Exclusive member-only deals',
+			'Early access to flash sales'
+		];
+	}
+
+	async function subscribe(planId: string) {
 		try {
-			subscribing = plan;
-			const res = await api.post<VIPSubscription>('/payments/subscriptions/subscribe', { plan });
+			subscribing = planId;
+			const res = await api.post<VIPSubscription>('/payments/subscriptions/subscribe', {
+				plan_id: planId,
+				billing_cycle: billingCycle
+			});
 			if (res.success && res.data) {
 				currentSub = res.data;
 				toast.success(t('p4_toast_2e1f4ffc'));
@@ -318,6 +346,26 @@
 					<span>Choose a Plan</span>
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400">Pick the plan that best fits your needs</p>
+				<div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 text-xs font-bold">
+					<button
+						type="button"
+						onclick={() => (billingCycle = 'monthly')}
+						class="px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer {billingCycle === 'monthly'
+							? 'bg-[#00EB79] text-[#04110D]'
+							: 'text-slate-500 dark:text-slate-400'}"
+					>
+						Monthly
+					</button>
+					<button
+						type="button"
+						onclick={() => (billingCycle = 'yearly')}
+						class="px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer {billingCycle === 'yearly'
+							? 'bg-[#00EB79] text-[#04110D]'
+							: 'text-slate-500 dark:text-slate-400'}"
+					>
+						Yearly (Save)
+					</button>
+				</div>
 			</div>
 
 			{#if loading}
@@ -332,59 +380,48 @@
 				</div>
 			{:else}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-					{#each plans as plan}
-						{@const meta = planMeta[plan.plan] || planMeta.MONTHLY}
-						{@const IconComp = meta.icon}
-						{@const isCurrentPlan = isActive && currentSub?.plan === plan.plan}
-						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {meta.popular ? 'ring-2 ring-[#00EB79]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
-							{#if meta.popular}
-								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {meta.accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
+					{#each plans as plan, idx (plan.id)}
+						{@const isPopular = idx === 1 || (plans.length === 1 && idx === 0)}
+						{@const accent = isPopular ? 'from-amber-500 to-orange-600' : idx === 2 ? 'from-emerald-500 to-teal-600' : 'from-[#072B1F] via-[#0B3D2C] to-[#062218]'}
+						{@const IconComp = isPopular ? Crown : idx === 2 ? Sparkles : Star}
+						{@const displayPrice = planPriceBDT(plan)}
+						{@const validityDays = billingCycle === 'yearly' ? 365 : 30}
+						{@const benefits = planBenefitsList(plan)}
+						{@const isCurrentPlan = isActive && currentSub?.plan?.toLowerCase() === (plan.name || '').toLowerCase()}
+						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {isPopular ? 'ring-2 ring-[#00EB79]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
+							{#if isPopular}
+								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
 									Most Popular
 								</div>
 							{/if}
 
-							<CardContent class="p-6 sm:p-8 {meta.popular ? 'pt-10' : ''} flex flex-col h-full">
+							<CardContent class="p-6 sm:p-8 {isPopular ? 'pt-10' : ''} flex flex-col h-full">
 								<div class="flex-1 space-y-5">
 									<div class="flex items-center gap-3">
-										<div class="w-12 h-12 rounded-2xl bg-gradient-to-br {meta.accent} flex items-center justify-center text-white shadow-sm">
+										<div class="w-12 h-12 rounded-2xl bg-gradient-to-br {accent} flex items-center justify-center text-white shadow-sm">
 											<IconComp class="w-6 h-6" />
 										</div>
 										<div>
-											<h3 class="font-black text-lg text-slate-900 dark:text-white">{meta.label}</h3>
-											<p class="text-[10px] text-slate-500 dark:text-slate-400">{plan.duration_days} day validity</p>
+											<h3 class="font-black text-lg text-slate-900 dark:text-white">{i18n.isBangla && plan.name_bn ? plan.name_bn : plan.name}</h3>
+											<p class="text-[10px] text-slate-500 dark:text-slate-400">{validityDays} day validity</p>
 										</div>
 									</div>
 
 									<div class="space-y-1">
 										<div class="flex items-baseline gap-1">
-											<span class="text-3xl font-black text-slate-900 dark:text-white">{formatPrice(plan?.price_bdt ?? 0)}</span>
-											<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">/ {meta.label}</span>
+											<span class="text-3xl font-black text-slate-900 dark:text-white">{formatPrice(displayPrice, 'BDT')}</span>
+											<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">/ {billingCycle === 'yearly' ? 'Year' : 'Month'}</span>
 										</div>
-										{#if plan.plan === 'QUARTERLY'}
-											<p class="text-[10px] text-emerald-600 font-bold">17% savings vs monthly!</p>
-										{:else if plan.plan === 'YEARLY'}
-											<p class="text-[10px] text-emerald-600 font-bold">37% savings vs monthly!</p>
-										{/if}
 									</div>
 
 									<!-- Features List -->
 									<ul class="space-y-2.5">
-										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span><strong class="font-bold">{plan.free_deliveries}</strong> free deliveries</span>
-										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>Priority customer support</span>
-										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>Exclusive member-only deals</span>
-										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>Early access to flash sales</span>
-										</li>
+										{#each benefits as feat}
+											<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+												<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
+												<span>{feat}</span>
+											</li>
+										{/each}
 									</ul>
 								</div>
 
@@ -396,11 +433,11 @@
 										</Button>
 									{:else}
 										<Button
-											onclick={() => subscribe(plan.plan)}
+											onclick={() => subscribe(plan.id)}
 											disabled={subscribing !== null}
-											class="w-full rounded-xl bg-gradient-to-r {meta.accent} hover:opacity-90 text-white text-xs font-bold h-11 shadow-sm transition-all"
+											class="w-full rounded-xl bg-gradient-to-r {accent} hover:opacity-90 text-white text-xs font-bold h-11 shadow-sm transition-all cursor-pointer"
 										>
-											{#if subscribing === plan.plan}
+											{#if subscribing === plan.id}
 												<Clock class="w-4 h-4 mr-1.5 animate-spin" />
 												Processing...
 											{:else}

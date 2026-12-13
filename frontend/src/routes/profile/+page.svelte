@@ -35,6 +35,8 @@
 	let addresses = $state<AddressItem[]>([]);
 	let orders = $state<CustomerOrder[]>([]);
 	let rides = $state<RideTrip[]>([]);
+	let voucherCount = $state(0);
+	let rewardsPoints = $state(0);
 
 	const isBn = $derived(i18n.isBangla);
 
@@ -60,8 +62,8 @@
 		{ id: 'profile' as FoodpandaTab, label: t('profile'), icon: User },
 		{ id: 'wallet' as FoodpandaTab, label: t('wallet'), icon: Wallet, badge: walletStore.balanceFormatted },
 		{ id: 'addresses' as FoodpandaTab, label: t('addresses'), icon: MapPin, badge: toBengaliNum(addresses.length, isBn) },
-		{ id: 'vouchers' as FoodpandaTab, label: t('vouchers'), icon: Tag, badge: t('3') },
-		{ id: 'rewards' as FoodpandaTab, label: t('points'), icon: Gift, badge: t('450') },
+		{ id: 'vouchers' as FoodpandaTab, label: t('vouchers'), icon: Tag, badge: voucherCount > 0 ? toBengaliNum(voucherCount, isBn) : undefined },
+		{ id: 'rewards' as FoodpandaTab, label: t('points'), icon: Gift, badge: rewardsPoints > 0 ? toBengaliNum(rewardsPoints, isBn) : undefined },
 		{ id: 'referrals' as FoodpandaTab, label: t('referral'), icon: Users },
 		{ id: 'help' as FoodpandaTab, label: t('help'), icon: HelpCircle },
 		{ id: 'settings' as FoodpandaTab, label: t('settings'), icon: Settings }
@@ -69,12 +71,7 @@
 
 	function handleSelectTab(tab: FoodpandaTab) {
 		activeTab = tab;
-		if (typeof window !== 'undefined') {
-			// update URL without page reload
-			const url = new URL(window.location.href);
-			url.searchParams.set('tab', tab);
-			window.history.replaceState({}, '', url.toString());
-		}
+		goto(`?tab=${tab}`, { replaceState: true, keepFocus: true });
 	}
 
 	// Profile Edit
@@ -158,6 +155,10 @@
 	let loginPassword = $state('');
 	let isLoggingIn = $state(false);
 
+	let loyaltyPoints = $state(0);
+	let activeVouchersCount = $state(0);
+	let referralBonusPts = $state(0);
+
 	async function loadCustomerData() {
 		try {
 			loading = true;
@@ -165,6 +166,23 @@
 				loading = false;
 				return;
 			}
+
+			// Fetch live loyalty, claimed vouchers, and referral stats (non-blocking)
+			void Promise.all([
+				api.get<{ available_points?: number }>('/loyalty/overview').catch(() => null),
+				api.get<Array<{ status?: string; used_at?: string | null }>>('/offers/my-claims').catch(() => null),
+				api.get<{ total_points_earned?: number }>('/referrals/stats').catch(() => null)
+			]).then(([loyRes, claimRes, refRes]) => {
+				if (loyRes?.success && loyRes.data) {
+					loyaltyPoints = Number(loyRes.data.available_points || 0);
+				}
+				if (claimRes?.success && Array.isArray(claimRes.data)) {
+					activeVouchersCount = claimRes.data.filter((c) => !c.used_at && (!c.status || c.status === 'active' || c.status === 'claimed')).length;
+				}
+				if (refRes?.success && refRes.data) {
+					referralBonusPts = Number(refRes.data.total_points_earned || 0);
+				}
+			});
 
 			// Fetch Profile & Addresses
 			const meRes = await api.get<UserProfile>('/auth/me');
@@ -190,9 +208,19 @@
 				rides = ridesRes.data;
 			}
 
-			// Fetch Wallet
-			await walletStore.fetch();
-			await walletStore.fetchTransactions();
+			// Fetch Wallet + Vouchers + Rewards in parallel
+			const [, , vouchersRes, rewardsRes] = await Promise.all([
+				walletStore.fetch(),
+				walletStore.fetchTransactions(),
+				api.get<any[]>('/vouchers/my').catch(() => ({ success: false, data: [] })),
+				api.get<{ points?: number }>('/loyalty/points').catch(() => ({ success: false, data: null }))
+			]);
+			if (vouchersRes.success && Array.isArray(vouchersRes.data)) {
+				voucherCount = vouchersRes.data.filter((v: any) => v.status === 'active' || !v.status).length;
+			}
+			if (rewardsRes.success && rewardsRes.data) {
+				rewardsPoints = rewardsRes.data.points ?? 0;
+			}
 		} catch (err) {
 			console.error('Failed to load customer profile:', err);
 		} finally {
@@ -490,6 +518,8 @@
 				{handleAvatarUpload}
 				{profile}
 				{uploadingAvatar}
+				{loyaltyPoints}
+				{activeVouchersCount}
 				onSelectTab={handleSelectTab}
 			/>
 
@@ -544,6 +574,8 @@
 						{orders}
 						{profile}
 						{rides}
+						{loyaltyPoints}
+						{referralBonusPts}
 						onSelectTab={handleSelectTab}
 					/>
 				</div>
@@ -556,7 +588,7 @@
 					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleUpdateAddress} {handleSetDefaultAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel bind:newPostcode bind:newState {savingAddress} bind:showAddAddress />
 					<WalletTab {activeTab} bind:showTopupModal />
 					<VouchersTab {activeTab} {applyingPromo} {copyToClipboard} {handleApplyPromo} bind:promoCodeInput />
-					<RewardsTab {activeTab} />
+					<RewardsTab {activeTab} {loyaltyPoints} />
 					<ReferralsTab {activeTab} />
 					<HelpTab {activeTab} />
 					<SettingsTab {activeTab} {handleLogout} />

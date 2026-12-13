@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { i18n } from "$lib/i18n/index.svelte.js";
-  import { AlertCircle, RotateCcw, Home } from "lucide-svelte";
+  import { AlertCircle, RotateCcw, Home, Search } from "lucide-svelte";
   import { hardRefresh } from "$lib/utils/session-cleanup";
 
   let isBn = $derived(i18n.isBangla);
@@ -48,7 +48,7 @@
 
 <svelte:head>
   <title
-    >{page.status} - {t('something_went_wrong')} | KAZI
+    >{page.status} - {page.status === 404 ? (t('page_not_found') || 'Page Not Found') : t('something_went_wrong')} | KAZI
     SuperApp</title
   >
 </svelte:head>
@@ -60,9 +60,13 @@
     class="max-w-md w-full bg-white dark:bg-[#091D16] rounded-3xl shadow-xl border border-slate-200/80 dark:border-white/10 p-8 text-center"
   >
     <div
-      class="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-500/10 text-rose-500 border border-rose-200/60 dark:border-rose-500/20 flex items-center justify-center mx-auto mb-5 shadow-xs"
+      class="w-16 h-16 rounded-2xl {page.status === 404 ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-500 border-indigo-200/60 dark:border-indigo-500/20' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-500 border-rose-200/60 dark:border-rose-500/20'} border flex items-center justify-center mx-auto mb-5 shadow-xs"
     >
-      <AlertCircle class="w-8 h-8 stroke-[2.2]" />
+      {#if page.status === 404}
+        <Search class="w-8 h-8 stroke-[2.2]" />
+      {:else}
+        <AlertCircle class="w-8 h-8 stroke-[2.2]" />
+      {/if}
     </div>
 
     <div
@@ -82,8 +86,12 @@
     </h1>
 
     <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
-      {page.error?.message ||
-        (t('an_unexpected_error_occurred_please_refresh_the_pa'))}
+      {#if page.status === 404}
+        The page you&apos;re looking for doesn&apos;t exist or has moved.
+      {:else}
+        {page.error?.message ||
+          (t('an_unexpected_error_occurred_please_refresh_the_pa'))}
+      {/if}
     </p>
 
     <div class="flex flex-col sm:flex-row items-center justify-center gap-3">

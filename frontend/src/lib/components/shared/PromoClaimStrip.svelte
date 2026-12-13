@@ -77,7 +77,7 @@
 		rose: 'from-rose-600 via-pink-600 to-rose-700'
 	};
 
-	const hasCartItems = $derived(cart.items.length > 0);
+	const hasCartItems = $derived(cart.totalCount > 0);
 
 	// Client-side expiry guard (belt-and-suspenders on top of backend SQL NOW() filtering)
 	const activeCoupons = $derived.by(() => {

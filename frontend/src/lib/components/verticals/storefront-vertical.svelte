@@ -856,6 +856,30 @@
 						Reset Filters
 					</button>
 				</div>
+			{:else if filteredStores.length === 0 && !loading}
+				<div class="rounded-3xl border border-dashed border-slate-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] p-8 text-center space-y-3">
+					<Store class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+					<p class="text-sm font-black text-slate-800 dark:text-slate-100">
+						No stores available in this category for {country.current.name} yet
+					</p>
+					<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+						Try searching KAZI Verified Sourcing for global &amp; local items, or browse all open stores nearby.
+					</p>
+					<div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+						<a
+							href="/search"
+							class="inline-flex items-center gap-1.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-4 py-2 text-xs font-black text-[#04110D] shadow-xs transition-colors"
+						>
+							Search Verified Sourcing →
+						</a>
+						<a
+							href="/"
+							class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors"
+						>
+							Browse All Stores →
+						</a>
+					</div>
+				</div>
 			{:else}
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 				{#each filteredStores.slice(0, 9) as st}

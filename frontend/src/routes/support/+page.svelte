@@ -355,7 +355,7 @@
 								<h3 class="text-xs font-black text-slate-900 dark:text-white">KAZI Care AI Assistant</h3>
 								<p class="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
 									<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-									Online & Active (Gemini 2.0 Flash)
+									Online &amp; Active (KAZI AI Assistant)
 								</p>
 							</div>
 						</div>
