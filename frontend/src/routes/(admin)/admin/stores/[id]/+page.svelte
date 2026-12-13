@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -1771,7 +1772,7 @@
 						id="assign-owner-phone"
 						type="tel"
 						bind:value={assignOwnerPhone}
-						placeholder="+880... or +44..."
+						placeholder={getCountryPlaceholders(countries.find((c) => c.id === store?.country_id)?.code || country.code, country.current).phone}
 					/>
 				</div>
 				<div class="space-y-1">

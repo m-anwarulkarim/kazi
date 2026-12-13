@@ -660,6 +660,9 @@ func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uu
 
 	cash := buildCashStatus(cashHeld, effectiveCashLimit(ctx, r.db, driverID))
 
+	drvCurrency := driverCurrency(ctx, r.db, driverID)
+	minLimit, maxDailyLimit := cashoutLimitsForCurrency(drvCurrency)
+
 	return &CashoutSummary{
 		CashHeld:           cashHeld,
 		CashNetted:         bal.CashNetted,
@@ -674,8 +677,8 @@ func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uu
 		TotalCashedOut:     completedSum,
 		TotalEarnings:      driver.TotalEarnings,
 		WalletBalance:      walletBalance,
-		MinCashout:         minCashoutAmount,
-		MaxDailyCashout:    maxDailyCashoutAmount,
+		MinCashout:         minLimit,
+		MaxDailyCashout:    maxDailyLimit,
 		TodayCashedOut:     todaySum,
 		SavedPayoutAccount: parseSavedPayoutAccount(driver.BankAccount),
 	}, nil

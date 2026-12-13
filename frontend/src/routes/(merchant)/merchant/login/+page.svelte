@@ -11,6 +11,7 @@
 	import LanguageSwitcher from '$lib/components/layout/language-switcher.svelte';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { looksLikeEmail, normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import {
 		describeAuthFailure,
@@ -252,7 +253,7 @@
 									bind:value={loginInput}
 									autocomplete="username"
 									type="text"
-									placeholder={country.isBd ? t('merchantkazicom_or_01xxxxxxxxx') : `merchant@kazi.com / ${country.current.config.phone_example ?? '+447123456789'}`}
+									placeholder={`merchant@kazi.com / ${getCountryPlaceholders(country.code, country.current).phone}`}
 									class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-orange-400 placeholder:text-slate-500 text-sm focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25"
 								/>
 							</div>

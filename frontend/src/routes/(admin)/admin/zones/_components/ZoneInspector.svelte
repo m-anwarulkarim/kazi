@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -244,7 +246,7 @@
 					<input
 						id="z-name"
 						bind:value={store.formName}
-						placeholder={t('ui_e_g_dhanmondi_central')}
+						placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Central`}
 						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-white"
 					/>
 				</div>

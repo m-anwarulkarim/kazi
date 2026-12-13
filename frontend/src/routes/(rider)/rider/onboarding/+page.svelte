@@ -4,6 +4,7 @@
 	import { api, formatApiError, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { normalizePhoneForCountry } from '$lib/auth/phone';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
@@ -1039,7 +1040,7 @@
 							id="vehicle_number"
 							bind:value={vehicleNumber}
 							aria-invalid={fieldErrors.vehicleNumber ? 'true' : undefined}
-							placeholder={country.isUk ? 'e.g. AB12 CDE' : country.isUs ? 'e.g. ABC-1234' : t('eg_dhaka_metrola123456')}
+							placeholder={getCountryPlaceholders(country.code, country.current).vehicleExample}
 							class="h-11 rounded-xl text-sm {fieldErrors.vehicleNumber ? 'border-rose-400' : 'border-slate-200'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, vehicleNumber: undefined }; }}
 						/>

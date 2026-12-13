@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Wallet, ArrowDownToLine, Zap, ArrowRight, X, Landmark, BookmarkCheck, Calculator } from 'lucide-svelte';
 	import { BANK_SUGGESTIONS, PRESET_AMOUNTS } from '../constants';
@@ -309,7 +311,7 @@
 						type="tel"
 						inputmode="numeric"
 						bind:value={accountNumber}
-						placeholder={selectedMethod === 'rocket' ? '017XXXXXXXXX' : '017XXXXXXXX'}
+						placeholder={getCountryPlaceholders(country.code, country.current).phone}
 						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
 					/>
 				</div>

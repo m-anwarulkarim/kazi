@@ -81,7 +81,7 @@
       });
       if (res.success) {
         toast.success(
-          res.data?.email_sent ? "Verification code sent to your email" : "Phone confirmed! Enter the email code (or 123456)"
+          res.data?.email_sent ? "Verification code sent to your email" : "Phone confirmed! Please enter the verification code sent to your email."
         );
         await goto(`/merchant/register/verify-email?session=${sessionId}`);
       } else {
@@ -136,8 +136,7 @@
               <h1 class="text-3xl font-black text-foreground">Confirm your phone</h1>
               <p class="text-sm text-muted-foreground">
                 We sent a 6-digit code by {channel === "whatsapp" ? "WhatsApp" : "SMS"} to
-                <span class="text-foreground font-medium">{phone}</span>. Default test code:
-                <span class="font-mono font-bold text-amber-600">123456</span>.
+                <span class="text-foreground font-medium">{phone}</span>.
               </p>
             </div>
 
@@ -151,7 +150,7 @@
                   maxlength={6}
                   required
                   bind:value={phoneCode}
-                  placeholder="123456"
+                  placeholder="• • • • • •"
                   class="h-12 px-4 text-base font-mono tracking-[0.35em] {smartFocus}"
                 />
               </div>

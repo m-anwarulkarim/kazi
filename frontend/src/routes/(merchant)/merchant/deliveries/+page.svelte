@@ -12,6 +12,7 @@
   import { onMount, tick } from "svelte";
   import { toast } from "svelte-sonner";
   import { api, ApiError } from "$lib/api";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { formatNumber, i18n } from "$lib/i18n/index.svelte.js";
   import LeafletMap, {
     type MapMarker,
@@ -585,7 +586,7 @@
     if (!receiverName.trim())
       e.name = t('enter_the_customer_name');
     if (!(normalizePhoneForCountry(receiverPhone, country.code) ?? normalizePhone(receiverPhone) ?? normalizeBdPhone(receiverPhone)))
-      e.phone = `Enter a valid mobile number (e.g. ${country.current.config.phone_example ?? '017XXXXXXXX'})`;
+      e.phone = `Enter a valid mobile number (e.g. ${getCountryPlaceholders(country.code, country.current).phone})`;
     if (!addressText.trim())
       e.dropoff = t('enter_the_delivery_address');
     else if (
@@ -640,7 +641,7 @@
       case "invalid_phone":
         errors = {
           ...errors,
-          phone: by("Enter a valid mobile number (e.g. 017XXXXXXXX)"),
+          phone: by(`Enter a valid mobile number (e.g. ${getCountryPlaceholders(country.code, country.current).phone})`),
         };
         focusField("br-phone");
         break;

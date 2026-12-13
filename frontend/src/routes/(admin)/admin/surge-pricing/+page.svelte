@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -312,7 +314,7 @@
 						<label for="surge-name" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('rule_name')}
 						</label>
-						<Input id="surge-name" bind:value={form.name} placeholder={t('eg_dhanmondi_rain_surge')} class="rounded-xl border-slate-200/80" />
+						<Input id="surge-name" bind:value={form.name} placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Rain Surge`} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>

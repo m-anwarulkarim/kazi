@@ -4,6 +4,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { toast } from "svelte-sonner";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import {
     Store,
     Sparkles,
@@ -728,7 +729,7 @@
             id="store-phone"
             type="tel"
             bind:value={phone}
-            placeholder="+880... / +44... / +1..."
+            placeholder={getCountryPlaceholders(country.code, country.current).phone}
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
         </div>
@@ -1322,7 +1323,7 @@
               type="tel"
               bind:value={ownerPhone}
               oninput={() => { if (fieldErrors.owner_phone) fieldErrors = {}; }}
-              placeholder="+880... / +44..."
+              placeholder={getCountryPlaceholders(country.code, country.current).phone}
               class="w-full h-9 px-3 rounded-xl border bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.owner_phone))}"
             />
             {#if fieldErrors.owner_phone}

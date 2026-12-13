@@ -5,6 +5,7 @@
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import AdminAdStepper from '$lib/components/ads/AdminAdStepper.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -244,7 +245,7 @@
 					<input
 						type="text"
 						bind:value={form.name}
-						placeholder={t('eg_dhanmondi_foodies_android')}
+						placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Foodies (Android)`}
 						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 					/>
 				</div>

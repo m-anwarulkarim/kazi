@@ -3,6 +3,8 @@
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -897,7 +899,7 @@
 							id="zone-name"
 							type="text"
 							bind:value={draftName}
-							placeholder={'e.g. Debiganj Bazar, Dhaka...'}
+							placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area}...`}
 							maxlength="80"
 							class="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/35 focus:border-emerald-500"
 						/>

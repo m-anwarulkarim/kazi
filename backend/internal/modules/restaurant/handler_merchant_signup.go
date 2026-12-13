@@ -25,7 +25,6 @@ import (
 	"gorm.io/gorm"
 )
 
-const defaultTestOTP = "123456"
 
 type merchantSignupSession struct {
 	ID           string `json:"id"`
@@ -282,18 +281,21 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 		Password:      req.Password,
 		Channel:       channel,
 		ServiceIDs:    extraServiceSlugs,
-		PhoneCode:     defaultTestOTP,
+		PhoneCode:     randomSixDigit(),
 		EmailCode:     randomSixDigit(),
 		CreatedAt:     time.Now().Unix(),
 	}
 	h.saveSignupSession(r.Context(), sess)
 
-	response.Success(w, http.StatusOK, "Verification code sent to your phone", map[string]interface{}{
+	respPayload := map[string]interface{}{
 		"session_id": sess.ID,
 		"channel":    sess.Channel,
 		"phone":      sess.Phone,
-		"dev_code":   defaultTestOTP,
-	})
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "development") {
+		respPayload["dev_code"] = sess.PhoneCode
+	}
+	response.Success(w, http.StatusOK, "Verification code sent to your phone", respPayload)
 }
 
 type signupVerifyPhoneReq struct {
@@ -315,7 +317,7 @@ func (h *RestaurantHandler) SignupVerifyPhone(w http.ResponseWriter, r *http.Req
 	}
 
 	code := strings.TrimSpace(req.Code)
-	if code != sess.PhoneCode && code != defaultTestOTP {
+	if code == "" || code != sess.PhoneCode {
 		response.Error(w, http.StatusBadRequest, "Invalid phone verification code")
 		return
 	}
@@ -396,7 +398,7 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 	}
 
 	code := strings.TrimSpace(req.Code)
-	if code != sess.EmailCode && code != defaultTestOTP {
+	if code == "" || code != sess.EmailCode {
 		response.Error(w, http.StatusBadRequest, "Invalid email verification code")
 		return
 	}

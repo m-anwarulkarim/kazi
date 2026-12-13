@@ -10,6 +10,8 @@
 	import CancelCashoutModal from './_components/CancelCashoutModal.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { getPayoutMethodsForCountry } from './constants';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -27,8 +29,15 @@
 	let submitting = $state(false);
 	let hasInitializedMethod = $state(false);
 
-	// Form state
-	let selectedMethod = $state<MethodKey>('bkash');
+	// Form state — always keep selectedMethod valid for the rider's active country
+	let selectedMethod = $state<MethodKey>(getPayoutMethodsForCountry(country.current)[0]?.value ?? 'bank');
+	$effect(() => {
+		const allowed = getPayoutMethodsForCountry(country.current);
+		if (allowed.length > 0 && !allowed.some((m) => m.value === selectedMethod)) {
+			selectedMethod = allowed[0].value;
+			applySavedAccount(selectedMethod, false);
+		}
+	});
 	let amountInput = $state('');
 	let accountNumber = $state('');
 	let accountName = $state('');
@@ -53,13 +62,15 @@
 	const cashNettedPaisa = $derived(summary?.cash_netted ?? 0);
 	const depositRequiredPaisa = $derived(summary?.deposit_required ?? 0);
 	let cashCard = $state<{ refresh: () => Promise<void> } | undefined>();
+	const defaultMinCashoutMinor = $derived(country.isBd ? 5000 : 500);
+	const defaultMaxDailyMinor = $derived(country.isBd ? 2500000 : 100000);
 	const minCashoutPaisa = $derived(
-		summary?.min_cashout && summary.min_cashout > 0 ? summary.min_cashout : 5000
+		summary?.min_cashout && summary.min_cashout > 0 ? summary.min_cashout : defaultMinCashoutMinor
 	);
 	const maxDailyCashoutPaisa = $derived(
 		summary?.max_daily_cashout && summary.max_daily_cashout > 0
 			? summary.max_daily_cashout
-			: 2500000
+			: defaultMaxDailyMinor
 	);
 	const todayCashedOutPaisa = $derived(summary?.today_cashed_out ?? 0);
 	const dailyRemainingPaisa = $derived(Math.max(0, maxDailyCashoutPaisa - todayCashedOutPaisa));
@@ -254,9 +265,12 @@
 				summary = sumRes.data;
 				if (!hasInitializedMethod) {
 					hasInitializedMethod = true;
+					const allowed = getPayoutMethodsForCountry(country.current);
 					const def = sumRes.data.saved_payout_account?.default_method;
-					if (isValidMethod(def)) {
+					if (isValidMethod(def) && allowed.some((m) => m.value === def)) {
 						selectedMethod = def;
+					} else if (allowed.length > 0 && !allowed.some((m) => m.value === selectedMethod)) {
+						selectedMethod = allowed[0].value;
 					}
 					applySavedAccount(selectedMethod, false);
 				}

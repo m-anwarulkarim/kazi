@@ -2,6 +2,8 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -493,7 +495,7 @@
 							<Input
 								id="block-phone"
 								bind:value={phoneNumber}
-								placeholder="e.g. +8801712345678"
+								placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).phone}`}
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>

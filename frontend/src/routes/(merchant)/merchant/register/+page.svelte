@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { WORLD_COUNTRY_DIALS } from "$lib/data/country-dial-codes";
@@ -578,7 +579,7 @@
         channel
       });
       if (res.success && res.data?.session_id) {
-        toast.success("Verification code sent to your phone (use 123456)");
+        toast.success("Verification code sent to your phone");
         await goto(`/merchant/register/verify-phone?session=${res.data.session_id}`);
       } else {
         errorMsg = res.error || res.message || "Could not start signup. Please check your details.";
@@ -709,7 +710,7 @@
                       <Input
                         type="text"
                         bind:value={countrySearch}
-                        placeholder="BD, +880..."
+                        placeholder={`${country.code || 'BD'}, ${country.phoneCode || '+880'}...`}
                         class="h-8 pl-8 pr-2 text-xs {smartFocus}"
                       />
                     </div>

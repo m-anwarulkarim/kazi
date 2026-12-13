@@ -2,6 +2,7 @@
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Wallet, CheckCircle2, AlertTriangle, Zap, ArrowRight, X, Info, Clock } from 'lucide-svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { getBankSuggestionsForCountry, getCashoutPresetsForCountry } from '../constants';
 	import { formatMoney, getMethodLabel } from '../helpers';
 
@@ -33,7 +34,7 @@
 				for="cashout-amount"
 				class="text-xs font-bold text-slate-700 dark:text-slate-300"
 			>
-				{t('ui_withdrawal_amount')}
+				Withdrawal Amount ({currencySymbol})
 				<span class="text-rose-500">*</span>
 			</label>
 			<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -298,7 +299,7 @@
 						type="tel"
 						inputmode="numeric"
 						bind:value={accountNumber}
-						placeholder={selectedMethod === 'rocket' ? '017XXXXXXXXX' : '017XXXXXXXX'}
+						placeholder={getCountryPlaceholders(country.code, country.current).phone}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">

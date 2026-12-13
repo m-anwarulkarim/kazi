@@ -17,6 +17,8 @@
 		Send
 	} from 'lucide-svelte';
 	import { i18n, t as translate } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { dhakaPresetsFromAreas } from '../_lib/types';
 	import { AREA_PRESETS, loadAreaPresets } from '$lib/data/service-areas.svelte';
 	import { formatBDT, formatDigits } from '../_lib/helpers';
@@ -744,7 +746,7 @@
 								bind:value={ride.phone}
 								oninput={() => edited('ride_phone')}
 								onblur={() => touch('ride_phone')}
-								placeholder="017XXXXXXXX"
+								placeholder={getCountryPlaceholders(country.code, country.current).phone}
 								class="{inputBase} font-mono {fieldErrorClass(Boolean(fieldErr('ride_phone')))}"
 							/>
 							{@render fieldError('ride_phone')}
@@ -791,7 +793,7 @@
 								oninput={() => edited('sender_phone')}
 								onblur={() => touch('sender_phone')}
 								class="{inputBase} font-mono {fieldErrorClass(Boolean(fieldErr('sender_phone')))}"
-								placeholder="017XXXXXXXX"
+								placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							/>
 							{@render fieldError('sender_phone')}
 						</div>
@@ -823,7 +825,7 @@
 								oninput={() => edited('receiver_phone')}
 								onblur={() => touch('receiver_phone')}
 								class="{inputBase} font-mono {fieldErrorClass(Boolean(fieldErr('receiver_phone')))}"
-								placeholder="017XXXXXXXX"
+								placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							/>
 							{@render fieldError('receiver_phone')}
 						</div>

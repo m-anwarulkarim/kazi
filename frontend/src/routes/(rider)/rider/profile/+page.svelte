@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -659,7 +660,7 @@
 						<Input
 							id="rider-phone"
 							bind:value={phone}
-							placeholder="{country.current?.phone_code || '+880'}..."
+							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
 						/>
 					</div>
@@ -696,7 +697,7 @@
 					<Input
 						id="rider-sos-phone"
 						bind:value={emergencyPhone}
-						placeholder="+880... / +44... / +1..."
+						placeholder={getCountryPlaceholders(country.code, country.current).phone}
 						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
 					/>
 					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
@@ -745,7 +746,7 @@
 					<Input
 						id="rider-veh-reg"
 						bind:value={vehicleNumber}
-						placeholder={t('dhaka_metrola123456')}
+						placeholder={getCountryPlaceholders(country.code, country.current).vehicleExample}
 						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
 					/>
 				</div>
@@ -959,7 +960,7 @@
 							id="payout-bkash"
 							type="tel"
 							bind:value={bkashNumber}
-							placeholder="017XXXXXXXX"
+							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
 						/>
 					</div>
@@ -1033,7 +1034,7 @@
 						<Input
 							id="payout-bank-branch"
 							bind:value={bankBranch}
-							placeholder={t('eg_gulshan_dhanmondi_branch')}
+							placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Branch`}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
 						/>
 					</div>

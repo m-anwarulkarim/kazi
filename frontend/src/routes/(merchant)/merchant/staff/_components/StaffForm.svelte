@@ -3,6 +3,8 @@
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import {
 		MERCHANT_PERMISSION_MODULES,
 		detectMerchantVertical,
@@ -227,7 +229,7 @@
 						type="text"
 						bind:value={identifier}
 						required
-						placeholder="e.g. cashier@store.com or +8801712345678"
+						placeholder={`e.g. cashier@store.com or ${getCountryPlaceholders(country.code, country.current).phone}`}
 						class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white focus:ring-2 focus:ring-[#5B4DFF]/15"
 					/>
 				</div>

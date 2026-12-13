@@ -534,16 +534,29 @@ func driverCurrency(ctx context.Context, db *gorm.DB, driverID uuid.UUID) string
 	return row.Code
 }
 
+func cashoutLimitsForCurrency(currencyCode string) (minMinor int64, maxDailyMinor int64) {
+	if strings.EqualFold(strings.TrimSpace(currencyCode), "BDT") {
+		return minCashoutAmount, maxDailyCashoutAmount // 50 BDT min, 25,000 BDT daily max
+	}
+	return 500, 100000 // 5.00 min, 1,000.00 daily max for GBP/USD/EUR/etc.
+}
+
 // RequestCashout performs an atomic balance check with a row-level lock on drivers to prevent race-condition overdrafts,
-// supports per-method BD account validation, daily limits, instant KAZI Wallet payouts, and saving payout accounts.
+// supports country-aware payout limits & account validation, instant KAZI Wallet payouts, and saving payout accounts.
 func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUID, req *RequestCashoutRequest) (*models.DriverCashoutRequest, error) {
-	if req.Amount < minCashoutAmount {
-		return nil, errors.New("minimum cashout is BDT 50")
+	drvCurrency := driverCurrency(ctx, s.db, driverID)
+	minLimit, maxDailyLimit := cashoutLimitsForCurrency(drvCurrency)
+	if req.Amount < minLimit {
+		return nil, fmt.Errorf("minimum cashout is %s %.2f", drvCurrency, float64(minLimit)/100.0)
 	}
 
 	method := strings.ToLower(strings.TrimSpace(req.Method))
 	switch method {
-	case models.CashoutBkash, models.CashoutNagad, models.CashoutRocket, models.CashoutBank, models.CashoutWallet:
+	case models.CashoutBkash, models.CashoutNagad, models.CashoutRocket:
+		if !strings.EqualFold(drvCurrency, "BDT") {
+			return nil, fmt.Errorf("%s payouts are only available in Bangladesh", method)
+		}
+	case models.CashoutBank, models.CashoutWallet:
 	default:
 		return nil, errors.New("invalid payout method")
 	}
@@ -689,8 +702,8 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		if method != models.CashoutWallet && pendingStats.Count >= maxPendingCashouts {
 			return errors.New("maximum of 5 pending cashout requests allowed at a time")
 		}
-		if todaySum+req.Amount > maxDailyCashoutAmount {
-			return errors.New("daily maximum cashout limit of BDT 25,000 exceeded")
+		if todaySum+req.Amount > maxDailyLimit {
+			return fmt.Errorf("daily maximum cashout limit of %s %.2f exceeded", drvCurrency, float64(maxDailyLimit)/100.0)
 		}
 
 		// 5. Instant KAZI Wallet credit OR pending MFS/Bank request

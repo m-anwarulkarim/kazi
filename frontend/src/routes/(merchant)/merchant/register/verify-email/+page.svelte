@@ -183,7 +183,7 @@
               <h1 class="text-3xl font-black text-foreground">Confirm your email</h1>
               <p class="text-sm text-muted-foreground">
                 We sent a 6-digit code to <span class="text-foreground font-medium">{email}</span>.
-                <span class="text-amber-600 font-mono font-semibold"> (Or use 123456)</span>
+                
               </p>
             </div>
 
@@ -197,7 +197,7 @@
                   maxlength={6}
                   required
                   bind:value={emailCode}
-                  placeholder="123456"
+                  placeholder="• • • • • •"
                   class="h-12 px-4 text-base font-mono tracking-[0.35em] {smartFocus}"
                 />
               </div>

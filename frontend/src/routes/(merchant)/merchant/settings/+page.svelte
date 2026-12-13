@@ -7,6 +7,7 @@
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -1404,7 +1405,7 @@
 						<Input
 							type="tel"
 							bind:value={storePhone}
-							placeholder="{country.current?.phone_code || '+880'}..."
+							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
 						/>
 					</div>
@@ -2390,7 +2391,7 @@
 							type="tel"
 							inputmode="numeric"
 							maxlength={14}
-							placeholder="017XXXXXXXX"
+							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							bind:value={bkashNumber}
 							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white {bkashInvalid
 								? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
@@ -2470,7 +2471,7 @@
 							type="tel"
 							inputmode="numeric"
 							maxlength={15}
-							placeholder="017XXXXXXXXX"
+							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							bind:value={rocketNumber}
 							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white {rocketInvalid
 								? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
@@ -2540,7 +2541,7 @@
 						<Input
 							id="payout-bank-branch"
 							type="text"
-							placeholder={t('eg_dhanmondi_branch')}
+							placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Branch`}
 							bind:value={bankBranch}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
 						/>

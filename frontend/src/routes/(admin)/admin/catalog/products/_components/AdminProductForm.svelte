@@ -1663,7 +1663,7 @@
 					<CardContent class="space-y-2">
 						{#if addons.length === 0}
 							<p class="text-xs text-slate-400">
-								No add-ons configured (e.g. Extra Cheese +40).
+								No add-ons configured (e.g. Extra Cheese +{selectedStoreCurrency === 'BDT' ? '৳40' : selectedStoreCurrency === 'GBP' ? '£1.50' : `${selectedStoreCurrency} 1.50`}).
 							</p>
 						{:else}
 							{#each addons as a, aIdx}
