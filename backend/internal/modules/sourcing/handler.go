@@ -389,12 +389,14 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 	// Link existing external_product_cache row if present
 	var cacheID *uuid.UUID
 	if strings.TrimSpace(req.SourceURL) != "" {
-		var cid uuid.UUID
+		var cidStr string
 		if err := h.engine.db.WithContext(r.Context()).Raw(
 			`SELECT id FROM external_product_cache WHERE source_url = ? LIMIT 1`,
 			strings.TrimSpace(req.SourceURL),
-		).Scan(&cid).Error; err == nil && cid != uuid.Nil {
-			cacheID = &cid
+		).Scan(&cidStr).Error; err == nil {
+			if cid, parseErr := uuid.Parse(strings.TrimSpace(cidStr)); parseErr == nil && cid != uuid.Nil {
+				cacheID = &cid
+			}
 		}
 	}
 
@@ -413,7 +415,7 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		imgArr = fmt.Sprintf(`{"%s"}`, cleanImg)
 	}
 
-	var newProductID uuid.UUID
+	var newProductIDStr string
 	if err := h.engine.db.WithContext(r.Context()).Raw(`
 		INSERT INTO products (
 			merchant_id, category_id, name, brand, description,
@@ -437,10 +439,11 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		isAvailable, prodStatus,
 		cacheID, strings.TrimSpace(req.SourceURL), dom,
 		req.SourceCostMinor, math.Round(markupPct*100)/100, approvalStatus,
-	).Scan(&newProductID).Error; err != nil {
+	).Scan(&newProductIDStr).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to import product into your store")
 		return
 	}
+	newProductID, _ := uuid.Parse(strings.TrimSpace(newProductIDStr))
 
 	// Invalidate merchant menu cache
 	if h.engine.rdb != nil {

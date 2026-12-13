@@ -244,6 +244,8 @@
 
 	const canEdit = $derived(auth.hasPermission('settings.edit'));
 	const currSymbol = $derived(country.current?.currency_symbol || '৳');
+	let domainError = $state<{ allowed?: string; blocked?: string }>({});
+	let markupError = $state('');
 	const activeSettingsCurrency = $derived.by(() => {
 		const found = allSettings.find((s) =>
 			scopeType === 'global'
@@ -705,9 +707,12 @@
 		const raw = kind === 'allowed' ? allowedDomainInput : blockedDomainInput;
 		const clean = normalizeDomainInput(raw);
 		if (!clean || !clean.includes('.')) {
-			toast.error('Enter a valid domain (e.g. amazon.co.uk or chaldal.com)');
+			const msg = 'Enter a valid domain (e.g. amazon.co.uk or chaldal.com)';
+			domainError = { ...domainError, [kind]: msg };
+			toast.error(msg);
 			return;
 		}
+		domainError = { ...domainError, [kind]: undefined };
 		if (kind === 'allowed') {
 			if (!allowedDomains.includes(clean)) allowedDomains = [...allowedDomains, clean];
 			allowedDomainInput = '';
@@ -778,6 +783,14 @@
 			toast.error(`Please select a ${scopeType} first`);
 			return;
 		}
+		const mPct = Number(merchantMaxMarkupPct);
+		if (!Number.isFinite(mPct) || mPct < 0 || mPct > 500) {
+			markupError = 'Max markup must be between 0% and 500%.';
+			activeTab = 'merchant';
+			toast.error(markupError);
+			return;
+		}
+		markupError = '';
 		saving = true;
 		try {
 			const payload = {
@@ -1135,7 +1148,7 @@
 	</div>
 
 	<!-- Segmented Navigation Tabs -->
-	<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+	<div class="flex flex-wrap items-center gap-1.5">
 		{#each tabs as tab (tab.id)}
 			{@const TabIcon = tab.icon}
 			<button
@@ -1242,6 +1255,11 @@
 						bind:value={allowedDomainInput}
 						placeholder="e.g. amazon.co.uk, argos.co.uk, chaldal.com"
 						disabled={!canEdit}
+						aria-invalid={Boolean(domainError.allowed)}
+						class={domainError.allowed ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}
+						oninput={() => {
+							if (domainError.allowed) domainError = { ...domainError, allowed: undefined };
+						}}
 						onkeydown={(e) => {
 							if (e.key === 'Enter') {
 								e.preventDefault();
@@ -1253,6 +1271,9 @@
 						<Plus class="h-3.5 w-3.5 mr-1" /> Add
 					</Button>
 				</div>
+				{#if domainError.allowed}
+					<p class="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{domainError.allowed}</p>
+				{/if}
 				<div class="flex flex-wrap gap-1.5 min-h-[2.5rem]">
 					{#each allowedDomains as dom (dom)}
 						<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
@@ -1290,6 +1311,11 @@
 						bind:value={blockedDomainInput}
 						placeholder="e.g. spam-site.com, competitor.net"
 						disabled={!canEdit}
+						aria-invalid={Boolean(domainError.blocked)}
+						class={domainError.blocked ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}
+						oninput={() => {
+							if (domainError.blocked) domainError = { ...domainError, blocked: undefined };
+						}}
 						onkeydown={(e) => {
 							if (e.key === 'Enter') {
 								e.preventDefault();
@@ -1301,6 +1327,9 @@
 						<Plus class="h-3.5 w-3.5 mr-1" /> Add
 					</Button>
 				</div>
+				{#if domainError.blocked}
+					<p class="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{domainError.blocked}</p>
+				{/if}
 				<div class="flex flex-wrap gap-1.5 min-h-[2.5rem]">
 					{#each blockedDomains as dom (dom)}
 						<span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/40 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200">
@@ -1369,7 +1398,7 @@
 				{:else}
 					<div class="space-y-2.5">
 						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Commission Tiers ({currSymbol})</span>
+							<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Commission Tiers ({pricingCurrSymbol.trim()})</span>
 							{#if canEdit}
 								<Button type="button" size="sm" variant="outline" onclick={addTierRow} class="h-7 text-xs cursor-pointer">
 									<Plus class="h-3.5 w-3.5 mr-1" /> Add Tier
@@ -1379,7 +1408,7 @@
 						{#each commissionTiers as tier, idx (idx)}
 							<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end rounded-xl border border-slate-200 dark:border-slate-800 p-2.5">
 								<div>
-									<span class="text-[10px] font-bold text-slate-400">Min ({currSymbol})</span>
+									<span class="text-[10px] font-bold text-slate-400">Min ({pricingCurrSymbol.trim()})</span>
 									<Input type="number" min="0" bind:value={tier.minMajor} disabled={!canEdit} class="h-8 text-xs" />
 								</div>
 								<div>
@@ -1391,7 +1420,7 @@
 									<Input type="number" min="0" max="100" step="0.1" bind:value={tier.ratePct} disabled={!canEdit} class="h-8 text-xs" />
 								</div>
 								<div>
-									<span class="text-[10px] font-bold text-slate-400">+ Flat ({currSymbol})</span>
+									<span class="text-[10px] font-bold text-slate-400">+ Flat ({pricingCurrSymbol.trim()})</span>
 									<Input type="number" min="0" bind:value={tier.flatMajor} disabled={!canEdit} class="h-8 text-xs" />
 								</div>
 								<div class="flex justify-end">
@@ -1438,26 +1467,26 @@
 				</div>
 				<div class="space-y-1">
 					<label for="sim-price" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-						External Source Cost ({currSymbol})
+						External Source Cost ({pricingCurrSymbol.trim()})
 					</label>
 					<Input id="sim-price" type="number" min="0" step="10" bind:value={simSourcePriceMajor} class="bg-white dark:bg-slate-900" />
 				</div>
 				<div class="space-y-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 text-xs">
-					<div class="flex justify-between"><span class="text-slate-500">Source Item Cost</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.source.toFixed(2)}</span></div>
-					<div class="flex justify-between"><span class="text-slate-500">Sourcing Commission</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.commission.toFixed(2)}</span></div>
-					<div class="flex justify-between"><span class="text-slate-500">Inbound Buffer</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.inbound.toFixed(2)}</span></div>
-					<div class="flex justify-between"><span class="text-slate-500">Last-Mile Delivery</span><span class="font-mono font-semibold">{currSymbol}{simulatorResult.lastMile.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Source Item Cost</span><span class="font-mono font-semibold">{pricingCurrSymbol}{simulatorResult.source.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Sourcing Commission</span><span class="font-mono font-semibold">{pricingCurrSymbol}{simulatorResult.commission.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Inbound Buffer</span><span class="font-mono font-semibold">{pricingCurrSymbol}{simulatorResult.inbound.toFixed(2)}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">Last-Mile Delivery</span><span class="font-mono font-semibold">{pricingCurrSymbol}{simulatorResult.lastMile.toFixed(2)}</span></div>
 					<div class="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-2 text-sm font-black text-slate-900 dark:text-white">
 						<span>Customer Total</span>
-						<span class="font-mono">{currSymbol}{simulatorResult.total.toFixed(2)}</span>
+						<span class="font-mono">{pricingCurrSymbol}{simulatorResult.total.toFixed(2)}</span>
 					</div>
 					<div class="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold pt-1">
 						<span>Advance Due ({customerAdvancePct}%)</span>
-						<span class="font-mono">{currSymbol}{simulatorResult.advanceDue.toFixed(2)}</span>
+						<span class="font-mono">{pricingCurrSymbol}{simulatorResult.advanceDue.toFixed(2)}</span>
 					</div>
 					<div class="flex justify-between text-slate-500">
 						<span>Balance on Delivery</span>
-						<span class="font-mono">{currSymbol}{simulatorResult.balanceDue.toFixed(2)}</span>
+						<span class="font-mono">{pricingCurrSymbol}{simulatorResult.balanceDue.toFixed(2)}</span>
 					</div>
 				</div>
 			</section>
@@ -1472,7 +1501,24 @@
 				</p>
 				<div class="max-w-xs space-y-1">
 					<label for="m-markup" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Max Markup (%)</label>
-					<Input id="m-markup" type="number" min="0" max="500" step="1" bind:value={merchantMaxMarkupPct} disabled={!canEdit} />
+					<Input
+						id="m-markup"
+						type="number"
+						min="0"
+						max="500"
+						step="1"
+						bind:value={merchantMaxMarkupPct}
+						disabled={!canEdit}
+						aria-invalid={Boolean(markupError)}
+						class={markupError ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}
+						oninput={() => {
+							const v = Number(merchantMaxMarkupPct);
+							markupError = !Number.isFinite(v) || v < 0 || v > 500 ? 'Max markup must be between 0% and 500%.' : '';
+						}}
+					/>
+					{#if markupError}
+						<p class="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{markupError}</p>
+					{/if}
 				</div>
 			</section>
 

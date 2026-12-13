@@ -417,7 +417,7 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 		updatedBy = &actorID
 	}
 
-	var savedID uuid.UUID
+	var savedIDStr string
 	err := h.db().WithContext(r.Context()).Raw(`
 		INSERT INTO sourcing_settings (
 			scope_type, scope_id,
@@ -467,7 +467,12 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 		req.InboundShippingBuffer, req.LastMileDeliveryFee, req.CustomerAdvancePct,
 		req.MerchantMaxMarkupPct, approvalMode,
 		updatedBy,
-	).Scan(&savedID).Error
+	).Scan(&savedIDStr).Error
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save sourcing settings")
+		return
+	}
+	savedID, err := uuid.Parse(strings.TrimSpace(savedIDStr))
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to save sourcing settings")
 		return
@@ -1191,12 +1196,17 @@ func (h *AdminHandler) RejectMerchantSourcingImport(w http.ResponseWriter, r *ht
 		reason = "Rejected by Admin"
 	}
 
-	var merchantID uuid.UUID
+	var merchantIDStr string
 	if err := h.db().WithContext(r.Context()).Raw(`
 		SELECT merchant_id FROM products
 		WHERE id = ? AND deleted_at IS NULL AND sourcing_approval_status IS NOT NULL
 		LIMIT 1
-	`, id).Scan(&merchantID).Error; err != nil || merchantID == uuid.Nil {
+	`, id).Scan(&merchantIDStr).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Sourced product import not found")
+		return
+	}
+	merchantID, err := uuid.Parse(strings.TrimSpace(merchantIDStr))
+	if err != nil || merchantID == uuid.Nil {
 		response.Error(w, http.StatusNotFound, "Sourced product import not found")
 		return
 	}

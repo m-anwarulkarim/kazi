@@ -66,14 +66,18 @@ func (e *Engine) resolveTargetCountryAndCurrency(ctx context.Context, req Search
 			id := *req.ScopeID
 			countryID = &id
 		case "zone":
-			var cid uuid.UUID
-			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
-				countryID = &cid
+			var cidStr string
+			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cidStr).Error; err == nil {
+				if cid, parseErr := uuid.Parse(strings.TrimSpace(cidStr)); parseErr == nil && cid != uuid.Nil {
+					countryID = &cid
+				}
 			}
 		case "merchant":
-			var cid uuid.UUID
-			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
-				countryID = &cid
+			var cidStr string
+			if err := e.db.WithContext(ctx).Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, *req.ScopeID).Scan(&cidStr).Error; err == nil {
+				if cid, parseErr := uuid.Parse(strings.TrimSpace(cidStr)); parseErr == nil && cid != uuid.Nil {
+					countryID = &cid
+				}
 			}
 		}
 	}

@@ -169,9 +169,11 @@ func ResolveEffectiveSettings(ctx context.Context, db *gorm.DB, merchantID, zone
 	}
 	// If zoneID is set and countryID is still nil, derive country_id from zone.
 	if zoneID != nil && *zoneID != uuid.Nil && (countryID == nil || *countryID == uuid.Nil) {
-		var zc uuid.UUID
-		if err := db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ? LIMIT 1`, *zoneID).Scan(&zc).Error; err == nil && zc != uuid.Nil {
-			countryID = &zc
+		var zcStr string
+		if err := db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ? LIMIT 1`, *zoneID).Scan(&zcStr).Error; err == nil {
+			if zc, parseErr := uuid.Parse(strings.TrimSpace(zcStr)); parseErr == nil && zc != uuid.Nil {
+				countryID = &zc
+			}
 		}
 	}
 
