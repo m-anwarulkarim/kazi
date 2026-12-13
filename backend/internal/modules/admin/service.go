@@ -542,7 +542,7 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		SortOrder:     req.SortOrder,
 		Status:        "active",
 	}
-	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
+	if req.PrepTimeMin != nil && *req.PrepTimeMin >= 0 {
 		item.PrepTimeMin = req.PrepTimeMin
 	}
 	if req.SKU != "" {
@@ -574,6 +574,8 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	}
 	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
 		item.AIDescription = &ad
+	} else {
+		item.AIDescription = nil
 	}
 	if sl := strings.TrimSpace(req.SpiceLevel); sl != "" {
 		item.SpiceLevel = &sl
@@ -915,7 +917,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	item.StockQuantity = req.StockQty
 	item.SortOrder = req.SortOrder
 
-	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
+	if req.PrepTimeMin != nil && *req.PrepTimeMin >= 0 {
 		item.PrepTimeMin = req.PrepTimeMin
 	}
 
@@ -931,6 +933,8 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	}
 	if trimmed := strings.TrimSpace(req.Unit); trimmed != "" {
 		item.Unit = &trimmed
+	} else {
+		item.Unit = nil
 	}
 	if req.UnitID != nil {
 		item.UnitID = req.UnitID
@@ -995,6 +999,8 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	}
 	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
 		item.AIDescription = &ad
+	} else {
+		item.AIDescription = nil
 	}
 	if sl := strings.TrimSpace(req.SpiceLevel); sl != "" {
 		item.SpiceLevel = &sl

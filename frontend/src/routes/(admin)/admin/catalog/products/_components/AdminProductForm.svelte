@@ -143,7 +143,10 @@
 	let customUnit = $state('');
 	let unitValue = $state<number>(0);
 	let merchantId = $state('');
+	let lastMerchantId = $state('');
 	let masterVertical = $state('food');
+	let masterCurrency = $state('');
+	let loadedUnitRaw = $state('');
 	let lastWasMaster = $state(true);
 	let categoryId = $state('');
 	let selectedCategoryIds = $state<string[]>([]);
@@ -263,7 +266,10 @@
 		api
 			.get<UnitGroup[]>(`/catalog/unit-groups${qs}`)
 			.then((res) => {
-				if (res.success && Array.isArray(res.data)) unitGroups = res.data;
+				if (res.success && Array.isArray(res.data)) {
+					unitGroups = res.data;
+					if (loadedUnitRaw) applyUnitValue(loadedUnitRaw);
+				}
 			})
 			.catch(() => {});
 	});
@@ -298,6 +304,7 @@
 	});
 
 	let selectedStoreCurrency = $derived.by(() => {
+		if (isMasterMode && masterCurrency) return masterCurrency;
 		const store = stores.find((s) => s.id === merchantId);
 		return (
 			store?.currency ||
@@ -469,9 +476,11 @@
 				const paramMerchantId = page.url.searchParams.get('merchant_id')?.trim() || '';
 				if (paramMerchantId && stores.some((s) => s.id === paramMerchantId)) {
 					merchantId = paramMerchantId;
+					lastMerchantId = paramMerchantId;
 					lastWasMaster = false;
 				} else {
 					merchantId = '';
+					lastMerchantId = '';
 					lastWasMaster = true;
 				}
 				return;
@@ -486,6 +495,7 @@
 					name = mp.name || '';
 					nameBn = mp.name_bn || '';
 					masterVertical = (mp.vertical || 'food').toLowerCase();
+					masterCurrency = (mp.currency || '').toUpperCase();
 					description = mp.description || '';
 					aiDescription = mp.ai_description || '';
 					spiceLevel = mp.spice_level || 'none';
@@ -500,7 +510,8 @@
 					barcode = mp.barcode || '';
 					basePrice = Number(((mp.default_price || 0) / 100).toFixed(2));
 					unitValue = mp.unit_value ?? 0;
-					applyUnitValue(mp.unit || '');
+					loadedUnitRaw = mp.unit || '';
+					applyUnitValue(loadedUnitRaw);
 					imageUrls = Array.isArray(mp.images) ? [...mp.images] : [];
 					dietaryTags = Array.isArray(mp.dietary_tags) ? [...mp.dietary_tags] : [];
 					allergens = Array.isArray(mp.allergens) ? [...mp.allergens] : [];
@@ -571,8 +582,10 @@
 				spiceLevel = p.spice_level || 'none';
 				aiDescription = p.ai_description || '';
 				unitValue = p.unit_value ?? 0;
-				applyUnitValue(p.unit || '');
+				loadedUnitRaw = p.unit || '';
+				applyUnitValue(loadedUnitRaw);
 				merchantId = p.merchant_id || stores[0]?.id || '';
+				lastMerchantId = merchantId;
 				lastWasMaster = false;
 				categoryId = p.category_id || '';
 				selectedCategoryIds =
@@ -613,7 +626,6 @@
 				dosageStrength = p.dosage_strength || '';
 				storageType = p.storage_type || '';
 				warrantyText = p.warranty_text || '';
-				shelfLifeDays = p.shelf_life_days ?? 0;
 
 				const rawModGroups = Array.isArray(p.modifier_groups) ? p.modifier_groups : [];
 				const rawVariants = Array.isArray(p.variants) ? p.variants : [];
@@ -899,7 +911,7 @@
 				is_featured: Boolean(isFeatured),
 				prep_time_min: Number(prepTimeMin) > 0 ? Number(prepTimeMin) : 20,
 				sort_order: Number(sortOrder) || 0,
-				dietary_tags: showFoodFields ? dietaryTags : [],
+				dietary_tags: showFoodFields || activeVerticalSlug === 'grocery_mart' ? dietaryTags : [],
 				allergens: showFoodFields ? allergens : [],
 				is_global_shippable: Boolean(isGlobalShippable),
 				global_price: isGlobalShippable && Number(globalPrice) > 0 ? Number(globalPrice) : 0,
@@ -1271,6 +1283,7 @@
 									<select
 										id="p-unit"
 										bind:value={unit}
+										onchange={() => (loadedUnitRaw = '')}
 										class="h-9 min-w-0 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
 									>
 										<option value="">Select Unit</option>
@@ -1473,6 +1486,7 @@
 								bind:costPrice
 								bind:hasError={pricingHasError}
 								currencySymbol={selectedCurrencySymbol}
+								hideCompareAndCost={isMasterMode}
 								{showValidation}
 							/>
 							{#if fieldErrors.base_price}
@@ -1717,6 +1731,11 @@
 										fieldErrors = { ...fieldErrors, merchant_id: '' };
 										const nowMaster = !merchantId;
 										if (nowMaster !== lastWasMaster) {
+											if (nowMaster && lastMerchantId) {
+												const prevStore = stores.find((s) => s.id === lastMerchantId);
+												const prevVert = normalizeVerticalSlug(prevStore?.service_slugs?.[0] || prevStore?.business_type || 'food');
+												if (prevVert) masterVertical = prevVert;
+											}
 											categoryId = '';
 											selectedCategoryIds = [];
 											lastWasMaster = nowMaster;
@@ -1724,6 +1743,7 @@
 											categoryId = '';
 											selectedCategoryIds = [];
 										}
+										lastMerchantId = merchantId;
 									}}
 									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
 								>
@@ -1927,7 +1947,7 @@
 				{/if}
 
 				<!-- 3. Attributes, Allergens & Cuisines -->
-				{#if showFoodFields || (isMasterMode && masterVertical === 'grocery_mart')}
+				{#if showFoodFields || activeVerticalSlug === 'grocery_mart'}
 					<Card class="border-slate-200/80 dark:border-slate-800">
 						<CardHeader class="pb-3">
 							<CardTitle class="flex items-center gap-2 text-sm font-bold">

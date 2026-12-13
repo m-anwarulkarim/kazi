@@ -11,6 +11,7 @@
 		currencySymbol = country.currencySymbol,
 		showValidation = false,
 		requirePositive = false,
+		hideCompareAndCost = false,
 		hasError = $bindable<boolean>(false)
 	}: {
 		basePrice: number;
@@ -19,6 +20,7 @@
 		currencySymbol?: string;
 		showValidation?: boolean;
 		requirePositive?: boolean;
+		hideCompareAndCost?: boolean;
 		hasError?: boolean;
 	} = $props();
 
@@ -130,11 +132,11 @@
 </script>
 
 <div class="space-y-4">
-	<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+	<div class="grid grid-cols-1 {hideCompareAndCost ? '' : 'sm:grid-cols-3'} gap-4">
 		<!-- 1. Left: Regular Price -->
 		<div>
 			<label for="regular-price-shared" class="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1.5">
-				Regular Price ({currencySymbol}){#if requirePositive} <span class="text-rose-500">*</span>{/if}
+				{hideCompareAndCost ? `Default Price (${currencySymbol})` : `Regular Price (${currencySymbol})`}{#if requirePositive} <span class="text-rose-500">*</span>{/if}
 			</label>
 			<Input
 				id="regular-price-shared"
@@ -174,6 +176,7 @@
 			{/if}
 		</div>
 
+		{#if !hideCompareAndCost}
 		<!-- 2. Right: Offer Price (Fixed | % Off) -->
 		<div>
 			<div class="flex items-center justify-between gap-1 mb-1.5">
@@ -272,6 +275,7 @@
 				Internal cost for profit &amp; loss protection
 			</span>
 		</div>
+		{/if}
 	</div>
 
 	<!-- Live Final Customer Price vs Strikethrough Preview -->
