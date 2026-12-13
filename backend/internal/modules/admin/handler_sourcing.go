@@ -1633,8 +1633,8 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 			o.id,
 			COALESCE(o.order_code, 'SRC-' || UPPER(LEFT(o.id::text, 8))) AS order_code,
 			o.customer_id,
-			COALESCE(cu.full_name, 'Customer') AS customer_name,
-			COALESCE(NULLIF(o.customer_phone, ''), cu.phone, '') AS customer_phone,
+			COALESCE(NULLIF(cu.full_name, ''), NULLIF(o.guest_name, ''), 'Guest Customer') AS customer_name,
+			COALESCE(NULLIF(o.customer_phone, ''), NULLIF(o.guest_phone, ''), cu.phone, '') AS customer_phone,
 			o.product_snapshot,
 			COALESCE(o.quantity, 1) AS quantity,
 			o.source_tier,
@@ -1798,7 +1798,7 @@ func (h *AdminHandler) UpdateAdminConciergeOrderStatus(w http.ResponseWriter, r 
 		var cur struct {
 			ID                   uuid.UUID `gorm:"column:id"`
 			OrderCode            string    `gorm:"column:order_code"`
-			CustomerID           uuid.UUID `gorm:"column:customer_id"`
+			CustomerID           *uuid.UUID `gorm:"column:customer_id"`
 			Status               string    `gorm:"column:status"`
 			PaymentMethod        string    `gorm:"column:payment_method"`
 			AdvanceRequiredMinor int64     `gorm:"column:advance_required_minor"`
@@ -1823,12 +1823,12 @@ func (h *AdminHandler) UpdateAdminConciergeOrderStatus(w http.ResponseWriter, r 
 		}
 
 		// Automatic atomic KAZI Wallet refund when transitioning a wallet-paid order to refunded
-		if nextStatus == "refunded" && cur.Status != "refunded" && cur.PaymentMethod == "wallet" && cur.AdvancePaidMinor > 0 {
+		if nextStatus == "refunded" && cur.Status != "refunded" && cur.PaymentMethod == "wallet" && cur.AdvancePaidMinor > 0 && cur.CustomerID != nil {
 			var wRow struct {
 				ID      uuid.UUID `gorm:"column:id"`
 				Balance int64     `gorm:"column:balance"`
 			}
-			if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, cur.CustomerID).Scan(&wRow).Error; err == nil && wRow.ID != uuid.Nil {
+			if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, *cur.CustomerID).Scan(&wRow).Error; err == nil && wRow.ID != uuid.Nil {
 				newBal := wRow.Balance + cur.AdvancePaidMinor
 				if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wRow.ID).Error; err != nil {
 					return err

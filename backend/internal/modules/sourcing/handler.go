@@ -36,13 +36,14 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Hand
 			r.Use(optionalAuth)
 		}
 		r.Post("/search", h.CustomerSearch)
+		r.Post("/orders", h.CreateConciergeOrder)
+		r.Get("/orders/track", h.TrackConciergeOrder)
 	})
 }
 
 func (h *Handler) RegisterCustomerRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware)
-		r.Post("/orders", h.CreateConciergeOrder)
 		r.Get("/orders/my", h.ListMyConciergeOrders)
 	})
 }
@@ -594,6 +595,9 @@ type createConciergeOrderReq struct {
 	DeliveryAddress string `json:"delivery_address"`
 	DeliveryNotes   string `json:"delivery_notes"`
 	CustomerPhone   string `json:"customer_phone"`
+	GuestName       string `json:"guest_name"`
+	GuestPhone      string `json:"guest_phone"`
+	GuestEmail      string `json:"guest_email"`
 	PaymentMethod   string `json:"payment_method"` // "wallet" | "cod_advance_pending" | "manual_bank"
 	CountryCode     string `json:"country_code"`
 	ZoneID          string `json:"zone_id"`
@@ -602,6 +606,7 @@ type createConciergeOrderReq struct {
 type CustomerConciergeOrderDTO struct {
 	ID                     uuid.UUID  `json:"id"`
 	OrderCode              string     `json:"order_code"`
+	GuestToken             string     `json:"guest_token,omitempty"`
 	Title                  string     `json:"title"`
 	Brand                  string     `json:"brand,omitempty"`
 	ImageURL               string     `json:"image_url,omitempty"`
@@ -629,15 +634,28 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := middleware.GetUserID(r)
-	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Please sign in to place a Concierge Sourcing order")
-		return
-	}
+	isGuest := userID == uuid.Nil
 
 	var req createConciergeOrderReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
+	}
+	guestName := strings.TrimSpace(req.GuestName)
+	guestPhone := strings.TrimSpace(req.GuestPhone)
+	if guestPhone == "" {
+		guestPhone = strings.TrimSpace(req.CustomerPhone)
+	}
+	guestEmail := strings.TrimSpace(req.GuestEmail)
+	if isGuest {
+		if len(guestName) < 2 {
+			response.Error(w, http.StatusBadRequest, "Please enter your full name")
+			return
+		}
+		if len(guestPhone) < 6 {
+			response.Error(w, http.StatusBadRequest, "Please enter a valid contact phone number")
+			return
+		}
 	}
 	candKey := strings.TrimSpace(req.CandidateKey)
 	if candKey == "" {
@@ -659,12 +677,20 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
 	if payMethod == "" {
-		payMethod = "wallet"
+		if isGuest {
+			payMethod = "cod_advance_pending"
+		} else {
+			payMethod = "wallet"
+		}
 	}
 	switch payMethod {
 	case "wallet", "cod_advance_pending", "manual_bank":
 	default:
 		response.Error(w, http.StatusBadRequest, "payment_method must be wallet, cod_advance_pending, or manual_bank")
+		return
+	}
+	if isGuest && payMethod == "wallet" {
+		response.Error(w, http.StatusBadRequest, "Guest checkout does not support KAZI Wallet; please choose Cash on Delivery / Pay on Confirmation")
 		return
 	}
 
@@ -752,13 +778,25 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 
 	orderID := uuid.New()
 	orderCode := fmt.Sprintf("SRC-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(orderID.String()[:4]))
+	guestToken := ""
+	var customerIDPtr *uuid.UUID
+	if isGuest {
+		guestToken = strings.ReplaceAll(uuid.NewString(), "-", "")
+	} else {
+		uid := userID
+		customerIDPtr = &uid
+	}
+	effectivePhone := strings.TrimSpace(req.CustomerPhone)
+	if effectivePhone == "" {
+		effectivePhone = guestPhone
+	}
 	status := "quoted"
 	var advancePaid int64 = 0
 
 	txErr := h.engine.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		if pricing.AdvanceRequiredMinor <= 0 {
 			status = "advance_paid"
-		} else if payMethod == "wallet" {
+		} else if payMethod == "wallet" && !isGuest {
 			var wRow struct {
 				ID      uuid.UUID `gorm:"column:id"`
 				Balance int64     `gorm:"column:balance"`
@@ -794,6 +832,7 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		return tx.Exec(`
 			INSERT INTO external_sourcing_orders (
 				id, order_code, customer_id, country_id,
+				guest_name, guest_phone, guest_email, guest_token,
 				source_tier, partner_source_id, source_url, source_domain,
 				product_snapshot, quantity,
 				source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
@@ -802,6 +841,7 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 				created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?,
+				NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''),
 				?, ?, ?, ?,
 				?::jsonb, ?,
 				?, ?, ?, ?,
@@ -810,12 +850,13 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 				now(), now()
 			)
 		`,
-			orderID, orderCode, userID, countryID,
+			orderID, orderCode, customerIDPtr, countryID,
+			guestName, guestPhone, guestEmail, guestToken,
 			sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
 			string(snapshotJSON), qty,
 			pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
 			pricing.TotalPriceMinor, pricing.AdvanceRequiredMinor, advancePaid,
-			pricing.TargetCurrency, status, payMethod, address, strings.TrimSpace(req.DeliveryNotes), strings.TrimSpace(req.CustomerPhone),
+			pricing.TargetCurrency, status, payMethod, address, strings.TrimSpace(req.DeliveryNotes), effectivePhone,
 		).Error
 	})
 	if txErr != nil {
@@ -828,9 +869,10 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := time.Now().UTC()
-	response.Success(w, http.StatusCreated, "Concierge Sourcing order placed", CustomerConciergeOrderDTO{
+	response.Success(w, http.StatusCreated, "Verified Sourcing order placed", CustomerConciergeOrderDTO{
 		ID:                     orderID,
 		OrderCode:              orderCode,
+		GuestToken:             guestToken,
 		Title:                  cand.Title,
 		Brand:                  cand.Brand,
 		ImageURL:               cand.ImageURL,
@@ -942,4 +984,105 @@ func (h *Handler) ListMyConciergeOrders(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 	response.Success(w, http.StatusOK, "Concierge orders loaded", map[string]any{"items": items})
+}
+
+// TrackConciergeOrder allows guests (via order_code + guest_token) or the owning customer to track a sourcing order.
+func (h *Handler) TrackConciergeOrder(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.db == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	orderCode := strings.TrimSpace(r.URL.Query().Get("order_code"))
+	guestToken := strings.TrimSpace(r.URL.Query().Get("token"))
+	userID := middleware.GetUserID(r)
+	if orderCode == "" {
+		response.Error(w, http.StatusBadRequest, "order_code is required")
+		return
+	}
+	if guestToken == "" && userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Tracking token is required")
+		return
+	}
+
+	var rw struct {
+		ID                   uuid.UUID  `gorm:"column:id"`
+		OrderCode            string     `gorm:"column:order_code"`
+		ProductSnapshotRaw   []byte     `gorm:"column:product_snapshot"`
+		Quantity             int        `gorm:"column:quantity"`
+		TotalPriceMinor      int64      `gorm:"column:total_price_minor"`
+		AdvanceRequiredMinor int64      `gorm:"column:advance_required_minor"`
+		AdvancePaidMinor     int64      `gorm:"column:advance_paid_minor"`
+		Currency             string     `gorm:"column:currency"`
+		PaymentMethod        string     `gorm:"column:payment_method"`
+		DeliveryAddress      string     `gorm:"column:delivery_address"`
+		Status               string     `gorm:"column:status"`
+		RiderName            string     `gorm:"column:rider_name"`
+		RiderPhone           string     `gorm:"column:rider_phone"`
+		CreatedAt            time.Time  `gorm:"column:created_at"`
+		UpdatedAt            time.Time  `gorm:"column:updated_at"`
+		DeliveredAt          *time.Time `gorm:"column:delivered_at"`
+	}
+
+	q := h.engine.db.WithContext(r.Context()).Raw(`
+		SELECT
+			o.id,
+			COALESCE(o.order_code, 'SRC-' || UPPER(LEFT(o.id::text, 8))) AS order_code,
+			o.product_snapshot,
+			COALESCE(o.quantity, 1) AS quantity,
+			o.total_price_minor,
+			o.advance_required_minor,
+			o.advance_paid_minor,
+			o.currency,
+			COALESCE(o.payment_method, 'cod_advance_pending') AS payment_method,
+			COALESCE(o.delivery_address, '') AS delivery_address,
+			o.status,
+			COALESCE(du.full_name, '') AS rider_name,
+			COALESCE(du.phone, '') AS rider_phone,
+			o.created_at,
+			o.updated_at,
+			o.delivered_at
+		FROM external_sourcing_orders o
+		LEFT JOIN drivers d ON d.id = o.driver_id
+		LEFT JOIN users du ON du.id = d.user_id
+		WHERE UPPER(o.order_code) = UPPER(?)
+		  AND ((? <> '' AND o.guest_token = ?) OR (? <> '00000000-0000-0000-0000-000000000000' AND o.customer_id = ?))
+		LIMIT 1
+	`, orderCode, guestToken, guestToken, userID.String(), userID)
+
+	if err := q.Scan(&rw).Error; err != nil || rw.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Sourcing order not found")
+		return
+	}
+
+	var snap struct {
+		Title    string `json:"title"`
+		Brand    string `json:"brand"`
+		ImageURL string `json:"image_url"`
+	}
+	_ = json.Unmarshal(rw.ProductSnapshotRaw, &snap)
+	bal := rw.TotalPriceMinor - rw.AdvancePaidMinor
+	if bal < 0 {
+		bal = 0
+	}
+	response.Success(w, http.StatusOK, "Sourcing order loaded", CustomerConciergeOrderDTO{
+		ID:                     rw.ID,
+		OrderCode:              rw.OrderCode,
+		Title:                  snap.Title,
+		Brand:                  snap.Brand,
+		ImageURL:               snap.ImageURL,
+		Quantity:               rw.Quantity,
+		TotalPriceMinor:        rw.TotalPriceMinor,
+		AdvanceRequiredMinor:   rw.AdvanceRequiredMinor,
+		AdvancePaidMinor:       rw.AdvancePaidMinor,
+		BalanceOnDeliveryMinor: bal,
+		Currency:               rw.Currency,
+		PaymentMethod:          rw.PaymentMethod,
+		DeliveryAddress:        rw.DeliveryAddress,
+		Status:                 rw.Status,
+		RiderName:              rw.RiderName,
+		RiderPhone:             rw.RiderPhone,
+		CreatedAt:              rw.CreatedAt,
+		UpdatedAt:              rw.UpdatedAt,
+		DeliveredAt:            rw.DeliveredAt,
+	})
 }

@@ -6,6 +6,7 @@
 	import { cart, type SourcingCartItem } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
@@ -26,11 +27,16 @@
 	} from 'lucide-svelte';
 
 	let fallbackDraft = $state<SourcingCartItem | null>(null);
+	let guestName = $state('');
+	let guestEmail = $state('');
 	let deliveryAddress = $state('');
 	let customerPhone = $state('');
 	let deliveryNotes = $state('');
-	let paymentMethod = $state<'wallet' | 'cod_advance_pending'>('wallet');
+	let paymentMethod = $state<'wallet' | 'cod_advance_pending'>(auth.isLoggedIn ? 'wallet' : 'cod_advance_pending');
 	let submitting = $state(false);
+	let confirmedOrders = $state<Array<{ id: string; order_code: string; guest_token?: string; title: string; total_price_minor: number; currency: string }>>([]);
+
+	const ph = $derived(getCountryPlaceholders(country.code));
 
 	const checkoutItems = $derived<SourcingCartItem[]>(
 		cart.sourcingItems.length > 0
@@ -95,15 +101,23 @@
 		}
 		deliveryAddress = userLocation.address || userLocation.areaName || '';
 		customerPhone = auth.user?.phone || '';
+		if (!auth.isLoggedIn && paymentMethod === 'wallet') {
+			paymentMethod = 'cod_advance_pending';
+		}
 	});
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (checkoutItems.length === 0 || submitting) return;
 		if (!auth.isLoggedIn) {
-			toast.error('Please sign in to place a Concierge Sourcing order');
-			void goto('/auth/login?redirect=/sourcing/checkout');
-			return;
+			if (guestName.trim().length < 2) {
+				toast.error('Please enter your full name');
+				return;
+			}
+			if (customerPhone.trim().length < 6) {
+				toast.error('Please enter a valid contact phone number');
+				return;
+			}
 		}
 		if (deliveryAddress.trim().length < 5) {
 			toast.error('Please enter your complete delivery address');
@@ -111,22 +125,38 @@
 		}
 		submitting = true;
 		try {
-			let placedCount = 0;
+			const placed: Array<{ id: string; order_code: string; guest_token?: string; title: string; total_price_minor: number; currency: string }> = [];
 			for (const item of checkoutItems) {
-				const res = await api.post('/sourcing/orders', {
+				const res = await api.post<{ id: string; order_code: string; guest_token?: string; title: string; total_price_minor: number; currency: string }>('/sourcing/orders', {
 					candidate_key: item.candidate_key,
 					quantity: item.quantity || 1,
 					delivery_address: deliveryAddress.trim(),
 					delivery_notes: deliveryNotes.trim(),
 					customer_phone: customerPhone.trim(),
-					payment_method: paymentMethod,
+					...(!auth.isLoggedIn
+						? {
+								guest_name: guestName.trim(),
+								guest_phone: customerPhone.trim(),
+								guest_email: guestEmail.trim() || undefined
+							}
+						: {}),
+					payment_method: auth.isLoggedIn ? paymentMethod : 'cod_advance_pending',
 					country_code: country.code || 'BD'
 				});
 				if (!res.success) {
 					toast.error(res.message || `Failed to place order for ${item.title}`);
 					return;
 				}
-				placedCount++;
+				if (res.data) {
+					placed.push({
+						id: res.data.id,
+						order_code: res.data.order_code,
+						guest_token: res.data.guest_token,
+						title: res.data.title || item.title,
+						total_price_minor: res.data.total_price_minor || (item.total_price_minor * (item.quantity || 1)),
+						currency: res.data.currency || item.currency
+					});
+				}
 			}
 			if (cart.sourcingItems.length > 0) {
 				cart.clearSourcing();
@@ -136,14 +166,26 @@
 			} catch {
 				// ignore
 			}
+			if (!auth.isLoggedIn && placed.length > 0) {
+				try {
+					const prev = JSON.parse(localStorage.getItem('kazi_guest_sourcing_orders') || '[]');
+					const merged = [...placed.map((p) => ({ ...p, created_at: new Date().toISOString() })), ...(Array.isArray(prev) ? prev : [])].slice(0, 20);
+					localStorage.setItem('kazi_guest_sourcing_orders', JSON.stringify(merged));
+				} catch {
+					// ignore
+				}
+				confirmedOrders = placed;
+				toast.success('Order placed! Save your order code to track delivery.');
+				return;
+			}
 			toast.success(
-				placedCount > 1
-					? `${placedCount} Concierge Sourcing orders placed successfully!`
-					: 'Concierge Sourcing order placed successfully!'
+				placed.length > 1
+					? `${placed.length} Verified Sourcing orders placed successfully!`
+					: 'Verified Sourcing order placed successfully!'
 			);
 			await goto('/orders?tab=sourcing');
 		} catch (err) {
-			toast.error(err instanceof ApiError ? err.message : 'Failed to place Concierge order');
+			toast.error(err instanceof ApiError ? err.message : 'Failed to place order');
 		} finally {
 			submitting = false;
 		}
@@ -168,12 +210,51 @@
 					KAZI Verified Sourcing Checkout
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					All-inclusive landed price — sourced, verified, and delivered by KAZI Concierge.
+					All-inclusive landed price — Sourced &amp; Delivered by KAZI.
 				</p>
 			</div>
 		</div>
 
-		{#if checkoutItems.length === 0}
+		{#if confirmedOrders.length > 0}
+			<section class="rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-sm">
+				<div class="flex items-center gap-3">
+					<div class="h-11 w-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-emerald-600 dark:text-[#00EB79] shrink-0">
+						<CheckCircle2 class="h-6 w-6" />
+					</div>
+					<div>
+						<h2 class="text-base font-black text-slate-900 dark:text-white">Order Confirmed!</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							Thank you, {guestName || 'Guest'}. Save your order code(s) below — our sourcing team will confirm shortly.
+						</p>
+					</div>
+				</div>
+				<div class="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-4">
+					{#each confirmedOrders as ord (ord.id)}
+						<div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+							<div class="min-w-0">
+								<p class="font-bold text-slate-900 dark:text-white truncate">{ord.title}</p>
+								<p class="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+									Order Code: {ord.order_code}
+								</p>
+							</div>
+							<span class="font-mono font-black text-slate-900 dark:text-white">
+								{fmtMoney(ord.total_price_minor, ord.currency)}
+							</span>
+						</div>
+					{/each}
+				</div>
+				<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+					<a href="/search">
+						<Button variant="outline" class="rounded-xl text-xs font-bold">Continue Shopping</Button>
+					</a>
+					<a href="/auth/login">
+						<Button class="bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-black rounded-xl text-xs">
+							Sign in to View All Orders
+						</Button>
+					</a>
+				</div>
+			</section>
+		{:else if checkoutItems.length === 0}
 			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
 				<Package class="h-10 w-10 text-slate-300 mx-auto" />
 				<p class="text-sm font-bold text-slate-700 dark:text-slate-200">No sourcing item selected</p>
@@ -258,41 +339,55 @@
 						<MapPin class="h-4 w-4 text-[#00EB79]" />
 						<span>Delivery Details</span>
 					</h3>
+					{#if !auth.isLoggedIn}
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							<div class="space-y-1">
+								<label for="g-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Full Name *</label>
+								<Input id="g-name" bind:value={guestName} placeholder="Your full name" required />
+							</div>
+							<div class="space-y-1">
+								<label for="g-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Email (optional)</label>
+								<Input id="g-email" type="email" bind:value={guestEmail} placeholder="you@example.com" />
+							</div>
+						</div>
+					{/if}
 					<div class="space-y-1">
 						<label for="c-addr" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Full Delivery Address *</label>
-						<Input id="c-addr" bind:value={deliveryAddress} placeholder="House, road, area, city / postcode" required />
+						<Input id="c-addr" bind:value={deliveryAddress} placeholder={ph.address} required />
 					</div>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div class="space-y-1">
 							<label for="c-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-								<Phone class="h-3 w-3 text-slate-400" /> Contact Phone
+								<Phone class="h-3 w-3 text-slate-400" /> Contact Phone {!auth.isLoggedIn ? '*' : ''}
 							</label>
-							<Input id="c-phone" type="tel" bind:value={customerPhone} placeholder="+880... / +44..." />
+							<Input id="c-phone" type="tel" bind:value={customerPhone} placeholder={ph.phone} required={!auth.isLoggedIn} />
 						</div>
 						<div class="space-y-1">
 							<label for="c-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Notes (optional)</label>
-							<Input id="c-notes" bind:value={deliveryNotes} placeholder="Preferred color, size, or delivery note" />
+							<Input id="c-notes" bind:value={deliveryNotes} placeholder={ph.note} />
 						</div>
 					</div>
 				</section>
 
 				<!-- Payment Method & Price Breakdown -->
 				<section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
-					<h3 class="text-sm font-black text-slate-900 dark:text-white">Advance Payment Method</h3>
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-						<button
-							type="button"
-							onclick={() => (paymentMethod = 'wallet')}
-							class="rounded-xl border p-3 text-left transition-all cursor-pointer {paymentMethod === 'wallet'
-								? 'border-[#00EB79] bg-emerald-50/70 dark:bg-emerald-950/30'
-								: 'border-slate-200 dark:border-slate-700'}"
-						>
-							<div class="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
-								<Wallet class="h-4 w-4 text-emerald-600" />
-								<span>Pay Advance via KAZI Wallet</span>
-							</div>
-							<p class="text-[11px] text-slate-500 mt-1">Instant confirmation — Concierge starts purchasing right away.</p>
-						</button>
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Payment Method</h3>
+					<div class="grid grid-cols-1 {auth.isLoggedIn ? 'sm:grid-cols-2' : ''} gap-2.5">
+						{#if auth.isLoggedIn}
+							<button
+								type="button"
+								onclick={() => (paymentMethod = 'wallet')}
+								class="rounded-xl border p-3 text-left transition-all cursor-pointer {paymentMethod === 'wallet'
+									? 'border-[#00EB79] bg-emerald-50/70 dark:bg-emerald-950/30'
+									: 'border-slate-200 dark:border-slate-700'}"
+							>
+								<div class="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
+									<Wallet class="h-4 w-4 text-emerald-600" />
+									<span>Pay Advance via KAZI Wallet</span>
+								</div>
+								<p class="text-[11px] text-slate-500 mt-1">Instant confirmation — we start purchasing right away.</p>
+							</button>
+						{/if}
 						<button
 							type="button"
 							onclick={() => (paymentMethod = 'cod_advance_pending')}
@@ -302,9 +397,9 @@
 						>
 							<div class="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
 								<FileText class="h-4 w-4 text-indigo-600" />
-								<span>Request Quote / Pay Advance Later</span>
+								<span>Cash on Delivery / Pay on Confirmation</span>
 							</div>
-							<p class="text-[11px] text-slate-500 mt-1">Lock your request — KAZI Concierge will confirm before purchase.</p>
+							<p class="text-[11px] text-slate-500 mt-1">Lock your order now — KAZI confirms availability before payment.</p>
 						</button>
 					</div>
 
@@ -330,13 +425,13 @@
 					>
 						{#if submitting}
 							<Loader2 class="h-4 w-4 animate-spin" />
-							<span>Confirming Concierge Order...</span>
+							<span>Placing Order...</span>
 						{:else}
 							<CheckCircle2 class="h-4 w-4" />
 							<span>
-								{paymentMethod === 'wallet' && advanceMinor > 0
+								{auth.isLoggedIn && paymentMethod === 'wallet' && advanceMinor > 0
 									? `Pay ${fmtMoney(advanceMinor)} Advance & Place Order`
-									: 'Submit Concierge Sourcing Request'}
+									: 'Place Verified Sourcing Order'}
 							</span>
 						{/if}
 					</Button>

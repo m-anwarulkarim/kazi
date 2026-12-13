@@ -24,12 +24,14 @@
 		query = '',
 		countryCode = '',
 		compact = false,
-		refreshKey = 0
+		refreshKey = 0,
+		onStateChange
 	}: {
 		query: string;
 		countryCode?: string;
 		compact?: boolean;
 		refreshKey?: number;
+		onStateChange?: (state: { loading: boolean; count: number }) => void;
 	} = $props();
 
 	function proxyImageSrc(rawUrl?: string, key?: string): string {
@@ -71,16 +73,19 @@
 			visibleCount = 4;
 			loading = false;
 			lastQueryKey = '';
+			onStateChange?.({ loading: false, count: 0 });
 			return;
 		}
 		const key = `${cc}:${q.toLowerCase()}:${rk}`;
 		if (key === lastQueryKey) return;
 
+		onStateChange?.({ loading: true, count: items.length });
 		timer = setTimeout(async () => {
 			lastQueryKey = key;
 			visibleCount = 4;
 			const seq = ++reqSeq;
 			loading = true;
+			onStateChange?.({ loading: true, count: 0 });
 			try {
 				const res = await api.post<{ enabled: boolean; items: CustomerSourcingCard[] }>('/sourcing/search', {
 					query: q,
@@ -104,7 +109,10 @@
 					lastQueryKey = '';
 				}
 			} finally {
-				if (seq === reqSeq) loading = false;
+				if (seq === reqSeq) {
+					loading = false;
+					onStateChange?.({ loading: false, count: items.length });
+				}
 			}
 		}, 450);
 
@@ -115,9 +123,29 @@
 </script>
 
 {#if loading}
-	<div class="{compact ? 'px-4 py-4' : 'mt-6'} flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-		<Loader2 class="h-4 w-4 animate-spin text-[#00EB79]" />
-		<span>Checking KAZI Verified Sourcing partners...</span>
+	<div class="{compact ? 'p-4' : 'mt-6'} space-y-3">
+		<div class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+			<Loader2 class="h-4 w-4 animate-spin text-[#00EB79]" />
+			<span>Searching verified partners &amp; comparing prices...</span>
+		</div>
+		<div class="grid grid-cols-1 {compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3">
+			{#each [0, 1, 2, 3] as _}
+				<div class="animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
+					<div class="flex gap-3">
+						<div class="h-16 w-16 shrink-0 rounded-xl bg-slate-200 dark:bg-slate-800"></div>
+						<div class="flex-1 space-y-2 py-1">
+							<div class="h-3 w-20 rounded bg-slate-200 dark:bg-slate-800"></div>
+							<div class="h-3.5 w-full rounded bg-slate-200 dark:bg-slate-800"></div>
+							<div class="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-800"></div>
+						</div>
+					</div>
+					<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+						<div class="h-4 w-16 rounded bg-slate-200 dark:bg-slate-800"></div>
+						<div class="h-8 w-24 rounded-xl bg-slate-200 dark:bg-slate-800"></div>
+					</div>
+				</div>
+			{/each}
+		</div>
 	</div>
 {:else if enabled && items.length > 0}
 	<section class="{compact ? 'p-4' : 'mt-6'} space-y-3">
@@ -129,7 +157,7 @@
 				<div>
 					<h3 class="text-sm font-black text-slate-900 dark:text-white">KAZI Verified Sourcing</h3>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">
-						All-inclusive landed price — sourced & delivered by KAZI Concierge
+						All-inclusive landed price — Sourced &amp; Delivered by KAZI
 					</p>
 				</div>
 			</div>

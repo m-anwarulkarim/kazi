@@ -16,6 +16,9 @@
 			pathname.startsWith('/checkout') ||
 			pathname.startsWith('/sourcing/checkout') ||
 			pathname.startsWith('/orders/track') ||
+			pathname.startsWith('/auth') ||
+			pathname === '/login' ||
+			pathname === '/register' ||
 			pathname.startsWith('/admin') ||
 			pathname.startsWith('/merchant') ||
 			pathname.startsWith('/rider')
