@@ -177,6 +177,7 @@
 		scope_type: ScopeType;
 		scope_id?: string | null;
 		scope_label: string;
+		settings_currency?: string;
 		customer_sourcing_enabled: boolean;
 		merchant_import_enabled: boolean;
 		tier2_partner_apis_enabled: boolean;
@@ -243,6 +244,27 @@
 
 	const canEdit = $derived(auth.hasPermission('settings.edit'));
 	const currSymbol = $derived(country.current?.currency_symbol || '৳');
+	const activeSettingsCurrency = $derived.by(() => {
+		const found = allSettings.find((s) =>
+			scopeType === 'global'
+				? s.scope_type === 'global'
+				: s.scope_type === scopeType && s.scope_id === scopeId
+		);
+		if (found?.settings_currency) return found.settings_currency.toUpperCase();
+		if (scopeType === 'global') return 'BDT';
+		return (country.current?.currency_code || 'BDT').toUpperCase();
+	});
+	const pricingCurrSymbol = $derived(
+		activeSettingsCurrency === 'GBP'
+			? '£'
+			: activeSettingsCurrency === 'USD'
+				? '$'
+				: activeSettingsCurrency === 'EUR'
+					? '€'
+					: activeSettingsCurrency === 'BDT'
+						? '৳'
+						: `${activeSettingsCurrency} `
+	);
 
 	let loading = $state(true);
 	let saving = $state(false);
@@ -1304,6 +1326,14 @@
 		<!-- TAB 3: Pricing, Commission & Advance Rules -->
 		<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
 			<section class="lg:col-span-8 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-2xs">
+				<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 px-3.5 py-2 text-xs">
+					<span class="font-bold text-slate-700 dark:text-slate-200">
+						Settings Base Currency: <span class="font-mono text-[#5B4DFF] dark:text-indigo-400">{activeSettingsCurrency} ({pricingCurrSymbol.trim()})</span>
+					</span>
+					<span class="text-[11px] text-slate-500 dark:text-slate-400">
+						Automatically converted to each customer market's currency via live FX rates.
+					</span>
+				</div>
 				<div class="space-y-2">
 					<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Sourcing Commission Model</span>
 					<div class="grid grid-cols-3 gap-2">
@@ -1332,7 +1362,7 @@
 				{:else if commissionType === 'fixed'}
 					<div class="max-w-xs space-y-1">
 						<label for="s-comm-fixed" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-							Fixed Sourcing Fee ({currSymbol})
+							Fixed Sourcing Fee ({pricingCurrSymbol.trim()})
 						</label>
 						<Input id="s-comm-fixed" type="number" min="0" step="1" bind:value={commissionFixedMajor} disabled={!canEdit} />
 					</div>
@@ -1381,13 +1411,13 @@
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2 border-t border-slate-100 dark:border-slate-800">
 					<div class="space-y-1">
 						<label for="s-inbound" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-							Inbound Shipping Buffer ({currSymbol})
+							Inbound Shipping Buffer ({pricingCurrSymbol.trim()})
 						</label>
 						<Input id="s-inbound" type="number" min="0" step="1" bind:value={inboundBufferMajor} disabled={!canEdit} />
 					</div>
 					<div class="space-y-1">
 						<label for="s-lastmile" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-							Last-Mile Delivery Fee ({currSymbol})
+							Last-Mile Delivery Fee ({pricingCurrSymbol.trim()})
 						</label>
 						<Input id="s-lastmile" type="number" min="0" step="1" bind:value={lastMileFeeMajor} disabled={!canEdit} />
 					</div>
@@ -1489,6 +1519,12 @@
 						<Search class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 						<Input
 							bind:value={testQuery}
+							onkeydown={(e: KeyboardEvent) => {
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									void runLiveTestSearch();
+								}
+							}}
 							placeholder="Test any product query (e.g. 'আইফোন ১৬ প্রো ২৫৬', 'Sony WH-1000XM5', 'Napa Extra')..."
 							class="pl-9 h-10"
 						/>

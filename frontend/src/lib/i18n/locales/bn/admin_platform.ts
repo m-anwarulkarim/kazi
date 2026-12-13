@@ -764,7 +764,7 @@ const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 	admin_prod_in_stock: "সক্রিয় (ইন-স্টক)",
 	admin_prod_out_stock: "বন্ধ / স্টক আউট",
 	admin_prod_search_ph: "প্রোডাক্টের নাম (বাংলা/ইংরেজি), বারকোড বা SKU দিয়ে খুঁজুন...",
-	admin_prod_subtitle: "রেস্তোরাঁ ও গ্রোসারি আইটেমের সঠিক মূল্য (টাকায়), ইনভেন্টরি স্টক ও লাইভ অ্যাভেইলেবিলিটি",
+	admin_prod_subtitle: "সকল স্টোরের সঠিক মাল্টি-কারেন্সি মূল্য, ইনভেন্টরি স্টক ও লাইভ অ্যাভেইলেবিলিটি",
 	admin_prod_title: "প্রোডাক্ট ও মেনু ক্যাটালগ ম্যানেজমেন্ট",
 	admin_prod_total: "মোট প্রোডাক্ট",
 	admin_status_active: "সক্রিয়",

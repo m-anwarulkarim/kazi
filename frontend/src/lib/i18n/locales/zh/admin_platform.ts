@@ -764,7 +764,7 @@ const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 	admin_prod_in_stock: "在售（有货）",
 	admin_prod_out_stock: "已停用 / 缺货",
 	admin_prod_search_ph: "按商品名称 (BN/EN)、条形码或 SKU 搜索...",
-	admin_prod_subtitle: "餐厅与生鲜百货的精准定价 (BDT)、库存数量及实时可售状态",
+	admin_prod_subtitle: "所有门店的精准多币种定价、库存数量及实时可售状态",
 	admin_prod_title: "商品与菜单目录管理",
 	admin_prod_total: "商品总数",
 	admin_status_active: "已启用",

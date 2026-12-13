@@ -33,6 +33,7 @@ type sourcingSettingsDTO struct {
 	ScopeType                  string                   `json:"scope_type"`
 	ScopeID                    *uuid.UUID               `json:"scope_id,omitempty"`
 	ScopeLabel                 string                   `json:"scope_label"`
+	SettingsCurrency           string                   `json:"settings_currency"`
 	CustomerSourcingEnabled    bool                     `json:"customer_sourcing_enabled"`
 	MerchantImportEnabled      bool                     `json:"merchant_import_enabled"`
 	Tier2PartnerAPIsEnabled    bool                     `json:"tier2_partner_apis_enabled"`
@@ -174,6 +175,7 @@ type sourcingSettingsScanRow struct {
 	ScopeType                  string     `gorm:"column:scope_type"`
 	ScopeID                    *uuid.UUID `gorm:"column:scope_id"`
 	ScopeLabel                 string     `gorm:"column:scope_label"`
+	SettingsCurrency           string     `gorm:"column:settings_currency"`
 	CustomerSourcingEnabled    bool       `gorm:"column:customer_sourcing_enabled"`
 	MerchantImportEnabled      bool       `gorm:"column:merchant_import_enabled"`
 	Tier2PartnerAPIsEnabled    bool       `gorm:"column:tier2_partner_apis_enabled"`
@@ -215,11 +217,16 @@ func (r sourcingSettingsScanRow) toDTO() sourcingSettingsDTO {
 			label = strings.ToUpper(r.ScopeType)
 		}
 	}
+	settingsCur := strings.ToUpper(strings.TrimSpace(r.SettingsCurrency))
+	if settingsCur == "" {
+		settingsCur = "BDT"
+	}
 	return sourcingSettingsDTO{
 		ID:                         r.ID,
 		ScopeType:                  r.ScopeType,
 		ScopeID:                    r.ScopeID,
 		ScopeLabel:                 label,
+		SettingsCurrency:           settingsCur,
 		CustomerSourcingEnabled:    r.CustomerSourcingEnabled,
 		MerchantImportEnabled:      r.MerchantImportEnabled,
 		Tier2PartnerAPIsEnabled:    r.Tier2PartnerAPIsEnabled,
@@ -251,6 +258,12 @@ const sourcingSettingsSelectSQL = `
 			WHEN s.scope_type = 'merchant' THEN COALESCE(m.business_name, 'Merchant Override')
 			ELSE s.scope_type
 		END AS scope_label,
+		COALESCE(
+			NULLIF(UPPER(c.currency_code), ''), NULLIF(UPPER(c.currency), ''),
+			NULLIF(UPPER(cz.currency_code), ''), NULLIF(UPPER(cz.currency), ''),
+			NULLIF(UPPER(cm.currency_code), ''), NULLIF(UPPER(cm.currency), ''),
+			'BDT'
+		) AS settings_currency,
 		s.customer_sourcing_enabled,
 		s.merchant_import_enabled,
 		s.tier2_partner_apis_enabled,
@@ -270,7 +283,9 @@ const sourcingSettingsSelectSQL = `
 	FROM sourcing_settings s
 	LEFT JOIN countries c ON s.scope_type = 'country' AND s.scope_id = c.id
 	LEFT JOIN zones z ON s.scope_type = 'zone' AND s.scope_id = z.id
+	LEFT JOIN countries cz ON cz.id = z.country_id
 	LEFT JOIN merchants m ON s.scope_type = 'merchant' AND s.scope_id = m.id
+	LEFT JOIN countries cm ON cm.id = m.country_id
 `
 
 func sanitizeDomains(list []string) []string {

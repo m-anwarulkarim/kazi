@@ -764,7 +764,7 @@ const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 	admin_prod_in_stock: "نشط (متوفر في المخزون)",
 	admin_prod_out_stock: "معطّل / غير متوفر",
 	admin_prod_search_ph: "البحث باسم المنتج (بنغالي/إنجليزي) أو الباركود أو رمز SKU...",
-	admin_prod_subtitle: "تسعير دقيق (BDT)، مخزون العناصر، والتوفر المباشر للمطاعم والبقالة",
+	admin_prod_subtitle: "تسعير دقيق متعدد العملات، مخزون العناصر، والتوفر المباشر لجميع المتاجر",
 	admin_prod_title: "إدارة كتالوج المنتجات والقوائم",
 	admin_prod_total: "إجمالي المنتجات",
 	admin_status_active: "نشط",

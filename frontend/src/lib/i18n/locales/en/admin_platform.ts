@@ -762,7 +762,7 @@ const adminPlatform = {
 	admin_prod_in_stock: "Active (In-Stock)",
 	admin_prod_out_stock: "Disabled / Out of Stock",
 	admin_prod_search_ph: "Search by product name (BN/EN), barcode or SKU...",
-	admin_prod_subtitle: "Accurate pricing (BDT), inventory stock & live availability for restaurants & grocery",
+	admin_prod_subtitle: "Accurate multi-currency pricing, inventory stock & live availability across all stores",
 	admin_prod_title: "Product & Menu Catalog Management",
 	admin_prod_total: "Total Products",
 	admin_status_active: "Active",

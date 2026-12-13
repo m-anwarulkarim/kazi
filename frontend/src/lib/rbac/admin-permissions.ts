@@ -176,7 +176,7 @@ export const ADMIN_PERMISSION_MODULES: AdminPermissionModule[] = [
 		label: 'Platform Settings & Import/Export',
 		group: 'System & Security',
 		actions: ['view', 'create', 'edit', 'delete'],
-		routePrefixes: ['/admin/settings', '/admin/import-export', '/admin/tutorials']
+		routePrefixes: ['/admin/settings', '/admin/localization', '/admin/import-export', '/admin/tutorials']
 	}
 ];
 

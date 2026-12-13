@@ -66,6 +66,7 @@ func DefaultGlobalSettings() *ResolvedSettings {
 	return &ResolvedSettings{
 		ScopeType:                  "global",
 		ScopeLabel:                 "Global Default",
+		SettingsCurrency:           "BDT",
 		AllowedDomains:             []string{},
 		BlockedDomains:             []string{},
 		CommissionType:             "percentage",
@@ -84,6 +85,7 @@ type settingsScanRow struct {
 	ScopeType                  string     `gorm:"column:scope_type"`
 	ScopeID                    *uuid.UUID `gorm:"column:scope_id"`
 	ScopeLabel                 string     `gorm:"column:scope_label"`
+	SettingsCurrency           string     `gorm:"column:settings_currency"`
 	CustomerSourcingEnabled    bool       `gorm:"column:customer_sourcing_enabled"`
 	MerchantImportEnabled      bool       `gorm:"column:merchant_import_enabled"`
 	Tier2PartnerAPIsEnabled    bool       `gorm:"column:tier2_partner_apis_enabled"`
@@ -116,11 +118,16 @@ func (r settingsScanRow) toResolved() *ResolvedSettings {
 	if tiers == nil {
 		tiers = []CommissionTier{}
 	}
+	settingsCur := strings.ToUpper(strings.TrimSpace(r.SettingsCurrency))
+	if settingsCur == "" {
+		settingsCur = "BDT"
+	}
 	return &ResolvedSettings{
 		ID:                         r.ID,
 		ScopeType:                  r.ScopeType,
 		ScopeID:                    r.ScopeID,
 		ScopeLabel:                 r.ScopeLabel,
+		SettingsCurrency:           settingsCur,
 		CustomerSourcingEnabled:    r.CustomerSourcingEnabled,
 		MerchantImportEnabled:      r.MerchantImportEnabled,
 		Tier2PartnerAPIsEnabled:    r.Tier2PartnerAPIsEnabled,
@@ -194,6 +201,12 @@ func ResolveEffectiveSettings(ctx context.Context, db *gorm.DB, merchantID, zone
 				WHEN s.scope_type = 'merchant' THEN COALESCE(m.business_name, 'Merchant Override')
 				ELSE s.scope_type
 			END AS scope_label,
+			COALESCE(
+				NULLIF(UPPER(c.currency_code), ''), NULLIF(UPPER(c.currency), ''),
+				NULLIF(UPPER(cz.currency_code), ''), NULLIF(UPPER(cz.currency), ''),
+				NULLIF(UPPER(cm.currency_code), ''), NULLIF(UPPER(cm.currency), ''),
+				'BDT'
+			) AS settings_currency,
 			s.customer_sourcing_enabled, s.merchant_import_enabled,
 			s.tier2_partner_apis_enabled, s.tier3_web_search_enabled,
 			s.allowed_domains, s.blocked_domains,
@@ -203,7 +216,9 @@ func ResolveEffectiveSettings(ctx context.Context, db *gorm.DB, merchantID, zone
 		FROM sourcing_settings s
 		LEFT JOIN countries c ON s.scope_type = 'country' AND s.scope_id = c.id
 		LEFT JOIN zones z ON s.scope_type = 'zone' AND s.scope_id = z.id
+		LEFT JOIN countries cz ON cz.id = z.country_id
 		LEFT JOIN merchants m ON s.scope_type = 'merchant' AND s.scope_id = m.id
+		LEFT JOIN countries cm ON cm.id = m.country_id
 	`
 
 	for _, sc := range order {

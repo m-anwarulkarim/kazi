@@ -202,7 +202,15 @@
 				isActive = true;
 				allowMerchantSubcategories = parent?.allow_merchant_subcategories ?? true;
 				isLockedByAdmin = parent?.is_locked_by_admin ?? true;
-				if (!country.isGlobalView && country.current) {
+				if (parent) {
+					if (parent.country_id) {
+						scope = 'country';
+						countryId = parent.country_id;
+					} else {
+						scope = 'global';
+						countryId = '';
+					}
+				} else if (!country.isGlobalView && country.current) {
 					scope = 'country';
 					countryId = country.current.id;
 				} else {

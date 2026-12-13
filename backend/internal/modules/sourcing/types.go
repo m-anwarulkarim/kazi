@@ -18,6 +18,7 @@ type ResolvedSettings struct {
 	ScopeType                  string           `json:"scope_type"`
 	ScopeID                    *uuid.UUID       `json:"scope_id,omitempty"`
 	ScopeLabel                 string           `json:"scope_label"`
+	SettingsCurrency           string           `json:"settings_currency"`
 	CustomerSourcingEnabled    bool             `json:"customer_sourcing_enabled"`
 	MerchantImportEnabled      bool             `json:"merchant_import_enabled"`
 	Tier2PartnerAPIsEnabled    bool             `json:"tier2_partner_apis_enabled"`

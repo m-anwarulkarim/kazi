@@ -235,7 +235,11 @@ class ApiClient {
 	): Promise<ApiResponse<T>> {
 		const url = this.buildUrl(endpoint);
 		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-		const timeoutMs = endpoint.startsWith('/ai/') ? 45000 : 15000;
+		const isLongRunningSourcing =
+			endpoint.startsWith('/admin/sourcing/test-search') ||
+			endpoint.startsWith('/sourcing/search') ||
+			endpoint.startsWith('/merchant/sourcing/search');
+		const timeoutMs = isLongRunningSourcing ? 60000 : endpoint.startsWith('/ai/') ? 45000 : 15000;
 		const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 		const opts: RequestInit = {
 			method,

@@ -39,17 +39,33 @@
 	let syncing = $state(false);
 	let sampleBdt = $state<number>(1000);
 
+	function normalizeRows(list: CurrencyRow[]): DraftRow[] {
+		const seen = new Set<string>();
+		const out: DraftRow[] = [];
+		for (const c of list) {
+			const code = (c?.currency || '').trim().toUpperCase();
+			if (!code || seen.has(code)) continue;
+			seen.add(code);
+			out.push({ ...c, currency: code, dirty: false, saving: false });
+		}
+		return out;
+	}
+
 	async function loadCurrencies() {
 		loading = true;
 		try {
 			const res = await api.get<{ currencies: CurrencyRow[] }>('/admin/localization/currencies');
 			if (res.success && Array.isArray(res.data?.currencies)) {
-				rows = res.data.currencies.map((c) => ({ ...c, dirty: false, saving: false }));
-				i18n.setFXRates(res.data.currencies.filter((c) => c.is_active));
+				const normalized = normalizeRows(res.data.currencies);
+				rows = normalized;
+				const activeRates = normalized.filter((c) => c.is_active && c.currency);
+				if (activeRates.length > 0) {
+					i18n.setFXRates(activeRates);
+				}
 			} else {
 				const pubRes = await api.get<{ currencies: CurrencyRow[] }>('/localization/currencies');
 				if (pubRes.success && Array.isArray(pubRes.data?.currencies)) {
-					rows = pubRes.data.currencies.map((c) => ({ ...c, dirty: false, saving: false }));
+					rows = normalizeRows(pubRes.data.currencies);
 				}
 			}
 		} catch {
@@ -278,16 +294,17 @@
 								</button>
 							{/if}
 
-							<label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
-								<span>Active</span>
+							<div class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+								<span id="active-label-{row.currency}">Active</span>
 								<Switch
+									aria-labelledby="active-label-{row.currency}"
 									checked={row.is_active}
 									onCheckedChange={(v) => {
-										rows[idx].is_active = Boolean(v);
-										markDirty(idx);
+										row.is_active = Boolean(v);
+										row.dirty = true;
 									}}
 								/>
-							</label>
+							</div>
 						</div>
 					</div>
 
@@ -302,10 +319,10 @@
 								step="0.000001"
 								min="0.000001"
 								disabled={row.currency === 'BDT'}
-								bind:value={rows[idx].rate_from_bdt}
+								bind:value={row.rate_from_bdt}
 								oninput={() => {
-									if (row.currency !== 'BDT') rows[idx].is_manual_override = true;
-									markDirty(idx);
+									if (row.currency !== 'BDT') row.is_manual_override = true;
+									row.dirty = true;
 								}}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
 							/>
@@ -322,8 +339,10 @@
 								min="0"
 								max="50"
 								disabled={row.currency === 'BDT'}
-								bind:value={rows[idx].commission_pct}
-								oninput={() => markDirty(idx)}
+								bind:value={row.commission_pct}
+								oninput={() => {
+									row.dirty = true;
+								}}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
 							/>
 						</div>
@@ -338,8 +357,10 @@
 								step="0.1"
 								min="0"
 								max="100"
-								bind:value={rows[idx].vat_pct}
-								oninput={() => markDirty(idx)}
+								bind:value={row.vat_pct}
+								oninput={() => {
+									row.dirty = true;
+								}}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
 							/>
 						</div>

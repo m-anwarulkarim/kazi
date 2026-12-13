@@ -46,17 +46,28 @@ func CalculatePricing(
 		}
 	}
 
+	settingsCurrency := settings.SettingsCurrency
+	if settingsCurrency == "" {
+		settingsCurrency = "BDT"
+	}
+
 	var commissionMinor int64
 	switch settings.CommissionType {
 	case "fixed":
-		commissionMinor = settings.CommissionFixed
+		commissionMinor, _ = ConvertMinor(settings.CommissionFixed, settingsCurrency, targetCurrency, rates)
 	case "tiered":
 		for _, t := range settings.CommissionTiers {
-			minOk := sourceCostMinor >= t.MinAmountMinor
-			maxOk := t.MaxAmountMinor == nil || sourceCostMinor <= *t.MaxAmountMinor
+			minConverted, _ := ConvertMinor(t.MinAmountMinor, settingsCurrency, targetCurrency, rates)
+			minOk := sourceCostMinor >= minConverted
+			maxOk := true
+			if t.MaxAmountMinor != nil {
+				maxConverted, _ := ConvertMinor(*t.MaxAmountMinor, settingsCurrency, targetCurrency, rates)
+				maxOk = sourceCostMinor <= maxConverted
+			}
 			if minOk && maxOk {
 				pctPart := int64(math.Round(float64(sourceCostMinor) * t.RatePct / 100.0))
-				commissionMinor = pctPart + t.FlatMinor
+				flatConverted, _ := ConvertMinor(t.FlatMinor, settingsCurrency, targetCurrency, rates)
+				commissionMinor = pctPart + flatConverted
 				break
 			}
 		}
@@ -67,11 +78,11 @@ func CalculatePricing(
 		commissionMinor = 0
 	}
 
-	inbound := settings.InboundShippingBuffer
+	inbound, _ := ConvertMinor(settings.InboundShippingBuffer, settingsCurrency, targetCurrency, rates)
 	if inbound < 0 {
 		inbound = 0
 	}
-	lastMile := settings.LastMileDeliveryFee
+	lastMile, _ := ConvertMinor(settings.LastMileDeliveryFee, settingsCurrency, targetCurrency, rates)
 	if lastMile < 0 {
 		lastMile = 0
 	}
