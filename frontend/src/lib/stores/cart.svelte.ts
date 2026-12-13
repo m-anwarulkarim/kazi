@@ -1,6 +1,12 @@
 import { pixel } from '$lib/utils/pixel';
 import { api, ApiError } from '$lib/api';
 import { toast } from 'svelte-sonner';
+import {
+	evaluateProductTierDiscount,
+	type EvaluatedTierDiscount,
+	type ProductDiscountMode,
+	type ProductDiscountTier
+} from '$lib/utils/product-tiers';
 
 export interface CartAddon {
 	id: string;
@@ -36,6 +42,11 @@ export interface CartItem {
 	image?: string;
 	currency?: string;
 	requires_prescription?: boolean;
+	unit?: string;
+	discount_mode?: ProductDiscountMode;
+	discount_tiers?: ProductDiscountTier[];
+	discount_starts_at?: string | null;
+	discount_ends_at?: string | null;
 }
 
 export interface StoreBasket {
@@ -190,20 +201,42 @@ class CartStore {
 		return Object.keys(this.baskets).length > 1;
 	}
 
+	getItemUnitWithExtras(item: CartItem): number {
+		const addonIds = new Set((item.addons || []).map((a) => a.id));
+		const addonTotal = (item.addons || []).reduce((a, b) => a + (Number(b.price) || 0) * (b.quantity ?? 1), 0);
+		const modTotal = (item.modifiers || []).reduce(
+			(ms, g) =>
+				ms +
+				(g.options || []).reduce(
+					(os, o) => os + (addonIds.has(o.id) ? 0 : Number(o.price) || 0),
+					0
+				),
+			0
+		);
+		return (Number(item.price) || 0) + addonTotal + modTotal;
+	}
+
+	getItemTierEval(item: CartItem): EvaluatedTierDiscount {
+		const unitMinor = Math.round(this.getItemUnitWithExtras(item) * 100);
+		return evaluateProductTierDiscount(
+			{
+				discount_mode: item.discount_mode,
+				discount_tiers: item.discount_tiers,
+				discount_starts_at: item.discount_starts_at,
+				discount_ends_at: item.discount_ends_at
+			},
+			unitMinor,
+			item.quantity
+		);
+	}
+
+	get itemTierSavings(): number {
+		return this.items.reduce((sum, item) => sum + this.getItemTierEval(item).discountMinor / 100, 0);
+	}
+
 	get itemsTotal(): number {
 		const localTotal = this.items.reduce((sum, item) => {
-			const addonIds = new Set((item.addons || []).map((a) => a.id));
-			const addonTotal = (item.addons || []).reduce((a, b) => a + (Number(b.price) || 0) * (b.quantity ?? 1), 0);
-			const modTotal = (item.modifiers || []).reduce(
-				(ms, g) =>
-					ms +
-					(g.options || []).reduce(
-						(os, o) => os + (addonIds.has(o.id) ? 0 : Number(o.price) || 0),
-						0
-					),
-				0
-			);
-			return sum + (item.price + addonTotal + modTotal) * item.quantity;
+			return sum + this.getItemTierEval(item).effectiveLineMinor / 100;
 		}, 0);
 		return localTotal + this.sourcingTotal;
 	}
@@ -285,7 +318,18 @@ class CartStore {
 	addItem(
 		restId: string,
 		restName: string,
-		item: { id: string; name: string; price: number; image?: string; currency?: string },
+		item: {
+			id: string;
+			name: string;
+			price: number;
+			image?: string;
+			currency?: string;
+			unit?: string;
+			discount_mode?: ProductDiscountMode;
+			discount_tiers?: ProductDiscountTier[];
+			discount_starts_at?: string | null;
+			discount_ends_at?: string | null;
+		},
 		quantity: number = 1,
 		addons: CartAddon[] = [],
 		modifiers: CartItemModifier[] = [],
@@ -327,6 +371,11 @@ class CartStore {
 		const existing = basket.items.find((i) => i.id === cartItemId);
 		if (existing) {
 			existing.quantity += quantity;
+			if (item.discount_mode !== undefined) existing.discount_mode = item.discount_mode;
+			if (item.discount_tiers !== undefined) existing.discount_tiers = item.discount_tiers;
+			if (item.discount_starts_at !== undefined) existing.discount_starts_at = item.discount_starts_at;
+			if (item.discount_ends_at !== undefined) existing.discount_ends_at = item.discount_ends_at;
+			if (item.unit) existing.unit = item.unit;
 		} else {
 			basket.items.push({
 				id: cartItemId,
@@ -339,7 +388,12 @@ class CartStore {
 				restaurantId: restId,
 				restaurantName: restName,
 				...(item.image ? { image: item.image } : {}),
-				...(item.currency ? { currency: item.currency } : {})
+				...(item.currency ? { currency: item.currency } : {}),
+				...(item.unit ? { unit: item.unit } : {}),
+				...(item.discount_mode ? { discount_mode: item.discount_mode } : {}),
+				...(item.discount_tiers?.length ? { discount_tiers: item.discount_tiers } : {}),
+				...(item.discount_starts_at ? { discount_starts_at: item.discount_starts_at } : {}),
+				...(item.discount_ends_at ? { discount_ends_at: item.discount_ends_at } : {})
 			});
 		}
 

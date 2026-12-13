@@ -1,6 +1,16 @@
 import { api } from '$lib/api';
 import type { ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 import type { SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
+import {
+	dateTimeLocalToIso,
+	isoToDateTimeLocal,
+	normalizeDiscountTiers,
+	tiersMajorToMinor,
+	tiersMinorToMajor,
+	type ProductDiscountMode,
+	type ProductDiscountTier,
+	type ProductDiscountTierMajor
+} from '$lib/utils/product-tiers';
 
 export type DietaryType = 'NON_VEG' | 'VEG' | 'SPICY';
 
@@ -56,6 +66,10 @@ interface RawProduct {
 	price?: number;
 	compare_at_price?: number | null;
 	cost_price?: number | null;
+	discount_mode?: string;
+	discount_tiers?: ProductDiscountTier[] | string | null;
+	discount_starts_at?: string | null;
+	discount_ends_at?: string | null;
 	discount_reason?: string;
 	image_url?: string;
 	image_urls?: string[];
@@ -156,6 +170,10 @@ export interface MenuItem {
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
 	cost_price?: number | null;
+	discount_mode?: ProductDiscountMode;
+	discount_tiers?: ProductDiscountTier[];
+	discount_starts_at?: string | null;
+	discount_ends_at?: string | null;
 	discount_reason: string;
 	prep_time_min: number | null;
 	country_of_origin?: string;
@@ -271,6 +289,10 @@ export interface ProductFormState {
 	price: number | '';
 	compare_at_price: number | '';
 	cost_price?: number | '';
+	discount_mode?: ProductDiscountMode;
+	discount_tiers?: ProductDiscountTierMajor[];
+	discount_starts_at?: string;
+	discount_ends_at?: string;
 	discount_reason: string;
 	category_id: string;
 	image_url: string;
@@ -331,6 +353,10 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		allergens: [],
 		price: '',
 		compare_at_price: '',
+		discount_mode: 'none',
+		discount_tiers: [],
+		discount_starts_at: '',
+		discount_ends_at: '',
 		discount_reason: '',
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
 		image_url: '',
@@ -372,6 +398,15 @@ export function productToForm(item: MenuItem): ProductFormState {
 		price: item.base_price,
 		compare_at_price: item.compare_at_price ?? '',
 		cost_price: item.cost_price != null && item.cost_price > 0 ? item.cost_price : '',
+		discount_mode:
+			item.discount_mode ||
+			(item.compare_at_price != null && item.compare_at_price > item.base_price ? 'single' : 'none'),
+		discount_tiers: tiersMinorToMajor(
+			item.discount_mode || 'none',
+			normalizeDiscountTiers(item.discount_mode, item.discount_tiers).tiers
+		),
+		discount_starts_at: isoToDateTimeLocal(item.discount_starts_at),
+		discount_ends_at: isoToDateTimeLocal(item.discount_ends_at),
 		discount_reason: item.discount_reason || '',
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
 		image_url: item.image_url || (item.image_urls?.[0] ?? ''),
@@ -498,6 +533,11 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		payload.compare_at_price = 0;
 	}
 	payload.discount_reason = form.discount_reason.trim();
+	const dMode: ProductDiscountMode = form.discount_mode || 'none';
+	payload.discount_mode = dMode;
+	payload.discount_tiers = tiersMajorToMinor(dMode, form.discount_tiers || []);
+	payload.discount_starts_at = dateTimeLocalToIso(form.discount_starts_at);
+	payload.discount_ends_at = dateTimeLocalToIso(form.discount_ends_at);
 
 	if (form.prep_time_min !== '' && form.prep_time_min !== null) {
 		const prepVal = Number(form.prep_time_min);
@@ -725,6 +765,10 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
 						cost_price: costPriceBdt,
+						discount_mode: (p.discount_mode as ProductDiscountMode) || undefined,
+						discount_tiers: normalizeDiscountTiers(p.discount_mode, p.discount_tiers).tiers,
+						discount_starts_at: p.discount_starts_at || null,
+						discount_ends_at: p.discount_ends_at || null,
 						discount_reason: p.discount_reason || '',
 						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
 						country_of_origin: p.country_of_origin || '',

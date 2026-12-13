@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 // NullableFloat distinguishes "field omitted" (Set=false, leave untouched) from "field explicitly
@@ -195,9 +196,13 @@ type CreateProductRequest struct {
 	ImageURL       string     `json:"image_url,omitempty"`
 	ImageURLs      []string   `json:"image_urls,omitempty"`
 	Price          float64    `json:"price" validate:"gte=0"`
-	CompareAt      float64    `json:"compare_at_price,omitempty"`
-	DiscountReason string     `json:"discount_reason,omitempty" validate:"max=120"`
-	CostPrice      float64    `json:"cost_price,omitempty"`
+	CompareAt        float64                      `json:"compare_at_price,omitempty"`
+	DiscountReason   string                       `json:"discount_reason,omitempty" validate:"max=120"`
+	DiscountMode     string                       `json:"discount_mode,omitempty"`
+	DiscountTiers    []models.ProductDiscountTier `json:"discount_tiers,omitempty"`
+	DiscountStartsAt *string                      `json:"discount_starts_at,omitempty"`
+	DiscountEndsAt   *string                      `json:"discount_ends_at,omitempty"`
+	CostPrice        float64                      `json:"cost_price,omitempty"`
 	SKU            string     `json:"sku,omitempty"`
 	Barcode        string     `json:"barcode,omitempty" validate:"omitempty,max=64"`
 	Brand          string     `json:"brand,omitempty" validate:"omitempty,max=120"`
@@ -243,7 +248,11 @@ type UpdateProductRequest struct {
 	Barcode        *string    `json:"barcode,omitempty" validate:"omitempty,max=64"`
 	Brand          *string    `json:"brand,omitempty" validate:"omitempty,max=120"`
 	BrandID        *uuid.UUID `json:"brand_id,omitempty"`
-	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
+	DiscountReason   *string                       `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
+	DiscountMode     *string                       `json:"discount_mode,omitempty"`
+	DiscountTiers    *[]models.ProductDiscountTier `json:"discount_tiers,omitempty"`
+	DiscountStartsAt *string                       `json:"discount_starts_at,omitempty"`
+	DiscountEndsAt   *string                       `json:"discount_ends_at,omitempty"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty       *int       `json:"stock_quantity,omitempty"`
 	DietaryTags    []string   `json:"dietary_tags,omitempty"`

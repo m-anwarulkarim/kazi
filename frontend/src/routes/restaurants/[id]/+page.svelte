@@ -15,6 +15,14 @@
   import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
   import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
   import ProductImageGallery from "$lib/components/shared/ProductImageGallery.svelte";
+  import {
+    formatTierCompactBadge,
+    formatTierRewardLabel,
+    isTierScheduleActive,
+    normalizeDiscountTiers,
+    type ProductDiscountMode,
+    type ProductDiscountTier
+  } from "$lib/utils/product-tiers";
   import { groupOrder } from "$lib/stores/group-order.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
@@ -133,6 +141,10 @@
     price: number;
     currency?: string;
     compare_at_price?: number;
+    discount_mode?: ProductDiscountMode;
+    discount_tiers?: ProductDiscountTier[] | string | null;
+    discount_starts_at?: string | null;
+    discount_ends_at?: string | null;
     discount_reason?: string;
     image_urls?: string[];
     is_available: boolean;
@@ -548,10 +560,22 @@
       return;
     }
 
+    const normTiers = normalizeDiscountTiers(item.discount_mode, item.discount_tiers).tiers;
     const ok = cart.addItem(
       activeMerchantId,
       restaurant?.business_name || "Restaurant",
-      { id: item.id, name: item.name, price, image: item.image_urls?.[0], currency: itemCurrency(item) },
+      {
+        id: item.id,
+        name: item.name,
+        price,
+        image: item.image_urls?.[0],
+        currency: itemCurrency(item),
+        unit: item.unit || undefined,
+        discount_mode: item.discount_mode,
+        discount_tiers: normTiers,
+        discount_starts_at: item.discount_starts_at ?? null,
+        discount_ends_at: item.discount_ends_at ?? null
+      },
       qty,
       addons,
       modifiers,
@@ -1014,6 +1038,20 @@
                               </span>
                             {/if}
                           {/if}
+                          {#if (item.discount_mode === "tiered_quantity" || item.discount_mode === "tiered_amount") && isTierScheduleActive(item.discount_starts_at, item.discount_ends_at)}
+                            {@const cardTiers = normalizeDiscountTiers(item.discount_mode, item.discount_tiers).tiers}
+                            {#if cardTiers.length > 0}
+                              <span class="inline-flex items-center gap-1 rounded-md bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                <Sparkles class="w-2.5 h-2.5 shrink-0" />
+                                {formatTierCompactBadge(
+                                  item.discount_mode,
+                                  cardTiers,
+                                  (m) => formatPrice(m, itemCurrency(item)),
+                                  item.unit || "ea"
+                                )}
+                              </span>
+                            {/if}
+                          {/if}
                           {#if item.is_global_shippable && item.global_price}
                             <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                               ({formatPrice(priceTaka(item.global_price), item.global_currency || "USD")})
@@ -1251,6 +1289,54 @@
                 <span class="ml-1">{modalItem.allergens.join(", ")}</span>
               </div>
             </div>
+          {/if}
+
+          {#if (modalItem.discount_mode === "tiered_quantity" || modalItem.discount_mode === "tiered_amount") && isTierScheduleActive(modalItem.discount_starts_at, modalItem.discount_ends_at)}
+            {@const modalTiers = normalizeDiscountTiers(modalItem.discount_mode, modalItem.discount_tiers).tiers}
+            {#if modalTiers.length > 0}
+              {@const modalCurr = itemCurrency(modalItem)}
+              {@const modalUnit = modalItem.unit || "pcs"}
+              {@const modalCurrQty = itemQuantities[modalItem.id] || 1}
+              <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                    <Sparkles class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    {modalItem.discount_mode === "tiered_quantity" ? "Buy More, Save More" : "Spend More, Save More"}
+                  </span>
+                  <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Tap a tier to select</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {#each modalTiers as tier}
+                    {@const targetQty =
+                      modalItem.discount_mode === "tiered_quantity"
+                        ? Math.max(1, tier.min_value)
+                        : modalItem.price > 0
+                          ? Math.max(1, Math.ceil(tier.min_value / modalItem.price))
+                          : 1}
+                    {@const isMet =
+                      modalItem.discount_mode === "tiered_quantity"
+                        ? modalCurrQty >= tier.min_value
+                        : modalCurrQty * modalItem.price >= tier.min_value}
+                    <button
+                      type="button"
+                      onclick={() => (itemQuantities = { ...itemQuantities, [modalItem.id]: targetQty })}
+                      class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-all cursor-pointer {isMet
+                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold'
+                        : 'bg-white dark:bg-slate-900 border-indigo-200/70 dark:border-indigo-800/60 text-slate-700 dark:text-slate-200 hover:border-indigo-400'}"
+                    >
+                      <span class="font-bold">
+                        {modalItem.discount_mode === "tiered_quantity"
+                          ? `${tier.min_value}+ ${modalUnit}`
+                          : `${formatPrice(tier.min_value / 100, modalCurr)}+`}
+                      </span>
+                      <span class="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300">
+                        {formatTierRewardLabel(tier, (m) => formatPrice(m, modalCurr), modalUnit)}
+                      </span>
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
           {/if}
 
           {#if (modalItem.modifier_groups?.length ?? 0) > 0}

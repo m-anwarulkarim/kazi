@@ -10,8 +10,11 @@
 	import SkuVariantEditor from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
+	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import type { ProductDiscountMode, ProductDiscountTierMajor } from '$lib/utils/product-tiers';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { toast } from 'svelte-sonner';
@@ -584,6 +587,12 @@
 	let priceNum = $state<number>(Number(form.price) || 0);
 	let compareNum = $state<number>(Number(form.compare_at_price) || 0);
 	let costNum = $state<number>(Number(form.cost_price) || 0);
+	let discountModeState = $state<ProductDiscountMode>(untrack(() => form.discount_mode || 'none'));
+	let discountTiersState = $state<ProductDiscountTierMajor[]>(
+		untrack(() => (Array.isArray(form.discount_tiers) ? form.discount_tiers.map((t) => ({ ...t })) : []))
+	);
+	let discountStartsAtState = $state<string>(untrack(() => form.discount_starts_at || ''));
+	let discountEndsAtState = $state<string>(untrack(() => form.discount_ends_at || ''));
 	let pricingHasError = $state(false);
 	let showPricingValidation = $state(false);
 	let showModifierValidation = $state(false);
@@ -659,6 +668,13 @@
 			lastExtCost = cost;
 			form.cost_price = cost > 0 ? cost : 0;
 		}
+	});
+
+	$effect(() => {
+		form.discount_mode = discountModeState;
+		form.discount_tiers = discountTiersState;
+		form.discount_starts_at = discountStartsAtState;
+		form.discount_ends_at = discountEndsAtState;
 	});
 
 	const merchantLossPerItem = $derived.by(() => {
@@ -1078,15 +1094,41 @@
 							Spice Level
 						</label>
 						<div class="flex items-center gap-2">
-							<select id="pf-spice" bind:value={form.spice_level} class="{inputCls} flex-1">
-								<option value="">None</option>
-								<option value="mild">Mild</option>
-								<option value="mild_medium">Mild-Medium</option>
-								<option value="medium">Medium</option>
-								<option value="medium_hot">Medium-Hot</option>
-								<option value="hot">Hot</option>
-								<option value="extra_hot">Extra Hot</option>
-							</select>
+							<Select.Root
+								type="single"
+								value={form.spice_level || '__none__'}
+								onValueChange={(v) => {
+									form.spice_level = v === '__none__' ? '' : v;
+								}}
+							>
+								<Select.Trigger
+									id="pf-spice"
+									class="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+								>
+									{form.spice_level === 'mild'
+										? 'Mild'
+										: form.spice_level === 'mild_medium'
+											? 'Mild-Medium'
+											: form.spice_level === 'medium'
+												? 'Medium'
+												: form.spice_level === 'medium_hot'
+													? 'Medium-Hot'
+													: form.spice_level === 'hot'
+														? 'Hot'
+														: form.spice_level === 'extra_hot'
+															? 'Extra Hot'
+															: 'None'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="__none__" label="None">None</Select.Item>
+									<Select.Item value="mild" label="Mild">Mild</Select.Item>
+									<Select.Item value="mild_medium" label="Mild-Medium">Mild-Medium</Select.Item>
+									<Select.Item value="medium" label="Medium">Medium</Select.Item>
+									<Select.Item value="medium_hot" label="Medium-Hot">Medium-Hot</Select.Item>
+									<Select.Item value="hot" label="Hot">Hot</Select.Item>
+									<Select.Item value="extra_hot" label="Extra Hot">Extra Hot</Select.Item>
+								</Select.Content>
+							</Select.Root>
 							{#if form.spice_level}
 								<SpiceLevelBadge level={form.spice_level} compact />
 							{/if}
@@ -1097,24 +1139,15 @@
 					<label for="pf-unit" class={labelCls}>
 						Unit (Grouped)
 					</label>
-					<select
+					<UnitPicker
 						id="pf-unit"
+						{unitGroups}
 						bind:value={form.unit}
-						onchange={() => {
-							const matched = unitGroups.flatMap((g) => g.units || []).find((u) => u.code === form.unit);
-							form.unit_id = matched?.id || '';
+						placeholder="Select Unit (Optional)"
+						onchange={(_code, matchedId) => {
+							form.unit_id = matchedId || '';
 						}}
-						class={inputCls}
-					>
-						<option value="">Select Unit (Optional)</option>
-						{#each unitGroups as g}
-							<optgroup label={i18n.isBangla && g.name_bn ? g.name_bn : g.name}>
-								{#each g.units || [] as u}
-									<option value={u.code}>{i18n.isBangla && u.label_bn ? u.label_bn : u.label}</option>
-								{/each}
-							</optgroup>
-						{/each}
-					</select>
+					/>
 				</div>
 				<div>
 					<label for="pf-unit-val" class={labelCls}>
@@ -1128,7 +1161,7 @@
 						inputmode="decimal"
 						bind:value={form.unit_value}
 						placeholder="e.g. 1"
-						class="{inputCls} font-mono"
+						class="{inputCls} h-10 rounded-xl font-mono"
 					/>
 				</div>
 			</div>
@@ -1197,7 +1230,12 @@
 					bind:basePrice={priceNum}
 					bind:compareAtPrice={compareNum}
 					bind:costPrice={costNum}
+					bind:discountMode={discountModeState}
+					bind:discountTiers={discountTiersState}
+					bind:discountStartsAt={discountStartsAtState}
+					bind:discountEndsAt={discountEndsAtState}
 					bind:hasError={pricingHasError}
+					unitLabel={form.unit || 'pcs'}
 					currencySymbol={currSymbol}
 					showValidation={showPricingValidation}
 					requirePositive={form.is_available !== false}
@@ -1331,12 +1369,26 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
 						<label for="pf-shipping-cat" class={labelCls}>{t('ui_shipping_category_2')}</label>
-						<select id="pf-shipping-cat" bind:value={form.shipping_category} class={inputCls}>
-							<option value="dry">{t('ui_dry_shelf_stable')}</option>
-							<option value="frozen">{t('ui_frozen')}</option>
-							<option value="ambient">{t('ui_ambient')}</option>
-							<option value="fragile">{t('ui_fragile')}</option>
-						</select>
+						<Select.Root type="single" bind:value={form.shipping_category}>
+							<Select.Trigger
+								id="pf-shipping-cat"
+								class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+							>
+								{form.shipping_category === 'frozen'
+									? t('ui_frozen')
+									: form.shipping_category === 'ambient'
+										? t('ui_ambient')
+										: form.shipping_category === 'fragile'
+											? t('ui_fragile')
+											: t('ui_dry_shelf_stable')}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="dry" label={t('ui_dry_shelf_stable')}>{t('ui_dry_shelf_stable')}</Select.Item>
+								<Select.Item value="frozen" label={t('ui_frozen')}>{t('ui_frozen')}</Select.Item>
+								<Select.Item value="ambient" label={t('ui_ambient')}>{t('ui_ambient')}</Select.Item>
+								<Select.Item value="fragile" label={t('ui_fragile')}>{t('ui_fragile')}</Select.Item>
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div>
 						<label for="pf-weight" class={labelCls}>{t('ui_weight_grams')}</label>
@@ -1350,16 +1402,18 @@
 						<label for="pf-global-price" class={labelCls}>{t('ui_global_price_optional')}</label>
 						<div class="flex gap-2">
 							<input id="pf-global-price" type="number" min="0" step="0.01" bind:value={form.global_price} placeholder="12.99" class="{inputCls} font-mono flex-1" />
-							<select bind:value={form.global_currency} class="w-20 h-10 px-2 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none font-mono">
-								<option value="USD">USD</option>
-								<option value="EUR">EUR</option>
-								<option value="GBP">GBP</option>
-								<option value="AED">AED</option>
-								<option value="SAR">SAR</option>
-								<option value="MYR">MYR</option>
-								<option value="SGD">SGD</option>
-								<option value="BDT">BDT</option>
-							</select>
+							<Select.Root type="single" bind:value={form.global_currency}>
+								<Select.Trigger
+									class="w-24 h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+								>
+									{form.global_currency || 'USD'}
+								</Select.Trigger>
+								<Select.Content>
+									{#each ['USD', 'EUR', 'GBP', 'AED', 'SAR', 'MYR', 'SGD', 'BDT'] as cur (cur)}
+										<Select.Item value={cur} label={cur}>{cur}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 						</div>
 					</div>
 				</div>

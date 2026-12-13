@@ -600,6 +600,17 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		dr := strings.TrimSpace(req.DiscountReason)
 		item.DiscountReason = &dr
 	}
+	{
+		mode := req.DiscountMode
+		if mode == "" && item.CompareAtPrice != nil && *item.CompareAtPrice > item.Price {
+			mode = models.DiscountModeSingle
+		}
+		normMode, normTiers := models.NormalizeAndValidateDiscountTiers(mode, req.DiscountTiers)
+		item.DiscountMode = normMode
+		item.DiscountTiers = models.MarshalDiscountTiers(normTiers)
+		item.DiscountStartsAt = models.ParseOptionalTimestamp(req.DiscountStartsAt)
+		item.DiscountEndsAt = models.ParseOptionalTimestamp(req.DiscountEndsAt)
+	}
 	if req.Unit != "" {
 		u := strings.TrimSpace(req.Unit)
 		item.Unit = &u
@@ -972,6 +983,17 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		item.DiscountReason = &trimmed
 	} else {
 		item.DiscountReason = nil
+	}
+	{
+		mode := req.DiscountMode
+		if mode == "" && item.CompareAtPrice != nil && *item.CompareAtPrice > item.Price {
+			mode = models.DiscountModeSingle
+		}
+		normMode, normTiers := models.NormalizeAndValidateDiscountTiers(mode, req.DiscountTiers)
+		item.DiscountMode = normMode
+		item.DiscountTiers = models.MarshalDiscountTiers(normTiers)
+		item.DiscountStartsAt = models.ParseOptionalTimestamp(req.DiscountStartsAt)
+		item.DiscountEndsAt = models.ParseOptionalTimestamp(req.DiscountEndsAt)
 	}
 	if trimmed := strings.TrimSpace(req.Unit); trimmed != "" {
 		item.Unit = &trimmed

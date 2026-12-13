@@ -1,3 +1,5 @@
+import type { ProductDiscountMode, ProductDiscountTier } from '$lib/utils/product-tiers';
+
 export interface TurboProduct {
 	id: string;
 	name: string;
@@ -15,6 +17,10 @@ export interface TurboProduct {
 	inStock: boolean;
 	rating: number;
 	isFeatured?: boolean;
+	discountMode?: ProductDiscountMode;
+	discountTiers?: ProductDiscountTier[];
+	discountStartsAt?: string | null;
+	discountEndsAt?: string | null;
 }
 
 export interface TurboCategory {

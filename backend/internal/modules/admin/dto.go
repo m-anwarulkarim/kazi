@@ -315,9 +315,13 @@ type ProductFormInput struct {
 	ImageURL           string               `json:"image_url"`
 	ImageURLs          []string             `json:"image_urls"`
 	BasePrice          float64              `json:"base_price" validate:"gte=0"`
-	CompareAt          float64              `json:"compare_at_price"`
-	DiscountReason     string               `json:"discount_reason"`
-	CostPrice          float64              `json:"cost_price"`
+	CompareAt          float64                      `json:"compare_at_price"`
+	DiscountReason     string                       `json:"discount_reason"`
+	DiscountMode       string                       `json:"discount_mode"`
+	DiscountTiers      []models.ProductDiscountTier `json:"discount_tiers"`
+	DiscountStartsAt   *string                      `json:"discount_starts_at"`
+	DiscountEndsAt     *string                      `json:"discount_ends_at"`
+	CostPrice          float64                      `json:"cost_price"`
 	Currency           string               `json:"currency"`
 	SKU                string               `json:"sku"`
 	Barcode            string               `json:"barcode"`

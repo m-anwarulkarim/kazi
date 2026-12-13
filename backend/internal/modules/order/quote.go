@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -93,10 +94,11 @@ type QuoteResponse struct {
 	DeliveryFee int64 `json:"delivery_fee"`
 	ServiceFee  int64 `json:"service_fee"`
 	PriorityFee int64 `json:"priority_fee"`
-	Tax         int64 `json:"tax"`
-	TaxAdded    int64 `json:"tax_added"`
-	Discount    int64 `json:"discount"`
-	Tip         int64 `json:"tip"`
+	Tax             int64 `json:"tax"`
+	TaxAdded        int64 `json:"tax_added"`
+	Discount        int64 `json:"discount"`
+	ItemTierSavings int64 `json:"item_tier_savings"`
+	Tip             int64 `json:"tip"`
 	Total       int64 `json:"total"`
 
 	CountryCode string `json:"country_code"`
@@ -120,8 +122,9 @@ type QuoteResponse struct {
 
 // orderPricing is the full server-side pricing result used to build an order.
 type orderPricing struct {
-	Items       []models.OrderItem
-	Breakdown   priceBreakdown
+	Items           []models.OrderItem
+	Breakdown       priceBreakdown
+	ItemTierSavings int64
 	CouponID    *uuid.UUID
 	PayMethod   string
 	Market      market
@@ -370,6 +373,19 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 			}
 			out.Items = append(out.Items, lines...)
 			subtotal += lineTotal
+			if prod, ok := products[it.ProductID]; ok {
+				baseUnit := prod.Price
+				if it.VariantID != nil && *it.VariantID != uuid.Nil {
+					for idx := range prod.SKUVariants {
+						if prod.SKUVariants[idx].ID == *it.VariantID {
+							baseUnit = prod.SKUVariants[idx].Price
+							break
+						}
+					}
+				}
+				tierEval := EvaluateProductTierDiscount(prod, baseUnit, it.Quantity, time.Now().UTC())
+				out.ItemTierSavings += tierEval.DiscountMinor
+			}
 		}
 
 		// Per-line VAT snapshot (Part 3 Task 2): product.VATRateOverride > merchant.VATRateOverride >
@@ -537,7 +553,7 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 	}
 	resp := &QuoteResponse{
 		Subtotal: b.Subtotal, DeliveryFee: b.DeliveryFee, ServiceFee: b.ServiceFee, PriorityFee: b.PriorityFee,
-		Tax: b.Tax, TaxAdded: b.TaxAdded, Discount: b.Discount, Tip: b.Tip, Total: b.Total,
+		Tax: b.Tax, TaxAdded: b.TaxAdded, Discount: b.Discount, ItemTierSavings: p.ItemTierSavings, Tip: b.Tip, Total: b.Total,
 		CountryCode:           p.Market.Code,
 		Currency:              p.Market.Currency,
 		DistanceKm:            p.DistanceKm,

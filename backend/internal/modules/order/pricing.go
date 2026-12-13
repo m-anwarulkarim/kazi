@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -84,7 +85,12 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 			chosenVariantID = &vid
 			chosenVariantName = &vname
 		}
-		lineTotal := unit * int64(it.Quantity)
+		tierRes := EvaluateProductTierDiscount(p, unit, it.Quantity, time.Now().UTC())
+		lineTotal := tierRes.EffectiveLineMinor
+		effectiveUnit := unit
+		if tierRes.DiscountMinor > 0 {
+			effectiveUnit = tierRes.EffectiveUnitMinor
+		}
 
 		var selected []SelectedOption
 		seen := map[uuid.UUID]bool{}
@@ -129,7 +135,7 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 			ProductName:         p.Name,
 			ShortName:           p.ShortName,
 			Quantity:            it.Quantity,
-			UnitPrice:           unit,
+			UnitPrice:           effectiveUnit,
 			TotalPrice:          lineTotal,
 			SpecialInstructions: StrPtr(it.Notes),
 			SelectedAddons:      optsJSON,

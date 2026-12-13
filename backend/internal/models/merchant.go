@@ -207,10 +207,14 @@ type Product struct {
 	Barcode         *string    `gorm:"size:64;column:barcode" json:"barcode,omitempty"`
 	Brand           *string    `gorm:"size:120;column:brand" json:"brand,omitempty"`
 	BrandID         *uuid.UUID `gorm:"type:uuid;column:brand_id" json:"brand_id,omitempty"`
-	Price           int64      `gorm:"not null" json:"price"`
-	CompareAtPrice  *int64     `json:"compare_at_price,omitempty"`
-	DiscountReason  *string    `gorm:"size:120" json:"discount_reason,omitempty"`
-	CostPrice       *int64     `json:"cost_price,omitempty"`
+	Price            int64      `gorm:"not null" json:"price"`
+	CompareAtPrice   *int64     `json:"compare_at_price,omitempty"`
+	DiscountReason   *string    `gorm:"size:120" json:"discount_reason,omitempty"`
+	DiscountMode     string     `gorm:"size:24;not null;default:'none';column:discount_mode" json:"discount_mode"`
+	DiscountTiers    JSON       `gorm:"type:jsonb;not null;default:'[]';column:discount_tiers" json:"discount_tiers,omitempty"`
+	DiscountStartsAt *time.Time `gorm:"column:discount_starts_at" json:"discount_starts_at,omitempty"`
+	DiscountEndsAt   *time.Time `gorm:"column:discount_ends_at" json:"discount_ends_at,omitempty"`
+	CostPrice        *int64     `json:"cost_price,omitempty"`
 	Currency        string     `gorm:"size:3;default:'BDT'" json:"currency"`
 	ImageURLs       StringArr  `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
 	Unit            *string    `gorm:"size:20" json:"unit,omitempty"`
@@ -295,6 +299,10 @@ type MasterProduct struct {
 	WarrantyText         *string    `gorm:"size:160;column:warranty_text" json:"warranty_text,omitempty"`
 	Images               StringArr  `gorm:"type:varchar(500)[]" json:"images,omitempty"`
 	DefaultPrice     int64      `gorm:"not null;default:0;column:default_price" json:"default_price"`
+	DiscountMode     string     `gorm:"size:24;not null;default:'none';column:discount_mode" json:"discount_mode"`
+	DiscountTiers    JSON       `gorm:"type:jsonb;not null;default:'[]';column:discount_tiers" json:"discount_tiers,omitempty"`
+	DiscountStartsAt *time.Time `gorm:"column:discount_starts_at" json:"discount_starts_at,omitempty"`
+	DiscountEndsAt   *time.Time `gorm:"column:discount_ends_at" json:"discount_ends_at,omitempty"`
 	Currency         string     `gorm:"size:8;not null;default:'BDT'" json:"currency"`
 	Unit             *string    `gorm:"size:32" json:"unit,omitempty"`
 	UnitValue        *float64   `gorm:"type:numeric(10,3);column:unit_value" json:"unit_value,omitempty"`

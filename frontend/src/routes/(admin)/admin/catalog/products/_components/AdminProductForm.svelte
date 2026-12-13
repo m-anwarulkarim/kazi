@@ -9,9 +9,20 @@
 	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
+	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
+	import StorePicker from '$lib/components/shared/StorePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import {
+		dateTimeLocalToIso,
+		isoToDateTimeLocal,
+		normalizeDiscountTiers,
+		tiersMajorToMinor,
+		tiersMinorToMajor,
+		type ProductDiscountMode,
+		type ProductDiscountTierMajor
+	} from '$lib/utils/product-tiers';
 	import CommissionModeEditor, { validateTierDrafts, type TierDraft } from '$lib/components/shared/CommissionModeEditor.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { fieldErrorClass, mapApiErrorToField, sanitizeErrorMessage, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
@@ -162,6 +173,10 @@
 	// Pricing & Stock
 	let basePrice = $state<number>(0);
 	let compareAtPrice = $state<number>(0);
+	let discountMode = $state<ProductDiscountMode>('none');
+	let discountTiers = $state<ProductDiscountTierMajor[]>([]);
+	let discountStartsAt = $state('');
+	let discountEndsAt = $state('');
 	let discountReason = $state('');
 	let costPrice = $state<number>(0);
 	let sku = $state('');
@@ -631,6 +646,10 @@
 				imageUrls = Array.isArray(p.image_urls) ? [...p.image_urls] : [];
 				basePrice = Number(((p.price || 0) / 100).toFixed(2));
 				compareAtPrice = p.compare_at_price ? Number((p.compare_at_price / 100).toFixed(2)) : 0;
+				discountMode = (p.discount_mode as ProductDiscountMode) || (compareAtPrice > basePrice ? 'single' : 'none');
+				discountTiers = tiersMinorToMajor(discountMode, normalizeDiscountTiers(discountMode, p.discount_tiers).tiers);
+				discountStartsAt = isoToDateTimeLocal(p.discount_starts_at);
+				discountEndsAt = isoToDateTimeLocal(p.discount_ends_at);
 				discountReason = p.discount_reason || '';
 				costPrice = p.cost_price ? Number((p.cost_price / 100).toFixed(2)) : 0;
 				sku = p.sku || '';
@@ -932,6 +951,10 @@
 				currency: selectedStoreCurrency,
 				base_price: Math.max(0, Number(basePrice) || 0),
 				compare_at_price: Number(compareAtPrice) || 0,
+				discount_mode: discountMode,
+				discount_tiers: tiersMajorToMinor(discountMode, discountTiers),
+				discount_starts_at: dateTimeLocalToIso(discountStartsAt),
+				discount_ends_at: dateTimeLocalToIso(discountEndsAt),
 				discount_reason: discountReason.trim(),
 				cost_price: Number(costPrice) || 0,
 				sku: sku.trim(),
@@ -1318,23 +1341,15 @@
 									Unit (Grouped)
 								</label>
 								<div class="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2">
-									<Input id="p-unit-val" type="number" step="any" min="0" bind:value={unitValue} placeholder="Qty" class="w-full min-w-0" />
-									<select
+									<Input id="p-unit-val" type="number" step="any" min="0" bind:value={unitValue} placeholder="Qty" class="h-10 w-full min-w-0 rounded-xl" />
+									<UnitPicker
 										id="p-unit"
+										{unitGroups}
 										bind:value={unit}
+										allowCustom
+										placeholder="Select Unit"
 										onchange={() => (loadedUnitRaw = '')}
-										class="h-9 min-w-0 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-									>
-										<option value="">Select Unit</option>
-										{#each unitGroups as g (g.id)}
-											<optgroup label={resolveLocalized(g, 'name', i18n.currentLocale) || g.name}>
-												{#each g.units || [] as u (u.id || u.code)}
-													<option value={u.code}>{resolveLocalized(u, 'label', i18n.currentLocale) || u.label}</option>
-												{/each}
-											</optgroup>
-										{/each}
-										<option value="__custom__">Custom unit...</option>
-									</select>
+									/>
 								</div>
 								{#if unit === '__custom__'}
 									<Input
@@ -1547,7 +1562,12 @@
 								bind:basePrice
 								bind:compareAtPrice
 								bind:costPrice
+								bind:discountMode
+								bind:discountTiers
+								bind:discountStartsAt
+								bind:discountEndsAt
 								bind:hasError={pricingHasError}
+								unitLabel={(unit === '__custom__' ? customUnit : unit) || 'pcs'}
 								currencySymbol={selectedCurrencySymbol}
 								hideCompareAndCost={isMasterMode}
 								{showValidation}
@@ -1757,19 +1777,28 @@
 									<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="master-vertical-edit">
 										Target Vertical / Business Type *
 									</label>
-									<select
-										id="master-vertical-edit"
-										bind:value={masterVertical}
-										onchange={() => {
+									<Select.Root
+										type="single"
+										value={masterVertical}
+										onValueChange={(v) => {
+											if (!v || v === masterVertical) return;
+											masterVertical = v;
 											categoryId = '';
 											selectedCategoryIds = [];
 										}}
-										class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
 									>
-										{#each MASTER_VERTICALS as mv (mv.value)}
-											<option value={mv.value}>{mv.label}</option>
-										{/each}
-									</select>
+										<Select.Trigger
+											id="master-vertical-edit"
+											class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										>
+											{MASTER_VERTICALS.find((mv) => mv.value === masterVertical)?.label || 'Select vertical'}
+										</Select.Trigger>
+										<Select.Content>
+											{#each MASTER_VERTICALS as mv (mv.value)}
+												<Select.Item value={mv.value} label={mv.label}>{mv.label}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
 								</div>
 								<Button
 									type="button"
@@ -1860,9 +1889,12 @@
 									<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="restaurant-select">
 										Restaurant / Store (optional)
 									</label>
-									<select
+									<StorePicker
 										id="restaurant-select"
+										{stores}
 										bind:value={merchantId}
+										invalid={Boolean(fieldErrors.merchant_id)}
+										emptyLabel="No Store — Move to Master Catalog (Assign Later)"
 										onchange={() => {
 											fieldErrors = { ...fieldErrors, merchant_id: '' };
 											const nowMaster = !merchantId;
@@ -1881,15 +1913,7 @@
 											}
 											lastMerchantId = merchantId;
 										}}
-										class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
-									>
-										<option value="">
-											No Store — Move to Master Catalog (Assign Later)
-										</option>
-										{#each stores as store (store.id)}
-											<option value={store.id}>{store.business_name}</option>
-										{/each}
-									</select>
+									/>
 									{#if !isMasterMode && productId}
 										<div class="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
 											<div class="flex items-center justify-between gap-2">
@@ -1963,19 +1987,28 @@
 										<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="master-vertical-create">
 											Target Vertical / Business Type *
 										</label>
-										<select
-											id="master-vertical-create"
-											bind:value={masterVertical}
-											onchange={() => {
+										<Select.Root
+											type="single"
+											value={masterVertical}
+											onValueChange={(v) => {
+												if (!v || v === masterVertical) return;
+												masterVertical = v;
 												categoryId = '';
 												selectedCategoryIds = [];
 											}}
-											class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
 										>
-											{#each MASTER_VERTICALS as mv (mv.value)}
-												<option value={mv.value}>{mv.label}</option>
-											{/each}
-										</select>
+											<Select.Trigger
+												id="master-vertical-create"
+												class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+											>
+												{MASTER_VERTICALS.find((mv) => mv.value === masterVertical)?.label || 'Select vertical'}
+											</Select.Trigger>
+											<Select.Content>
+												{#each MASTER_VERTICALS as mv (mv.value)}
+													<Select.Item value={mv.value} label={mv.label}>{mv.label}</Select.Item>
+												{/each}
+											</Select.Content>
+										</Select.Root>
 									</div>
 								{/if}
 							</div>
@@ -2108,16 +2141,32 @@
 									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-storage">
 										Storage Type
 									</label>
-									<select
-										id="p-storage"
-										bind:value={storageType}
-										class="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+									<Select.Root
+										type="single"
+										value={storageType || '__none__'}
+										onValueChange={(v) => {
+											storageType = v === '__none__' ? '' : v;
+										}}
 									>
-										<option value="">Not specified</option>
-										<option value="ambient">Ambient (Room Temp)</option>
-										<option value="chilled">Chilled (Refrigerated)</option>
-										<option value="frozen">Frozen</option>
-									</select>
+										<Select.Trigger
+											id="p-storage"
+											class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										>
+											{storageType === 'ambient'
+												? 'Ambient (Room Temp)'
+												: storageType === 'chilled'
+													? 'Chilled (Refrigerated)'
+													: storageType === 'frozen'
+														? 'Frozen'
+														: 'Not specified'}
+										</Select.Trigger>
+										<Select.Content>
+											<Select.Item value="__none__" label="Not specified">Not specified</Select.Item>
+											<Select.Item value="ambient" label="Ambient (Room Temp)">Ambient (Room Temp)</Select.Item>
+											<Select.Item value="chilled" label="Chilled (Refrigerated)">Chilled (Refrigerated)</Select.Item>
+											<Select.Item value="frozen" label="Frozen">Frozen</Select.Item>
+										</Select.Content>
+									</Select.Root>
 								</div>
 								<div>
 									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-shelf-days">

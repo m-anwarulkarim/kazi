@@ -2,12 +2,22 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
-	import { AlertTriangle, Percent, Tag } from 'lucide-svelte';
+	import {
+		type ProductDiscountMode,
+		type ProductDiscountTierMajor,
+		type ProductTierRewardType
+	} from '$lib/utils/product-tiers';
+	import { AlertTriangle, Calendar, Layers, Percent, Plus, Tag, Trash2 } from 'lucide-svelte';
 
 	let {
 		basePrice = $bindable<number>(0),
 		compareAtPrice = $bindable<number>(0),
 		costPrice = $bindable<number>(0),
+		discountMode = $bindable<ProductDiscountMode>('none'),
+		discountTiers = $bindable<ProductDiscountTierMajor[]>([]),
+		discountStartsAt = $bindable<string>(''),
+		discountEndsAt = $bindable<string>(''),
+		unitLabel = 'pcs',
 		currencySymbol = country.currencySymbol,
 		showValidation = false,
 		requirePositive = false,
@@ -17,12 +27,72 @@
 		basePrice: number;
 		compareAtPrice: number;
 		costPrice: number;
+		discountMode?: ProductDiscountMode;
+		discountTiers?: ProductDiscountTierMajor[];
+		discountStartsAt?: string;
+		discountEndsAt?: string;
+		unitLabel?: string;
 		currencySymbol?: string;
 		showValidation?: boolean;
 		requirePositive?: boolean;
 		hideCompareAndCost?: boolean;
 		hasError?: boolean;
 	} = $props();
+
+	let showSchedule = $state(false);
+	$effect(() => {
+		if ((discountStartsAt || '').trim() || (discountEndsAt || '').trim()) {
+			showSchedule = true;
+		}
+	});
+
+	const cleanUnit = $derived((unitLabel || '').trim() || 'pcs');
+	const isTieredMode = $derived(discountMode === 'tiered_quantity' || discountMode === 'tiered_amount');
+
+	function selectDiscountMode(next: ProductDiscountMode) {
+		discountMode = next;
+		if (next === 'tiered_quantity' && discountTiers.length === 0) {
+			const sampleUnit = numericRegular > 0 ? Number((numericRegular * 0.9).toFixed(2)) : 0;
+			discountTiers = [{ min_value: 3, reward_type: sampleUnit > 0 ? 'unit_price' : 'percent_off', reward_value: sampleUnit > 0 ? sampleUnit : 10 }];
+		} else if (next === 'tiered_amount' && discountTiers.length === 0) {
+			const sampleMin = numericRegular > 0 ? Number((numericRegular * 3).toFixed(2)) : (country.isBd ? 500 : 30);
+			discountTiers = [{ min_value: sampleMin, reward_type: 'percent_off', reward_value: 10 }];
+		}
+	}
+
+	function addTierRow() {
+		const last = discountTiers[discountTiers.length - 1];
+		if (discountMode === 'tiered_quantity') {
+			const nextMin = last ? Math.max(2, Math.round(last.min_value) + 3) : 3;
+			discountTiers = [...discountTiers, { min_value: nextMin, reward_type: 'percent_off', reward_value: 15 }];
+		} else {
+			const step = numericRegular > 0 ? Math.max(1, Math.round(numericRegular * 2)) : (country.isBd ? 500 : 25);
+			const nextMin = last ? Number((last.min_value + step).toFixed(2)) : step;
+			discountTiers = [...discountTiers, { min_value: nextMin, reward_type: 'percent_off', reward_value: 15 }];
+		}
+	}
+
+	function removeTierRow(idx: number) {
+		discountTiers = discountTiers.filter((_, i) => i !== idx);
+	}
+
+	function updateTier(idx: number, patch: Partial<ProductDiscountTierMajor>) {
+		discountTiers = discountTiers.map((row, i) => (i === idx ? { ...row, ...patch } : row));
+	}
+
+	function tierPreviewText(row: ProductDiscountTierMajor): string {
+		if (!row || !(Number(row.min_value) > 0) || !(Number(row.reward_value) > 0)) return '';
+		const rewardTxt =
+			row.reward_type === 'unit_price'
+				? `${formatCurrency(Number(row.reward_value), country.current)}/${cleanUnit}`
+				: row.reward_type === 'flat_off'
+					? `${formatCurrency(Number(row.reward_value), country.current)} off`
+					: `${row.reward_value}% off`;
+		if (discountMode === 'tiered_quantity') {
+			return `Buy ${Math.round(Number(row.min_value))}+ ${cleanUnit} → ${rewardTxt}`;
+		}
+		return `Spend ${formatCurrency(Number(row.min_value), country.current)}+ → ${rewardTxt}`;
+	}
 
 	let offerMode = $state<'fixed' | 'percent'>('fixed');
 	let regularPrice = $state<number | string>(0);
@@ -268,7 +338,7 @@
 				step="0.01"
 				inputmode="decimal"
 				bind:value={costPrice}
-				placeholder="190"
+				placeholder={numericRegular > 0 ? String(Number((numericRegular * 0.7).toFixed(2))) : '0'}
 				class="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:ring-[#5B4DFF]"
 			/>
 			<span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
@@ -318,6 +388,157 @@
 					you will lose <strong>{formatCurrency(lossPerItem, country.current)}</strong> per item.
 				</p>
 			</div>
+		</div>
+	{/if}
+
+	<!-- Multi-Mode Tiered Discount Engine -->
+	{#if !hideCompareAndCost}
+		<div class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 p-3.5 sm:p-4 space-y-3.5">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-2">
+					<Layers class="w-4 h-4 text-[#5B4DFF] shrink-0" />
+					<span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">Discount Mode</span>
+				</div>
+				<div class="inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-0.5 text-[11px] font-bold">
+					{#each [
+						{ id: 'single', label: 'Single Offer' },
+						{ id: 'tiered_quantity', label: `By Quantity (${cleanUnit})` },
+						{ id: 'tiered_amount', label: `By Amount (${currencySymbol})` }
+					] as tab (tab.id)}
+						{@const active = tab.id === 'single' ? !isTieredMode : discountMode === tab.id}
+						<button
+							type="button"
+							onclick={() => selectDiscountMode(tab.id as ProductDiscountMode)}
+							class="px-2.5 py-1 rounded-lg transition-colors cursor-pointer {active
+								? 'bg-[#5B4DFF] text-white shadow-2xs'
+								: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+						>
+							{tab.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			{#if isTieredMode}
+				<div class="space-y-2.5">
+					<div class="flex items-center justify-between gap-2">
+						<p class="text-[11px] text-slate-500 dark:text-slate-400">
+							{discountMode === 'tiered_quantity'
+								? `Reward customers automatically when they order higher ${cleanUnit} quantities.`
+								: `Reward customers automatically when their line total reaches a ${currencySymbol} spend threshold.`}
+						</p>
+						<button
+							type="button"
+							onclick={addTierRow}
+							class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+						>
+							<Plus class="w-3 h-3" />
+							Add Tier
+						</button>
+					</div>
+
+					{#each discountTiers as row, idx (idx)}
+						{@const preview = tierPreviewText(row)}
+						<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 space-y-2">
+							<div class="grid grid-cols-1 sm:grid-cols-[1fr_1.15fr_1fr_auto] gap-2.5 items-end">
+								<div>
+									<label for={`tier-min-${idx}`} class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+										{discountMode === 'tiered_quantity' ? `Min Qty (${cleanUnit})` : `Min Spend (${currencySymbol})`}
+									</label>
+									<Input
+										id={`tier-min-${idx}`}
+										type="number"
+										min={discountMode === 'tiered_quantity' ? '1' : '0.01'}
+										step={discountMode === 'tiered_quantity' ? '1' : '0.01'}
+										value={row.min_value}
+										oninput={(e) => updateTier(idx, { min_value: Number((e.currentTarget as HTMLInputElement).value) || 0 })}
+										placeholder={discountMode === 'tiered_quantity' ? '3' : String(numericRegular > 0 ? Number((numericRegular * 3).toFixed(2)) : 10)}
+										class="h-9 text-xs font-bold"
+									/>
+								</div>
+
+								<div>
+									<label for={`tier-type-${idx}`} class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+										Reward Type
+									</label>
+									<select
+										id={`tier-type-${idx}`}
+										value={row.reward_type}
+										onchange={(e) => updateTier(idx, { reward_type: (e.currentTarget as HTMLSelectElement).value as ProductTierRewardType })}
+										class="w-full h-9 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
+									>
+										{#if discountMode === 'tiered_quantity'}
+											<option value="unit_price">Unit Price ({currencySymbol}/{cleanUnit})</option>
+										{/if}
+										<option value="flat_off">Flat Off ({currencySymbol})</option>
+										<option value="percent_off">Percent Off (%)</option>
+									</select>
+								</div>
+
+								<div>
+									<label for={`tier-val-${idx}`} class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+										{row.reward_type === 'percent_off'
+											? 'Discount (%)'
+											: row.reward_type === 'unit_price'
+												? `Price / ${cleanUnit} (${currencySymbol})`
+												: `Discount (${currencySymbol})`}
+									</label>
+									<Input
+										id={`tier-val-${idx}`}
+										type="number"
+										min="0"
+										max={row.reward_type === 'percent_off' ? '95' : undefined}
+										step={row.reward_type === 'percent_off' ? '1' : '0.01'}
+										value={row.reward_value}
+										oninput={(e) => updateTier(idx, { reward_value: Number((e.currentTarget as HTMLInputElement).value) || 0 })}
+										placeholder={row.reward_type === 'percent_off' ? '15' : String(numericRegular > 0 ? Number((numericRegular * 0.85).toFixed(2)) : 5)}
+										class="h-9 text-xs font-bold"
+									/>
+								</div>
+
+								<button
+									type="button"
+									onclick={() => removeTierRow(idx)}
+									aria-label="Remove tier"
+									class="h-9 w-9 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer"
+								>
+									<Trash2 class="w-3.5 h-3.5" />
+								</button>
+							</div>
+							{#if preview}
+								<div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+									<Tag class="w-3 h-3 shrink-0" />
+									<span>{preview}</span>
+								</div>
+							{/if}
+						</div>
+					{/each}
+
+					<!-- Optional Schedule Window -->
+					<div class="pt-1">
+						<button
+							type="button"
+							onclick={() => (showSchedule = !showSchedule)}
+							class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] cursor-pointer"
+						>
+							<Calendar class="w-3.5 h-3.5" />
+							<span>{showSchedule ? 'Hide offer schedule' : 'Set optional start / end schedule'}</span>
+						</button>
+						{#if showSchedule}
+							<div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+								<div>
+									<label for="tier-starts-at" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Starts At (optional)</label>
+									<Input id="tier-starts-at" type="datetime-local" bind:value={discountStartsAt} class="h-9 text-xs" />
+								</div>
+								<div>
+									<label for="tier-ends-at" class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Ends At (optional)</label>
+									<Input id="tier-ends-at" type="datetime-local" bind:value={discountEndsAt} class="h-9 text-xs" />
+								</div>
+							</div>
+						{/if}
+					</div>
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>

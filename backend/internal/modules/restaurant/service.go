@@ -1067,6 +1067,17 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if dr := strings.TrimSpace(req.DiscountReason); dr != "" {
 		product.DiscountReason = &dr
 	}
+	{
+		mode := req.DiscountMode
+		if mode == "" && product.CompareAtPrice != nil && *product.CompareAtPrice > product.Price {
+			mode = models.DiscountModeSingle
+		}
+		normMode, normTiers := models.NormalizeAndValidateDiscountTiers(mode, req.DiscountTiers)
+		product.DiscountMode = normMode
+		product.DiscountTiers = models.MarshalDiscountTiers(normTiers)
+		product.DiscountStartsAt = models.ParseOptionalTimestamp(req.DiscountStartsAt)
+		product.DiscountEndsAt = models.ParseOptionalTimestamp(req.DiscountEndsAt)
+	}
 	if req.CostPrice > 0 {
 		cp := restoFixToPaisa(req.CostPrice)
 		product.CostPrice = &cp
@@ -1263,6 +1274,27 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 		} else {
 			product.DiscountReason = nil
 		}
+	}
+	if req.DiscountMode != nil || req.DiscountTiers != nil {
+		mode := product.DiscountMode
+		if req.DiscountMode != nil {
+			mode = *req.DiscountMode
+		}
+		var rawTiers []models.ProductDiscountTier
+		if req.DiscountTiers != nil {
+			rawTiers = *req.DiscountTiers
+		} else if len(product.DiscountTiers) > 0 {
+			_ = json.Unmarshal(product.DiscountTiers, &rawTiers)
+		}
+		normMode, normTiers := models.NormalizeAndValidateDiscountTiers(mode, rawTiers)
+		product.DiscountMode = normMode
+		product.DiscountTiers = models.MarshalDiscountTiers(normTiers)
+	}
+	if req.DiscountStartsAt != nil {
+		product.DiscountStartsAt = models.ParseOptionalTimestamp(req.DiscountStartsAt)
+	}
+	if req.DiscountEndsAt != nil {
+		product.DiscountEndsAt = models.ParseOptionalTimestamp(req.DiscountEndsAt)
 	}
 	if req.DietaryTags != nil {
 		product.DietaryTags = models.StringArr(req.DietaryTags)

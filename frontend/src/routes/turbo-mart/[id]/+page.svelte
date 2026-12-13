@@ -29,6 +29,13 @@
 	import VoiceGuidePopover from '$lib/components/shared/voice-guide-popover.svelte';
 	import StoreVoucherNudge from '$lib/components/shared/StoreVoucherNudge.svelte';
 	import ProductImageGallery from '$lib/components/shared/ProductImageGallery.svelte';
+	import {
+		formatTierCompactBadge,
+		formatTierRewardLabel,
+		isTierScheduleActive,
+		normalizeDiscountTiers,
+		type ProductDiscountMode
+	} from '$lib/utils/product-tiers';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
@@ -184,7 +191,11 @@
 								: [],
 						inStock: p.is_available !== false,
 						rating: 0,
-						isFeatured: !!p.is_featured
+						isFeatured: !!p.is_featured,
+						discountMode: (p.discount_mode as ProductDiscountMode) || undefined,
+						discountTiers: normalizeDiscountTiers(p.discount_mode, p.discount_tiers).tiers,
+						discountStartsAt: p.discount_starts_at || null,
+						discountEndsAt: p.discount_ends_at || null
 					});
 				}
 			}
@@ -370,7 +381,7 @@
 		return found ? found.quantity : 0;
 	}
 
-	function handleAddToCart(product: TurboProduct) {
+	function handleAddToCart(product: TurboProduct, quantity = 1) {
 		if (!store) return;
 		const itemName = i18n.isBangla ? product.nameBn : product.name;
 
@@ -381,9 +392,15 @@
 				id: product.id,
 				name: itemName,
 				price: product.price,
-				currency: menuCurrency || undefined
+				image: product.image,
+				currency: menuCurrency || undefined,
+				unit: product.unit || undefined,
+				discount_mode: product.discountMode,
+				discount_tiers: product.discountTiers,
+				discount_starts_at: product.discountStartsAt ?? null,
+				discount_ends_at: product.discountEndsAt ?? null
 			},
-			1
+			Math.max(1, quantity)
 		);
 
 		if (ok) {
@@ -831,6 +848,19 @@
 								<span class="inline-block text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
 									{i18n.isBangla ? product.unitBn : product.unit}
 								</span>
+								{#if (product.discountMode === 'tiered_quantity' || product.discountMode === 'tiered_amount') && product.discountTiers?.length && isTierScheduleActive(product.discountStartsAt, product.discountEndsAt)}
+									<div class="mt-1">
+										<span class="inline-flex items-center gap-1 rounded-md bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-700/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+											<Tag class="w-2.5 h-2.5 shrink-0" />
+											{formatTierCompactBadge(
+												product.discountMode,
+												product.discountTiers,
+												(m) => money(m),
+												product.unit || 'ea'
+											)}
+										</span>
+									</div>
+								{/if}
 							</div>
 
 							<!-- Price and Action -->
@@ -1103,6 +1133,45 @@
 							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{i18n.isBangla ? qv.unitBn : qv.unit}</p>
 						{/if}
 					</div>
+					{#if (qv.discountMode === 'tiered_quantity' || qv.discountMode === 'tiered_amount') && qv.discountTiers?.length && isTierScheduleActive(qv.discountStartsAt, qv.discountEndsAt)}
+						{@const qvUnit = qv.unit || 'pcs'}
+						<div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 space-y-2">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+									<Sparkles class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+									{qv.discountMode === 'tiered_quantity' ? 'Buy More, Save More' : 'Spend More, Save More'}
+								</span>
+								<span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Tap to add</span>
+							</div>
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+								{#each qv.discountTiers as tier}
+									{@const addQty =
+										qv.discountMode === 'tiered_quantity'
+											? Math.max(1, tier.min_value)
+											: qv.price > 0
+												? Math.max(1, Math.ceil(tier.min_value / Math.round(qv.price * 100)))
+												: 1}
+									<button
+										type="button"
+										onclick={() => {
+											handleAddToCart(qv, addQty);
+											quickViewProduct = null;
+										}}
+										class="flex items-center justify-between gap-2 rounded-xl border border-indigo-200/70 dark:border-indigo-800/60 bg-white dark:bg-slate-900 px-2.5 py-2 text-left text-xs hover:border-indigo-400 cursor-pointer transition-colors"
+									>
+										<span class="font-bold text-slate-800 dark:text-slate-100">
+											{qv.discountMode === 'tiered_quantity'
+												? `${tier.min_value}+ ${qvUnit}`
+												: `${money(tier.min_value / 100)}+`}
+										</span>
+										<span class="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300">
+											{formatTierRewardLabel(tier, (m) => money(m), qvUnit)}
+										</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 					<div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-emerald-500/15">
 						<div>
 							<span class="text-lg font-black text-emerald-600 dark:text-[#00EB79]">{money(qv.price)}</span>

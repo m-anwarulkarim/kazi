@@ -14,6 +14,7 @@
 	import VoucherDrawer, { type DrawerVoucher } from './VoucherDrawer.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { formatVoucherBadge } from '$lib/utils/voucher-format';
+	import { formatTierRewardLabel } from '$lib/utils/product-tiers';
 
 	interface EligibleCoupon {
 		id: string;
@@ -260,7 +261,18 @@
 					)}
 					{@const modOptionIds = new Set((item.modifiers || []).flatMap((m) => (m.options || []).map((o) => o.id)))}
 					{@const extraAddons = (item.addons || []).filter((ad) => !modOptionIds.has(ad.id))}
-					{@const itemSubtotal = (item.price + addonTotal + modTotal) * item.quantity}
+					{@const itemCurr = quote?.currency || item.currency || country.current.currency}
+					{@const tierEval = cart.getItemTierEval(item)}
+					{@const itemSubtotal = tierEval.effectiveLineMinor / 100}
+					{@const itemBaseSubtotal = tierEval.baseLineMinor / 100}
+					{@const itemUnitMinor = Math.round(cart.getItemUnitWithExtras(item) * 100)}
+					{@const qtyToUnlockNext =
+						tierEval.nextTier && item.discount_mode === 'tiered_quantity'
+							? Math.max(1, tierEval.deltaToNext)
+							: tierEval.nextTier && itemUnitMinor > 0
+								? Math.max(1, Math.ceil(tierEval.deltaToNext / itemUnitMinor))
+								: 1}
+					{@const fmtItemMajor = (major: number) => formatPrice(major, itemCurr)}
 					{@const err = !cart.isMultiMerchant ? itemErrors.get(item.menuItemId) : undefined}
 					<div class="flex items-start justify-between gap-3 sm:gap-4 pt-4 first:pt-0">
 						{#if item.image}
@@ -296,6 +308,31 @@
 									{/each}
 								</div>
 							{/if}
+							{#if tierEval.discountMinor > 0}
+								<div class="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+									<Sparkles class="w-3 h-3 shrink-0" />
+									<span>Unlocked tier savings (-{formatPrice(tierEval.discountMinor / 100, itemCurr)})</span>
+								</div>
+							{/if}
+							{#if tierEval.nextTier}
+								<div class="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+									<Tag class="w-3 h-3 shrink-0" />
+									<span>
+										{#if item.discount_mode === 'tiered_quantity'}
+											Add {tierEval.deltaToNext} more {item.unit || 'pcs'} to unlock {formatTierRewardLabel(tierEval.nextTier, fmtItemMajor, item.unit || 'ea')}
+										{:else}
+											Add {formatPrice(tierEval.deltaToNext / 100, itemCurr)} more to unlock {formatTierRewardLabel(tierEval.nextTier, fmtItemMajor, item.unit || 'ea')}
+										{/if}
+									</span>
+									<button
+										type="button"
+										onclick={() => cart.updateQuantity(item.id, qtyToUnlockNext)}
+										class="ml-auto rounded-md bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-0.5 text-[10px] font-bold cursor-pointer transition-colors"
+									>
+										+{qtyToUnlockNext}
+									</button>
+								</div>
+							{/if}
 							{#if err !== undefined}
 								<div class="text-[11px] font-bold text-rose-600 mt-1">
 									{err ? pickLocale(err) : t('co_item_unavailable')}
@@ -324,7 +361,12 @@
 								</button>
 							</div>
 							<div class="text-right min-w-[56px] font-black text-slate-900 dark:text-white text-sm">
-								{formatPrice(itemSubtotal, quote?.currency || item.currency || country.current.currency)}
+								{#if tierEval.discountMinor > 0}
+									<div class="text-[10px] font-semibold text-slate-400 line-through">
+										{formatPrice(itemBaseSubtotal, itemCurr)}
+									</div>
+								{/if}
+								{formatPrice(itemSubtotal, itemCurr)}
 							</div>
 							<button
 								type="button"
