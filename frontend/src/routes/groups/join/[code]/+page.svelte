@@ -3,6 +3,8 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { auth } from '$lib/stores/auth.svelte';
+  import { country } from '$lib/stores/country.svelte';
+  import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
   import { groupOrder } from '$lib/stores/group-order.svelte';
   import { i18n, t } from '$lib/i18n/index.svelte.js';
   import { toast } from 'svelte-sonner';
@@ -248,7 +250,7 @@
                         type="tel"
                         bind:value={guestPhone}
                         required
-                        placeholder="+88017... / +44..."
+                        placeholder={getCountryPlaceholders(country.code, country.current).phone}
                         class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/40"
                       />
                     </div>

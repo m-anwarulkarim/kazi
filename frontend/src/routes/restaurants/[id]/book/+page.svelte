@@ -4,6 +4,8 @@
   import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import CustomerFloorExplorer from "$lib/components/floorplan/CustomerFloorExplorer.svelte";
   import type { FloorArea } from "$lib/components/floorplan/types";
@@ -780,7 +782,7 @@
                 type="tel"
                 required
                 bind:value={guestPhone}
-                placeholder="+880 1XXX-XXXXXX"
+                placeholder={getCountryPlaceholders(country.code, country.current).phone}
                 class="w-full h-10 px-3.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>

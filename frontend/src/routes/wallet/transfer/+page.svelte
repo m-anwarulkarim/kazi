@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -80,7 +82,7 @@
 	<div class="rounded-3xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] text-white p-6 flex items-center justify-between">
 		<div>
 			<p class="text-xs text-white/80">{t('your_wallet_balance')}</p>
-			<p class="text-3xl font-black font-mono mt-1">৳{balance.toFixed(2)}</p>
+			<p class="text-3xl font-black font-mono mt-1">{i18n.formatPrice(balance)}</p>
 		</div>
 		<Wallet class="w-10 h-10 text-white/80" />
 	</div>
@@ -96,7 +98,7 @@
 				</div>
 				<div class="space-y-2 text-sm bg-slate-50 rounded-xl p-4">
 					<div class="flex justify-between"><span class="text-slate-500">{t('recipient')}</span><span class="font-bold text-slate-900">{recipient}</span></div>
-					<div class="flex justify-between"><span class="text-slate-500">{t('ref_col_amount')}</span><span class="font-bold text-slate-900">৳{amountBdt}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">{t('ref_col_amount')}</span><span class="font-bold text-slate-900">{i18n.formatPrice(amountBdt)}</span></div>
 					{#if note.trim()}
 						<div class="flex justify-between"><span class="text-slate-500">{t('note_33')}</span><span class="font-bold text-slate-900">{note}</span></div>
 					{/if}
@@ -123,7 +125,7 @@
 				<div class="space-y-3 text-xs">
 					<div>
 						<label for="p2p-rec" class="font-bold block mb-1">{t('recipient_phone_number_or_email')}</label>
-						<input id="p2p-rec" bind:value={recipient} placeholder="+880... / +44... / email@example.com" class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
+						<input id="p2p-rec" bind:value={recipient} placeholder={getCountryPlaceholders(country.code, country.current).phoneOrEmail} class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
 					</div>
 					<div>
 						<label for="p2p-amt" class="font-bold block mb-1">{t('ui_amount_bdt_2')}</label>

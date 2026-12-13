@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ArrowRight, RefreshCw, Wallet, X } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { country } from "$lib/stores/country.svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
   import { toBengaliNum } from "../_lib/profile-data";
 
   interface Props {
@@ -44,7 +46,7 @@
 			<div>
 				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Choose Amount</span>
 				<div class="grid grid-cols-3 gap-2 mb-2">
-					{#each [100, 500, 1000] as amt}
+					{#each (country.current.config.cashout_presets?.slice(0, 3) ?? (country.isBd ? [100, 500, 1000] : [10, 25, 50])) as amt}
 						<button
 							type="button"
 							onclick={() => (topupAmount = amt)}
@@ -52,7 +54,7 @@
 								? 'bg-[#00EB79] text-[#04110D] shadow-xs'
 								: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}"
 						>
-							৳{toBengaliNum(amt)}
+							{country.currencySymbol}{country.isBd ? toBengaliNum(amt) : amt}
 						</button>
 					{/each}
 				</div>
@@ -68,26 +70,28 @@
 			<!-- Method Selection -->
 			<div>
 				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Payment Gateway</span>
-				<div class="grid grid-cols-2 gap-2">
-					<button
-						type="button"
-						onclick={() => (topupMethod = 'bkash')}
-						class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'bkash'
-							? 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-950/40'
-							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
-					>
-						<div class="text-xs font-bold">bKash</div>
-						<div class="text-[10px] text-slate-400 mt-0.5">Direct bKash</div>
-					</button>
+				<div class="grid {country.isBd ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+					{#if country.isBd}
+						<button
+							type="button"
+							onclick={() => (topupMethod = 'bkash')}
+							class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'bkash'
+								? 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-950/40'
+								: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
+						>
+							<div class="text-xs font-bold">bKash</div>
+							<div class="text-[10px] text-slate-400 mt-0.5">Direct bKash</div>
+						</button>
+					{/if}
 					<button
 						type="button"
 						onclick={() => (topupMethod = 'card')}
-						class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'card'
+						class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'card' || !country.isBd
 							? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40'
 							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
 					>
-						<div class="text-xs font-bold">Card / Mobile Banking</div>
-						<div class="text-[10px] text-slate-400 mt-0.5">SSLCommerz (Nagad, Card)</div>
+						<div class="text-xs font-bold">{country.isBd ? 'Card / Mobile Banking' : 'Debit / Credit Card'}</div>
+						<div class="text-[10px] text-slate-400 mt-0.5">{country.isBd ? 'SSLCommerz (Nagad, Card)' : 'Stripe · Apple Pay · Google Pay'}</div>
 					</button>
 				</div>
 			</div>
@@ -101,7 +105,7 @@
 					<RefreshCw class="w-4 h-4 animate-spin" />
 					<span>Completing top-up...</span>
 				{:else}
-					<span>Confirm ৳{toBengaliNum(topupAmount)} Top-Up</span>
+					<span>Confirm {i18n.formatPrice(topupAmount)} Top-Up</span>
 					<ArrowRight class="w-4 h-4" />
 				{/if}
 			</Button>

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -243,7 +244,7 @@
 					<div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-12">
 						<Input bind:value={newItemName} placeholder={t('ui_item_name_e_g_hilsa')} class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-5" />
 						<Input bind:value={newItemWeight} placeholder="1 kg" class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-2" />
-						<Input type="number" bind:value={newItemPrice} placeholder="BDT" class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-2" />
+						<Input type="number" bind:value={newItemPrice} placeholder={country.currencyCode} class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-2" />
 						<select bind:value={newItemStall} class="h-9 rounded-md border border-white/15 bg-slate-900 px-2 text-xs text-white sm:col-span-2">
 							{#each STALL_TYPES as st}
 								<option value={st.key}>{isBn ? st.bn : st.en}</option>

@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import { api, ApiError } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -19,7 +21,7 @@
     monthly_budget_bdt: 100000,
     employee_count: 25,
     per_employee_bdt: 500,
-    cost_center_code: "CC-DHAKA-01",
+    cost_center_code: getCountryPlaceholders(country.code, country.current).costCenterExample,
   });
   let saving = $state(false);
 
@@ -159,7 +161,7 @@
           ><input
             id="c-name"
             bind:value={form.company_name}
-            placeholder="e.g. Grameen Tech Ltd."
+            placeholder={getCountryPlaceholders(country.code, country.current).companyExample}
             class="w-full h-11 px-3 rounded-xl border bg-slate-50 text-sm"
           />
         </div>

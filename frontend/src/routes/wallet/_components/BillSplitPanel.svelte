@@ -128,7 +128,7 @@
 							{#each sp.members || [] as mem}
 								<div class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
 									<span class="font-bold text-slate-800 dark:text-white">{mem.member_name}</span>
-									<span class="font-mono text-emerald-600 dark:text-[#00EB79]">৳{mem.share_bdt}</span>
+									<span class="font-mono text-emerald-600 dark:text-[#00EB79]">{formatPrice(mem.share_bdt, 'BDT')}</span>
 									{#if mem.status === 'paid'}
 										<CheckCircle2 class="w-3.5 h-3.5 text-emerald-600" />
 									{:else}

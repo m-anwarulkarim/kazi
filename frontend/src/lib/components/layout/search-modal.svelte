@@ -138,6 +138,9 @@
 		);
 	});
 
+	let sourcingLoading = $state(false);
+	let sourcingCount = $state(0);
+
 	const hasResults = $derived(
 		filteredRestaurants.length > 0 ||
 			filteredDishes.length > 0 ||
@@ -145,8 +148,12 @@
 			apiMerchants.length > 0
 	);
 
+	const shouldMountSourcing = $derived(
+		searchQuery.trim().length >= 2 && !hasResults && !isApiSearching && !isImageSearching
+	);
+
 	const showNoResults = $derived(
-		searchQuery.trim().length > 0 && !hasResults && !isApiSearching && !isImageSearching
+		searchQuery.trim().length > 0 && !hasResults && !isApiSearching && !isImageSearching && !sourcingLoading && sourcingCount === 0
 	);
 
 	onMount(() => {
@@ -533,6 +540,8 @@
 		detectedFoods = [];
 		imagePreviewUrl = null;
 		imageSearchError = '';
+		sourcingLoading = false;
+		sourcingCount = 0;
 		if (searchDebounceTimer) {
 			clearTimeout(searchDebounceTimer);
 			searchDebounceTimer = null;
@@ -799,8 +808,16 @@
 
 				<ViewAllBanner {handleSearchSubmit} {hasResults} {searchQuery} />
 
-				{#if showNoResults}
-					<CustomerSourcingCards query={searchQuery} compact={true} refreshKey={searchNonce} />
+				{#if shouldMountSourcing}
+					<CustomerSourcingCards
+						query={searchQuery}
+						compact={true}
+						refreshKey={searchNonce}
+						onStateChange={(st) => {
+							sourcingLoading = st.loading;
+							sourcingCount = st.count;
+						}}
+					/>
 				{/if}
 
 				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} {dishes} {trendingDishes} {handleAddToCart} />
@@ -817,7 +834,7 @@
 				<div class="min-w-0">
 					<div class="text-xs font-bold text-white truncate">
 						{selectedItemsList.length} {`item${selectedItemsList.length > 1 ? 's' : ''} selected`}
-						<span class="text-[#00EB79] font-black ml-1">— ৳{selectedTotal.toLocaleString()}</span>
+						<span class="text-[#00EB79] font-black ml-1">— {i18n.formatPrice(selectedTotal)}</span>
 					</div>
 				</div>
 				<div class="flex items-center gap-2 shrink-0">

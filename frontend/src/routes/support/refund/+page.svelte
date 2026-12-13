@@ -304,7 +304,7 @@
 									<div class="text-right shrink-0 space-y-1.5">
 										<div class="space-y-0.5">
 											<p class="text-xs text-slate-500 dark:text-slate-400">{t('claimed_175')}</p>
-											<p class="text-base font-black text-slate-900 dark:text-white">৳{(claim.amount / 100).toFixed(0)}</p>
+											<p class="text-base font-black text-slate-900 dark:text-white">{i18n.formatPrice(claim.amount / 100)}</p>
 										</div>
 										{#if claim.status.toLowerCase() === 'rejected'}
 											<div class="flex items-center gap-1 text-[11px] text-rose-600 justify-end">

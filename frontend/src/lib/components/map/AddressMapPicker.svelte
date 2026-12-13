@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import {
 		createMapBaseLayer,
 		getSavedMapStyle,
@@ -386,16 +387,16 @@
 				<Input
 					type="text"
 					bind:value={city}
-					placeholder="e.g. Dhaka, London, Romford"
+					placeholder={`e.g. ${getCountryPlaceholders(countryCode || country.code, country.current).city}`}
 					class="h-9 text-xs bg-white dark:bg-slate-900"
 				/>
 			</div>
 			<div>
-				<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Postcode / ZIP</span>
+				<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">{country.current.config.postcode_label ?? 'Postcode / ZIP'}</span>
 				<Input
 					type="text"
 					bind:value={postcode}
-					placeholder="e.g. RM1 2DX / 1212"
+					placeholder={`e.g. ${getCountryPlaceholders(countryCode || country.code, country.current).postcode}`}
 					class="h-9 text-xs font-mono uppercase bg-white dark:bg-slate-900"
 				/>
 			</div>
@@ -422,7 +423,7 @@
 					type="text"
 					bind:value={latInput}
 					onblur={applyManualCoords}
-					placeholder="e.g. 51.572500"
+					placeholder={`e.g. ${getCountryPlaceholders(countryCode || country.code, country.current).lat}`}
 					class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
 				/>
 			</div>
@@ -432,7 +433,7 @@
 					type="text"
 					bind:value={lngInput}
 					onblur={applyManualCoords}
-					placeholder="e.g. 0.188000"
+					placeholder={`e.g. ${getCountryPlaceholders(countryCode || country.code, country.current).lng}`}
 					class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
 				/>
 			</div>

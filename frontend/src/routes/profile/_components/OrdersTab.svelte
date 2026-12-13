@@ -4,6 +4,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Car, ExternalLink, Package, RotateCcw, Receipt, Star } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { api } from "$lib/api";
   import { toast } from "svelte-sonner";
   import { formatDate, toBengaliNum } from "../_lib/profile-data";
@@ -143,13 +145,13 @@
 										</span>
 									</div>
 									<div class="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
-										{formatDate(ord.created_at, isBn)} • {ord.delivery_address || (t('dhaka_bangladesh'))}
+										{formatDate(ord.created_at, isBn)} • {ord.delivery_address || getCountryPlaceholders(country.code, country.current).area}
 									</div>
 								</div>
 							</div>
 
 							<div class="flex items-baseline justify-between sm:block sm:text-right">
-								<span class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(ord.grand_total, isBn)}</span>
+								<span class="text-base font-black text-slate-900 dark:text-white">{i18n.formatPrice(ord.grand_total)}</span>
 								<span class="text-[11px] font-semibold text-slate-500 block">({ord.payment_method})</span>
 							</div>
 						</div>
@@ -160,7 +162,7 @@
 								{#each ord.items as itm}
 									<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
 										<span class="font-medium text-slate-800 dark:text-slate-200">{itm.item_name} × {toBengaliNum(itm.quantity, isBn)}</span>
-										<span class="font-mono text-slate-900 dark:text-white font-bold">৳{toBengaliNum(itm.unit_price * itm.quantity, isBn)}</span>
+										<span class="font-mono text-slate-900 dark:text-white font-bold">{i18n.formatPrice(itm.unit_price * itm.quantity)}</span>
 									</div>
 								{/each}
 							{:else}

@@ -14,6 +14,7 @@
 	import { api } from '$lib/api';
 	import { looksLikeEmail, normalizeBdPhone, normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { describeAuthFailure, toastAuthFeedback } from '$lib/auth/login-feedback';
 	import { Phone, Lock, ArrowRight, Loader2, Fingerprint } from 'lucide-svelte';
@@ -111,7 +112,7 @@
 			icon={Phone}
 			autocomplete="username"
 			inputmode="text"
-			placeholder={country.isBd ? '01XXXXXXXXX / you@example.com' : `${country.current.config.phone_example ?? '+447123456789'} / you@example.com`}
+			placeholder={getCountryPlaceholders(country.code, country.current).phoneOrEmail}
 			error={errors.identifier}
 			oninput={clear}
 			autofocus

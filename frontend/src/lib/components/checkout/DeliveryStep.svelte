@@ -3,6 +3,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
@@ -274,7 +275,7 @@
 					</div>
 					<div>
 						<label for="co-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_phone')} *</label>
-						<Input id="co-phone" type="tel" inputmode="tel" autocomplete="tel" bind:value={co.guestPhone} placeholder={t('co_phone_ph')}
+						<Input id="co-phone" type="tel" inputmode="tel" autocomplete="tel" bind:value={co.guestPhone} placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
 					</div>
 				</div>
@@ -331,7 +332,7 @@
 					value={co.address}
 					oninput={(e) => onAddressInput((e.currentTarget as HTMLInputElement).value)}
 					autocomplete="street-address"
-					placeholder={t('co_address_ph')}
+					placeholder={getCountryPlaceholders(country.code, country.current).streetAddress}
 					class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
 				/>
 				{#if suggestions.length > 0}

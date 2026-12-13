@@ -126,7 +126,7 @@
 							<CardContent class="p-4 flex items-center justify-between gap-3">
 								<div>
 									<p class="text-sm font-bold text-slate-900 dark:text-white">{p.name}</p>
-									<p class="text-[11px] text-slate-500">{p.merchant_name} · <b class="text-[#00EB79]">৳{p.price_bdt}</b></p>
+									<p class="text-[11px] text-slate-500">{p.merchant_name} · <b class="text-[#00EB79]">{i18n.formatPrice(p.price_bdt, 'BDT')}</b></p>
 								</div>
 								<Button size="sm" onclick={() => addSuggested(p)} class="rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-bold cursor-pointer hover:bg-[#00d56c]">
 									<ShoppingBag class="w-3.5 h-3.5 mr-1" /> {t('ui_add_2')}

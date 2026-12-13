@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Mic, Sparkles, ShoppingBag, MapPin, CreditCard, Truck, X } from 'lucide-svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 
 	let {
 		align = 'right',
@@ -109,7 +111,7 @@
 						{t('address')}
 					</span>
 					<span class="text-muted-foreground ml-1">
-						{t('ui_dhanmondi_27_optional')}
+						{`“${getCountryPlaceholders(country.code, country.current).area}” (optional)`}
 					</span>
 				</div>
 			</li>

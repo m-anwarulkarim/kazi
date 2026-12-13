@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import AddressSearch from '$lib/components/shared/address-search.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -169,7 +170,7 @@
 			<CardContent class="p-5 space-y-3 text-xs">
 				<div class="grid grid-cols-2 gap-2">
 					<input bind:value={form.sender_name} placeholder={t('sender_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
-					<input bind:value={form.sender_phone} placeholder={t('sender_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.sender_phone} placeholder={`${t('sender_phone')} (${getCountryPlaceholders(country.code, country.current).phone})`} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<AddressSearch
 					bind:value={form.pickup_address}
@@ -186,7 +187,7 @@
 				/>
 				<div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
 					<input bind:value={form.receiver_name} placeholder={t('receiver_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
-					<input bind:value={form.receiver_phone} placeholder={t('receiver_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.receiver_phone} placeholder={`${t('receiver_phone')} (${getCountryPlaceholders(country.code, country.current).phone})`} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<AddressSearch
 					bind:value={form.dropoff_address}
@@ -213,7 +214,7 @@
 					<input type="number" step="0.5" min="0.5" max="20" bind:value={form.weight_kg} placeholder={t('weight_kg')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<div class="grid grid-cols-2 gap-2">
-					<input type="number" min="0" step="10" bind:value={form.cod_amount_bdt} placeholder={t('ui_cod_collection')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input type="number" min="0" step="10" bind:value={form.cod_amount_bdt} placeholder={getCountryPlaceholders(country.code, country.current).codLabel} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 					<input bind:value={form.notes} placeholder={t('special_notes_optional')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 cursor-pointer">

@@ -12,6 +12,7 @@
 	import { afterLogin } from '$lib/auth/after-login';
 	import { normalizeBdPhone, normalizePhone, normalizePhoneForCountry, toAsciiDigits } from '$lib/auth/phone';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
 	import { Phone, MessageSquare, Shield, Loader2, RefreshCw } from 'lucide-svelte';
@@ -107,7 +108,7 @@
 				icon={Phone}
 				autocomplete="tel"
 				inputmode="tel"
-				placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
+				placeholder={getCountryPlaceholders(country.code, country.current).phone}
 				error={phoneError}
 				valid={(normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone) ?? normalizeBdPhone(phone)) !== null}
 				oninput={clear}

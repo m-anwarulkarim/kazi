@@ -4,6 +4,7 @@
   import { Check, Edit3, RefreshCw, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import AllergenGuardCard from "$lib/components/profile/AllergenGuardCard.svelte";
   import type { FoodpandaTab, UserProfile } from "../_lib/types";
 
@@ -95,7 +96,7 @@
 						id="prof-phone"
 						type="tel"
 						bind:value={editPhone}
-						placeholder="{country.current?.phone_code || '+880'}..."
+						placeholder={getCountryPlaceholders(country.code).phone}
 						class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 					/>
 				{:else}
@@ -155,7 +156,7 @@
 							id="prof-nok-phone"
 							type="tel"
 							bind:value={editNextOfKinPhone}
-							placeholder="{country.current?.phone_code || '+880'}..."
+							placeholder={getCountryPlaceholders(country.code).phone}
 							class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 						/>
 					{:else}

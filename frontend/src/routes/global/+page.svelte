@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { a11y } from '$lib/stores/accessibility.svelte';
 	import { i18n, formatPrice, type Locale, t } from '$lib/i18n/index.svelte.js';
 	import AITranslateBox from '$lib/components/ai/AITranslateBox.svelte';
@@ -31,8 +33,8 @@
 	let sampleText = $state('I am arriving in 5 minutes. Please leave at the door.');
 
 	// Feature-phone SMS Order simulator
-	let smsPhone = $state('+8801712345678');
-	let smsBody = $state('ORDER KACCHI 1 DHAKA');
+	let smsPhone = $state(getCountryPlaceholders(country.code, country.current).phone);
+	let smsBody = $state(getCountryPlaceholders(country.code, country.current).smsOrderExample);
 	let smsReply = $state<any>(null);
 	let sendingSms = $state(false);
 
@@ -256,10 +258,10 @@
 				</div>
 				<div>
 					<label class="mb-1 block text-xs font-bold" for="sms-body">{t('ui_sms_text_command')}</label>
-					<Input id="sms-body" bind:value={smsBody} placeholder="ORDER BURGER 1 DHAKA" />
+					<Input id="sms-body" bind:value={smsBody} placeholder={getCountryPlaceholders(country.code, country.current).smsOrderExample} />
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<Button size="sm" variant="outline" onclick={() => (smsBody = 'ORDER KACCHI 1 DHAKA')}>ORDER KACCHI 1 DHAKA</Button>
+					<Button size="sm" variant="outline" onclick={() => (smsBody = getCountryPlaceholders(country.code, country.current).smsOrderExample)}>{getCountryPlaceholders(country.code, country.current).smsOrderExample}</Button>
 					<Button size="sm" variant="outline" onclick={() => (smsBody = 'STATUS')}>STATUS</Button>
 					<Button size="sm" variant="outline" onclick={() => (smsBody = 'HELP')}>HELP</Button>
 				</div>

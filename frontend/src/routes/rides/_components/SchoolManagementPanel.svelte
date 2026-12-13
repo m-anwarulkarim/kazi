@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -72,7 +74,7 @@
 	let showAddSchool = $state(false);
 	let newSchoolName = $state('');
 	let newSchoolBranch = $state('');
-	let newSchoolCity = $state('Dhaka');
+	let newSchoolCity = $state(getCountryPlaceholders(country.code, country.current).city);
 	let newGateName = $state('');
 	let newGatePhone = $state('');
 	let savingSchool = $state(false);
@@ -225,7 +227,7 @@
 			const res = await api.post<SchoolItem>('/kids/schools', {
 				name: newSchoolName.trim(),
 				branch: newSchoolBranch.trim(),
-				city: newSchoolCity.trim() || 'Dhaka',
+				city: newSchoolCity.trim() || getCountryPlaceholders(country.code, country.current).city,
 				gate_contact_name: newGateName.trim(),
 				gate_contact_phone: newGatePhone.trim()
 			});

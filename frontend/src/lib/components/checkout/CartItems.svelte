@@ -2,6 +2,7 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { t, i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -191,7 +192,7 @@
 					<Input
 						value={cart.curbsideVehicle}
 						oninput={(e) => (cart.curbsideVehicle = (e.currentTarget as HTMLInputElement).value)}
-						placeholder={t('ui_vehicle_model_color_plate_e_g_white_sedan_')}
+						placeholder={getCountryPlaceholders(country.code, country.current).vehicleExample}
 						class="h-10 rounded-xl text-xs bg-white dark:bg-slate-900"
 					/>
 				</div>
@@ -459,7 +460,7 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<CardTitle class="text-sm font-black flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
 						<ShieldCheck class="w-4 h-4 text-emerald-600 dark:text-[#00EB79]" />
-						<span>Verified Sourcing (Concierge)</span>
+						<span>Verified Sourcing</span>
 						<Badge class="bg-emerald-600 text-white text-[10px] font-bold">{cart.sourcingCount}</Badge>
 					</CardTitle>
 					<a href="/sourcing/checkout">

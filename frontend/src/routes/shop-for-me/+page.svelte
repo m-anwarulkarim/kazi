@@ -3,6 +3,7 @@
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
   import { country } from "$lib/stores/country.svelte";
+  import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import { userLocation } from "$lib/stores/location.svelte";
   import { i18n, formatMinorPrice } from "$lib/i18n/index.svelte.js";
   import CameraOrFilePicker from "$lib/components/shared/CameraOrFilePicker.svelte";
@@ -146,7 +147,7 @@
         <label for="sfm-store" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">
           {"Store Name"}
         </label>
-        <input id="sfm-store" required bind:value={storeName} placeholder="e.g. Unimart / Local Pharmacy" class="w-full h-10 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        <input id="sfm-store" required bind:value={storeName} placeholder={getCountryPlaceholders(country.code, country.current).shopExample} class="w-full h-10 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       </div>
 
       <div class="space-y-1">

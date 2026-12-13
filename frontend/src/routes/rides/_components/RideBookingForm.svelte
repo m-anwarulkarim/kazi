@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { country } from '$lib/stores/country.svelte';
+  import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
   import { Button } from "$lib/components/ui/button/index.js";
   import { Check, ChevronDown, Clock, Layers, MapPin, Phone, ShieldCheck, Sparkles, User } from "lucide-svelte";
   import { toast } from "svelte-sonner";
@@ -94,7 +95,7 @@
             }
           }
         }}
-        placeholder={t('enter_pickup_location_eg_dhanmondi_27')}
+        placeholder={getCountryPlaceholders(country.code, country.current).pickupExample}
         class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
       />
       {#if pickupSuggestions.length > 0}
@@ -134,7 +135,7 @@
             }
           }
         }}
-        placeholder={country.isUk ? "Enter destination (e.g. Oxford Circus, King's Cross)" : country.isUs ? 'Enter destination (e.g. Times Square, JFK)' : t('enter_destination_eg_gulshan_1_banani_11')}
+        placeholder={getCountryPlaceholders(country.code, country.current).dropoffExample}
         class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
       />
       {#if dropoffSuggestions.length > 0}

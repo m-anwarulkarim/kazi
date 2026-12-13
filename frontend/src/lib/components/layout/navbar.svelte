@@ -11,6 +11,7 @@
 	import PublicThemeSwitcher from '$lib/components/shared/public-theme-switcher.svelte';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -494,7 +495,7 @@
 					<MapPin class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
 					<div class="min-w-0">
 						<p class="text-[10px] text-slate-500 dark:text-white/50">{t('delivery_address')}</p>
-						<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{userLocation.areaName || (t('dhanmondi_dhaka'))}</p>
+						<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{userLocation.areaName || getCountryPlaceholders(country.code, country.current).area}</p>
 					</div>
 				</div>
 				<span class="text-[11px] font-bold text-[#5B4DFF] dark:text-[#00EB79] shrink-0">{t('change')}</span>

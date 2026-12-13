@@ -5,6 +5,7 @@
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { getMapDefaults } from '$lib/utils/formatters';
 	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -250,7 +251,7 @@
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							<div>
 								<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_shop_name')}</label>
-								<input bind:value={stop.shop_name} placeholder="e.g. Corner Pound Shop / Local Pharmacy" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
+								<input bind:value={stop.shop_name} placeholder={getCountryPlaceholders(country.code, country.current).shopExample} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
 							</div>
 							<div>
 								<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_shop_address_for_driver_navigation')}</label>
@@ -271,7 +272,7 @@
 						</div>
 						<div>
 							<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_est_budget')}</label>
-							<input bind:value={stop.estimated_budget} placeholder="e.g. 500 / £15" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono" />
+							<input bind:value={stop.estimated_budget} placeholder={getCountryPlaceholders(country.code, country.current).budgetExample} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono" />
 						</div>
 					</div>
 				</CardContent>

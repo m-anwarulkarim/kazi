@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -114,7 +115,7 @@
 			<Input bind:value={empName} placeholder={t('ui_full_name')} class="bg-white sm:col-span-1" />
 			<Input bind:value={empEmail} placeholder="email@company.com" class="bg-white sm:col-span-2" />
 			<Input bind:value={empDept} placeholder="Department" class="bg-white sm:col-span-1" />
-			<Input type="number" bind:value={dailyLimit} placeholder="Daily BDT" class="bg-white sm:col-span-1" />
+			<Input type="number" bind:value={dailyLimit} placeholder={`Daily ${country.currencyCode}`} class="bg-white sm:col-span-1" />
 			<Button class="bg-indigo-600 font-bold text-white hover:bg-indigo-500 sm:col-span-1" disabled={adding} onclick={addEmployee}>
 				<Plus class="mr-1 h-4 w-4" /> {t('ui_add')}
 			</Button>

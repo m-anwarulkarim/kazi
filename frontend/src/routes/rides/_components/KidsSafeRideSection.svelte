@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -536,7 +538,7 @@
 										showPickupSuggestions = false;
 									}
 								}}
-								placeholder={t('ui_enter_pickup_address_e_g_dhanmondi_27')}
+								placeholder={getCountryPlaceholders(country.code, country.current).pickupExample}
 								class="h-10 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10 pr-8"
 							/>
 							{#if pickupAddress}
@@ -890,7 +892,7 @@
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{t('ui_emergency_contact_phone')}</Label>
-				<Input bind:value={newEmergencyPhone} oninput={() => (emergencyPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
+				<Input bind:value={newEmergencyPhone} oninput={() => (emergencyPhoneTouched = true)} placeholder={getCountryPlaceholders(country.code, country.current).phone} class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{t('ui_medical_allergy_notes_optional')}</Label>
@@ -932,7 +934,7 @@
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{t('ui_phone_number')}</Label>
-				<Input bind:value={newGuardianPhone} oninput={() => (guardianPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
+				<Input bind:value={newGuardianPhone} oninput={() => (guardianPhoneTouched = true)} placeholder={getCountryPlaceholders(country.code, country.current).phone} class="h-9 text-xs rounded-xl" />
 			</div>
 		</div>
 		<Dialog.Footer class="pt-2">

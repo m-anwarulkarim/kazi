@@ -6,6 +6,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Card } from '$lib/components/ui/card/index.js';
@@ -463,7 +464,7 @@
 									id="order-phone"
 									type="text"
 									bind:value={loginPhone}
-									placeholder="+880... / +44... / +1..."
+									placeholder={getCountryPlaceholders(country.code, country.current).phone}
 									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#00EB79]"
 								/>
 							</div>

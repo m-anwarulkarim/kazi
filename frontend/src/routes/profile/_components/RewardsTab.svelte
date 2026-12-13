@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Gift, Sparkles } from "lucide-svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
   import type { FoodpandaTab } from "../_lib/types";
 
   interface Props {
@@ -27,7 +28,7 @@
 
 								<div class="text-right">
 									<div class="text-2xl font-black text-amber-500">450 Points</div>
-									<span class="text-[10px] text-slate-400 font-bold">Equivalent value ৳45</span>
+									<span class="text-[10px] text-slate-400 font-bold">Equivalent value {i18n.formatPrice(45, 'BDT')}</span>
 								</div>
 							</div>
 
@@ -37,7 +38,7 @@
 									<span>How to earn points:</span>
 								</div>
 								<p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-									Earn 10 points for every ৳100 spent. Once you collect 500 points, convert them into a ৳50 flat discount voucher for your next order.
+									Earn 10 points for every {i18n.formatPrice(100, 'BDT')} spent. Once you collect 500 points, convert them into a {i18n.formatPrice(50, 'BDT')} flat discount voucher for your next order.
 								</p>
 							</div>
 						</div>

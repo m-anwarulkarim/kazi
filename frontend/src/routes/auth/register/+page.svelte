@@ -13,6 +13,7 @@
 	import { afterLogin } from '$lib/auth/after-login';
 	import { looksLikeEmail, normalizeBdPhone, normalizePhoneForCountry, passwordStrength } from '$lib/auth/phone';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
 	import { getPendingReferral, clearPendingReferral } from '$lib/utils/referral';
@@ -96,7 +97,7 @@
 			<span class="text-xs font-bold text-slate-500">{t('mobile_number_23')}</span>
 			<CountrySwitcher class="scale-90" />
 		</div>
-		<AuthInput id="reg-phone" label={t('mobile_number_23')} bind:value={phone} type="tel" icon={Phone} autocomplete="tel" inputmode="tel" placeholder={country.current.config.phone_example ?? "01XXXXXXXXX"} error={errors.phone} valid={normalizePhoneForCountry(phone, country.code) !== null} oninput={clear} />
+		<AuthInput id="reg-phone" label={t('mobile_number_23')} bind:value={phone} type="tel" icon={Phone} autocomplete="tel" inputmode="tel" placeholder={getCountryPlaceholders(country.code, country.current).phone} error={errors.phone} valid={normalizePhoneForCountry(phone, country.code) !== null} oninput={clear} />
 		<AuthInput id="reg-email" label={t('email_optional')} bind:value={email} type="email" icon={Mail} autocomplete="email" inputmode="email" placeholder="you@gmail.com" error={errors.email} oninput={clear} />
 
 		{#if pendingReferral}

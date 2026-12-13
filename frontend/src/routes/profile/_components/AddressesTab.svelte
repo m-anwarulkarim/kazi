@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Briefcase, Check, Edit3, Home, MapPin, Plus, RefreshCw, Star, Trash2, X } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
@@ -197,7 +198,7 @@
 						bind:lng
 						countryCode={country.code}
 						compact
-						addressPlaceholder={t('eg_house_45_road_8_dhanmondi_dhaka')}
+						addressPlaceholder={getCountryPlaceholders(country.code, country.current).streetAddress}
 					/>
 
 					<!-- Flat/Floor, Building, Landmark -->
@@ -234,7 +235,7 @@
 								id="addr-landmark"
 								type="text"
 								bind:value={landmark}
-								placeholder="e.g. Near Central Mosque"
+								placeholder={getCountryPlaceholders(country.code, country.current).landmark}
 								class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 							/>
 						</div>
@@ -250,7 +251,7 @@
 								id="addr-state"
 								type="text"
 								bind:value={newState}
-								placeholder="CA"
+								placeholder={getCountryPlaceholders(country.code, country.current).state}
 								maxlength="10"
 								class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 							/>
