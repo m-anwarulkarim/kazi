@@ -37,9 +37,37 @@
 	let search = $state('');
 	let showAllVerticals = $state(false);
 	let containerEl = $state<HTMLDivElement | null>(null);
+	let triggerEl = $state<HTMLButtonElement | null>(null);
+	let popoverEl = $state<HTMLDivElement | null>(null);
+	let popoverStyle = $state('');
 	let lastLoadedKey = $state('');
 	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 	let requestSeq = 0;
+
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
+
+	function updatePosition() {
+		if (!triggerEl) return;
+		const rect = triggerEl.getBoundingClientRect();
+		const minW = Math.min(Math.max(rect.width, 260), window.innerWidth - 16);
+		const left = Math.min(Math.max(8, rect.left), window.innerWidth - minW - 8);
+		const spaceBelow = window.innerHeight - rect.bottom - 12;
+		const spaceAbove = rect.top - 12;
+		if (spaceBelow < 240 && spaceAbove > spaceBelow) {
+			const bottom = window.innerHeight - rect.top + 6;
+			popoverStyle = `left:${left}px;bottom:${bottom}px;width:${minW}px;`;
+		} else {
+			const top = rect.bottom + 6;
+			popoverStyle = `left:${left}px;top:${top}px;width:${minW}px;`;
+		}
+	}
 
 	async function loadBrands(q = '', vSlug = verticalSlug, forceAll = showAllVerticals) {
 		const seq = ++requestSeq;
@@ -99,13 +127,32 @@
 
 	onMount(() => {
 		function handleOutside(e: MouseEvent) {
-			if (containerEl && !containerEl.contains(e.target as Node)) {
+			const target = e.target as Node;
+			if (
+				containerEl &&
+				!containerEl.contains(target) &&
+				(!popoverEl || !popoverEl.contains(target))
+			) {
 				open = false;
 			}
 		}
+		function handleKeydown(e: KeyboardEvent) {
+			if (e.key === 'Escape' && open) {
+				open = false;
+			}
+		}
+		function handleReposition() {
+			if (open) updatePosition();
+		}
 		document.addEventListener('mousedown', handleOutside);
+		document.addEventListener('keydown', handleKeydown);
+		window.addEventListener('scroll', handleReposition, true);
+		window.addEventListener('resize', handleReposition);
 		return () => {
 			document.removeEventListener('mousedown', handleOutside);
+			document.removeEventListener('keydown', handleKeydown);
+			window.removeEventListener('scroll', handleReposition, true);
+			window.removeEventListener('resize', handleReposition);
 			if (searchDebounce) clearTimeout(searchDebounce);
 		};
 	});
@@ -170,10 +217,17 @@
 
 <div bind:this={containerEl} class="relative {className}">
 	<button
+		bind:this={triggerEl}
 		type="button"
 		{disabled}
 		onclick={() => {
-			if (!disabled) open = !open;
+			if (!disabled) {
+				open = !open;
+				if (open) {
+					updatePosition();
+					requestAnimationFrame(updatePosition);
+				}
+			}
 		}}
 		class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
 	>
@@ -209,7 +263,12 @@
 	</button>
 
 	{#if open}
-		<div class="absolute z-50 mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
+		<div
+			use:portal
+			bind:this={popoverEl}
+			style={popoverStyle}
+			class="fixed z-[80] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+		>
 			<div class="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-1.5">
 				<div class="relative">
 					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
