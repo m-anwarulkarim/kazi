@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { cart } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
-	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package } from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus } from 'lucide-svelte';
 
 	interface CustomerSourcingCard {
 		candidate_key: string;
@@ -22,11 +23,13 @@
 	let {
 		query = '',
 		countryCode = '',
-		compact = false
+		compact = false,
+		refreshKey = 0
 	}: {
 		query: string;
 		countryCode?: string;
 		compact?: boolean;
+		refreshKey?: number;
 	} = $props();
 
 	function proxyImageSrc(rawUrl?: string, key?: string): string {
@@ -49,18 +52,19 @@
 		return `${sym}${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 	}
 
-	function handleConciergeRequest(item: CustomerSourcingCard) {
-		try {
-			sessionStorage.setItem('kazi_concierge_draft', JSON.stringify(item));
-		} catch {
-			// ignore storage errors
-		}
-		void goto('/sourcing/checkout');
+	function sourcingQty(candidateKey: string): number {
+		return cart.sourcingItems.find((s) => s.candidate_key === candidateKey)?.quantity ?? 0;
+	}
+
+	function handleAddSourcing(item: CustomerSourcingCard) {
+		cart.addSourcingItem(item, 1);
+		toast.success(`Added "${item.title}" to cart`);
 	}
 
 	$effect(() => {
 		const q = query.trim();
 		const cc = (countryCode || country.code || 'BD').toUpperCase();
+		const rk = refreshKey;
 		if (timer) clearTimeout(timer);
 		if (q.length < 2) {
 			items = [];
@@ -69,7 +73,7 @@
 			lastQueryKey = '';
 			return;
 		}
-		const key = `${cc}:${q.toLowerCase()}`;
+		const key = `${cc}:${q.toLowerCase()}:${rk}`;
 		if (key === lastQueryKey) return;
 
 		timer = setTimeout(async () => {
@@ -87,14 +91,17 @@
 				if (res.success && res.data) {
 					enabled = Boolean(res.data.enabled);
 					items = Array.isArray(res.data.items) ? res.data.items : [];
+					if (items.length === 0) lastQueryKey = '';
 				} else {
 					enabled = false;
 					items = [];
+					lastQueryKey = '';
 				}
 			} catch {
 				if (seq === reqSeq) {
 					enabled = false;
 					items = [];
+					lastQueryKey = '';
 				}
 			} finally {
 				if (seq === reqSeq) loading = false;
@@ -135,6 +142,7 @@
 		<div class="grid grid-cols-1 {compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3">
 			{#each items.slice(0, visibleCount) as item, idx (item.candidate_key)}
 				{@const isBestPrice = idx === 0 || item.badge === 'Best Price'}
+				{@const qty = sourcingQty(item.candidate_key)}
 				<div class="flex flex-col justify-between gap-3 rounded-2xl border {isBestPrice ? 'border-emerald-400/70 dark:border-emerald-500/60 ring-1 ring-emerald-400/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-3.5 shadow-2xs hover:border-[#00EB79]/50 transition-all">
 					<div class="flex gap-3">
 						{#if item.image_url}
@@ -177,14 +185,36 @@
 								</div>
 							{/if}
 						</div>
-						<button
-							type="button"
-							onclick={() => handleConciergeRequest(item)}
-							class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-3 py-1.5 text-[11px] font-black text-[#04110D] shadow-xs transition-colors cursor-pointer shrink-0"
-						>
-							<ShoppingBag class="h-3.5 w-3.5" />
-							<span>Request Order</span>
-						</button>
+						{#if qty > 0}
+							<div class="inline-flex items-center gap-1 rounded-xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/60 p-0.5 shrink-0">
+								<button
+									type="button"
+									onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty - 1)}
+									aria-label="Decrease quantity"
+									class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+								>
+									<Minus class="h-3.5 w-3.5" />
+								</button>
+								<span class="w-6 text-center text-xs font-black font-mono text-emerald-800 dark:text-emerald-200">{qty}</span>
+								<button
+									type="button"
+									onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty + 1)}
+									aria-label="Increase quantity"
+									class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+								>
+									<Plus class="h-3.5 w-3.5" />
+								</button>
+							</div>
+						{:else}
+							<button
+								type="button"
+								onclick={() => handleAddSourcing(item)}
+								class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-3 py-1.5 text-[11px] font-black text-[#04110D] shadow-xs transition-colors cursor-pointer shrink-0"
+							>
+								<ShoppingBag class="h-3.5 w-3.5" />
+								<span>Add to Cart</span>
+							</button>
+						{/if}
 					</div>
 				</div>
 			{/each}

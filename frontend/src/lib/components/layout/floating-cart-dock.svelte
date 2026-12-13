@@ -14,6 +14,7 @@
 		if (
 			pathname.startsWith('/cart') ||
 			pathname.startsWith('/checkout') ||
+			pathname.startsWith('/sourcing/checkout') ||
 			pathname.startsWith('/orders/track') ||
 			pathname.startsWith('/admin') ||
 			pathname.startsWith('/merchant') ||
@@ -24,6 +25,8 @@
 		return false;
 	});
 
+	let isOnlySourcing = $derived(cart.sourcingItems.length > 0 && cart.items.length === 0);
+	let targetHref = $derived(isOnlySourcing ? '/sourcing/checkout' : '/cart');
 	let shouldShow = $derived(cart.totalCount > 0 && !isHiddenRoute);
 
 	// the button stack sits above this bar on phones, so tell it when the bar is on screen
@@ -61,6 +64,10 @@
 							<span class="hidden lg:inline text-slate-400 dark:text-slate-500 truncate max-w-[140px]">
 								• {cart.restaurantName}
 							</span>
+						{:else if isOnlySourcing}
+							<span class="hidden lg:inline text-emerald-300 truncate max-w-[140px]">
+								• Verified Sourcing
+							</span>
 						{/if}
 					</div>
 					<div class="text-xs sm:text-sm font-black text-[#00EB79] tracking-tight leading-tight">
@@ -70,7 +77,7 @@
 			</div>
 
 			<!-- Right: Compact Responsive Checkout Button -->
-			<a href="/cart" class="shrink-0">
+			<a href={targetHref} class="shrink-0">
 				<Button
 					size="sm"
 					class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs sm:text-sm font-black h-8 sm:h-9 px-3 sm:px-4 shadow-md shadow-[#00EB79]/25 flex items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-transform active:scale-95"

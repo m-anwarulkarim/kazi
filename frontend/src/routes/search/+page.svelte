@@ -55,6 +55,7 @@
 
   let query = $state("");
   let submittedQuery = $state("");
+  let sourcingRefreshKey = $state(0);
   let activeTab = $state<"merchants" | "products">("merchants");
   let merchants = $state<Merchant[]>([]);
   let products = $state<Product[]>([]);
@@ -225,6 +226,7 @@
   async function performSearch() {
     if (!query.trim()) return;
     submittedQuery = query.trim();
+    sourcingRefreshKey += 1;
     pixel.trackSearch(submittedQuery);
     loading = true;
     searched = true;
@@ -965,7 +967,7 @@
         {/if}
 
         {#if shouldShowSourcing}
-          <CustomerSourcingCards query={submittedQuery} countryCode={country.code} />
+          <CustomerSourcingCards query={submittedQuery} countryCode={country.code} refreshKey={sourcingRefreshKey} />
         {/if}
 
         {#if relatedProducts.length > 0}
@@ -991,7 +993,7 @@
           </div>
         {/if}
       {:else if shouldShowSourcing}
-        <CustomerSourcingCards query={submittedQuery} countryCode={country.code} />
+        <CustomerSourcingCards query={submittedQuery} countryCode={country.code} refreshKey={sourcingRefreshKey} />
       {/if}
     {:else}
       <!-- Initial State - Popular Suggestions -->

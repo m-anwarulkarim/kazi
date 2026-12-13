@@ -191,7 +191,10 @@
 		searchDebounceTimer = setTimeout(() => runApiSearch(q), 350);
 	});
 
+	let searchNonce = $state(0);
+
 	async function runApiSearch(q: string) {
+		searchNonce += 1;
 		isApiSearching = true;
 		if (q.length >= 2) {
 			trackBehavior({
@@ -522,6 +525,20 @@
 	}
 
 	// ── Shared helpers & Navigation ──────────────────────────────────────────
+	function resetModalState() {
+		searchQuery = '';
+		searchModal.searchQuery = '';
+		apiProducts = [];
+		apiMerchants = [];
+		detectedFoods = [];
+		imagePreviewUrl = null;
+		imageSearchError = '';
+		if (searchDebounceTimer) {
+			clearTimeout(searchDebounceTimer);
+			searchDebounceTimer = null;
+		}
+	}
+
 	function handleClose() {
 		isOpen = false;
 		if (silenceCheckTimer) {
@@ -529,6 +546,7 @@
 			silenceCheckTimer = null;
 		}
 		recognition?.stop(true);
+		resetModalState();
 	}
 
 	function handleBrandClick(m: PopularMerchant) {
@@ -782,7 +800,7 @@
 				<ViewAllBanner {handleSearchSubmit} {hasResults} {searchQuery} />
 
 				{#if showNoResults}
-					<CustomerSourcingCards query={searchQuery} compact={true} />
+					<CustomerSourcingCards query={searchQuery} compact={true} refreshKey={searchNonce} />
 				{/if}
 
 				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} {dishes} {trendingDishes} {handleAddToCart} />
@@ -818,6 +836,25 @@
 						{t('ui_order_now')}
 					</button>
 				</div>
+			</div>
+		{/if}
+
+		<!-- ── INLINE CHECKOUT BAR WHEN CART HAS ITEMS ── -->
+		{#if cart.totalCount > 0}
+			<div class="px-4 py-2.5 bg-[#071913] text-white border-t border-emerald-500/30 flex items-center justify-between gap-3 shrink-0">
+				<div class="min-w-0">
+					<span class="text-xs font-bold text-white">{cart.totalCount} {cart.totalCount === 1 ? 'item' : 'items'} in cart</span>
+					{#if cart.sourcingItems.length > 0 && cart.items.length === 0}
+						<span class="ml-1.5 text-[11px] font-semibold text-emerald-300">· Verified Sourcing</span>
+					{/if}
+				</div>
+				<a
+					href={cart.sourcingItems.length > 0 && cart.items.length === 0 ? '/sourcing/checkout' : '/cart'}
+					onclick={() => handleClose()}
+					class="inline-flex items-center gap-1.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-3.5 py-1.5 text-xs font-black text-[#04110D] shrink-0 transition-colors"
+				>
+					<span>Checkout →</span>
+				</a>
 			</div>
 		{/if}
 

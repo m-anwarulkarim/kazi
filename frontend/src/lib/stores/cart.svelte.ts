@@ -45,6 +45,22 @@ export interface StoreBasket {
 	items: CartItem[];
 }
 
+export interface SourcingCartItem {
+	candidate_key: string;
+	title: string;
+	brand?: string;
+	image_url?: string;
+	in_stock: boolean;
+	badge: string;
+	eta_label: string;
+	total_price_minor: number;
+	currency: string;
+	advance_pct: number;
+	advance_required_minor: number;
+	balance_on_delivery_minor: number;
+	quantity: number;
+}
+
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'curbside';
 
 class CartStore {
@@ -52,6 +68,7 @@ class CartStore {
 	restaurantName = $state<string>('');
 	items = $state<CartItem[]>([]);
 	baskets = $state<Record<string, StoreBasket>>({});
+	sourcingItems = $state<SourcingCartItem[]>([]);
 	/**
 	 * Server-quoted fees only -- no hardcoded flat fee. Both start at 0 and are populated by
 	 * `POST /orders/quote` (see checkout-state.svelte.ts); a cart that hasn't been quoted yet
@@ -83,6 +100,7 @@ class CartStore {
 					this.restaurantName = data.restaurantName ?? '';
 					this.items = data.items || [];
 					this.baskets = data.baskets || {};
+					this.sourcingItems = Array.isArray(data.sourcingItems) ? data.sourcingItems : [];
 					// Migrate legacy single-shop cart cleanly into baskets map
 					if (Object.keys(this.baskets).length === 0 && this.restaurantId && this.items.length > 0) {
 						this.baskets = {
@@ -135,6 +153,7 @@ class CartStore {
 					restaurantName: this.restaurantName,
 					items: this.items,
 					baskets: this.baskets,
+					sourcingItems: this.sourcingItems,
 					deliveryFee: this.deliveryFee,
 					platformFee: this.platformFee,
 					countryId: this.countryId,
@@ -156,7 +175,15 @@ class CartStore {
 
 	get currency(): string | undefined {
 		const first = this.basketsList[0];
-		return first?.currency || this.items[0]?.currency;
+		return first?.currency || this.items[0]?.currency || this.sourcingItems[0]?.currency;
+	}
+
+	get sourcingCount(): number {
+		return this.sourcingItems.reduce((sum, s) => sum + (s.quantity || 1), 0);
+	}
+
+	get sourcingTotal(): number {
+		return this.sourcingItems.reduce((sum, s) => sum + ((s.total_price_minor || 0) * (s.quantity || 1)) / 100, 0);
 	}
 
 	get isMultiMerchant(): boolean {
@@ -164,7 +191,7 @@ class CartStore {
 	}
 
 	get itemsTotal(): number {
-		return this.items.reduce((sum, item) => {
+		const localTotal = this.items.reduce((sum, item) => {
 			const addonIds = new Set((item.addons || []).map((a) => a.id));
 			const addonTotal = (item.addons || []).reduce((a, b) => a + (Number(b.price) || 0) * (b.quantity ?? 1), 0);
 			const modTotal = (item.modifiers || []).reduce(
@@ -178,6 +205,7 @@ class CartStore {
 			);
 			return sum + (item.price + addonTotal + modTotal) * item.quantity;
 		}, 0);
+		return localTotal + this.sourcingTotal;
 	}
 
 	get grandTotal(): number {
@@ -187,7 +215,39 @@ class CartStore {
 	}
 
 	get totalCount(): number {
-		return this.items.reduce((sum, item) => sum + item.quantity, 0);
+		return this.items.reduce((sum, item) => sum + item.quantity, 0) + this.sourcingCount;
+	}
+
+	addSourcingItem(item: Omit<SourcingCartItem, 'quantity'>, quantity: number = 1) {
+		const existing = this.sourcingItems.find((s) => s.candidate_key === item.candidate_key);
+		if (existing) {
+			existing.quantity = Math.min(20, existing.quantity + quantity);
+		} else {
+			this.sourcingItems = [...this.sourcingItems, { ...item, quantity: Math.max(1, Math.min(20, quantity)) }];
+		}
+		this.persist();
+	}
+
+	updateSourcingQuantity(candidateKey: string, quantity: number) {
+		if (quantity <= 0) {
+			this.removeSourcingItem(candidateKey);
+			return;
+		}
+		const target = this.sourcingItems.find((s) => s.candidate_key === candidateKey);
+		if (target) {
+			target.quantity = Math.min(20, quantity);
+			this.persist();
+		}
+	}
+
+	removeSourcingItem(candidateKey: string) {
+		this.sourcingItems = this.sourcingItems.filter((s) => s.candidate_key !== candidateKey);
+		this.persist();
+	}
+
+	clearSourcing() {
+		this.sourcingItems = [];
+		this.persist();
 	}
 
 	/**
@@ -386,6 +446,7 @@ class CartStore {
 		this.restaurantName = '';
 		this.items = [];
 		this.baskets = {};
+		this.sourcingItems = [];
 		this.discountAmount = 0;
 		this.couponCode = '';
 		this.orderMode = 'delivery';

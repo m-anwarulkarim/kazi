@@ -8,7 +8,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
-	import { ShoppingBag, Trash2, Plus, Minus, Tag, Truck, Sparkles, Store, UtensilsCrossed, Car, Ticket, ChevronRight } from 'lucide-svelte';
+	import { ShoppingBag, Trash2, Plus, Minus, Tag, Truck, Sparkles, Store, UtensilsCrossed, Car, Ticket, ChevronRight, ShieldCheck, Clock } from 'lucide-svelte';
 	import { money, pickLocale, type CheckoutState, type Quote } from './checkout-state.svelte';
 	import VoucherDrawer, { type DrawerVoucher } from './VoucherDrawer.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
@@ -451,6 +451,81 @@
 		onApply={(code) => applyCoupon(code)}
 		onRemove={() => cart.removeCoupon()}
 	/>
+
+	<!-- Verified Sourcing (Concierge) Group when sourcingItems exist -->
+	{#if cart.sourcingItems.length > 0}
+		<Card class="rounded-3xl border-emerald-300/70 dark:border-emerald-800/60 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+			<CardHeader class="pb-3 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-emerald-100 dark:border-emerald-900/50">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<CardTitle class="text-sm font-black flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
+						<ShieldCheck class="w-4 h-4 text-emerald-600 dark:text-[#00EB79]" />
+						<span>Verified Sourcing (Concierge)</span>
+						<Badge class="bg-emerald-600 text-white text-[10px] font-bold">{cart.sourcingCount}</Badge>
+					</CardTitle>
+					<a href="/sourcing/checkout">
+						<Button size="sm" class="bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-black text-xs rounded-xl h-8 px-3">
+							Checkout Verified Sourcing →
+						</Button>
+					</a>
+				</div>
+			</CardHeader>
+			<CardContent class="p-4 sm:p-5 divide-y divide-slate-100 dark:divide-slate-800">
+				{#each cart.sourcingItems as sItem (sItem.candidate_key)}
+					<div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+						<div class="flex items-center gap-3 min-w-0">
+							{#if sItem.image_url}
+								<img src={sItem.image_url} alt={sItem.title} class="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+							{:else}
+								<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+									<ShoppingBag class="w-5 h-5 text-slate-400" />
+								</div>
+							{/if}
+							<div class="min-w-0">
+								<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{sItem.title}</p>
+								<div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+									<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
+										{formatCurrency(((sItem.total_price_minor || 0) * (sItem.quantity || 1)) / 100, country.current)}
+									</span>
+									<span class="inline-flex items-center gap-0.5 text-[10px]">
+										<Clock class="w-2.5 h-2.5" /> {sItem.eta_label}
+									</span>
+								</div>
+							</div>
+						</div>
+						<div class="flex items-center gap-1.5 shrink-0">
+							<div class="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+								<button
+									type="button"
+									onclick={() => cart.updateSourcingQuantity(sItem.candidate_key, sItem.quantity - 1)}
+									class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+									aria-label="Decrease quantity"
+								>
+									<Minus class="w-3 h-3" />
+								</button>
+								<span class="w-5 text-center text-xs font-black font-mono">{sItem.quantity}</span>
+								<button
+									type="button"
+									onclick={() => cart.updateSourcingQuantity(sItem.candidate_key, sItem.quantity + 1)}
+									class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+									aria-label="Increase quantity"
+								>
+									<Plus class="w-3 h-3" />
+								</button>
+							</div>
+							<button
+								type="button"
+								onclick={() => cart.removeSourcingItem(sItem.candidate_key)}
+								class="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+								aria-label="Remove item"
+							>
+								<Trash2 class="w-3.5 h-3.5" />
+							</button>
+						</div>
+					</div>
+				{/each}
+			</CardContent>
+		</Card>
+	{/if}
 
 	<!-- Restaurant Note & Cutlery -->
 	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
