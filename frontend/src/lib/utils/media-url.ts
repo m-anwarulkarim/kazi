@@ -6,7 +6,7 @@
  * load everywhere; anything that is not a `/media/` URL is returned untouched.
  */
 export function mediaUrl(url: string | null | undefined): string {
-	if (!url) return '';
+	if (typeof url !== 'string' || !url) return '';
 	try {
 		const parsed = new URL(url, 'http://placeholder.invalid');
 		if (parsed.pathname.startsWith('/media/')) {

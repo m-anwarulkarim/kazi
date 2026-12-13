@@ -163,6 +163,21 @@
 		}
 	}
 
+	function normalizeSearchTerms(raw: unknown): string[] {
+		if (!Array.isArray(raw)) return [];
+		return raw
+			.map((item) => {
+				if (typeof item === 'string') return item.trim();
+				if (item && typeof item === 'object') {
+					const obj = item as Record<string, unknown>;
+					const candidate = obj.term ?? obj.query ?? obj.name ?? obj.label;
+					return typeof candidate === 'string' ? candidate.trim() : '';
+				}
+				return '';
+			})
+			.filter(Boolean);
+	}
+
 	async function loadCatalogAndPrefs() {
 		try {
 			if (auth.isLoggedIn) {
@@ -171,9 +186,7 @@
 					preferredCuisines = Array.isArray(res.data.preferred_cuisines)
 						? res.data.preferred_cuisines
 						: [];
-					topSearchTerms = Array.isArray(res.data.top_search_terms)
-						? res.data.top_search_terms
-						: [];
+					topSearchTerms = normalizeSearchTerms(res.data.top_search_terms);
 					if (typeof res.data.smart_notif_opt_in === 'boolean') {
 						smartNotifOptIn = res.data.smart_notif_opt_in;
 					}
@@ -202,7 +215,7 @@
 				if (res.data.meal_context) mealContext = res.data.meal_context;
 				if (res.data.active_signals) {
 					if (Array.isArray(res.data.active_signals.top_search_terms)) {
-						topSearchTerms = res.data.active_signals.top_search_terms;
+						topSearchTerms = normalizeSearchTerms(res.data.active_signals.top_search_terms);
 					}
 					if (Array.isArray(res.data.active_signals.preferred_cuisines)) {
 						preferredCuisines = res.data.active_signals.preferred_cuisines;

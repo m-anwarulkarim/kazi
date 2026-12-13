@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowUpRight, Car, Loader2, MapPin, Mic, MicOff, Search } from "lucide-svelte";
   import { DHAKA_PRESETS, statusBadgeText, type RidePreset } from "../_lib/ride-data";
@@ -98,6 +99,9 @@
 		<img
 			src="/images/rides/hero-car.jpg"
 			alt="KAZI Rides & Taxis"
+			loading="eager"
+			decoding="async"
+			onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
 			class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01] select-none pointer-events-none"
 		/>
 

@@ -50,7 +50,7 @@ const VERTICAL_ASSETS: Record<string, VerticalBrandAssets> = {
 
 /** Returns true when a stored image URL is empty, a synthetic data-URI placeholder, or a known broken/placeholder host. */
 export function isMissingOrPlaceholderImage(url: string | null | undefined): boolean {
-	if (!url) return true;
+	if (typeof url !== 'string' || !url) return true;
 	const trimmed = url.trim();
 	if (!trimmed) return true;
 	const lower = trimmed.toLowerCase();

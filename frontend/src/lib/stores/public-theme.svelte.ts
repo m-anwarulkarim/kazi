@@ -116,7 +116,9 @@ class PublicThemeStore {
 			root.classList.toggle('dark', isDark);
 			try {
 				const want = isDark ? 'dark' : 'light';
-				if (watchedMode.current !== want) setMode(want);
+				setMode(want);
+				// Re-assert class after mode-watcher sync so dark/light never desyncs
+				root.classList.toggle('dark', isDark);
 			} catch {}
 		});
 	}

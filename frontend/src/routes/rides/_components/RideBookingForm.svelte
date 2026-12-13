@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
+  import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
   import { country } from '$lib/stores/country.svelte';
   import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
   import { Button } from "$lib/components/ui/button/index.js";
@@ -14,6 +15,7 @@
     dropoffAddress: string;
     dropoffSuggestions: LocationSuggestion[];
     estimate: FareEstimate | null;
+    estimateError?: string;
     estimating: boolean;
     getEstimate: (...args: any[]) => any;
     guestName?: string;
@@ -40,6 +42,7 @@
     dropoffAddress = $bindable(),
     dropoffSuggestions,
     estimate,
+    estimateError = '',
     estimating,
     getEstimate,
     guestName = $bindable(),
@@ -192,8 +195,10 @@
               <img
                 src={v.image}
                 alt={v.label}
+                loading="eager"
+                decoding="async"
+                onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
                 class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
-                loading="lazy"
               />
             </div>
             <div class="flex items-center gap-1.5">
@@ -506,11 +511,18 @@
       <div
         class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono shrink-0"
       >
-        {formatBDT(estimate.total_fare)}
+        {i18n.formatPrice((estimate.total_fare || 0) / 100, 'BDT')}
       </div>
     </div>
   {:else}
-    {#if !pickup && !dropoff}
+    {#if pickup && dropoff && estimateError && !estimating}
+      <div
+        class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 space-y-1"
+      >
+        <p class="font-bold">Could not calculate upfront fare</p>
+        <p class="text-[11px] opacity-90">{estimateError}</p>
+      </div>
+    {:else if !pickup && !dropoff}
       <div
         class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center space-y-1"
       >

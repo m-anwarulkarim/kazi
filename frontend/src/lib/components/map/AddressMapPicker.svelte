@@ -99,6 +99,24 @@
 			} catch {}
 		}
 		baseLayer = nextLayer;
+		if (typeof baseLayer?.on === 'function' && (style === 'hybrid' || style === 'satellite')) {
+			let errorCount = 0;
+			let fellBack = false;
+			baseLayer.on('tileerror', () => {
+				errorCount += 1;
+				if (!fellBack && errorCount >= 3 && mapInstance && LRef) {
+					fellBack = true;
+					try {
+						mapInstance.removeLayer(baseLayer);
+					} catch {}
+					baseLayer = LRef.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+						maxZoom: 19,
+						attribution: '&copy; OpenStreetMap contributors'
+					});
+					baseLayer.addTo(mapInstance);
+				}
+			});
+		}
 		baseLayer.addTo(mapInstance);
 	}
 
@@ -269,6 +287,7 @@
 
 	onMount(() => {
 		let cancelled = false;
+		let resizeObserver: ResizeObserver | null = null;
 		(async () => {
 			if (!mapContainer) return;
 			const L = (await import('leaflet')).default;
@@ -304,15 +323,28 @@
 				}
 			});
 
-			setTimeout(() => {
+			const syncSize = () => {
 				try {
-					mapInstance?.invalidateSize();
+					mapInstance?.invalidateSize({ animate: false });
 				} catch {}
-			}, 150);
+			};
+			setTimeout(syncSize, 150);
+			setTimeout(syncSize, 350);
+
+			if (typeof ResizeObserver !== 'undefined' && mapContainer) {
+				resizeObserver = new ResizeObserver(() => {
+					syncSize();
+				});
+				resizeObserver.observe(mapContainer);
+			}
 		})();
 
 		return () => {
 			cancelled = true;
+			try {
+				resizeObserver?.disconnect();
+			} catch {}
+			resizeObserver = null;
 			try {
 				mapInstance?.remove();
 			} catch {}

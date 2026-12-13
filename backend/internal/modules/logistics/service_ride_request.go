@@ -312,19 +312,22 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRideRequest) (*RideFareEstimate, error) {
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
-	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		return nil, errors.New("pickup location is outside the Bangladesh service zone or has invalid coordinates")
+	validCoord := func(lat, lng float64) bool {
+		return !(lat == 0 && lng == 0) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
 	}
-	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		return nil, errors.New("destination location is outside the Bangladesh service zone or has invalid coordinates")
+	if !validCoord(pickupLat, pickupLng) {
+		return nil, errors.New("pickup location has invalid coordinates")
+	}
+	if !validCoord(dropoffLat, dropoffLng) {
+		return nil, errors.New("destination location has invalid coordinates")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.20 {
 		return nil, errors.New("pickup and destination are too close (minimum distance is 200 meters)")
 	}
-	if distKm > 250.0 {
-		return nil, errors.New("maximum ride-hailing distance of 250 km exceeded")
+	if distKm > 600.0 {
+		return nil, errors.New("maximum ride-hailing distance of 600 km exceeded")
 	}
 
 	roadDistKm := math.Round(distKm*1.30*100) / 100

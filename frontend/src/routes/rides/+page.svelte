@@ -231,6 +231,7 @@
 	let guestPhone = $state('');
 
 	let estimate = $state<FareEstimate | null>(null);
+	let estimateError = $state('');
 	let activeRide = $state<RideTrip | null>(null);
 	let completedToRate = $state<RideTrip | null>(null);
 	let rideHistory = $state<RideTrip[]>([]);
@@ -656,18 +657,12 @@
 		const isSilent = typeof silent === 'boolean' ? silent : false;
 		if (!pickup || !dropoff) {
 			estimate = null;
+			estimateError = '';
 			estimating = false;
-			return;
-		}
-		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
-			estimate = null;
-			estimating = false;
-			if (!isSilent) {
-				toast.error(t('ui_please_select_valid_pickup_and_drop_off_lo'));
-			}
 			return;
 		}
 		estimating = true;
+		estimateError = '';
 		try {
 			const res = await api.post<FareEstimate>('/logistics/rides/estimate', {
 				vehicle_type: toBackendVehicleType(vehicleType),
@@ -680,10 +675,16 @@
 			});
 			if (res.success && res.data) {
 				estimate = res.data;
+				estimateError = '';
+			} else {
+				estimate = null;
+				estimateError = res.message || res.error || 'Could not estimate fare for this route';
+				if (!isSilent) toast.error(estimateError);
 			}
 		} catch (err: any) {
 			estimate = null;
-			if (!isSilent) toast.error(err.message || 'Could not estimate fare');
+			estimateError = err?.message || 'Could not estimate fare for this route';
+			if (!isSilent) toast.error(estimateError);
 		} finally {
 			estimating = false;
 		}
@@ -1047,6 +1048,7 @@
 								bind:dropoffAddress
 								{dropoffSuggestions}
 								{estimate}
+								{estimateError}
 								{estimating}
 								{getEstimate}
 								bind:guestName
