@@ -4,7 +4,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { SERVICE_ICON_KEYS, serviceIcon } from '$lib/data/service-icons';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import ServiceIconPicker from '$lib/components/shared/ServiceIconPicker.svelte';
+	import { serviceIcon } from '$lib/data/service-icons';
 	import { resolveServiceImage } from '$lib/data/service-images';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
@@ -100,9 +102,6 @@
 	let parentOptions = $derived(allServices.filter((s) => s.id !== initial?.id));
 	let previewImg = $derived(resolveServiceImage(slug, image_url));
 	let IconComp = $derived(serviceIcon(icon || 'Package'));
-
-	const selectClass =
-		'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/15';
 
 	function parseCsv(raw: string, upper = false): string[] {
 		return raw
@@ -256,12 +255,8 @@
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div class="space-y-1.5">
-						<Label for="srv-icon" class="text-xs font-semibold text-slate-700">Icon</Label>
-						<select id="srv-icon" bind:value={icon} class={selectClass}>
-							{#each SERVICE_ICON_KEYS as ico (ico)}
-								<option value={ico}>{ico}</option>
-							{/each}
-						</select>
+						<Label for="srv-icon" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Icon</Label>
+						<ServiceIconPicker id="srv-icon" bind:value={icon} />
 					</div>
 					<div class="space-y-1.5">
 						<Label for="srv-badge" class="text-xs font-semibold text-slate-700">Badge</Label>
@@ -463,29 +458,58 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="srv-section" class="text-xs font-semibold text-slate-700">Section</Label>
-					<select id="srv-section" bind:value={section} class={selectClass}>
-						<option value="local">Local Only</option>
-						<option value="global">Global Only</option>
-						<option value="both">Both</option>
-					</select>
+					<Label for="srv-section" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Section</Label>
+					<Select.Root type="single" bind:value={section}>
+						<Select.Trigger
+							id="srv-section"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+						>
+							{section === 'global' ? 'Global Only' : section === 'both' ? 'Both' : 'Local Only'}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="local" label="Local Only">Local Only</Select.Item>
+							<Select.Item value="global" label="Global Only">Global Only</Select.Item>
+							<Select.Item value="both" label="Both">Both</Select.Item>
+						</Select.Content>
+					</Select.Root>
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="srv-order" class="text-xs font-semibold text-slate-700">Sort Order</Label>
+					<Label for="srv-order" class="text-xs font-semibold text-slate-700 dark:text-slate-300">Sort Order</Label>
 					<Input id="srv-order" type="number" bind:value={sort_order} class="rounded-xl" />
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="srv-parent" class="text-xs font-semibold text-slate-700">
+					<Label for="srv-parent" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
 						Parent Service (Optional)
 					</Label>
-					<select id="srv-parent" bind:value={parent_id} class={selectClass}>
-						<option value="">None (Top-level)</option>
-						{#each parentOptions as p (p.id)}
-							<option value={p.id}>{p.title} ({p.slug})</option>
-						{/each}
-					</select>
+					<Select.Root
+						type="single"
+						value={parent_id || '__none__'}
+						onValueChange={(v) => {
+							parent_id = v === '__none__' ? '' : v;
+						}}
+					>
+						<Select.Trigger
+							id="srv-parent"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+						>
+							{#if parent_id}
+								{@const selectedParent = parentOptions.find((p) => p.id === parent_id)}
+								{selectedParent ? `${selectedParent.title} (${selectedParent.slug})` : 'None (Top-level)'}
+							{:else}
+								None (Top-level)
+							{/if}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="__none__" label="None (Top-level)">None (Top-level)</Select.Item>
+							{#each parentOptions as p (p.id)}
+								<Select.Item value={p.id} label={`${p.title} (${p.slug})`}>
+									{p.title} ({p.slug})
+								</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
 				</div>
 			</CardContent>
 		</Card>
