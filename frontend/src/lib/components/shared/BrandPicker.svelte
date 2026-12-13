@@ -19,7 +19,7 @@
 		brandName = $bindable(''),
 		disabled = false,
 		placeholder = 'Select or create brand...',
-		class: className = '',
+		class: className = ''
 	}: {
 		endpoint?: '/admin/catalog/brands' | '/restaurants/my/brands';
 		verticalSlug?: string;
@@ -35,40 +35,65 @@
 	let creating = $state(false);
 	let open = $state(false);
 	let search = $state('');
-	let showAllBrands = $state(false);
+	let showAllVerticals = $state(false);
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let lastLoadedKey = $state('');
+	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+	let requestSeq = 0;
 
-	async function loadBrands(q = '', vSlug = verticalSlug, forceAll = showAllBrands) {
+	async function loadBrands(q = '', vSlug = verticalSlug, forceAll = showAllVerticals) {
+		const seq = ++requestSeq;
 		loading = true;
 		try {
+			const trimmedQ = q.trim();
+			const trimmedV = (vSlug || '').trim();
 			const params = new URLSearchParams();
-			if (q.trim()) params.set('q', q.trim());
-			// When searching explicitly or showAllBrands is enabled, fetch across all verticals
-			if (vSlug?.trim() && !q.trim() && !forceAll) params.set('vertical', vSlug.trim());
+			if (trimmedQ) params.set('q', trimmedQ);
+			// Search across all verticals when typing or when "All Brands" is toggled on
+			if (trimmedV && !trimmedQ && !forceAll) params.set('vertical', trimmedV);
 			const qs = params.toString() ? `?${params.toString()}` : '';
 			const res = await api.get<BrandOption[] | { brands: BrandOption[] }>(`${endpoint}${qs}`);
+			if (seq !== requestSeq) return;
 			const raw = res?.data;
 			let list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
-			if (list.length <= 2 && vSlug?.trim() && !q.trim() && !forceAll) {
+			// Auto-expand to all active brands when no vertical-specific brands exist (excluding global '' brands)
+			const verticalSpecificCount = list.filter((b) => (b.vertical_slug || '').trim() !== '').length;
+			if (trimmedV && !trimmedQ && !forceAll && verticalSpecificCount === 0) {
 				const fbRes = await api.get<BrandOption[] | { brands: BrandOption[] }>(endpoint);
+				if (seq !== requestSeq) return;
 				const fbRaw = fbRes?.data;
 				const fbList = Array.isArray(fbRaw) ? fbRaw : Array.isArray(fbRaw?.brands) ? fbRaw.brands : [];
-				if (fbList.length > list.length) list = fbList;
+				if (fbList.length > list.length) {
+					list = fbList;
+					showAllVerticals = true;
+				}
 			}
 			brands = list;
 		} catch {
 			// non-blocking
 		} finally {
-			loading = false;
+			if (seq === requestSeq) loading = false;
 		}
 	}
 
+	function handleSearchInput() {
+		if (searchDebounce) clearTimeout(searchDebounce);
+		searchDebounce = setTimeout(() => {
+			void loadBrands(search, verticalSlug, showAllVerticals);
+		}, 220);
+	}
+
+	function toggleAllVerticals() {
+		showAllVerticals = !showAllVerticals;
+		void loadBrands(search, verticalSlug, showAllVerticals);
+	}
+
 	$effect(() => {
-		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}|${showAllBrands}`;
+		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}`;
 		if (key !== lastLoadedKey) {
 			lastLoadedKey = key;
-			void loadBrands('', verticalSlug, showAllBrands);
+			showAllVerticals = false;
+			void loadBrands('', verticalSlug, false);
 		}
 	});
 
@@ -79,7 +104,10 @@
 			}
 		}
 		document.addEventListener('mousedown', handleOutside);
-		return () => document.removeEventListener('mousedown', handleOutside);
+		return () => {
+			document.removeEventListener('mousedown', handleOutside);
+			if (searchDebounce) clearTimeout(searchDebounce);
+		};
 	});
 
 	let filtered = $derived.by(() => {
@@ -97,7 +125,10 @@
 	function selectBrand(b: BrandOption) {
 		brandId = b.id;
 		brandName = b.name;
-		search = '';
+		if (search.trim()) {
+			search = '';
+			void loadBrands('', verticalSlug, showAllVerticals);
+		}
 		open = false;
 	}
 
@@ -105,7 +136,10 @@
 		e.stopPropagation();
 		brandId = null;
 		brandName = '';
-		search = '';
+		if (search.trim()) {
+			search = '';
+			void loadBrands('', verticalSlug, showAllVerticals);
+		}
 	}
 
 	async function createAndSelectBrand() {
@@ -141,14 +175,14 @@
 		onclick={() => {
 			if (!disabled) open = !open;
 		}}
-		class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-left flex items-center justify-between gap-2 text-xs font-medium text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+		class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
 	>
 		<span class="flex items-center gap-2 min-w-0 truncate">
 			<Tag class="w-3.5 h-3.5 text-slate-400 shrink-0" />
 			{#if brandName?.trim()}
-				<span class="truncate font-semibold text-slate-900">{brandName}</span>
+				<span class="truncate font-semibold text-slate-900 dark:text-slate-100">{brandName}</span>
 			{:else}
-				<span class="truncate text-slate-400">{placeholder}</span>
+				<span class="truncate text-slate-400 dark:text-slate-500">{placeholder}</span>
 			{/if}
 		</span>
 		<span class="flex items-center gap-1 shrink-0">
@@ -165,7 +199,7 @@
 							brandName = '';
 						}
 					}}
-					class="p-0.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+					class="p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
 				>
 					<X class="w-3.5 h-3.5" />
 				</span>
@@ -175,15 +209,16 @@
 	</button>
 
 	{#if open}
-		<div class="absolute z-50 mt-1.5 w-full rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-			<div class="p-2 border-b border-slate-100 bg-slate-50/70">
+		<div class="absolute z-50 mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
+			<div class="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-1.5">
 				<div class="relative">
 					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 					<input
 						type="text"
 						bind:value={search}
-						placeholder="Search or type new brand..."
-						class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						oninput={handleSearchInput}
+						placeholder="Search all brands or type new..."
+						class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 						onkeydown={(e) => {
 							if (e.key === 'Enter' && search.trim().length >= 2 && !exactMatch) {
 								e.preventDefault();
@@ -192,17 +227,19 @@
 						}}
 					/>
 				</div>
-				{#if verticalSlug?.trim()}
-					<div class="mt-1.5 flex items-center justify-between text-[10px]">
-						<span class="text-slate-400">
-							{showAllBrands ? 'Showing all verticals' : `Scoped to ${verticalSlug}`}
+				{#if verticalSlug?.trim() && !search.trim()}
+					<div class="flex items-center justify-between gap-2 px-0.5">
+						<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+							{showAllVerticals ? `Showing all brands (${brands.length})` : `Filtered by vertical (${brands.length})`}
 						</span>
 						<button
 							type="button"
-							onclick={() => (showAllBrands = !showAllBrands)}
-							class="font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+							onclick={toggleAllVerticals}
+							class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer {showAllVerticals
+								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+								: 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
 						>
-							{showAllBrands ? 'Filter by vertical' : 'Show all brands'}
+							{showAllVerticals ? 'All Brands ✓' : 'All Brands'}
 						</button>
 					</div>
 				{/if}
@@ -224,8 +261,8 @@
 							type="button"
 							onclick={() => selectBrand(b)}
 							class="w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors {isSelected
-								? 'bg-[#5B4DFF]/10 text-[#5B4DFF] font-semibold'
-								: 'text-slate-700 hover:bg-slate-50'}"
+								? 'bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-indigo-300 font-semibold'
+								: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 						>
 							<span class="truncate">{b.name}</span>
 							{#if isSelected}
@@ -236,12 +273,12 @@
 				{/if}
 
 				{#if search.trim().length >= 2 && !exactMatch}
-					<div class="mt-1 pt-1 border-t border-slate-100">
+					<div class="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
 						<button
 							type="button"
 							disabled={creating}
 							onclick={createAndSelectBrand}
-							class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5 transition-colors disabled:opacity-60"
+							class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1.5 transition-colors disabled:opacity-60"
 						>
 							{#if creating}
 								<Loader2 class="w-3.5 h-3.5 animate-spin shrink-0" />

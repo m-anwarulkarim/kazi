@@ -69,6 +69,11 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 	}
 	if vertical == "global" {
 		tx = tx.Where("COALESCE(b.vertical_slug, '') = ''")
+	} else if vertical == "retail" {
+		tx = tx.Where(
+			"COALESCE(b.vertical_slug, '') = '' OR LOWER(b.vertical_slug) IN ?",
+			[]string{"retail", "fashion", "electronics", "beauty_cosmetics", "hardware_tools", "flowers_gifts", "pet_supplies", "books_stationery"},
+		)
 	} else if vertical != "" && vertical != "all" {
 		tx = tx.Where("COALESCE(b.vertical_slug, '') = '' OR LOWER(b.vertical_slug) = ?", vertical)
 	}

@@ -512,6 +512,7 @@
 					storageType = mp.storage_type || '';
 					warrantyText = mp.warranty_text || '';
 					brand = mp.brand || '';
+					brandId = null;
 					sku = mp.sku || '';
 					barcode = mp.barcode || '';
 					basePrice = Number(((mp.default_price || 0) / 100).toFixed(2));
