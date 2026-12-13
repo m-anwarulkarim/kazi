@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -155,8 +156,8 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-4">
 					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('total_spent')}</div>
-					<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">{formatPrice((campaign.spent_total || 0) / 100)}</div>
-					<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice((campaign.budget_total || 0) / 100)}</div>
+					<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">{formatPrice((campaign.spent_total || 0) / 100, campaign.currency_code || country.current.currency_code)}</div>
+					<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice((campaign.budget_total || 0) / 100, campaign.currency_code || country.current.currency_code)}</div>
 				</CardContent>
 			</Card>
 

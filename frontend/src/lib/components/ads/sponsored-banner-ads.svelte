@@ -5,7 +5,7 @@
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
 	import { observeViewability, trackAdClick } from './ad-attribution';
-	import { Megaphone, ChevronLeft, ChevronRight } from 'lucide-svelte';
+	import { Megaphone, ChevronLeft, ChevronRight, Clock } from 'lucide-svelte';
 
 	interface CarouselCard {
 		title?: string;
@@ -37,6 +37,8 @@
 		media_url?: string;
 		cta_text?: string;
 		cta_link?: string;
+		currency_code?: string;
+		ends_at?: string | null;
 	}
 
 	interface Props {
@@ -54,7 +56,35 @@
 	let isInViewport = $state(false);
 	let touchStartX = $state(0);
 	let slideTimer: ReturnType<typeof setInterval> | null = null;
+	let nowMs = $state(Date.now());
 	let trackedIds = new Set<string>();
+
+	function formatTimeLeft(endsAt?: string | null): string {
+		if (!endsAt) return '';
+		const end = new Date(endsAt).getTime();
+		if (!Number.isFinite(end)) return '';
+		const diffSec = Math.floor((end - nowMs) / 1000);
+		if (diffSec <= 0) return '';
+		if (diffSec > 7 * 86400) return '';
+		const d = Math.floor(diffSec / 86400);
+		const h = Math.floor((diffSec % 86400) / 3600);
+		const m = Math.floor((diffSec % 3600) / 60);
+		const s = diffSec % 60;
+		if (d > 0) return `${d}d ${h}h left`;
+		if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m left`;
+		return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} left`;
+	}
+
+	const hasTimedAds = $derived(bannerAds.some((a) => Boolean(a.ends_at)));
+	const desktopGridAds = $derived(bannerAds.slice(0, 4));
+
+	$effect(() => {
+		if (!hasTimedAds) return;
+		const tick = setInterval(() => {
+			nowMs = Date.now();
+		}, 1000);
+		return () => clearInterval(tick);
+	});
 
 	function parseCarouselCards(raw: SponsoredAd['carousel_cards']): CarouselCard[] {
 		if (!raw) return [];
@@ -125,8 +155,15 @@
 
 	// Track impressions only once the banner is ≥50% visible in viewport
 	$effect(() => {
-		if (isInViewport && bannerAds.length > 0 && bannerAds[currentSlide]) {
+		if (!isInViewport || bannerAds.length === 0) return;
+		if (bannerAds[currentSlide]) {
 			trackImpression(bannerAds[currentSlide]);
+		}
+		// On desktop 2-row grid (up to 4 visible banners), track visible grid ads too
+		if (typeof window !== 'undefined' && window.innerWidth >= 1024 && desktopGridAds.length >= 2) {
+			for (const ad of desktopGridAds) {
+				trackImpression(ad);
+			}
 		}
 	});
 </script>
@@ -141,7 +178,66 @@
 		ontouchstart={handleTouchStart}
 		ontouchend={handleTouchEnd}
 	>
-		<div class="relative overflow-hidden rounded-2xl shadow-lg group/banner">
+		<!-- Desktop 2-Column (up to 2 Rows) Grid when 2+ banner ads exist -->
+		{#if desktopGridAds.length >= 2}
+			<div class="hidden lg:grid lg:grid-cols-2 gap-4">
+				{#each desktopGridAds as ad (ad.id)}
+					{@const st = getAdStyleToken(ad.style_preset)}
+					{@const countdown = formatTimeLeft(ad.ends_at)}
+					<a
+						href={resolveAdHref(ad)}
+						onclick={() => handleClick(ad)}
+						class="group relative block overflow-hidden rounded-2xl shadow-md hover:shadow-xl transition-all border border-slate-200/70 dark:border-white/10"
+					>
+						<div class="relative h-48 w-full bg-slate-900">
+							{#if ad.format === 'video' && ad.media_url}
+								<video src={mediaUrl(ad.media_url)} autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+							{:else}
+								<img
+									src={ad.media_url ? mediaUrl(ad.media_url) : ad.banner_url ? mediaUrl(ad.banner_url) : PLACEHOLDER_IMG}
+									alt={ad.headline || ad.name}
+									style="filter: {st.imageFilter}"
+									onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+									class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+								/>
+							{/if}
+							<div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent pointer-events-none"></div>
+							<div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+								<span class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full">
+									<Megaphone class="w-3 h-3 text-amber-600" />
+									<span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">{t('sponsored')}</span>
+								</span>
+								{#if countdown}
+									<span class="inline-flex items-center gap-1 rounded-full bg-rose-600/95 text-white px-2.5 py-1 text-[10px] font-extrabold font-mono shadow-xs">
+										<Clock class="w-3 h-3" />
+										{countdown}
+									</span>
+								{/if}
+							</div>
+							<div class="absolute bottom-0 left-0 right-0 p-4 flex items-end justify-between gap-3">
+								<div class="min-w-0 flex-1">
+									{#if ad.headline}
+										<h3 class="text-white font-bold text-base leading-tight line-clamp-1">{ad.headline}</h3>
+									{/if}
+									{#if ad.body}
+										<p class="text-white/85 text-xs mt-0.5 line-clamp-1">{ad.body}</p>
+									{/if}
+									<span class="text-white/90 text-[11px] font-semibold mt-1 block truncate">{ad.merchant_name}</span>
+								</div>
+								{#if ad.cta_text || ad.merchant_slug || ad.merchant_id}
+									<span class="{st.ctaClass} text-xs font-bold px-3 py-1.5 rounded-full whitespace-nowrap shrink-0 shadow-sm">
+										{resolveAdCtaText(ad.cta_text, isBn)}
+									</span>
+								{/if}
+							</div>
+						</div>
+					</a>
+				{/each}
+			</div>
+		{/if}
+
+		<!-- Mobile Carousel (and single-banner Desktop fallback) -->
+		<div class="relative overflow-hidden rounded-2xl shadow-lg group/banner {desktopGridAds.length >= 2 ? 'lg:hidden' : ''}">
 			{#each bannerAds as ad, idx}
 				{@const st = getAdStyleToken(ad.style_preset)}
 				<a
@@ -254,12 +350,20 @@
 							<!-- Gradient overlay -->
 							<div class="absolute inset-0 bg-gradient-to-t {st.overlayGradient}"></div>
 
-							<!-- Sponsored badge -->
-							<div class="absolute top-3 left-3 flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full">
-								<Megaphone class="w-3 h-3 text-amber-600" />
-								<span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-									{t('sponsored')}
-								</span>
+							<!-- Sponsored badge + Time-bound countdown -->
+							<div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+								<div class="flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full">
+									<Megaphone class="w-3 h-3 text-amber-600" />
+									<span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+										{t('sponsored')}
+									</span>
+								</div>
+								{#if formatTimeLeft(ad.ends_at)}
+									<span class="inline-flex items-center gap-1 rounded-full bg-rose-600/95 text-white px-2.5 py-1 text-[10px] font-extrabold font-mono shadow-xs">
+										<Clock class="w-3 h-3" />
+										{formatTimeLeft(ad.ends_at)}
+									</span>
+								{/if}
 							</div>
 
 							<!-- Content -->
@@ -321,7 +425,7 @@
 
 		<!-- Clean pagination dots below banner (never overlaps CTA on mobile) -->
 		{#if bannerAds.length > 1}
-			<div class="flex items-center justify-center gap-1.5 mt-2">
+			<div class="flex items-center justify-center gap-1.5 mt-2 {desktopGridAds.length >= 2 ? 'lg:hidden' : ''}">
 				{#each bannerAds as _, idx}
 					<button
 						type="button"

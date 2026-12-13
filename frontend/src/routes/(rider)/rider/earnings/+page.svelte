@@ -23,7 +23,12 @@
   let profile = $state<DriverProfile | null>(null);
   let loading = $state(true);
   let ewa = $state<any>(null);
-  let ewaAmount = $state(200);
+  const riderCurrencyCode = $derived(
+    (ewa?.currency_code || country.current?.currency_code || country.current?.currency || 'BDT').toUpperCase()
+  );
+  const riderCurrencySymbol = $derived(country.current?.currency_symbol || riderCurrencyCode);
+  const minAdvance = $derived(Number(ewa?.min_advance || ewa?.min_advance_bdt || (riderCurrencyCode === 'BDT' ? 50 : 5)));
+  let ewaAmount = $state(0);
   let requestingEwa = $state(false);
 
   async function load() {
@@ -35,7 +40,14 @@
       ]);
       if (eRes.success && eRes.data) earnings = eRes.data;
       if (pRes.success && pRes.data) profile = pRes.data;
-      if (ewaRes?.success && ewaRes.data) ewa = ewaRes.data;
+      if (ewaRes?.success && ewaRes.data) {
+        ewa = ewaRes.data;
+        const elig = Number(ewaRes.data.eligible_bdt || 0);
+        const minReq = Number(ewaRes.data.min_advance || ewaRes.data.min_advance_bdt || (riderCurrencyCode === 'BDT' ? 50 : 5));
+        if (ewaAmount <= 0 || ewaAmount > elig) {
+          ewaAmount = elig >= minReq ? Math.min(elig, riderCurrencyCode === 'BDT' ? 200 : 20) : minReq;
+        }
+      }
     } catch {
       toast.error(t('failed_to_load_earnings'));
     } finally {
@@ -45,10 +57,10 @@
 
   async function requestEwaAdvance(e: SubmitEvent) {
     e.preventDefault();
-    if (!ewaAmount || ewaAmount < 50) return;
+    if (!ewaAmount || ewaAmount < minAdvance) return;
     requestingEwa = true;
     try {
-      const res = await api.post('/verticals/drivers/ewa/advance', { amount_bdt: Number(ewaAmount) });
+      const res = await api.post('/verticals/drivers/ewa/advance', { amount_bdt: Number(ewaAmount), amount: Number(ewaAmount) });
       if (res.success) {
         toast.success(res.message || ('EWA credited to wallet!'));
         await load();
@@ -168,19 +180,20 @@
 
         <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
           <div class="w-full sm:w-56">
-            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${country.current.currency_symbol || country.current.currency})`}</label>
+            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${riderCurrencyCode} ${riderCurrencySymbol})`}</label>
             <input
               id="ewa-amt"
               type="number"
-              min="50"
-              max={ewa.eligible_bdt || 50}
+              min={minAdvance}
+              max={Math.max(Number(ewa.eligible_bdt || 0), minAdvance)}
+              step={riderCurrencyCode === 'BDT' ? '10' : '1'}
               bind:value={ewaAmount}
               class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold"
             />
           </div>
           <button
             type="submit"
-            disabled={requestingEwa || Number(ewa.eligible_bdt || 0) < 50}
+            disabled={requestingEwa || Number(ewa.eligible_bdt || 0) < minAdvance}
             class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             {#if requestingEwa}<Loader2 class="w-3.5 h-3.5 animate-spin" />{:else}<Zap class="w-3.5 h-3.5" />{/if}

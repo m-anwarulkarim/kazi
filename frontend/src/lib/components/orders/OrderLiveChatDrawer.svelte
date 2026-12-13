@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { ws } from '$lib/stores/ws.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
@@ -44,6 +44,7 @@
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let unsubWs: (() => void) | null = null;
 	let lastLoadedOrderId = '';
+	let pollStopped = $state(false);
 
 	const quickReplies = $derived(
 		roleHint === 'rider'
@@ -69,7 +70,8 @@
 	}
 
 	async function loadMessages(silent = false) {
-		if (!orderId || !auth.isLoggedIn) return;
+		if (!orderId || !auth.isLoggedIn || !auth.token) return;
+		if (silent && pollStopped) return;
 		if (!silent) loading = true;
 		try {
 			const res = await api.get<{
@@ -77,6 +79,7 @@
 				read_only: boolean;
 			}>(`/orders/${orderId}/chat`);
 			if (res.success && res.data) {
+				pollStopped = false;
 				const incoming = Array.isArray(res.data.messages) ? res.data.messages : [];
 				const prevCount = messages.length;
 				messages = incoming;
@@ -91,8 +94,14 @@
 					if (newForeign > 0) unreadCount += newForeign;
 				}
 			}
-		} catch {
-			// ignore silent poll error
+		} catch (err) {
+			if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+				pollStopped = true;
+				if (pollTimer) {
+					clearInterval(pollTimer);
+					pollTimer = null;
+				}
+			}
 		} finally {
 			if (!silent) loading = false;
 		}
@@ -173,8 +182,9 @@
 	}
 
 	$effect(() => {
-		if (orderId && orderId !== lastLoadedOrderId && auth.isLoggedIn) {
+		if (orderId && orderId !== lastLoadedOrderId && auth.isLoggedIn && auth.token) {
 			lastLoadedOrderId = orderId;
+			pollStopped = false;
 			messages = [];
 			unreadCount = 0;
 			void loadMessages(true);
@@ -197,7 +207,7 @@
 		});
 
 		pollTimer = setInterval(() => {
-			if (auth.isLoggedIn && orderId) {
+			if (auth.isLoggedIn && auth.token && orderId && !pollStopped) {
 				void loadMessages(true);
 			}
 		}, 4500);

@@ -620,7 +620,7 @@
 						</div>
 						<div class="flex items-center gap-2 text-slate-600">
 							<ShieldCheck class="w-3.5 h-3.5 text-emerald-600" />
-							<span>{t('daily')} <strong class="text-slate-900 font-mono">{formatPrice(form.budget_bdt)}</strong></span>
+							<span>{t('daily')} <strong class="text-slate-900 font-mono">{formatPrice(form.budget_bdt, country.current.currency_code)}</strong></span>
 						</div>
 					</div>
 				</div>

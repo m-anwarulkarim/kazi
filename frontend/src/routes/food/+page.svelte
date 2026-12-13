@@ -1208,7 +1208,7 @@
       <OfferCampaignSlider
         title={i18n.isBangla && camp.title_bn ? camp.title_bn : camp.title || campaignBadge}
         subtitle="{t('use_code')} {camp.code}{camp.max_discount
-          ? `, ${t('max')} ${i18n.formatPrice(camp.max_discount / 100)}`
+          ? `, ${t('max')} ${i18n.formatPrice(camp.max_discount / 100, (camp as any).currency || country.current.currency_code)}`
           : ''}{camp.min_order_amount
           ? `, ${t('min_order_30')} ${i18n.formatPrice(camp.min_order_amount / 100)}`
           : ''}"

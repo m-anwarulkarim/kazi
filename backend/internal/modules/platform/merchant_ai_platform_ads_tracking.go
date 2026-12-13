@@ -194,6 +194,8 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		MediaURL            *string         `json:"media_url,omitempty" gorm:"column:media_url"`
 		CTAText             *string         `json:"cta_text,omitempty" gorm:"column:cta_text"`
 		CTALink             *string         `json:"cta_link,omitempty" gorm:"column:cta_link"`
+		CurrencyCode        string          `json:"currency_code,omitempty" gorm:"column:currency_code"`
+		EndsAt              *time.Time      `json:"ends_at,omitempty" gorm:"column:ends_at"`
 		Targeting           json.RawMessage `json:"-" gorm:"column:targeting"`
 		MerchantCountryCode *string         `json:"merchant_country_code,omitempty" gorm:"column:merchant_country_code"`
 	}
@@ -211,13 +213,15 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			COALESCE(c.type, 'sponsored_search') AS type,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
 			ad.format, ad.style_preset, ad.placements, ad.carousel_cards, ad.headline, ad.body, ad.media_url, ad.cta_text, ad.cta_link,
+			COALESCE(NULLIF(c.currency_code, ''), 'BDT') AS currency_code,
+			COALESCE(ad.set_ends_at, c.ends_at) AS ends_at,
 			COALESCE(ad.targeting, c.targeting) AS targeting,
 			cntry.code AS merchant_country_code`).
 		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id").
 		Joins("LEFT JOIN countries cntry ON cntry.id = m.country_id").
 		Joins(`LEFT JOIN LATERAL (
 			SELECT a.id AS ad_id, a.ad_set_id, s.placements, a.format, a.style_preset, a.carousel_cards, a.headline, a.body, a.media_url, a.cta_text, a.cta_link,
-			       s.targeting AS targeting, s.service_slug AS set_service_slug
+			       s.targeting AS targeting, s.service_slug AS set_service_slug, s.ends_at AS set_ends_at
 			FROM ads a
 			LEFT JOIN ad_sets s ON s.id = a.ad_set_id
 			WHERE a.campaign_id = c.id
@@ -310,6 +314,8 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		MediaURL      *string         `json:"media_url,omitempty"`
 		CTAText       *string         `json:"cta_text,omitempty"`
 		CTALink       *string         `json:"cta_link,omitempty"`
+		CurrencyCode  string          `json:"currency_code,omitempty"`
+		EndsAt        *time.Time      `json:"ends_at,omitempty"`
 	}
 
 	result := make([]outputAd, 0, limit)
@@ -408,6 +414,8 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			MediaURL:      a.MediaURL,
 			CTAText:       a.CTAText,
 			CTALink:       a.CTALink,
+			CurrencyCode:  a.CurrencyCode,
+			EndsAt:        a.EndsAt,
 		})
 	}
 	response.Success(w, http.StatusOK, "Active ad campaigns", result)

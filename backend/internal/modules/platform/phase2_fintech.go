@@ -1055,27 +1055,56 @@ func (h *Handler) GetDriverEWAStatus(w http.ResponseWriter, r *http.Request) {
 			"disbursed_at": a.DisbursedAt,
 		})
 	}
+	currencyCode := strings.ToUpper(strings.TrimSpace(middleware.GetCurrencyCodeFromContext(r.Context())))
+	if currencyCode == "" {
+		currencyCode = "BDT"
+	}
+	minAdvanceMajor := 50.0
+	if currencyCode != "BDT" {
+		minAdvanceMajor = 5.0
+	}
 	response.Success(w, http.StatusOK, "Rider EWA status", map[string]interface{}{
 		"has_rider_profile": true,
+		"currency_code":     currencyCode,
 		"earned_bdt":        float64(earnedPaisa) / 100.0,
 		"disbursed_bdt":     float64(disbursedPaisa) / 100.0,
 		"eligible_bdt":      float64(eligiblePaisa) / 100.0,
 		"fee_percent":       1.5,
-		"min_advance_bdt":   50,
+		"min_advance_bdt":   minAdvanceMajor,
+		"min_advance":       minAdvanceMajor,
 		"advances":          rows,
 	})
 }
 
 func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
+	currencyCode := strings.ToUpper(strings.TrimSpace(middleware.GetCurrencyCodeFromContext(r.Context())))
+	if currencyCode == "" {
+		currencyCode = "BDT"
+	}
+	minAdvanceMajor := 50.0
+	minFeeMinor := int64(500) // 5.00 BDT
+	if currencyCode != "BDT" {
+		minAdvanceMajor = 5.0
+		minFeeMinor = 50 // 0.50 GBP/USD/EUR
+	}
 	var req struct {
 		AmountBDT float64 `json:"amount_bdt"`
+		Amount    float64 `json:"amount"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AmountBDT < 50 {
-		response.Error(w, http.StatusBadRequest, "Minimum EWA advance is BDT 50")
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Minimum EWA advance is %s %.0f", currencyCode, minAdvanceMajor))
 		return
 	}
-	grossPaisa := int64(math.Round(req.AmountBDT * 100))
+	reqAmt := req.AmountBDT
+	if reqAmt <= 0 {
+		reqAmt = req.Amount
+	}
+	if reqAmt < minAdvanceMajor {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Minimum EWA advance is %s %.0f", currencyCode, minAdvanceMajor))
+		return
+	}
+	grossPaisa := int64(math.Round(reqAmt * 100))
 
 	var netBDT float64
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
@@ -1084,9 +1113,9 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		if eligiblePaisa < grossPaisa {
-			return fmt.Errorf("Maximum eligible Earned Wage Access (EWA) limit: BDT %.2f", float64(eligiblePaisa)/100.0)
+			return fmt.Errorf("Maximum eligible Earned Wage Access (EWA) limit: %s %.2f", currencyCode, float64(eligiblePaisa)/100.0)
 		}
-		feePaisa := maxInt64(500, (grossPaisa*15)/1000) // 1.5% or min BDT 5
+		feePaisa := maxInt64(minFeeMinor, (grossPaisa*15)/1000) // 1.5% or currency-aware min fee
 		if feePaisa >= grossPaisa {
 			feePaisa = 0
 		}

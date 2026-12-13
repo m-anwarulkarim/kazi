@@ -409,9 +409,9 @@
 			<CardContent class="p-4">
 				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('total_spent')}</div>
 				<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">
-					{formatPrice(summary.total_spent / 100)}
+					{formatPrice(summary.total_spent / 100, country.current.currency_code)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice(summary.total_budget / 100)}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice(summary.total_budget / 100, country.current.currency_code)}</div>
 			</CardContent>
 		</Card>
 
@@ -442,7 +442,7 @@
 					{(summary.roas || 0) > 0 ? `${Number(summary.roas).toFixed(1)}x` : formatNumber(summary.total_conversions)}
 				</div>
 				<div class="text-[11px] text-slate-500 mt-0.5 truncate">
-					Rev: {formatPrice((summary.attributed_revenue || summary.total_ad_revenue || 0) / 100)} · {formatNumber(summary.attributed_orders ?? summary.total_conversions)} ord
+					Rev: {formatPrice((summary.attributed_revenue || summary.total_ad_revenue || 0) / 100, country.current.currency_code)} · {formatNumber(summary.attributed_orders ?? summary.total_conversions)} ord
 				</div>
 			</CardContent>
 		</Card>
@@ -627,12 +627,12 @@
 
 										<!-- Budget -->
 										<td class="py-3.5 px-3 font-mono font-semibold text-slate-800">
-											{formatPrice(c.budget_total / 100)}
+											{formatPrice(c.budget_total / 100, (c as any).currency_code || country.current.currency_code)}
 										</td>
 
 										<!-- Spent -->
 										<td class="py-3.5 px-3 font-mono font-bold text-emerald-600">
-											{formatPrice(c.spent_total / 100)}
+											{formatPrice(c.spent_total / 100, (c as any).currency_code || country.current.currency_code)}
 										</td>
 
 										<!-- Impressions -->
@@ -759,17 +759,17 @@
 										<!-- Bid Model & Amount -->
 										<td class="py-3.5 px-3">
 											<span class="font-bold uppercase text-[11px] font-mono text-slate-800">{s.bid_model}</span>
-											<span class="text-[10px] text-slate-400 block font-mono">@{formatPrice(s.bid_amount / 100)}</span>
+											<span class="text-[10px] text-slate-400 block font-mono">@{formatPrice(s.bid_amount / 100, (s as any).currency_code || country.current.currency_code)}</span>
 										</td>
 
 										<!-- Budget -->
 										<td class="py-3.5 px-3 font-mono font-semibold text-slate-800">
-											{formatPrice(s.budget / 100)} <span class="text-[10px] text-slate-400">/{s.budget_type}</span>
+											{formatPrice(s.budget / 100, (s as any).currency_code || country.current.currency_code)} <span class="text-[10px] text-slate-400">/{s.budget_type}</span>
 										</td>
 
 										<!-- Spent -->
 										<td class="py-3.5 px-3 font-mono font-bold text-emerald-600">
-											{formatPrice(s.spent / 100)}
+											{formatPrice(s.spent / 100, (s as any).currency_code || country.current.currency_code)}
 										</td>
 
 										<!-- Impressions -->
@@ -992,7 +992,7 @@
 									</div>
 									<div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
 										<span>Merchant: <strong class="text-slate-800">{camp.merchant_name}</strong></span>
-										<span>Budget Locked: <strong class="text-indigo-700">{formatPrice((camp.locked_budget || camp.budget_total || 0) / 100)}</strong></span>
+										<span>Budget Locked: <strong class="text-indigo-700">{formatPrice((camp.locked_budget || camp.budget_total || 0) / 100, (camp as any).currency_code || country.current.currency_code)}</strong></span>
 										<span>Objective: <strong class="uppercase">{camp.objective}</strong></span>
 									</div>
 								</div>
@@ -1039,7 +1039,7 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500">
 				Merchant: <strong>{reviewTarget?.merchant_name}</strong> · Escrow Locked:
-				<strong>{formatPrice(((reviewTarget?.locked_budget || reviewTarget?.budget_total || 0) / 100))}</strong>
+				<strong>{formatPrice(((reviewTarget?.locked_budget || reviewTarget?.budget_total || 0) / 100), (reviewTarget as any)?.currency_code || country.current.currency_code)}</strong>
 			</Dialog.Description>
 		</Dialog.Header>
 

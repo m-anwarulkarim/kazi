@@ -77,6 +77,7 @@ func (h *OrderHandler) resolveOrderChatParticipant(ctx context.Context, orderID,
 		ID              uuid.UUID  `gorm:"column:id"`
 		OrderNumber     string     `gorm:"column:order_number"`
 		Status          string     `gorm:"column:status"`
+		MerchantID      *uuid.UUID `gorm:"column:merchant_id"`
 		CustomerID      *uuid.UUID `gorm:"column:user_id"`
 		MerchantOwnerID *uuid.UUID `gorm:"column:merchant_owner_id"`
 		DriverUserID    *uuid.UUID `gorm:"column:driver_user_id"`
@@ -85,6 +86,7 @@ func (h *OrderHandler) resolveOrderChatParticipant(ctx context.Context, orderID,
 		SELECT o.id,
 		       COALESCE(o.order_number, '') AS order_number,
 		       COALESCE(o.status, '') AS status,
+		       o.merchant_id,
 		       o.user_id,
 		       m.user_id AS merchant_owner_id,
 		       d.user_id AS driver_user_id
@@ -122,7 +124,19 @@ func (h *OrderHandler) resolveOrderChatParticipant(ctx context.Context, orderID,
 	case ord.CustomerID != nil && *ord.CustomerID == uid:
 		senderRole = "customer"
 	default:
-		return nil, http.StatusForbidden, "You do not have access to this order's chat"
+		if ord.MerchantID != nil && *ord.MerchantID != uuid.Nil {
+			var staffCnt int64
+			_ = h.db.WithContext(ctx).Raw(`
+				SELECT COUNT(*) FROM merchant_staff
+				WHERE merchant_id = ? AND user_id = ? AND COALESCE(status, CASE WHEN is_active THEN 'active' ELSE 'suspended' END) = 'active'
+			`, *ord.MerchantID, uid).Scan(&staffCnt).Error
+			if staffCnt > 0 {
+				senderRole = "merchant"
+			}
+		}
+		if senderRole == "" {
+			return nil, http.StatusForbidden, "You do not have access to this order's chat"
+		}
 	}
 
 	return &orderChatAccess{

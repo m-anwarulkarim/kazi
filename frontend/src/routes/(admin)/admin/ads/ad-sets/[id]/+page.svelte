@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -153,8 +154,8 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-4">
 					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('mads_spent_label')}</div>
-					<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">{formatPrice((adSet.spent || 0) / 100)}</div>
-					<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice((adSet.budget || 0) / 100)}</div>
+					<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">{formatPrice((adSet.spent || 0) / 100, adSet.currency_code || country.current.currency_code)}</div>
+					<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice((adSet.budget || 0) / 100, adSet.currency_code || country.current.currency_code)}</div>
 				</CardContent>
 			</Card>
 
@@ -192,7 +193,7 @@
 				<div>
 					<span class="text-slate-400 font-semibold block">{t('audience_bid')}</span>
 					<span class="font-bold text-slate-800 text-sm mt-0.5 block uppercase font-mono">
-						{adSet.audience_type} / {adSet.bid_model} @ {formatPrice((adSet.bid_amount || 0) / 100)}
+						{adSet.audience_type} / {adSet.bid_model} @ {formatPrice((adSet.bid_amount || 0) / 100, adSet.currency_code || country.current.currency_code)}
 					</span>
 				</div>
 				<div>
