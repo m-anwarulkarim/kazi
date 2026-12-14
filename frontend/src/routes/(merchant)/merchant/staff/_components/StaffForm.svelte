@@ -202,14 +202,14 @@
 	{#snippet main()}
 	<div class="space-y-6">
 		<!-- 1. Staff Identity -->
-		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+		<section class="rounded-2xl border border-border bg-background p-5 space-y-4">
 			<div class="flex items-center gap-2.5">
-				<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-[#5B4DFF]">
+				<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-primary">
 					<User class="h-4 w-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-black text-slate-900">Team Member Account</h2>
-					<p class="text-xs text-slate-500">
+					<h2 class="text-sm font-black text-foreground">Team Member Account</h2>
+					<p class="text-xs text-muted-foreground">
 						{#if mode === 'create'}
 							Enter a phone number, email, or User ID. Unregistered emails/phones automatically receive a secure invite link.
 						{:else}
@@ -221,7 +221,7 @@
 
 			{#if mode === 'create'}
 				<div class="space-y-1.5">
-					<label for="staff-identifier" class="block text-xs font-bold text-slate-700">
+					<label for="staff-identifier" class="block text-xs font-bold text-foreground">
 						Email, Phone Number, or User ID <span class="text-rose-500">*</span>
 					</label>
 					<input
@@ -230,27 +230,27 @@
 						bind:value={identifier}
 						required
 						placeholder={`e.g. cashier@store.com or ${getCountryPlaceholders(country.code, country.current).phone}`}
-						class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white focus:ring-2 focus:ring-[#5B4DFF]/15"
+						class="w-full rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/15"
 					/>
 				</div>
 			{:else}
-				<div class="grid gap-3 sm:grid-cols-3 rounded-xl bg-slate-50 p-3.5 text-xs">
-					<div class="flex items-center gap-2 text-slate-700">
-						<User class="h-3.5 w-3.5 text-slate-400" />
+				<div class="grid gap-3 sm:grid-cols-3 rounded-xl bg-muted p-3.5 text-xs">
+					<div class="flex items-center gap-2 text-foreground">
+						<User class="h-3.5 w-3.5 text-muted-foreground" />
 						<span class="font-bold truncate">{initial.displayName || 'Pending Invite'}</span>
 					</div>
-					<div class="flex items-center gap-2 text-slate-600">
-						<Mail class="h-3.5 w-3.5 text-slate-400" />
+					<div class="flex items-center gap-2 text-muted-foreground">
+						<Mail class="h-3.5 w-3.5 text-muted-foreground" />
 						<span class="truncate">{initial.email || '—'}</span>
 					</div>
-					<div class="flex items-center gap-2 text-slate-600">
-						<Phone class="h-3.5 w-3.5 text-slate-400" />
+					<div class="flex items-center gap-2 text-muted-foreground">
+						<Phone class="h-3.5 w-3.5 text-muted-foreground" />
 						<span class="truncate">{initial.phone || '—'}</span>
 					</div>
 				</div>
 
 				<div class="flex flex-wrap items-center gap-2 pt-1">
-					<span class="text-xs font-bold text-slate-700 mr-2">Access Status:</span>
+					<span class="text-xs font-bold text-foreground mr-2">Access Status:</span>
 					{#each (['active', 'suspended'] as const) as st}
 						<button
 							type="button"
@@ -259,7 +259,7 @@
 								? st === 'active'
 									? 'border-emerald-500 bg-emerald-50 text-emerald-700'
 									: 'border-rose-500 bg-rose-50 text-rose-700'
-								: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}"
+								: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
 						>
 							{st === 'active' ? 'Active' : 'Suspended'}
 						</button>
@@ -269,20 +269,20 @@
 		</section>
 
 		<!-- 2. Vertical-Aware Role Presets -->
-		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+		<section class="rounded-2xl border border-border bg-background p-5 space-y-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2.5">
 					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
 						<Briefcase class="h-4 w-4" />
 					</div>
 					<div>
-						<h2 class="text-sm font-black text-slate-900">Role Template</h2>
-						<p class="text-xs text-slate-500">
-							Presets tailored for your <span class="font-bold capitalize text-slate-700">{vertical}</span> store. Clicking a preset pre-fills the permission matrix below.
+						<h2 class="text-sm font-black text-foreground">Role Template</h2>
+						<p class="text-xs text-muted-foreground">
+							Presets tailored for your <span class="font-bold capitalize text-foreground">{vertical}</span> store. Clicking a preset pre-fills the permission matrix below.
 						</p>
 					</div>
 				</div>
-				<Badge class="bg-violet-50 text-[#5B4DFF] border border-violet-200 text-[10px] font-bold uppercase">
+				<Badge class="bg-violet-50 text-primary border border-violet-200 text-[10px] font-bold uppercase">
 					<Sparkles class="h-3 w-3 mr-1" />
 					{vertical} presets
 				</Badge>
@@ -295,46 +295,46 @@
 						type="button"
 						onclick={() => selectPreset(preset.role, preset.permissions)}
 						class="cursor-pointer rounded-xl border p-3.5 text-left transition-all {active
-							? 'border-[#5B4DFF] bg-violet-50/50 ring-2 ring-[#5B4DFF]/15'
-							: 'border-slate-200 bg-white hover:border-slate-300'}"
+							? 'border-primary bg-violet-50/50 ring-2 ring-primary/15'
+							: 'border-border bg-background hover:border-border'}"
 					>
 						<div class="flex items-center justify-between gap-2">
-							<span class="text-xs font-black text-slate-900">{preset.label}</span>
+							<span class="text-xs font-black text-foreground">{preset.label}</span>
 							{#if active}
-								<span class="flex h-5 w-5 items-center justify-center rounded-full bg-[#5B4DFF] text-white">
+								<span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
 									<Check class="h-3 w-3" />
 								</span>
 							{/if}
 						</div>
-						<p class="mt-1 text-[11px] leading-relaxed text-slate-500">{preset.description}</p>
+						<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">{preset.description}</p>
 					</button>
 				{/each}
 			</div>
 		</section>
 
 		<!-- 3. Granular Menu & Action Permission Matrix -->
-		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+		<section class="rounded-2xl border border-border bg-background p-5 space-y-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2.5">
 					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
 						<KeyRound class="h-4 w-4" />
 					</div>
 					<div>
-						<h2 class="text-sm font-black text-slate-900">Sidebar Menu & Action Permissions</h2>
-						<p class="text-xs text-slate-500">
+						<h2 class="text-sm font-black text-foreground">Sidebar Menu & Action Permissions</h2>
+						<p class="text-xs text-muted-foreground">
 							Control exactly which menus are visible and which actions this staff member can perform.
 						</p>
 					</div>
 				</div>
-				<Badge class="bg-slate-100 text-slate-700 text-[11px] font-bold">
+				<Badge class="bg-muted text-foreground text-[11px] font-bold">
 					<Shield class="h-3 w-3 mr-1" />
 					{permissions.length} permission{permissions.length === 1 ? '' : 's'}
 				</Badge>
 			</div>
 
-			<div class="overflow-x-auto rounded-xl border border-slate-200">
+			<div class="overflow-x-auto rounded-xl border border-border">
 				<table class="w-full text-left text-xs">
-					<thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 border-b border-slate-200">
+					<thead class="bg-muted text-[11px] font-bold uppercase tracking-wide text-muted-foreground border-b border-border">
 						<tr>
 							<th class="px-3.5 py-2.5">Menu / Module</th>
 							{#each ALL_ACTIONS as act}
@@ -343,10 +343,10 @@
 							<th class="px-3 py-2.5 text-right w-16">All</th>
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-slate-100">
+					<tbody class="divide-y divide-border">
 						{#each groupedModules as [groupName, mods]}
-							<tr class="bg-slate-50/70">
-								<td colspan={ALL_ACTIONS.length + 2} class="px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-500">
+							<tr class="bg-muted/70">
+								<td colspan={ALL_ACTIONS.length + 2} class="px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
 									{groupName}
 								</td>
 							</tr>
@@ -354,8 +354,8 @@
 								{@const rowAllOn = mod.actions
 									.filter((a) => canActorGrant(mod.key, a))
 									.every((a) => isPermChecked(mod.key, a))}
-								<tr class="hover:bg-slate-50/50">
-									<td class="px-3.5 py-2.5 font-semibold text-slate-800">{mod.label}</td>
+								<tr class="hover:bg-muted/50">
+									<td class="px-3.5 py-2.5 font-semibold text-foreground">{mod.label}</td>
 									{#each ALL_ACTIONS as act}
 										<td class="px-2 py-2.5 text-center">
 											{#if mod.actions.includes(act)}
@@ -367,19 +367,19 @@
 													onclick={() => togglePerm(mod, act)}
 													title={!allowed ? 'You cannot grant a permission you do not hold' : `${mod.label}: ${act}`}
 													class="inline-flex h-5 w-5 items-center justify-center rounded-md border transition-colors {checked
-														? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
-														: 'border-slate-300 bg-white text-transparent hover:border-slate-400'} {!allowed
+														? 'border-primary bg-primary text-white'
+														: 'border-border bg-background text-transparent hover:border-border'} {!allowed
 														? 'opacity-40 cursor-not-allowed'
 														: 'cursor-pointer'}"
 												>
 													{#if !allowed}
-														<Lock class="h-3 w-3 text-slate-400" />
+														<Lock class="h-3 w-3 text-muted-foreground" />
 													{:else}
 														<Check class="h-3 w-3" />
 													{/if}
 												</button>
 											{:else}
-												<span class="text-slate-300">—</span>
+												<span class="text-muted-foreground">—</span>
 											{/if}
 										</td>
 									{/each}
@@ -388,8 +388,8 @@
 											type="button"
 											onclick={() => toggleRowAll(mod)}
 											class="cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors {rowAllOn
-												? 'bg-violet-100 text-[#5B4DFF]'
-												: 'bg-slate-100 text-slate-500 hover:bg-slate-200'}"
+												? 'bg-violet-100 text-primary'
+												: 'bg-muted text-muted-foreground hover:bg-muted'}"
 										>
 											{rowAllOn ? 'Clear' : 'All'}
 										</button>

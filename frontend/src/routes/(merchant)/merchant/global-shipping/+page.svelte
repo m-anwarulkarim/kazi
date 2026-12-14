@@ -237,15 +237,15 @@
 <div class="max-w-4xl mx-auto space-y-6 pb-20">
 	<!-- Header -->
 	<div class="flex items-center gap-3">
-		<a href="/merchant/settings" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
-			<ArrowLeft class="w-5 h-5 text-slate-600 dark:text-slate-300" />
+		<a href="/merchant/settings" class="p-2 rounded-xl hover:bg-muted dark:hover:bg-background/10 transition-colors">
+			<ArrowLeft class="w-5 h-5 text-muted-foreground" />
 		</a>
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-				<Globe class="w-5 h-5 sm:w-6 sm:h-6 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+			<h1 class="text-xl sm:text-2xl font-black text-foreground dark:text-white tracking-tight flex items-center gap-2">
+				<Globe class="w-5 h-5 sm:w-6 sm:h-6 text-primary dark:text-[#00EB79] shrink-0" />
 				<span>{t('ui_global_shipping')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{t('ui_sell_your_products_worldwide')}
 			</p>
 		</div>
@@ -254,25 +254,25 @@
 	{#if loading}
 		<div class="space-y-4">
 			{#each [1, 2, 3] as _}
-				<div class="bg-white dark:bg-[#0f2a21] rounded-2xl border border-slate-200/80 dark:border-white/10 p-6 animate-pulse">
-					<div class="h-5 w-48 bg-slate-200 dark:bg-white/10 rounded-lg mb-3"></div>
-					<div class="h-4 w-72 bg-slate-100 dark:bg-white/5 rounded-lg"></div>
+				<div class="bg-background dark:bg-[#0f2a21] rounded-2xl border border-border/80 dark:border-white/10 p-6 animate-pulse">
+					<div class="h-5 w-48 bg-muted/10 rounded-lg mb-3"></div>
+					<div class="h-4 w-72 bg-muted/5 rounded-lg"></div>
 				</div>
 			{/each}
 		</div>
 	{:else}
 		<!-- ═══ Master Toggle ═══ -->
-		<div class="bg-gradient-to-br {globalEnabled ? 'from-emerald-50 to-teal-50/50 dark:from-emerald-950/40 dark:to-teal-950/30 border-emerald-200/80 dark:border-emerald-500/30' : 'from-white to-slate-50/50 dark:from-[#0f2a21] dark:to-[#0a1f17] border-slate-200/80 dark:border-white/10'} rounded-2xl border p-6 shadow-xs transition-all duration-300">
+		<div class="bg-gradient-to-br {globalEnabled ? 'from-emerald-50 to-teal-50/50 dark:from-emerald-950/40 dark:to-teal-950/30 border-emerald-200/80 dark:border-emerald-500/30' : 'from-white to-slate-50/50 dark:from-[#0f2a21] dark:to-[#0a1f17] border-border/80 dark:border-white/10'} rounded-2xl border p-6 shadow-xs transition-all duration-300">
 			<div class="flex items-start justify-between gap-4">
 				<div class="flex items-start gap-3">
-					<div class="w-11 h-11 rounded-xl {globalEnabled ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400'} flex items-center justify-center transition-all">
+					<div class="w-11 h-11 rounded-xl {globalEnabled ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-muted/10 text-muted-foreground'} flex items-center justify-center transition-all">
 						<Globe class="w-5.5 h-5.5" />
 					</div>
 					<div>
-						<h2 class="text-base font-black text-slate-900 dark:text-white">
+						<h2 class="text-base font-black text-foreground dark:text-white">
 							{t('ui_enable_global_shipping')}
 						</h2>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-md">
+						<p class="text-xs text-muted-foreground mt-0.5 max-w-md">
 							{t('ui_enable_this_to_ship_selected_products_to_c')}
 						</p>
 					</div>
@@ -281,15 +281,15 @@
 				<button
 					type="button"
 					onclick={() => { globalEnabled = !globalEnabled; }}
-					class="relative w-14 h-7 rounded-full transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] {globalEnabled ? 'bg-emerald-500 shadow-emerald-200 dark:shadow-emerald-900/40 shadow-md' : 'bg-slate-200 dark:bg-white/15'}"
+					class="relative w-14 h-7 rounded-full transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary {globalEnabled ? 'bg-emerald-500 shadow-emerald-200 dark:shadow-emerald-900/40 shadow-md' : 'bg-muted/15'}"
 					aria-checked={globalEnabled}
 					role="switch"
 				>
-					<span class="absolute top-0.5 {globalEnabled ? 'left-[30px]' : 'left-0.5'} w-6 h-6 rounded-full bg-white shadow-sm transition-all duration-300 flex items-center justify-center">
+					<span class="absolute top-0.5 {globalEnabled ? 'left-[30px]' : 'left-0.5'} w-6 h-6 rounded-full bg-background shadow-sm transition-all duration-300 flex items-center justify-center">
 						{#if globalEnabled}
 							<Globe class="w-3.5 h-3.5 text-emerald-500" />
 						{:else}
-							<Globe class="w-3.5 h-3.5 text-slate-400" />
+							<Globe class="w-3.5 h-3.5 text-muted-foreground" />
 						{/if}
 					</span>
 				</button>
@@ -305,17 +305,17 @@
 
 		{#if globalEnabled}
 			<!-- ═══ Shipping Configuration ═══ -->
-			<div class="bg-white dark:bg-[#0f2a21] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
-				<div class="px-6 py-4 border-b border-slate-100 dark:border-white/5">
-					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<Truck class="w-4 h-4 text-[#5B4DFF]" />
+			<div class="bg-background dark:bg-[#0f2a21] rounded-2xl border border-border/80 dark:border-white/10 shadow-xs overflow-hidden">
+				<div class="px-6 py-4 border-b border-border dark:border-white/5">
+					<h3 class="text-sm font-black text-foreground dark:text-white flex items-center gap-2">
+						<Truck class="w-4 h-4 text-primary" />
 						{t('ui_shipping_configuration')}
 					</h3>
 				</div>
 				<div class="p-6 space-y-5">
 					<!-- Preparation Days -->
 					<div>
-						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+						<label class="text-xs font-bold text-foreground block mb-1.5">
 							{t('ui_shipping_preparation_time_days')}
 						</label>
 						<input
@@ -323,20 +323,20 @@
 							bind:value={preparationDays}
 							min="1"
 							max="30"
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 text-sm bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+							class="w-full h-10 px-3 rounded-xl border border-border dark:border-white/15 text-sm bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
 							placeholder="3"
 						/>
-						<p class="text-[11px] text-slate-400 mt-1">
+						<p class="text-[11px] text-muted-foreground mt-1">
 							{t('ui_how_many_days_you_need_to_prepare_before_h')}
 						</p>
 					</div>
 
 					<!-- Shipping Countries -->
 					<div>
-						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+						<label class="text-xs font-bold text-foreground block mb-1.5">
 							{t('ui_shipping_destinations')}
 						</label>
-						<p class="text-[11px] text-slate-400 mb-2">
+						<p class="text-[11px] text-muted-foreground mb-2">
 							{t('ui_leave_empty_to_ship_to_all_countries')}
 						</p>
 
@@ -362,24 +362,24 @@
 							<button
 								type="button"
 								onclick={() => (showCountryDropdown = !showCountryDropdown)}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 text-sm bg-white dark:bg-[#0a1f17] text-left text-slate-500 dark:text-slate-400 flex items-center justify-between cursor-pointer hover:border-[#5B4DFF] transition-colors"
+								class="w-full h-10 px-3 rounded-xl border border-border dark:border-white/15 text-sm bg-background dark:bg-[#0a1f17] text-left text-muted-foreground flex items-center justify-between cursor-pointer hover:border-primary transition-colors"
 							>
 								<span>{t('ui_add_countries')}</span>
 								<ChevronDown class="w-4 h-4" />
 							</button>
 
 							{#if showCountryDropdown}
-								<div class="absolute z-50 w-full mt-1 max-h-48 overflow-y-auto bg-white dark:bg-[#0f2a21] border border-slate-200 dark:border-white/15 rounded-xl shadow-lg">
+								<div class="absolute z-50 w-full mt-1 max-h-48 overflow-y-auto bg-background dark:bg-[#0f2a21] border border-border dark:border-white/15 rounded-xl shadow-lg">
 									{#each availableCountries.filter(c => !shippingCountries.includes(c.code)) as country}
 										<button
 											type="button"
 											onclick={() => { toggleCountry(country.code); showCountryDropdown = false; }}
-											class="w-full px-3 py-2 text-left text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer flex items-center gap-2"
+											class="w-full px-3 py-2 text-left text-sm text-foreground hover:bg-muted dark:hover:bg-background/5 cursor-pointer flex items-center gap-2"
 										>
 											{#if country.code}
-												<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-mono font-black tracking-wider text-slate-700 dark:text-slate-200 shrink-0 uppercase">{country.code}</span>
+												<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-muted/10 border border-border dark:border-white/15 text-[10px] font-mono font-black tracking-wider text-foreground shrink-0 uppercase">{country.code}</span>
 											{:else}
-												<Globe class="w-4 h-4 text-slate-400 shrink-0" />
+												<Globe class="w-4 h-4 text-muted-foreground shrink-0" />
 											{/if}
 											{country.name}
 										</button>
@@ -391,13 +391,13 @@
 
 					<!-- Shipping Policy -->
 					<div>
-						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+						<label class="text-xs font-bold text-foreground block mb-1.5">
 							{t('ui_shipping_policy_optional')}
 						</label>
 						<textarea
 							bind:value={shippingPolicy}
 							rows={3}
-							class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-sm bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none resize-none"
+							class="w-full px-3 py-2 rounded-xl border border-border dark:border-white/15 text-sm bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none resize-none"
 							placeholder={t('ui_describe_your_shipping_policy')}
 						></textarea>
 					</div>
@@ -406,7 +406,7 @@
 					<Button
 						onclick={saveSettings}
 						disabled={saving}
-						class="w-full h-11 rounded-xl bg-[#5B4DFF] hover:bg-[#4A3DE6] text-white font-bold text-sm shadow-sm"
+						class="w-full h-11 rounded-xl bg-primary hover:bg-[#4A3DE6] text-white font-bold text-sm shadow-sm"
 					>
 						{#if saving}
 							<Loader2 class="w-4 h-4 animate-spin mr-2" />
@@ -419,27 +419,27 @@
 			</div>
 
 			<!-- ═══ Products Management ═══ -->
-			<div class="bg-white dark:bg-[#0f2a21] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
-				<div class="px-6 py-4 border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
-					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<Package class="w-4 h-4 text-[#5B4DFF]" />
+			<div class="bg-background dark:bg-[#0f2a21] rounded-2xl border border-border/80 dark:border-white/10 shadow-xs overflow-hidden">
+				<div class="px-6 py-4 border-b border-border dark:border-white/5 flex items-center justify-between">
+					<h3 class="text-sm font-black text-foreground dark:text-white flex items-center gap-2">
+						<Package class="w-4 h-4 text-primary" />
 						{t('ui_product_global_shipping')}
 					</h3>
-					<span class="text-xs text-slate-400">
+					<span class="text-xs text-muted-foreground">
 						{filteredProducts.filter(p => p.is_global_shippable).length}/{products.length}
 						{t('ui_enabled_2')}
 					</span>
 				</div>
 
 				<!-- Search -->
-				<div class="px-6 py-3 border-b border-slate-100 dark:border-white/5">
-					<div class="flex items-center gap-2 h-9 px-3 rounded-lg bg-slate-50 dark:bg-[#0a1f17] border border-slate-200/80 dark:border-white/10">
-						<Search class="w-3.5 h-3.5 text-slate-400" />
+				<div class="px-6 py-3 border-b border-border dark:border-white/5">
+					<div class="flex items-center gap-2 h-9 px-3 rounded-lg bg-muted dark:bg-[#0a1f17] border border-border/80 dark:border-white/10">
+						<Search class="w-3.5 h-3.5 text-muted-foreground" />
 						<input
 							type="text"
 							bind:value={productSearch}
 							placeholder={t('search_products')}
-							class="flex-1 bg-transparent border-0 outline-none text-xs text-slate-700 dark:text-white placeholder:text-slate-400"
+							class="flex-1 bg-transparent border-0 outline-none text-xs text-foreground dark:text-white placeholder:text-muted-foreground"
 						/>
 					</div>
 				</div>
@@ -447,51 +447,51 @@
 				{#if loadingProducts}
 					<div class="p-6 space-y-3">
 						{#each [1, 2, 3, 4] as _}
-							<div class="animate-pulse flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-white/5">
-								<div class="w-12 h-12 bg-slate-200 dark:bg-white/10 rounded-lg"></div>
+							<div class="animate-pulse flex items-center gap-3 p-3 rounded-xl bg-muted/5">
+								<div class="w-12 h-12 bg-muted/10 rounded-lg"></div>
 								<div class="flex-1">
-									<div class="h-4 w-40 bg-slate-200 dark:bg-white/10 rounded mb-1"></div>
-									<div class="h-3 w-24 bg-slate-100 dark:bg-white/5 rounded"></div>
+									<div class="h-4 w-40 bg-muted/10 rounded mb-1"></div>
+									<div class="h-3 w-24 bg-muted/5 rounded"></div>
 								</div>
 							</div>
 						{/each}
 					</div>
 				{:else if filteredProducts.length === 0}
 					<div class="p-10 text-center">
-						<Package class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-						<p class="text-sm text-slate-500 dark:text-slate-400">
+						<Package class="w-10 h-10 text-muted-foreground mx-auto mb-2" />
+						<p class="text-sm text-muted-foreground">
 							{productSearch
 								? (t('ui_no_products_found_2'))
 								: (t('ui_no_products_yet'))}
 						</p>
 					</div>
 				{:else}
-					<div class="divide-y divide-slate-100 dark:divide-white/5 max-h-[600px] overflow-y-auto">
+					<div class="divide-y divide-border dark:divide-white/5 max-h-[600px] overflow-y-auto">
 						{#each filteredProducts as product (product.id)}
 							{@const isExpanded = expandedProduct === product.id}
 							<div class="transition-all {product.is_global_shippable ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}">
 								<!-- Product Row -->
 								<div class="flex items-center gap-3 px-6 py-3">
 									<!-- Thumbnail -->
-									<div class="w-12 h-12 rounded-lg overflow-hidden bg-slate-100 dark:bg-white/10 flex-shrink-0">
+									<div class="w-12 h-12 rounded-lg overflow-hidden bg-muted/10 flex-shrink-0">
 										{#if product.image_urls?.[0]}
 											<img src={product.image_urls[0]} alt={product.name} class="w-full h-full object-cover" />
 										{:else}
 											<div class="w-full h-full flex items-center justify-center">
-												<Package class="w-5 h-5 text-slate-300 dark:text-slate-600" />
+												<Package class="w-5 h-5 text-muted-foreground" />
 											</div>
 										{/if}
 									</div>
 
 									<!-- Name & Price -->
 									<div class="flex-1 min-w-0">
-										<p class="text-sm font-bold text-slate-800 dark:text-white truncate">
+										<p class="text-sm font-bold text-foreground dark:text-white truncate">
 											{isBn && product.name_bn ? product.name_bn : product.name}
 										</p>
-										<p class="text-xs text-slate-500">
+										<p class="text-xs text-muted-foreground">
 											৳{(product.price / 100).toLocaleString()}
 											{#if product.shipping_category}
-												<span class="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
+												<span class="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-muted/10 text-[10px] font-semibold text-muted-foreground">
 													{product.shipping_category}
 												</span>
 											{/if}
@@ -504,7 +504,7 @@
 											<button
 												type="button"
 												onclick={() => (expandedProduct = isExpanded ? null : product.id)}
-												class="text-xs text-[#5B4DFF] font-semibold hover:underline cursor-pointer"
+												class="text-xs text-primary font-semibold hover:underline cursor-pointer"
 											>
 												{t('edit')}
 											</button>
@@ -513,16 +513,16 @@
 											type="button"
 											disabled={product._saving}
 											onclick={() => toggleProductGlobal(product)}
-											class="relative w-10 h-6 rounded-full transition-all cursor-pointer {product.is_global_shippable ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/15'}"
+											class="relative w-10 h-6 rounded-full transition-all cursor-pointer {product.is_global_shippable ? 'bg-emerald-500' : 'bg-muted/15'}"
 										>
 											{#if product._saving}
 												<Loader2 class="w-3.5 h-3.5 animate-spin text-white absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
 											{:else}
-												<span class="absolute top-0.5 {product.is_global_shippable ? 'left-[18px]' : 'left-0.5'} w-5 h-5 rounded-full bg-white shadow transition-all flex items-center justify-center">
+												<span class="absolute top-0.5 {product.is_global_shippable ? 'left-[18px]' : 'left-0.5'} w-5 h-5 rounded-full bg-background shadow transition-all flex items-center justify-center">
 													{#if product.is_global_shippable}
 														<Check class="w-3 h-3 text-emerald-500" />
 													{:else}
-														<X class="w-3 h-3 text-slate-400" />
+														<X class="w-3 h-3 text-muted-foreground" />
 													{/if}
 												</span>
 											{/if}
@@ -536,33 +536,33 @@
 										<div class="grid grid-cols-2 gap-3">
 											<!-- Weight -->
 											<div>
-												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+												<label class="text-[11px] font-bold text-muted-foreground block mb-1">
 													{t('ui_weight_grams')}
 												</label>
 												<input
 													type="number"
 													bind:value={product.shipping_weight_gram}
-													class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+													class="w-full h-9 px-2.5 rounded-lg border border-border dark:border-white/15 text-xs bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
 													placeholder="500"
 												/>
 											</div>
 
 											<!-- Shelf Life -->
 											<div>
-												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+												<label class="text-[11px] font-bold text-muted-foreground block mb-1">
 													{t('ui_shelf_life_days')}
 												</label>
 												<input
 													type="number"
 													bind:value={product.shelf_life_days}
-													class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+													class="w-full h-9 px-2.5 rounded-lg border border-border dark:border-white/15 text-xs bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
 													placeholder="30"
 												/>
 											</div>
 
 											<!-- Global Price -->
 											<div>
-												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+												<label class="text-[11px] font-bold text-muted-foreground block mb-1">
 													{t('ui_global_price')}
 												</label>
 												<input
@@ -571,19 +571,19 @@
 													step="0.01"
 													inputmode="decimal"
 													bind:value={product.global_price}
-													class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+													class="w-full h-9 px-2.5 rounded-lg border border-border dark:border-white/15 text-xs bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
 													placeholder={t('optional')}
 												/>
 											</div>
 
 											<!-- Global Currency -->
 											<div>
-												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+												<label class="text-[11px] font-bold text-muted-foreground block mb-1">
 													{t('ui_currency')}
 												</label>
 												<select
 													bind:value={product.global_currency}
-													class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+													class="w-full h-9 px-2.5 rounded-lg border border-border dark:border-white/15 text-xs bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
 												>
 													<option value="">—</option>
 													<option value="USD">USD ($)</option>
@@ -599,7 +599,7 @@
 
 										<!-- Shipping Category -->
 										<div>
-											<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
+											<label class="text-[11px] font-bold text-muted-foreground block mb-1.5">
 												{t('ui_shipping_category')}
 											</label>
 											<div class="grid grid-cols-4 gap-1.5">
@@ -608,7 +608,7 @@
 													<button
 														type="button"
 														onclick={() => { product.shipping_category = cat.value; products = [...products]; }}
-														class="flex flex-col items-center gap-1 p-2 rounded-lg border text-[10px] font-semibold cursor-pointer transition-all {selected ? 'border-[#5B4DFF] bg-[#5B4DFF]/5 text-[#5B4DFF]' : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:border-slate-300'}"
+														class="flex flex-col items-center gap-1 p-2 rounded-lg border text-[10px] font-semibold cursor-pointer transition-all {selected ? 'border-primary bg-primary/5 text-primary' : 'border-border dark:border-white/10 text-muted-foreground hover:border-border'}"
 													>
 														<svelte:component this={getCategoryIcon(cat.value)} class="w-4 h-4" />
 														{isBn ? cat.labelBn : cat.label}
@@ -622,7 +622,7 @@
 											onclick={() => saveProductShipping(product)}
 											disabled={product._saving}
 											size="sm"
-											class="w-full h-9 rounded-lg bg-[#5B4DFF] hover:bg-[#4A3DE6] text-white text-xs font-bold"
+											class="w-full h-9 rounded-lg bg-primary hover:bg-[#4A3DE6] text-white text-xs font-bold"
 										>
 											{#if product._saving}
 												<Loader2 class="w-3.5 h-3.5 animate-spin mr-1.5" />

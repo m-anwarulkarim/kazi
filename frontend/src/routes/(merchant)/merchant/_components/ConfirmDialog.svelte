@@ -80,9 +80,9 @@
 		}
 	}
 
-	const toneText = $derived(tone === 'danger' ? 'text-rose-600' : tone === 'warn' ? 'text-amber-600' : 'text-[#5B4DFF]');
+	const toneText = $derived(tone === 'danger' ? 'text-rose-600' : tone === 'warn' ? 'text-amber-600' : 'text-primary');
 	const toneBtn = $derived(
-		tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : tone === 'warn' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#5B4DFF] hover:bg-[#4838F5]'
+		tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : tone === 'warn' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-primary hover:bg-primary/90'
 	);
 </script>
 
@@ -97,8 +97,8 @@
 			onclick={() => !busy && oncancel()}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
-		<div bind:this={panel} class="relative z-10 bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto">
-			<div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+		<div bind:this={panel} class="relative z-10 bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto">
+			<div class="px-5 py-4 border-b border-border flex items-center justify-between">
 				<h2 id="{uid}-title" class="text-sm font-black flex items-center gap-2 {toneText}">
 					{#if tone === 'info'}<Info class="w-4 h-4" />{:else}<AlertTriangle class="w-4 h-4" />{/if}
 					{title}
@@ -106,13 +106,13 @@
 				<button
 					type="button"
 					onclick={() => !busy && oncancel()}
-					class="w-10 h-10 rounded-xl hover:bg-slate-100 flex items-center justify-center cursor-pointer text-slate-500"
+					class="w-10 h-10 rounded-xl hover:bg-muted flex items-center justify-center cursor-pointer text-muted-foreground"
 					aria-label={t('close_dialog')}
 				>
 					<X class="w-4 h-4" />
 				</button>
 			</div>
-			<div class="p-5 space-y-4 text-xs text-slate-700">
+			<div class="p-5 space-y-4 text-xs text-foreground">
 				{@render children?.()}
 				<div class="flex gap-2 pt-1">
 					<Button variant="outline" onclick={oncancel} disabled={busy} class="flex-1 h-11 rounded-xl text-xs font-bold cursor-pointer">

@@ -147,18 +147,18 @@
 
 <div class="space-y-5 max-w-5xl">
 	<!-- Header -->
-	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/80">
 		<div>
 			<div class="flex items-center gap-2">
-				<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-violet-600 text-white flex items-center justify-center shadow-sm">
+				<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white flex items-center justify-center shadow-sm">
 					<Sparkles class="w-5 h-5" />
 				</div>
 				<div>
-					<h1 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+					<h1 class="text-xl font-black text-foreground tracking-tight flex items-center gap-2">
 						<span>Merchant AI Copilot</span>
-						<Badge class="bg-violet-100 text-[#5B4DFF] border border-violet-200 text-[10px] font-bold">Gemini 2.0</Badge>
+						<Badge class="bg-violet-100 text-primary border border-violet-200 text-[10px] font-bold">Gemini 2.0</Badge>
 					</h1>
-					<p class="text-xs text-slate-500">Smart business insights from your live sales data to help grow revenue</p>
+					<p class="text-xs text-muted-foreground">Smart business insights from your live sales data to help grow revenue</p>
 				</div>
 			</div>
 		</div>
@@ -167,29 +167,29 @@
 	<!-- Live Business Snapshot Banner (updates from Copilot DB context) -->
 	{#if metrics}
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+			<div class="p-4 rounded-2xl bg-background border border-border/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
 					<span>Today's Orders</span>
-					<ShoppingBag class="w-3.5 h-3.5 text-[#5B4DFF]" />
+					<ShoppingBag class="w-3.5 h-3.5 text-primary" />
 				</div>
-				<div class="text-xl font-black text-slate-900 font-mono mt-1">{metrics.orders_today}</div>
+				<div class="text-xl font-black text-foreground font-mono mt-1">{metrics.orders_today}</div>
 			</div>
-			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+			<div class="p-4 rounded-2xl bg-background border border-border/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
 					<span>7-Day Sales</span>
 					<TrendingUp class="w-3.5 h-3.5 text-emerald-600" />
 				</div>
 				<div class="text-xl font-black text-emerald-600 font-mono mt-1">{country.currencySymbol}{Math.round(metrics.revenue_7_days_bdt)}</div>
 			</div>
-			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+			<div class="p-4 rounded-2xl bg-background border border-border/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
 					<span>Avg Order Value</span>
 					<BarChart3 class="w-3.5 h-3.5 text-amber-600" />
 				</div>
-				<div class="text-xl font-black text-slate-900 font-mono mt-1">{country.currencySymbol}{Math.round(metrics.avg_order_value_bdt)}</div>
+				<div class="text-xl font-black text-foreground font-mono mt-1">{country.currencySymbol}{Math.round(metrics.avg_order_value_bdt)}</div>
 			</div>
-			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+			<div class="p-4 rounded-2xl bg-background border border-border/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
 					<span>Store Rating</span>
 					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
 				</div>
@@ -208,21 +208,21 @@
 				type="button"
 				onclick={() => sendPrompt(chip)}
 				disabled={sending}
-				class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] hover:bg-violet-50/50 text-slate-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+				class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-background border border-border hover:border-primary hover:text-primary hover:bg-violet-50/50 text-foreground transition-all shadow-2xs cursor-pointer disabled:opacity-50"
 			>
-				<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+				<Sparkles class="w-3.5 h-3.5 text-primary shrink-0" />
 				<span>{chip}</span>
 			</button>
 		{/each}
 	</div>
 
 	<!-- Chat Workspace -->
-	<div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden flex flex-col h-[540px]">
-		<div bind:this={chatContainer} class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40">
+	<div class="rounded-3xl bg-background border border-border/80 shadow-sm overflow-hidden flex flex-col h-[540px]">
+		<div bind:this={chatContainer} class="flex-1 overflow-y-auto p-5 space-y-4 bg-muted/40">
 			{#each messages as msg (msg.id)}
 				<div class="flex gap-3 {msg.role === 'user' ? 'justify-end' : 'justify-start'}">
 					{#if msg.role === 'assistant'}
-						<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+						<div class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
 							<Bot class="w-4 h-4" />
 						</div>
 					{/if}
@@ -230,8 +230,8 @@
 					<div class="max-w-[82%] space-y-2.5">
 						<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-line {
 							msg.role === 'user'
-								? 'bg-[#5B4DFF] text-white rounded-tr-sm shadow-sm'
-								: 'bg-white text-slate-800 border border-slate-200/80 rounded-tl-sm shadow-2xs'
+								? 'bg-primary text-white rounded-tr-sm shadow-sm'
+								: 'bg-background text-foreground border border-border/80 rounded-tl-sm shadow-2xs'
 						}">
 							{msg.content}
 						</div>
@@ -255,7 +255,7 @@
 										type="button"
 										onclick={() => sendPrompt(sug)}
 										disabled={sending}
-										class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-[#5B4DFF] border border-violet-200/80 hover:bg-violet-100 transition-colors cursor-pointer"
+										class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-primary border border-violet-200/80 hover:bg-violet-100 transition-colors cursor-pointer"
 									>
 										{sug}
 									</button>
@@ -263,13 +263,13 @@
 							</div>
 						{/if}
 
-						<div class="text-[10px] text-slate-400 {msg.role === 'user' ? 'text-right' : 'text-left'}">
+						<div class="text-[10px] text-muted-foreground {msg.role === 'user' ? 'text-right' : 'text-left'}">
 							{msg.timestamp}
 						</div>
 					</div>
 
 					{#if msg.role === 'user'}
-						<div class="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+						<div class="w-8 h-8 rounded-xl bg-muted text-foreground flex items-center justify-center shrink-0 mt-0.5">
 							<User class="w-4 h-4" />
 						</div>
 					{/if}
@@ -278,10 +278,10 @@
 
 			{#if sending}
 				<div class="flex items-center gap-3">
-					<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0">
+					<div class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
 						<Loader2 class="w-4 h-4 animate-spin" />
 					</div>
-					<div class="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-500">
+					<div class="px-4 py-2.5 rounded-2xl bg-background border border-border text-xs font-semibold text-muted-foreground">
 						Analyzing your restaurant data...
 					</div>
 				</div>
@@ -289,18 +289,18 @@
 		</div>
 
 		<!-- Input bar -->
-		<div class="p-4 bg-white border-t border-slate-200/80 flex items-center gap-3">
+		<div class="p-4 bg-background border-t border-border/80 flex items-center gap-3">
 			<input
 				type="text"
 				bind:value={inputMsg}
 				onkeydown={handleKeydown}
 				placeholder="Ask a question about your business, sales, or menu..."
-				class="flex-1 h-11 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white transition-all"
+				class="flex-1 h-11 px-4 rounded-xl bg-muted border border-border text-sm text-foreground outline-none focus:border-primary focus:bg-background transition-all"
 			/>
 			<Button
 				onclick={() => sendPrompt()}
 				disabled={sending || !inputMsg.trim()}
-				class="h-11 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold gap-2 shadow-sm shadow-[#5B4DFF]/20"
+				class="h-11 px-5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold gap-2 shadow-sm shadow-primary/20"
 			>
 				{#if sending}
 					<Loader2 class="w-4 h-4 animate-spin" />

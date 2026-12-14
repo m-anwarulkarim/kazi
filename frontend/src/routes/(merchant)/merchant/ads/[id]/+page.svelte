@@ -71,13 +71,13 @@
 		<div class="flex items-center gap-3">
 			<a
 				href="/merchant/ads"
-				class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+				class="p-2 rounded-xl bg-background border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shadow-2xs"
 			>
 				<ArrowLeft class="w-4 h-4" />
 			</a>
 			<div>
 				<div class="flex items-center gap-2">
-					<h1 class="text-2xl font-black text-slate-900 tracking-tight">
+					<h1 class="text-2xl font-black text-foreground tracking-tight">
 						{ad?.name || (t('ad_details'))}
 					</h1>
 					{#if ad}
@@ -90,7 +90,7 @@
 						</span>
 					{/if}
 				</div>
-				<p class="text-xs text-slate-500 mt-0.5">
+				<p class="text-xs text-muted-foreground mt-0.5">
 					{t('detailed_performance_reach_spend_and_roas_metrics')}
 				</p>
 			</div>
@@ -126,12 +126,12 @@
 	</div>
 
 	{#if loading}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-12 text-center text-muted-foreground">
 			<div class="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
 			{t('loading_ad_details')}
 		</Card>
 	{:else if !ad}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-12 text-center text-muted-foreground">
 			{t('ad_not_found')}
 		</Card>
 	{:else}
@@ -147,23 +147,23 @@
 
 		<!-- 4 KPI Summary Cards -->
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
-				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+			<Card class="rounded-2xl border-border/80 shadow-xs bg-background p-5 space-y-1">
+				<div class="flex items-center justify-between text-muted-foreground text-xs font-semibold">
 					<span>{t('total_impressions')}</span>
 					<div class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Eye class="w-4 h-4" /></div>
 				</div>
-				<div class="text-2xl font-black text-slate-900 tracking-tight">
+				<div class="text-2xl font-black text-foreground tracking-tight">
 					{formatNumber(ad.impressions || 0)}
 				</div>
-				<p class="text-[11px] text-slate-400">{t('shown_to_customers')}</p>
+				<p class="text-[11px] text-muted-foreground">{t('shown_to_customers')}</p>
 			</Card>
 
-			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
-				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+			<Card class="rounded-2xl border-border/80 shadow-xs bg-background p-5 space-y-1">
+				<div class="flex items-center justify-between text-muted-foreground text-xs font-semibold">
 					<span>{t('total_clicks')}</span>
 					<div class="p-1.5 rounded-lg bg-purple-50 text-purple-600"><MousePointerClick class="w-4 h-4" /></div>
 				</div>
-				<div class="text-2xl font-black text-slate-900 tracking-tight">
+				<div class="text-2xl font-black text-foreground tracking-tight">
 					{formatNumber(ad.clicks || 0)}
 				</div>
 				<div class="flex items-center gap-1 text-[11px] font-bold text-indigo-600">
@@ -172,31 +172,31 @@
 				</div>
 			</Card>
 
-			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
-				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+			<Card class="rounded-2xl border-border/80 shadow-xs bg-background p-5 space-y-1">
+				<div class="flex items-center justify-between text-muted-foreground text-xs font-semibold">
 					<span>{t('conversions_orders')} / ROAS</span>
 					<div class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><ShoppingBag class="w-4 h-4" /></div>
 				</div>
-				<div class="text-2xl font-black text-slate-900 tracking-tight">
+				<div class="text-2xl font-black text-foreground tracking-tight">
 					{formatNumber(ad.attributed_orders ?? ad.conversions ?? 0)}
 					{#if (ad.roas || 0) > 0}
 						<span class="text-sm font-bold text-emerald-600 ml-1">({Number(ad.roas).toFixed(1)}x)</span>
 					{/if}
 				</div>
-				<p class="text-[11px] text-slate-400">
+				<p class="text-[11px] text-muted-foreground">
 					Attributed Revenue: {formatPrice(Math.round((ad.attributed_revenue || 0) / 100))}
 				</p>
 			</Card>
 
-			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
-				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+			<Card class="rounded-2xl border-border/80 shadow-xs bg-background p-5 space-y-1">
+				<div class="flex items-center justify-between text-muted-foreground text-xs font-semibold">
 					<span>{t('total_spent')}</span>
 					<div class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><DollarSign class="w-4 h-4" /></div>
 				</div>
-				<div class="text-2xl font-black text-slate-900 tracking-tight">
+				<div class="text-2xl font-black text-foreground tracking-tight">
 					{formatPrice(Math.round((ad.spent_total || 0) / 100))}
 				</div>
-				<p class="text-[11px] text-slate-400">
+				<p class="text-[11px] text-muted-foreground">
 					{t('budget_91')} {formatPrice(Math.round((ad.budget_total || 0) / 100))}
 				</p>
 			</Card>
@@ -207,53 +207,53 @@
 			<!-- Left Column: Settings & Schedule -->
 			<div class="lg:col-span-7 space-y-6">
 				<!-- Campaign Configuration Details -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-4">
-					<h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-3">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 space-y-4">
+					<h3 class="text-base font-extrabold text-foreground border-b border-border pb-3">
 						{t('campaign_settings')}
 					</h3>
 					<div class="grid grid-cols-2 gap-4 text-xs">
 						<div>
-							<span class="text-slate-400 font-medium">{t('placement_slot')}</span>
-							<p class="font-bold text-slate-800 uppercase mt-0.5">{ad.type?.replace('_', ' ')}</p>
+							<span class="text-muted-foreground font-medium">{t('placement_slot')}</span>
+							<p class="font-bold text-foreground uppercase mt-0.5">{ad.type?.replace('_', ' ')}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{t('objective_92')}</span>
-							<p class="font-bold text-slate-800 uppercase mt-0.5">{ad.objective || 'Traffic'}</p>
+							<span class="text-muted-foreground font-medium">{t('objective_92')}</span>
+							<p class="font-bold text-foreground uppercase mt-0.5">{ad.objective || 'Traffic'}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{t('daily_budget')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">{country.currencySymbol}{formatNumber((ad.budget_daily || 0) / 100)}</p>
+							<span class="text-muted-foreground font-medium">{t('daily_budget')}</span>
+							<p class="font-bold text-foreground mt-0.5">{country.currencySymbol}{formatNumber((ad.budget_daily || 0) / 100)}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{t('max_bid_amount')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">{country.currencySymbol}{formatNumber((ad.bid_amount || 0) / 100)}</p>
+							<span class="text-muted-foreground font-medium">{t('max_bid_amount')}</span>
+							<p class="font-bold text-foreground mt-0.5">{country.currencySymbol}{formatNumber((ad.bid_amount || 0) / 100)}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{t('starts_at')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">{ad.starts_at ? new Date(ad.starts_at).toLocaleDateString() : 'Immediate'}</p>
+							<span class="text-muted-foreground font-medium">{t('starts_at')}</span>
+							<p class="font-bold text-foreground mt-0.5">{ad.starts_at ? new Date(ad.starts_at).toLocaleDateString() : 'Immediate'}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{t('ends_at')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">{ad.ends_at ? new Date(ad.ends_at).toLocaleDateString() : 'Continuous'}</p>
+							<span class="text-muted-foreground font-medium">{t('ends_at')}</span>
+							<p class="font-bold text-foreground mt-0.5">{ad.ends_at ? new Date(ad.ends_at).toLocaleDateString() : 'Continuous'}</p>
 						</div>
 					</div>
 				</Card>
 
 				<!-- Budget Utilization Meter -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-3">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 space-y-3">
 					<div class="flex items-center justify-between text-sm">
-						<span class="font-extrabold text-slate-900">{t('budget_utilization')}</span>
+						<span class="font-extrabold text-foreground">{t('budget_utilization')}</span>
 						<span class="text-xs font-bold text-indigo-600">
 							{ad.budget_total > 0 ? (((ad.spent_total || 0) / ad.budget_total) * 100).toFixed(1) : 0}%
 						</span>
 					</div>
-					<div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+					<div class="w-full h-3 rounded-full bg-muted overflow-hidden">
 						<div
 							class="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-500"
 							style="width: {Math.min(100, ad.budget_total > 0 ? ((ad.spent_total || 0) / ad.budget_total) * 100 : 0)}%"
 						></div>
 					</div>
-					<div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+					<div class="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
 						<span>{country.currencySymbol}{formatNumber((ad.spent_total || 0) / 100)} spent</span>
 						<span>{country.currencySymbol}{formatNumber((ad.budget_total || 0) / 100)} total</span>
 					</div>
@@ -262,14 +262,14 @@
 
 			<!-- Right Column: Live Creative Representation -->
 			<div class="lg:col-span-5 space-y-4">
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-4">
-					<h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-3">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 space-y-4">
+					<h3 class="text-base font-extrabold text-foreground border-b border-border pb-3">
 						{t('creative_preview')}
 					</h3>
 
-					<div class="rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-white">
+					<div class="rounded-2xl border border-border shadow-sm overflow-hidden bg-background">
 						{#if creative?.media_url}
-							<div class="relative h-44 bg-slate-100 overflow-hidden">
+							<div class="relative h-44 bg-muted overflow-hidden">
 								<img
 									src={mediaUrl(creative.media_url)}
 									alt="Ad Preview"
@@ -292,16 +292,16 @@
 						{/if}
 
 						<div class="p-4 space-y-2">
-							<div class="font-extrabold text-base text-slate-900">
+							<div class="font-extrabold text-base text-foreground">
 								{creative?.headline || ad.name}
 							</div>
 							{#if creative?.body}
-								<p class="text-xs text-slate-600 leading-relaxed">
+								<p class="text-xs text-muted-foreground leading-relaxed">
 									{creative.body}
 								</p>
 							{/if}
-							<div class="pt-2 flex items-center justify-between border-t border-slate-100">
-								<span class="text-xs font-mono text-slate-400">
+							<div class="pt-2 flex items-center justify-between border-t border-border">
+								<span class="text-xs font-mono text-muted-foreground">
 									Link: {creative?.cta_link || '/food'}
 								</span>
 								<span class="text-xs font-bold bg-indigo-600 text-white px-3 py-1.5 rounded-xl shadow-2xs">

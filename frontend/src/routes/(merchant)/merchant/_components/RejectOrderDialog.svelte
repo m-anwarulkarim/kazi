@@ -59,7 +59,7 @@
 	onconfirm={() => onconfirm(reason)}
 	{oncancel}
 >
-	<p class="text-slate-600 text-xs">
+	<p class="text-muted-foreground text-xs">
 		{t('the_customer_will_be_told_why_pick_a_reason_or_wri')}
 	</p>
 	<div class="flex flex-wrap gap-2" role="group" aria-label={t('reject_reasons')}>
@@ -70,14 +70,14 @@
 				onclick={() => pick(c)}
 				class="px-3 min-h-10 rounded-full border text-xs font-bold cursor-pointer transition-colors {chip === c
 					? 'bg-rose-600 text-white border-rose-600'
-					: 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'}"
+					: 'bg-background text-foreground border-border hover:border-rose-300'}"
 			>
 				{c}
 			</button>
 		{/each}
 	</div>
 	<label class="block">
-		<span class="text-[11px] font-bold text-slate-500">{t('minv_field_reason')}</span>
+		<span class="text-[11px] font-bold text-muted-foreground">{t('minv_field_reason')}</span>
 		<textarea
 			data-autofocus
 			bind:value={text}
@@ -85,7 +85,7 @@
 			rows="2"
 			maxlength="200"
 			placeholder={t('write_a_short_reason')}
-			class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400"
+			class="mt-1 w-full rounded-xl border border-border p-3 text-xs focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400"
 		></textarea>
 	</label>
 </ConfirmDialog>

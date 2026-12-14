@@ -284,22 +284,22 @@
 	});
 
 	// "Line by line" row styling: every <tr> is a rounded, bordered strip.
-	const th = 'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50 first:rounded-l-xl last:rounded-r-xl whitespace-nowrap';
-	const td = 'px-4 py-3 align-middle border-y border-slate-200/80 first:border-l first:rounded-l-2xl last:border-r last:rounded-r-2xl';
+	const th = 'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground bg-muted first:rounded-l-xl last:rounded-r-xl whitespace-nowrap';
+	const td = 'px-4 py-3 align-middle border-y border-border/80 first:border-l first:rounded-l-2xl last:border-r last:rounded-r-2xl';
 </script>
 
 {#snippet sortBtn(key: Exclude<SortKey, 'none'>, label: string)}
 	<button
 		type="button"
 		onclick={() => toggleSort(key)}
-		class="inline-flex items-center gap-1.5 uppercase hover:text-slate-800 cursor-pointer"
+		class="inline-flex items-center gap-1.5 uppercase hover:text-foreground cursor-pointer"
 	>
 		<span>{label}</span>
 		{#if sortKey === key}
 			{#if sortDir === 'asc'}
-				<ArrowUp class="w-3 h-3 text-[#5B4DFF]" />
+				<ArrowUp class="w-3 h-3 text-primary" />
 			{:else}
-				<ArrowDown class="w-3 h-3 text-[#5B4DFF]" />
+				<ArrowDown class="w-3 h-3 text-primary" />
 			{/if}
 		{:else}
 			<ArrowUpDown class="w-3 h-3 opacity-40" />
@@ -311,11 +311,11 @@
 	<!-- Header -->
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-				<VerticalIcon key={terms.iconKey} class="w-6 h-6 text-[#5B4DFF]" />
+			<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+				<VerticalIcon key={terms.iconKey} class="w-6 h-6 text-primary" />
 				<span>{terms.catalogTitle}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{terms.catalogSubtitle}
 			</p>
 		</div>
@@ -324,7 +324,7 @@
 			<Button
 				size="sm"
 				onclick={() => goto('/merchant/menu/new')}
-				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
+				class="rounded-xl bg-primary hover:bg-primary/90 text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
 				<Plus class="w-4 h-4" /> {terms.addItemLabel}
 			</Button>
@@ -347,11 +347,11 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5 cursor-pointer"
+				class="rounded-xl border-border text-foreground hover:bg-muted h-9 gap-1.5 cursor-pointer"
 				onclick={loadMenu}
 				disabled={loading}
 			>
-				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-primary' : ''}" />
 				<span class="text-xs">{t('p4_refresh')}</span>
 			</Button>
 		</div>
@@ -361,37 +361,37 @@
 
 	<!-- KPI strip -->
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
+		<div class="bg-background rounded-2xl border border-border/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{`Total ${terms.itemPlural}`}</p>
-				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{totalDishes}</p>
+				<p class="text-[11px] font-bold text-muted-foreground">{`Total ${terms.itemPlural}`}</p>
+				<p class="text-2xl font-black text-foreground font-mono mt-0.5">{totalDishes}</p>
 			</div>
-			<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+			<div class="w-10 h-10 rounded-xl bg-violet-50 text-primary flex items-center justify-center">
 				<VerticalIcon key={terms.iconKey} class="w-5 h-5" />
 			</div>
 		</div>
-		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
+		<div class="bg-background rounded-2xl border border-border/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{t('p4_in_stock')}</p>
+				<p class="text-[11px] font-bold text-muted-foreground">{t('p4_in_stock')}</p>
 				<p class="text-2xl font-black text-emerald-600 font-mono mt-0.5">{inStockCount}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 				<CheckCircle2 class="w-5 h-5" />
 			</div>
 		</div>
-		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
+		<div class="bg-background rounded-2xl border border-border/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{t('p4_out_of_stock')}</p>
+				<p class="text-[11px] font-bold text-muted-foreground">{t('p4_out_of_stock')}</p>
 				<p class="text-2xl font-black text-rose-600 font-mono mt-0.5">{outOfStockCount}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
 				<AlertCircle class="w-5 h-5" />
 			</div>
 		</div>
-		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
+		<div class="bg-background rounded-2xl border border-border/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{t('p4_categories')}</p>
-				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{realCategories.length}</p>
+				<p class="text-[11px] font-bold text-muted-foreground">{t('p4_categories')}</p>
+				<p class="text-2xl font-black text-foreground font-mono mt-0.5">{realCategories.length}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 				<Layers class="w-5 h-5" />
@@ -400,22 +400,22 @@
 	</div>
 
 	<!-- Search & filters -->
-	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-border/80 shadow-xs">
 		<div class="flex flex-col sm:flex-row gap-2 flex-1">
 			<div class="relative flex-1 max-w-md">
-				<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				<Search class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 				<input
 					type="text"
 					bind:value={searchQuery}
 					placeholder={t('p4_search_dish_name_description_or_category')}
-					class="w-full h-9 pl-9 {searchQuery ? 'pr-22' : 'pr-16'} rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#5B4DFF] focus:outline-none text-xs"
+					class="w-full h-9 pl-9 {searchQuery ? 'pr-22' : 'pr-16'} rounded-xl border border-border bg-muted/70 focus:bg-background focus:border-primary focus:outline-none text-xs"
 				/>
 				<div class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
 					{#if searchQuery}
 						<button
 							type="button"
 							onclick={() => (searchQuery = '')}
-							class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+							class="p-1 text-muted-foreground hover:text-muted-foreground cursor-pointer"
 							title={t('p4_clear')}
 						>
 							<X class="w-3.5 h-3.5" />
@@ -434,7 +434,7 @@
 
 			<select
 				bind:value={categoryFilter}
-				class="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:border-[#5B4DFF] focus:outline-none"
+				class="h-9 px-3 rounded-xl border border-border bg-background text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
 			>
 				<option value="">{t('p4_all_categories')}</option>
 				{#each categories as c (c.id)}
@@ -448,8 +448,8 @@
 				type="button"
 				onclick={() => (availabilityFilter = 'all')}
 				class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer {availabilityFilter === 'all'
-					? 'bg-[#5B4DFF] text-white shadow-xs'
-					: 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'}"
+					? 'bg-primary text-white shadow-xs'
+					: 'bg-muted text-muted-foreground hover:bg-muted/70'}"
 			>
 				{t('p4_all')} ({totalDishes})
 			</button>
@@ -476,15 +476,15 @@
 
 	<!-- Product list -->
 	{#if loading}
-		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{t('p4_loading_menu')}</p>
+		<div class="py-24 text-center bg-background rounded-2xl border border-border/80">
+			<div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-semibold text-muted-foreground">{t('p4_loading_menu')}</p>
 		</div>
 	{:else if items.length === 0}
-		<div class="p-16 rounded-2xl border border-slate-200/80 bg-white text-center space-y-4 shadow-xs">
-			<UtensilsCrossed class="w-12 h-12 text-slate-300 mx-auto" />
-			<p class="text-base font-bold text-slate-800">{isGenericRetail ? `No ${terms.itemPlural.toLowerCase()} found` : t('p4_no_dishes_found')}</p>
-			<p class="text-xs text-slate-500">{t('p4_create_a_category_first_then_add')}</p>
+		<div class="p-16 rounded-2xl border border-border/80 bg-background text-center space-y-4 shadow-xs">
+			<UtensilsCrossed class="w-12 h-12 text-muted-foreground mx-auto" />
+			<p class="text-base font-bold text-foreground">{isGenericRetail ? `No ${terms.itemPlural.toLowerCase()} found` : t('p4_no_dishes_found')}</p>
+			<p class="text-xs text-muted-foreground">{t('p4_create_a_category_first_then_add')}</p>
 			<div class="flex justify-center gap-2">
 				<Button
 					variant="outline"
@@ -497,16 +497,16 @@
 				<Button
 					size="sm"
 					onclick={() => goto('/merchant/menu/new')}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+					class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold cursor-pointer"
 				>
 					{isGenericRetail ? terms.addItemLabel : t('p4_new_dish')}
 				</Button>
 			</div>
 		</div>
 	{:else if rows.length === 0}
-		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
-			<Search class="w-10 h-10 text-slate-300 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{`No ${terms.itemPlural.toLowerCase()} match your search or filters`}</p>
+		<div class="p-14 rounded-2xl border border-border/80 bg-background text-center space-y-3 shadow-xs">
+			<Search class="w-10 h-10 text-muted-foreground mx-auto" />
+			<p class="text-sm font-bold text-foreground">{`No ${terms.itemPlural.toLowerCase()} match your search or filters`}</p>
 			<Button variant="outline" size="sm" onclick={resetFilters} class="rounded-xl text-xs cursor-pointer">
 				{t('p4_reset_filters')}
 			</Button>
@@ -530,9 +530,9 @@
 					{#each rows as item (item.id)}
 						<tr class="group">
 							<!-- Image -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} w-[88px]">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} w-[88px]">
 								<label
-									class="relative block w-14 h-14 rounded-xl overflow-hidden border border-slate-200 hover:border-[#5B4DFF] cursor-pointer"
+									class="relative block w-14 h-14 rounded-xl overflow-hidden border border-border hover:border-primary cursor-pointer"
 									title={t('p4_change_photo_2')}
 								>
 									<input
@@ -557,10 +557,10 @@
 							</td>
 
 							<!-- Name -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} max-w-[280px]">
-								<p class="font-bold text-slate-900 leading-snug">{item.name}</p>
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} max-w-[280px]">
+								<p class="font-bold text-foreground leading-snug">{item.name}</p>
 								{#if item.name_bn && item.name_bn !== item.name}
-									<p class="text-xs text-slate-500 mt-0.5">{item.name_bn}</p>
+									<p class="text-xs text-muted-foreground mt-0.5">{item.name_bn}</p>
 								{/if}
 								{#if merchantStore.isFoodStore}
 									<div class="flex items-center gap-1.5 mt-1.5">
@@ -572,27 +572,27 @@
 												<span>SPICY</span>
 											</Badge>
 										{:else}
-											<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[10px]">NON-VEG</Badge>
+											<Badge class="bg-violet-50 text-primary border-violet-200 text-[10px]">NON-VEG</Badge>
 										{/if}
 									</div>
 								{/if}
 							</td>
 
 							<!-- Category -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} text-xs font-semibold text-slate-700 uppercase">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} text-xs font-semibold text-foreground uppercase">
 								{item.category_name || '—'}
 							</td>
 
 							<!-- Price -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} whitespace-nowrap">
-								<span class="font-black font-mono text-[#5B4DFF]">{formatPrice(item.base_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} whitespace-nowrap">
+								<span class="font-black font-mono text-primary">{formatPrice(item.base_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
 								{#if item.compare_at_price && item.compare_at_price > item.base_price}
-									<span class="block text-[11px] font-mono text-slate-400 line-through">{formatPrice(item.compare_at_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
+									<span class="block text-[11px] font-mono text-muted-foreground line-through">{formatPrice(item.compare_at_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
 								{/if}
 							</td>
 
 							<!-- Stock pill -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'}">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'}">
 								{#if item.is_available}
 									<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold whitespace-nowrap">
 										{t('p4_in_stock')}{#if item.stock_quantity !== null}<span class="font-mono"> · {item.stock_quantity}</span>{/if}
@@ -605,19 +605,19 @@
 							</td>
 
 							<!-- Prep time -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} whitespace-nowrap">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} whitespace-nowrap">
 								{#if item.prep_time_min !== null}
-									<span class="inline-flex items-center gap-1 text-xs text-slate-600">
+									<span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
 										<Clock class="w-3 h-3" />
 										{item.prep_time_min} {t('p4_min')}
 									</span>
 								{:else}
-									<span class="text-xs text-slate-400">—</span>
+									<span class="text-xs text-muted-foreground">—</span>
 								{/if}
 							</td>
 
 							<!-- Availability switch / Live stock button -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} text-center whitespace-nowrap">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} text-center whitespace-nowrap">
 								<button
 									type="button"
 									onclick={() => openStockConfirm(item)}
@@ -629,11 +629,11 @@
 								>
 									<!-- Animated Switch Track & Knob -->
 									<div
-										class="w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center {item.is_available ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}"
+										class="w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center {item.is_available ? 'bg-emerald-600 justify-end' : 'bg-muted-foreground/30 justify-start'}"
 									>
-										<div class="w-3.5 h-3.5 rounded-full bg-white shadow-sm flex items-center justify-center">
+										<div class="w-3.5 h-3.5 rounded-full bg-background shadow-sm flex items-center justify-center">
 											{#if updatingItemId === item.id}
-												<RefreshCw class="w-2 h-2 text-slate-500 animate-spin" />
+												<RefreshCw class="w-2 h-2 text-muted-foreground animate-spin" />
 											{/if}
 										</div>
 									</div>
@@ -655,14 +655,14 @@
 							</td>
 
 							<!-- Actions -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} text-right">
+							<td class="{td} {item.is_available ? 'bg-background' : 'bg-rose-50/40'} text-right">
 								<DropdownMenu.Root>
 									<DropdownMenu.Trigger
-										class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+										class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
 										aria-label={t('p4_action')}
 									>
 										{#if generatingItemId === item.id}
-											<RefreshCw class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+											<RefreshCw class="w-4 h-4 animate-spin text-primary" />
 										{:else}
 											<MoreVertical class="w-4 h-4" />
 										{/if}
@@ -690,7 +690,7 @@
 			</table>
 		</div>
 
-		<p class="text-[11px] text-slate-500">
+		<p class="text-[11px] text-muted-foreground">
 			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (out of ${totalDishes})` : '', p2: (rows.length === 1 ? terms.itemSingular : terms.itemPlural).toLowerCase(), p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
 		</p>
 	{/if}
@@ -703,11 +703,11 @@
 		if (!open && !confirmingState) confirmTargetItem = null;
 	}}
 >
-	<Dialog.Content class="sm:max-w-md rounded-3xl p-6 bg-white border border-slate-200 shadow-2xl">
+	<Dialog.Content class="sm:max-w-md rounded-3xl p-6 bg-background border border-border shadow-2xl">
 		{#if confirmTargetItem}
 			{@const isTurningOff = confirmTargetItem.is_available}
 			<Dialog.Header>
-				<Dialog.Title class="flex items-center gap-3 text-base font-black text-slate-900">
+				<Dialog.Title class="flex items-center gap-3 text-base font-black text-foreground">
 					{#if isTurningOff}
 						<span class="w-10 h-10 rounded-2xl bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
 							<AlertCircle class="w-5 h-5" />
@@ -720,22 +720,22 @@
 						<span>{t('p4_reactivate_dish_to_in_stock')}</span>
 					{/if}
 				</Dialog.Title>
-				<Dialog.Description class="text-xs text-slate-600 pt-3 leading-relaxed">
+				<Dialog.Description class="text-xs text-muted-foreground pt-3 leading-relaxed">
 					<!-- Dish Preview Card -->
 					<div class="flex items-center gap-3 p-3 my-2 rounded-2xl border {isTurningOff ? 'bg-rose-50/50 border-rose-200/80' : 'bg-emerald-50/50 border-emerald-200/80'}">
 						{#if confirmTargetItem.image_url}
-							<img src={confirmTargetItem.image_url} alt={confirmTargetItem.name} class="w-12 h-12 rounded-xl object-cover border border-slate-200" />
+							<img src={confirmTargetItem.image_url} alt={confirmTargetItem.name} class="w-12 h-12 rounded-xl object-cover border border-border" />
 						{:else}
-							<div class="w-12 h-12 rounded-xl bg-white flex items-center justify-center border border-slate-200 text-slate-400">
+							<div class="w-12 h-12 rounded-xl bg-background flex items-center justify-center border border-border text-muted-foreground">
 								<UtensilsCrossed class="w-5 h-5" />
 							</div>
 						{/if}
 						<div class="min-w-0 flex-1">
-							<p class="font-bold text-slate-900 truncate">{confirmTargetItem.name}</p>
+							<p class="font-bold text-foreground truncate">{confirmTargetItem.name}</p>
 							{#if confirmTargetItem.name_bn && confirmTargetItem.name_bn !== confirmTargetItem.name}
-								<p class="text-[11px] text-slate-500 truncate">{confirmTargetItem.name_bn}</p>
+								<p class="text-[11px] text-muted-foreground truncate">{confirmTargetItem.name_bn}</p>
 							{/if}
-							<p class="text-xs font-mono font-bold text-[#5B4DFF] mt-0.5">{formatPrice(confirmTargetItem.base_price, country.current.currency)}</p>
+							<p class="text-xs font-mono font-bold text-primary mt-0.5">{formatPrice(confirmTargetItem.base_price, country.current.currency)}</p>
 						</div>
 						<div class="text-right shrink-0">
 							{#if isTurningOff}
@@ -750,7 +750,7 @@
 						</div>
 					</div>
 
-					<p class="text-slate-600 mt-2 text-xs">
+					<p class="text-muted-foreground mt-2 text-xs">
 						{#if isTurningOff}
 							{t('p4_marking_this_dish_out_of_stock')}
 						{:else}
@@ -760,7 +760,7 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<Dialog.Footer class="flex sm:justify-end gap-2 pt-4 border-t border-slate-100">
+			<Dialog.Footer class="flex sm:justify-end gap-2 pt-4 border-t border-border">
 				<Button
 					type="button"
 					variant="outline"

@@ -111,16 +111,16 @@
 	<div class="flex items-center gap-3">
 		<a
 			href="/merchant/ads"
-			class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+			class="p-2 rounded-xl bg-background border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shadow-2xs"
 		>
 			<ArrowLeft class="w-4 h-4" />
 		</a>
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-				<Megaphone class="w-6 h-6 text-[#5B4DFF]" />
+			<h1 class="text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+				<Megaphone class="w-6 h-6 text-primary" />
 				{t('create_new_ad_campaign')}
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{t('boost_store_reach_attract_more_diners_and_grow_you')}
 			</p>
 		</div>
@@ -130,10 +130,10 @@
 	<form onsubmit={handleSubmit} class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 		<!-- Left Form Area (7 cols) -->
 		<div class="lg:col-span-7 space-y-6">
-			<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-6">
+			<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 sm:p-7 space-y-6">
 				<!-- Step 1: Placements -->
 				<div class="space-y-3">
-					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+					<label class="block text-xs font-bold text-foreground uppercase tracking-wider">
 						{t('1_where_to_show_your_ad')}
 					</label>
 					<div class="grid grid-cols-1 gap-2.5">
@@ -143,17 +143,17 @@
 								type="button"
 								onclick={() => (form.type = p.id)}
 								class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3.5 {selected
-									? 'border-[#5B4DFF] bg-violet-50/50 shadow-2xs ring-1 ring-[#5B4DFF]/30'
-									: 'border-slate-200 hover:border-slate-300 bg-slate-50/40'}"
+									? 'border-primary bg-violet-50/50 shadow-2xs ring-1 ring-primary/30'
+									: 'border-border hover:border-border bg-muted/40'}"
 							>
-								<div class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 {selected ? 'border-[#5B4DFF] bg-[#5B4DFF] text-white' : 'border-slate-300 bg-white'}">
+								<div class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 {selected ? 'border-primary bg-primary text-white' : 'border-border bg-background'}">
 									{#if selected}
-										<div class="w-2 h-2 rounded-full bg-white"></div>
+										<div class="w-2 h-2 rounded-full bg-background"></div>
 									{/if}
 								</div>
 								<div>
-									<div class="text-sm font-bold text-slate-900">{p.label}</div>
-									<div class="text-xs text-slate-500 mt-0.5">{p.desc}</div>
+									<div class="text-sm font-bold text-foreground">{p.label}</div>
+									<div class="text-xs text-muted-foreground mt-0.5">{p.desc}</div>
 								</div>
 							</button>
 						{/each}
@@ -161,8 +161,8 @@
 				</div>
 
 				<!-- Step 2: Name & Copy + AI 6-Style Optimizer -->
-				<div class="space-y-4 pt-2 border-t border-slate-100">
-					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+				<div class="space-y-4 pt-2 border-t border-border">
+					<label class="block text-xs font-bold text-foreground uppercase tracking-wider">
 						{t('2_offer_details_content')}
 					</label>
 
@@ -179,61 +179,61 @@
 					/>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-semibold text-slate-700">
+						<label class="block text-xs font-semibold text-foreground">
 							{t('campaign_name_internal')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.name}
 							placeholder={t('eg_ramadan_special_combo')}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-semibold text-slate-700">
+						<label class="block text-xs font-semibold text-foreground">
 							{t('banner_image_url')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.media_url}
 							placeholder="https://... or /media/ads/..."
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-xs font-mono text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-semibold text-slate-700">
+						<label class="block text-xs font-semibold text-foreground">
 							{t('headline')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.headline}
 							placeholder={t('eg_special_weekend_20_off')}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-bold text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-semibold text-slate-700">
+						<label class="block text-xs font-semibold text-foreground">
 							{t('offer_description')}
 						</label>
 						<textarea
 							rows="2"
 							bind:value={form.body}
 							placeholder={t('short_description_90')}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] transition-all resize-none"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-xs font-medium text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-none"
 						></textarea>
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
-							<label class="block text-xs font-semibold text-slate-700">{t('button_label')}</label>
+							<label class="block text-xs font-semibold text-foreground">{t('button_label')}</label>
 							<input
 								type="text"
 								list="merchant-cta-presets"
 								bind:value={form.cta_text}
-								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+								class="w-full px-3.5 py-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary"
 							/>
 							<datalist id="merchant-cta-presets">
 								<option value="Order Now"></option>
@@ -243,26 +243,26 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-semibold text-slate-700">{t('landing_link')}</label>
+							<label class="block text-xs font-semibold text-foreground">{t('landing_link')}</label>
 							<input
 								type="text"
 								bind:value={form.cta_link}
 								placeholder="/food or /stores/your-store"
-								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+								class="w-full px-3.5 py-2.5 rounded-xl border border-border bg-muted text-xs font-mono font-medium text-foreground focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary"
 							/>
 						</div>
 					</div>
 				</div>
 
 				<!-- Step 3: Budget & Bidding -->
-				<div class="space-y-4 pt-2 border-t border-slate-100">
-					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+				<div class="space-y-4 pt-2 border-t border-border">
+					<label class="block text-xs font-bold text-foreground uppercase tracking-wider">
 						{t('3_budget_schedule')}
 					</label>
 
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">
+							<label class="block text-xs font-semibold text-foreground mb-1">
 								{t('mads_field_total')}
 							</label>
 							<input
@@ -270,11 +270,11 @@
 								min="100"
 								step="100"
 								bind:value={form.budget_total_bdt}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none"
+								class="w-full px-3.5 py-2 rounded-xl border border-border bg-muted text-xs font-mono font-bold text-foreground focus:bg-background focus:outline-none"
 							/>
 						</div>
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">
+							<label class="block text-xs font-semibold text-foreground mb-1">
 								{t('daily_budget_bdt')}
 							</label>
 							<input
@@ -282,11 +282,11 @@
 								min="50"
 								step="50"
 								bind:value={form.budget_daily_bdt}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none"
+								class="w-full px-3.5 py-2 rounded-xl border border-border bg-muted text-xs font-mono font-bold text-foreground focus:bg-background focus:outline-none"
 							/>
 						</div>
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">
+							<label class="block text-xs font-semibold text-foreground mb-1">
 								{t('cost_per_click_bdt')}
 							</label>
 							<input
@@ -294,26 +294,26 @@
 								min="1"
 								step="1"
 								bind:value={form.bid_amount_bdt}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold text-indigo-600 focus:bg-white focus:outline-none"
+								class="w-full px-3.5 py-2 rounded-xl border border-border bg-muted text-xs font-mono font-bold text-indigo-600 focus:bg-background focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_starts')}</label>
+							<label class="block text-xs font-semibold text-foreground mb-1">{t('mads_field_starts')}</label>
 							<input
 								type="date"
 								bind:value={form.starts_at}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none"
+								class="w-full px-3.5 py-2 rounded-xl border border-border bg-muted text-xs font-medium text-foreground focus:bg-background focus:outline-none"
 							/>
 						</div>
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_ends')}</label>
+							<label class="block text-xs font-semibold text-foreground mb-1">{t('mads_field_ends')}</label>
 							<input
 								type="date"
 								bind:value={form.ends_at}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none"
+								class="w-full px-3.5 py-2 rounded-xl border border-border bg-muted text-xs font-medium text-foreground focus:bg-background focus:outline-none"
 							/>
 						</div>
 					</div>
@@ -324,14 +324,14 @@
 			<div class="flex items-center justify-end gap-3">
 				<a
 					href="/merchant/ads"
-					class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
+					class="px-5 py-2.5 rounded-xl border border-border text-muted-foreground hover:bg-muted text-xs font-bold transition-colors cursor-pointer"
 				>
 					{t('cancel')}
 				</a>
 				<Button
 					type="submit"
 					disabled={saving}
-					class="px-6 py-2.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+					class="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#4A3CE8] text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 				>
 					{saving ? (t('launching')) : (t('mads_btn_launch'))}
 				</Button>

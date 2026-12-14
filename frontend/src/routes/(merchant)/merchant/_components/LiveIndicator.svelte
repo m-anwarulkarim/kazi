@@ -43,11 +43,11 @@
 			</button>
 		</span>
 	{:else if paused}
-		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600">
+		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-muted text-muted-foreground">
 			<PauseCircle class="w-3.5 h-3.5" />{t('autorefresh_off')}{updated}
 		</span>
 	{:else if hidden}
-		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600">
+		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-muted text-muted-foreground">
 			<PauseCircle class="w-3.5 h-3.5" />{t('tab_hidden_paused_30')}
 		</span>
 	{:else}

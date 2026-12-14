@@ -5,6 +5,7 @@
 	import { api, ApiError, formatApiError } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { t } from '$lib/i18n';
 	import { ArrowLeft, Loader2, Trash2 } from 'lucide-svelte';
 	import ReelForm, {
 		type ReelFormPayload,
@@ -51,7 +52,7 @@
 	async function handleUpdate(payload: ReelFormPayload) {
 		if (!reelId) return;
 		if (!payload.title || !payload.video_url) {
-			toast.error('Title and video URL are required.');
+			toast.error(t('md_title_url_required'));
 			return;
 		}
 		saving = true;
@@ -129,12 +130,12 @@
 
 {#if loading}
 	<div class="flex items-center justify-center py-24">
-		<Loader2 class="h-8 w-8 animate-spin text-[#5B4DFF]" />
+		<Loader2 class="h-8 w-8 animate-spin text-primary" />
 	</div>
 {:else if notFound || !initial}
-	<div class="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-4">
-		<h1 class="text-lg font-black text-slate-900">Reel Not Found</h1>
-		<p class="text-sm text-slate-500">
+	<div class="mx-auto max-w-lg rounded-2xl border border-border bg-background p-10 text-center space-y-4">
+		<h1 class="text-lg font-black text-foreground">Reel Not Found</h1>
+		<p class="text-sm text-muted-foreground">
 			This reel may have been deleted or expired.
 		</p>
 		<a href="/merchant/reels">
@@ -152,7 +153,7 @@
 				variant="outline"
 				disabled={deleting || saving}
 				onclick={handleDelete}
-				class="h-10 cursor-pointer rounded-xl border-rose-200 bg-white px-4 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+				class="h-10 cursor-pointer rounded-xl border-rose-200 bg-background px-4 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
 			>
 				{#if deleting}
 					<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />

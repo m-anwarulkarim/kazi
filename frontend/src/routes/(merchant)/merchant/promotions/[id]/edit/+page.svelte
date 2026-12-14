@@ -144,21 +144,21 @@
 
 <div class="space-y-6 max-w-6xl mx-auto pb-12">
 	<!-- Page Header with Back Button and Delete Button -->
-	<div class="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-slate-200/80">
+	<div class="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-border/80">
 		<div class="flex items-center gap-3">
 			<a
 				href="/merchant/promotions"
-				class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center transition-all shadow-2xs"
+				class="w-10 h-10 rounded-2xl bg-background border border-border text-foreground hover:bg-muted flex items-center justify-center transition-all shadow-2xs"
 				title={t('back_to_promotions')}
 			>
 				<ArrowLeft class="w-5 h-5" />
 			</a>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-					<Tag class="w-6 h-6 text-[#5B4DFF]" />
+				<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+					<Tag class="w-6 h-6 text-primary" />
 					<span>{t('edit_promotion')}</span>
 				</h1>
-				<p class="text-xs text-slate-500 mt-0.5">
+				<p class="text-xs text-muted-foreground mt-0.5">
 					{originalPromo?.title ? `"${originalPromo.title}" ${t('campaign_details')}` : ''}
 				</p>
 			</div>
@@ -177,9 +177,9 @@
 	</div>
 
 	{#if loading}
-		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200/80 shadow-xs">
-			<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto mb-3" />
-			<p class="text-xs font-bold text-slate-500">{t('loading_promotion_details')}</p>
+		<div class="py-24 text-center bg-background rounded-3xl border border-border/80 shadow-xs">
+			<Loader2 class="w-8 h-8 text-primary animate-spin mx-auto mb-3" />
+			<p class="text-xs font-bold text-muted-foreground">{t('loading_promotion_details')}</p>
 		</div>
 	{:else}
 		<!-- Form & Live Preview Component -->

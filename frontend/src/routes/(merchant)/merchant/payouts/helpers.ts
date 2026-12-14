@@ -136,7 +136,7 @@ export function getPaymentMethodBadge(pm?: string): { label: string; cls: string
 	if (norm === 'wallet') {
 		return {
 			label: t('wallet'),
-			cls: 'bg-violet-50 text-[#5B4DFF] border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
+			cls: 'bg-violet-50 text-primary border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
 		};
 	}
 	if (norm === 'card' || norm === 'sslcommerz' || norm === 'online') {

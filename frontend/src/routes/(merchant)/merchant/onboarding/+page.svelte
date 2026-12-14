@@ -891,10 +891,10 @@
 	<!-- Page Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 tracking-tight">
+			<h1 class="text-2xl font-black text-foreground tracking-tight">
 				{t('merchant_onboarding_verification')}
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('complete_business_registration_and_kyb_verificatio')}
 			</p>
 		</div>
@@ -954,7 +954,7 @@
 			</div>
 			<a
 				href="/merchant/register"
-				class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 hover:border-sky-300 text-sky-800 font-bold shrink-0 text-center transition-colors"
+				class="px-3.5 py-2 rounded-xl bg-background border border-sky-200 hover:border-sky-300 text-sky-800 font-bold shrink-0 text-center transition-colors"
 			>
 				{t('ui_use_a_separate_phone')}
 			</a>
@@ -963,7 +963,7 @@
 
 	{#if loading}
 		<div class="flex items-center justify-center py-20" role="status">
-			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+			<div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
 		</div>
 
 	{:else if application && !showReapplyForm}
@@ -972,17 +972,17 @@
 
 		<div class="space-y-5">
 			<!-- Status Hero -->
-			<section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-				<div class="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#5B4DFF]/10 blur-3xl"></div>
+			<section class="relative overflow-hidden rounded-3xl border border-border bg-background p-5 shadow-xs sm:p-7">
+				<div class="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/10 blur-3xl"></div>
 				<div class="relative flex flex-wrap items-start justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3.5">
-						<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-500 text-white shadow-lg shadow-[#5B4DFF]/25">
+						<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-500 text-white shadow-lg shadow-primary/25">
 							<Building2 class="h-6 w-6" />
 						</span>
 						<div class="min-w-0">
-							<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('your_application')}</p>
-							<h2 class="truncate text-xl font-black text-slate-900">{application.business_name}</h2>
-							<p class="text-xs capitalize text-slate-500">
+							<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('your_application')}</p>
+							<h2 class="truncate text-xl font-black text-foreground">{application.business_name}</h2>
+							<p class="text-xs capitalize text-muted-foreground">
 								{application.business_type} · {new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 							</p>
 						</div>
@@ -993,7 +993,7 @@
 							<span>{sc.label}</span>
 						</Badge>
 						{#if application.status !== 'approved'}
-							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
+							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold border-border hover:border-primary/40 hover:text-primary gap-1.5 cursor-pointer">
 								<Pencil class="w-3.5 h-3.5" />
 								<span>{t('ui_edit_details')}</span>
 							</Button>
@@ -1022,13 +1022,13 @@
 						<p>
 							{t('ui_your_store_keeps_running_on_the_current_de')}
 						</p>
-						<ul class="divide-y rounded-xl border border-amber-200 bg-white/70 text-xs">
+						<ul class="divide-y rounded-xl border border-amber-200 bg-background/70 text-xs">
 							{#each changeEntries as [key, c] (key)}
 								<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2">
 									<span class="w-28 shrink-0 font-bold">{fieldLabel(key)}</span>
-									<span class="text-slate-500 line-through">{c.old || '—'}</span>
+									<span class="text-muted-foreground line-through">{c.old || '—'}</span>
 									<ArrowRight class="h-3 w-3 shrink-0" />
-									<span class="font-semibold text-slate-900">{c.new || '—'}</span>
+									<span class="font-semibold text-foreground">{c.new || '—'}</span>
 								</li>
 							{/each}
 						</ul>
@@ -1079,7 +1079,7 @@
 								{t('ui_action_needed_please_update_your_applicati')}
 							</h3>
 							{#if application.correction_note}
-								<p class="text-xs font-semibold text-amber-800 mt-1 bg-white/80 p-2.5 rounded-lg border border-amber-200">
+								<p class="text-xs font-semibold text-amber-800 mt-1 bg-background/80 p-2.5 rounded-lg border border-amber-200">
 									{application.correction_note}
 								</p>
 							{/if}
@@ -1099,7 +1099,7 @@
 						<div>
 							<h3 class="text-sm font-black text-rose-900">{t('application_rejected_101')}</h3>
 							{#if application.rejection_reason}
-								<p class="text-xs font-semibold text-rose-700 mt-1 bg-white/70 p-2.5 rounded-lg border border-rose-200">
+								<p class="text-xs font-semibold text-rose-700 mt-1 bg-background/70 p-2.5 rounded-lg border border-rose-200">
 									<span class="font-bold text-rose-900">{t('reason')}</span>
 									{application.rejection_reason}
 								</p>
@@ -1123,13 +1123,13 @@
 			/>
 
 			<!-- Documents upload -->
-			<section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+			<section class="rounded-3xl border border-border bg-background p-5 shadow-xs sm:p-6">
 				<div class="mb-4">
-					<h3 class="flex items-center gap-2 text-base font-black text-slate-900">
-						<Upload class="h-4 w-4 text-[#5B4DFF]" />
+					<h3 class="flex items-center gap-2 text-base font-black text-foreground">
+						<Upload class="h-4 w-4 text-primary" />
 						{t('kyb_verification_documents')}
 					</h3>
-					<p class="mt-0.5 text-xs text-slate-500">
+					<p class="mt-0.5 text-xs text-muted-foreground">
 						{t('use_clear_photos_items_marked_are_required')}
 					</p>
 				</div>
@@ -1154,33 +1154,33 @@
 			</section>
 
 			<!-- Business details summary -->
-			<section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-				<h3 class="mb-3 text-base font-black text-slate-900">{t('business_details')}</h3>
+			<section class="rounded-3xl border border-border bg-background p-5 shadow-xs sm:p-6">
+				<h3 class="mb-3 text-base font-black text-foreground">{t('business_details')}</h3>
 				<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('business_name')}</p>
-						<p class="text-sm font-bold text-slate-900 mt-0.5 truncate">{application.business_name}</p>
+					<div class="bg-muted border border-border/80 rounded-xl p-3.5">
+						<p class="text-[10px] text-muted-foreground font-bold uppercase">{t('business_name')}</p>
+						<p class="text-sm font-bold text-foreground mt-0.5 truncate">{application.business_name}</p>
 					</div>
-					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('business_type')}</p>
-						<p class="text-sm font-bold text-slate-900 mt-0.5 capitalize">{application.business_type}</p>
+					<div class="bg-muted border border-border/80 rounded-xl p-3.5">
+						<p class="text-[10px] text-muted-foreground font-bold uppercase">{t('business_type')}</p>
+						<p class="text-sm font-bold text-foreground mt-0.5 capitalize">{application.business_type}</p>
 					</div>
-					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('store_phone')}</p>
-						<p class="text-sm font-bold text-slate-900 mt-0.5 font-mono truncate">{application.store_phone || '—'}</p>
+					<div class="bg-muted border border-border/80 rounded-xl p-3.5">
+						<p class="text-[10px] text-muted-foreground font-bold uppercase">{t('store_phone')}</p>
+						<p class="text-sm font-bold text-foreground mt-0.5 font-mono truncate">{application.store_phone || '—'}</p>
 					</div>
-					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 md:col-span-2">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('store_address')}</p>
-						<p class="text-sm font-bold text-slate-900 mt-0.5 truncate">
+					<div class="bg-muted border border-border/80 rounded-xl p-3.5 md:col-span-2">
+						<p class="text-[10px] text-muted-foreground font-bold uppercase">{t('store_address')}</p>
+						<p class="text-sm font-bold text-foreground mt-0.5 truncate">
 							{application.full_address || '—'}
 							{#if application.latitude && application.longitude}
-								<span class="text-xs font-mono font-normal text-slate-500 ml-1">({application.latitude.toFixed(4)}, {application.longitude.toFixed(4)})</span>
+								<span class="text-xs font-mono font-normal text-muted-foreground ml-1">({application.latitude.toFixed(4)}, {application.longitude.toFixed(4)})</span>
 							{/if}
 						</p>
 					</div>
-					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('submitted')}</p>
-						<p class="text-sm font-bold text-slate-900 mt-0.5">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}</p>
+					<div class="bg-muted border border-border/80 rounded-xl p-3.5">
+						<p class="text-[10px] text-muted-foreground font-bold uppercase">{t('submitted')}</p>
+						<p class="text-sm font-bold text-foreground mt-0.5">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}</p>
 					</div>
 				</div>
 			</section>
@@ -1197,22 +1197,22 @@
 		<!-- ══════════════════════════════════════
 		     MULTI-STEP APPLICATION WIZARD
 		══════════════════════════════════════ -->
-		<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+		<div class="bg-background rounded-2xl border border-border shadow-xs overflow-hidden">
 
 			<!-- Wizard Header -->
-			<div class="flex items-center justify-between gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+			<div class="flex items-center justify-between gap-3 px-6 pt-5 pb-4 border-b border-border">
 				<div>
-					<h2 class="text-base font-bold text-slate-900">
+					<h2 class="text-base font-bold text-foreground">
 						{showReapplyForm
 							? (t('submit_new_application'))
 							: (t('new_merchant_application'))}
 					</h2>
-					<p class="text-xs text-slate-400 mt-0.5">
+					<p class="text-xs text-muted-foreground mt-0.5">
 						{t('fill_in_steps_go_back_any_time_without_losing_your')}
 					</p>
 				</div>
 				{#if showReapplyForm}
-					<Button type="button" variant="ghost" size="sm" onclick={cancelReapply} class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer shrink-0">
+					<Button type="button" variant="ghost" size="sm" onclick={cancelReapply} class="text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0">
 						{t('back_to_status')}
 					</Button>
 				{/if}
@@ -1231,7 +1231,7 @@
 			{/if}
 
 			<!-- Step Progress Bar -->
-			<div class="px-6 py-4 bg-slate-50/60 border-b border-slate-100">
+			<div class="px-6 py-4 bg-muted/60 border-b border-border">
 				<div class="flex items-center">
 					{#each stepMeta as step, idx}
 						{@const StepIcon = step.icon}
@@ -1243,41 +1243,41 @@
 								onclick={() => { currentStep = step.n; }}
 								title={step.label}
 								class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap
-									{isActive ? 'bg-[#5B4DFF] text-white shadow-sm' : ''}
+									{isActive ? 'bg-primary text-white shadow-sm' : ''}
 									{isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer hover:bg-emerald-100' : ''}
-									{!isActive && !isDone ? 'text-slate-500 cursor-pointer hover:bg-slate-100' : ''}"
+									{!isActive && !isDone ? 'text-muted-foreground cursor-pointer hover:bg-muted' : ''}"
 								aria-current={isActive ? 'step' : undefined}
 							>
 								{#if isDone}
 									<CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
 								{:else}
 									<div class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0
-										{isActive ? 'border-white/70 bg-white/20' : 'border-slate-300'}">
+										{isActive ? 'border-white/70 bg-background/20' : 'border-border'}">
 										<span class="text-[9px] font-black leading-none">{step.n}</span>
 									</div>
 								{/if}
 								<span class="hidden sm:inline">{step.label}</span>
 							</button>
 							{#if idx < stepMeta.length - 1}
-								<div class="flex-1 h-px mx-1.5 {isDone ? 'bg-emerald-300' : 'bg-slate-200'}"></div>
+								<div class="flex-1 h-px mx-1.5 {isDone ? 'bg-emerald-300' : 'bg-muted'}"></div>
 							{/if}
 						</div>
 					{/each}
 				</div>
-				<p class="text-[11px] text-slate-500 mt-2.5 font-medium">
+				<p class="text-[11px] text-muted-foreground mt-2.5 font-medium">
 					{t('step')} {currentStep} / {TOTAL_STEPS} —
-					<span class="text-[#5B4DFF] font-bold">{stepMeta[currentStep - 1].label}</span>
-					<span class="text-slate-400"> · {stepMeta[currentStep - 1].sublabel}</span>
+					<span class="text-primary font-bold">{stepMeta[currentStep - 1].label}</span>
+					<span class="text-muted-foreground"> · {stepMeta[currentStep - 1].sublabel}</span>
 				</p>
 			</div>
 
 			<!-- Admin notice -->
 			{#if isAdminUser}
-				<div class="mx-6 mt-4 p-3.5 rounded-xl bg-violet-50/80 border border-violet-200 flex items-center gap-3 text-xs text-[#5B4DFF]">
+				<div class="mx-6 mt-4 p-3.5 rounded-xl bg-violet-50/80 border border-violet-200 flex items-center gap-3 text-xs text-primary">
 					<Building2 class="w-4 h-4 shrink-0" />
 					<span>
 						<span class="font-bold">{t('platform_admin_mode')}</span>
-						<span class="ml-1 text-slate-600">{t('applying_as_administrator_full_admin_privileges_re')}</span>
+						<span class="ml-1 text-muted-foreground">{t('applying_as_administrator_full_admin_privileges_re')}</span>
 					</span>
 				</div>
 			{/if}
@@ -1340,7 +1340,7 @@
 								{t('store_mobile_number_for_orders_riders')}
 							</Label>
 							<div class="relative">
-								<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+								<Phone class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 								<Input
 									id="merchant-store-phone"
 									type="tel"
@@ -1351,7 +1351,7 @@
 							{#if fieldErrors.store_phone}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.store_phone}</p>
 							{:else}
-								<p class="text-[10px] text-slate-500 mt-1">
+								<p class="text-[10px] text-muted-foreground mt-1">
 									{form.country_code === 'GB'
 										? 'UK mobile or business number (e.g. 07123456789 or +447123456789)'
 										: form.country_code === 'US'
@@ -1374,16 +1374,16 @@
 									type="button"
 									onclick={detectGpsLocation}
 									disabled={detectingLocation}
-									class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF]/20 text-xs font-bold transition-all cursor-pointer"
+									class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold transition-all cursor-pointer"
 								>
 									<Crosshair class="w-3.5 h-3.5 {detectingLocation ? 'animate-spin' : ''}" />
 									<span>{detectingLocation ? (t('detecting')) : (t('autodetect_gps'))}</span>
 								</button>
 							</div>
 							<div class="relative">
-								<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+								<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground">
 									{#if searchingPlaces}
-										<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+										<Loader2 class="w-4 h-4 animate-spin text-primary" />
 									{:else}
 										<Search class="w-4 h-4" />
 									{/if}
@@ -1401,17 +1401,17 @@
 							{/if}
 
 							{#if suggOpen && suggestions.length > 0}
-								<div class="absolute z-30 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100 ring-1 ring-black/5">
-									<div class="px-3 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+								<div class="absolute z-30 top-full left-0 right-0 mt-1 bg-background border border-border rounded-xl shadow-xl max-h-64 overflow-y-auto divide-y divide-border ring-1 ring-black/5">
+									<div class="px-3 py-1.5 bg-muted text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
 										<span>{t('suggested_locations_click_to_select')}</span>
-										<span class="text-[#5B4DFF]">{suggestions.length} {t('found')}</span>
+										<span class="text-primary">{suggestions.length} {t('found')}</span>
 									</div>
 									{#each suggestions as sugg}
 										<button type="button" onclick={() => pickSuggestion(sugg)} class="w-full text-left px-3.5 py-2.5 hover:bg-violet-50/80 flex items-start gap-2.5 transition-colors cursor-pointer group">
-											<MapPin class="w-4 h-4 text-[#5B4DFF] group-hover:scale-110 shrink-0 mt-0.5 transition-transform" />
+											<MapPin class="w-4 h-4 text-primary group-hover:scale-110 shrink-0 mt-0.5 transition-transform" />
 											<div class="min-w-0">
-												<p class="text-xs font-semibold text-slate-800 leading-snug group-hover:text-[#5B4DFF]">{sugg.display_name}</p>
-												<p class="text-[10px] text-slate-400 font-mono mt-0.5">Lat: {sugg.lat.toFixed(4)}, Lng: {sugg.lng.toFixed(4)}</p>
+												<p class="text-xs font-semibold text-foreground leading-snug group-hover:text-primary">{sugg.display_name}</p>
+												<p class="text-[10px] text-muted-foreground font-mono mt-0.5">Lat: {sugg.lat.toFixed(4)}, Lng: {sugg.lng.toFixed(4)}</p>
 											</div>
 										</button>
 									{/each}
@@ -1447,15 +1447,15 @@
 						{/if}
 
 						<div class="space-y-2">
-							<span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{t('quick_select_popular_area')}</span>
+							<span class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">{t('quick_select_popular_area')}</span>
 							<div class="flex flex-wrap gap-1.5">
 								{#each AREA_PRESETS as preset}
 									<button
 										type="button"
 										onclick={() => pickPreset(preset)}
 										class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer {form.latitude === preset.lat && form.longitude === preset.lng
-											? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-											: 'bg-white text-slate-700 border-slate-200 hover:border-[#5B4DFF]/50 hover:bg-slate-50'}"
+											? 'bg-primary text-white border-primary shadow-xs'
+											: 'bg-background text-foreground border-border hover:border-primary/50 hover:bg-muted'}"
 									>
 										{presetText(preset, i18n.isBangla)}
 									</button>
@@ -1483,7 +1483,7 @@
 				{:else if currentStep === 3}
 					<!-- ── Step 3: Business Documents ── -->
 					<div class="space-y-5">
-						<p class="text-xs text-slate-500 leading-relaxed p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+						<p class="text-xs text-muted-foreground leading-relaxed p-3.5 bg-muted rounded-xl border border-border">
 							{t('these_fields_are_optional_but_speed_up_approval_do')}
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1532,8 +1532,8 @@
 					<!-- ── Step 4: Payout / Banking ── -->
 					<div class="space-y-6">
 						<div class="space-y-3">
-							<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
-								<CreditCard class="w-4 h-4 text-[#5B4DFF]" />
+							<div class="flex items-center gap-2 text-xs font-bold text-foreground">
+								<CreditCard class="w-4 h-4 text-primary" />
 								<span>{t('bank_account_information')}</span>
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1554,8 +1554,8 @@
 
 						{#if supportsMfs}
 							<div class="space-y-3">
-								<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
-									<Smartphone class="w-4 h-4 text-[#5B4DFF]" />
+								<div class="flex items-center gap-2 text-xs font-bold text-foreground">
+									<Smartphone class="w-4 h-4 text-primary" />
 									<span>{t('mobile_financial_services_mfs')}</span>
 								</div>
 								<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1581,17 +1581,17 @@
 						{/if}
 
 						<!-- Pre-submit summary -->
-						<div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-							<p class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">{t('summary_before_submission')}</p>
+						<div class="p-4 bg-muted rounded-xl border border-border space-y-2">
+							<p class="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t('summary_before_submission')}</p>
 							<div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-								<div class="text-slate-500">{t('business')}</div>
-								<div class="font-semibold text-slate-900 truncate">{form.business_name || '—'}</div>
-								<div class="text-slate-500">{t('admin_col_type')}</div>
-								<div class="font-semibold text-slate-900 capitalize">{form.business_type}</div>
-								<div class="text-slate-500">{t('phone_51')}</div>
-								<div class="font-mono text-slate-900">{form.store_phone || '—'}</div>
-								<div class="text-slate-500">{t('address_104')}</div>
-								<div class="text-slate-900 truncate">{form.full_address || '—'}</div>
+								<div class="text-muted-foreground">{t('business')}</div>
+								<div class="font-semibold text-foreground truncate">{form.business_name || '—'}</div>
+								<div class="text-muted-foreground">{t('admin_col_type')}</div>
+								<div class="font-semibold text-foreground capitalize">{form.business_type}</div>
+								<div class="text-muted-foreground">{t('phone_51')}</div>
+								<div class="font-mono text-foreground">{form.store_phone || '—'}</div>
+								<div class="text-muted-foreground">{t('address_104')}</div>
+								<div class="text-foreground truncate">{form.full_address || '—'}</div>
 							</div>
 						</div>
 					</div>
@@ -1600,13 +1600,13 @@
 			</div>
 
 			<!-- Step Navigation Footer -->
-			<div class="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/40">
+			<div class="flex items-center justify-between gap-3 px-6 py-4 border-t border-border bg-muted/40">
 				{#if currentStep > 1}
 					<Button
 						type="button"
 						variant="outline"
 						onclick={goPrevStep}
-						class="h-10 px-4 rounded-xl border-slate-200 text-slate-700 text-xs font-semibold gap-1.5 cursor-pointer hover:bg-slate-100"
+						class="h-10 px-4 rounded-xl border-border text-foreground text-xs font-semibold gap-1.5 cursor-pointer hover:bg-muted"
 					>
 						<ArrowLeft class="w-3.5 h-3.5" />
 						{t('back')}
@@ -1619,7 +1619,7 @@
 					<Button
 						type="button"
 						onclick={goNextStep}
-						class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
+						class="h-10 px-5 rounded-xl bg-primary hover:bg-[#4F3FE6] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
 					>
 						{t('next_step')}
 						<ChevronRight class="w-3.5 h-3.5" />
@@ -1629,7 +1629,7 @@
 						type="button"
 						onclick={() => (showApplyConfirm = true)}
 						disabled={submitting}
-						class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
+						class="h-10 px-5 rounded-xl bg-primary hover:bg-[#4F3FE6] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
 					>
 						{#if submitting}
 							<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

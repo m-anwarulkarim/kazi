@@ -224,7 +224,7 @@
                 variant="outline"
                 disabled={resendCountdown > 0 || submitting}
                 onclick={() => handleResendEmail()}
-                class="w-full h-11 rounded-xl text-xs font-semibold cursor-pointer border-white/15 text-slate-300 hover:bg-white/[0.08] hover:text-white bg-transparent"
+                class="w-full h-11 rounded-xl text-xs font-semibold cursor-pointer border-white/15 text-muted-foreground hover:bg-background/[0.08] hover:text-white bg-transparent"
               >
                 {resendCountdown > 0 ? `Send a new code in ${resendCountdown} s` : "Send a new code"}
               </Button>
@@ -234,7 +234,7 @@
               <button
                 type="button"
                 onclick={() => (showChangeEmail = !showChangeEmail)}
-                class="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+                class="w-full flex items-center justify-between text-xs font-semibold text-muted-foreground hover:text-white cursor-pointer"
               >
                 <span>Wrong email address? Use a different email</span>
                 <Plus class="w-4 h-4 text-orange-600 transition-transform {showChangeEmail ? 'rotate-45' : ''}" />
@@ -259,7 +259,7 @@
                 </div>
               {/if}
 
-              <div class="text-xs text-slate-400">
+              <div class="text-xs text-muted-foreground">
                 Start over?
                 <button
                   type="button"

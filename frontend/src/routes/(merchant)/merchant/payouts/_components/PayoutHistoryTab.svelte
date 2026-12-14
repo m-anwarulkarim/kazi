@@ -10,7 +10,7 @@
 
 <!-- Status Filter Pills -->
 <div
-	class="px-5 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-950/40 flex items-center flex-wrap gap-1.5"
+	class="px-5 py-3 border-b border-border/80 bg-muted/50/40 flex items-center flex-wrap gap-1.5"
 >
 	{#each filterTabs as f (f.key)}
 		{@const count = historyCounts[f.key]}
@@ -19,14 +19,14 @@
 			type="button"
 			onclick={() => (statusFilter = f.key)}
 			class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border {isActive
-				? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-				: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}"
+				? 'bg-primary text-white border-primary shadow-xs'
+				: 'bg-background text-muted-foreground border-border hover:border-border dark:hover:border-border'}"
 		>
 			<span>{f.label}</span>
 			<span
 				class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {isActive
-					? 'bg-white/20 text-white'
-					: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}"
+					? 'bg-background/20 text-white'
+					: 'bg-muted text-muted-foreground'}"
 			>
 				{formatNumber(count)}
 			</span>
@@ -38,27 +38,27 @@
 {#if filteredPayouts.length === 0}
 	<div class="p-12 text-center space-y-2">
 		<div
-			class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto"
+			class="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto"
 		>
 			<History class="w-6 h-6" />
 		</div>
-		<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+		<p class="text-sm font-bold text-foreground">
 			{t('no_payout_records_found')}
 		</p>
-		<p class="text-xs text-slate-500 dark:text-slate-400">
+		<p class="text-xs text-muted-foreground">
 			{statusFilter === 'all'
 				? t('submit_your_first_payout_request_using_the_form_ab')
 				: t('there_are_no_payouts_with_this_status')}
 		</p>
 	</div>
 {:else}
-	<div class="divide-y divide-slate-100 dark:divide-slate-800">
+	<div class="divide-y divide-border">
 		{#each filteredPayouts as p (p.id)}
 			{@const mCfg = getMethodConfig(p.method)}
 			{@const MethodIcon = mCfg.icon}
 			{@const st = getStatusBadge(p.status)}
 			<div
-				class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+				class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-muted/70/30 transition-colors"
 			>
 				<div class="flex items-start gap-3.5 min-w-0">
 					<div
@@ -69,7 +69,7 @@
 
 					<div class="min-w-0 space-y-1.5">
 						<div class="flex items-center flex-wrap gap-2">
-							<span class="text-base font-black font-mono text-slate-900 dark:text-white">
+							<span class="text-base font-black font-mono text-foreground dark:text-white">
 								{formatMoney(p.net_amount)}
 							</span>
 							<Badge class="{st.cls} border text-[10px] font-bold">
@@ -85,11 +85,11 @@
 						<!-- Gross & Fee Breakdown when fee > 0 -->
 						{#if p.fee > 0}
 							<div
-								class="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono"
+								class="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground font-mono"
 							>
 								<span>
 									{t('gross')}
-									<strong class="text-slate-700 dark:text-slate-200">
+									<strong class="text-foreground">
 										{formatMoney(p.amount)}
 									</strong>
 								</span>
@@ -107,17 +107,17 @@
 						<!-- Account Info -->
 						<div class="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs">
 							{#if mCfg.value === 'wallet'}
-								<span class="font-semibold text-[#5B4DFF] dark:text-violet-300">
+								<span class="font-semibold text-primary dark:text-violet-300">
 									{t('kazi_wallet_instant_credit_111')}
 								</span>
 							{:else}
 								{#if p.account_number}
-									<span class="font-mono font-bold text-slate-800 dark:text-slate-200">
+									<span class="font-mono font-bold text-foreground">
 										{p.account_number}
 									</span>
 								{/if}
 								{#if p.account_name}
-									<span class="text-slate-500 dark:text-slate-400">
+									<span class="text-muted-foreground">
 										({p.account_name})
 									</span>
 								{/if}
@@ -126,7 +126,7 @@
 
 						<!-- Timestamps -->
 						<div
-							class="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400"
+							class="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground"
 						>
 							<span class="inline-flex items-center gap-1">
 								<Clock class="w-3 h-3" />

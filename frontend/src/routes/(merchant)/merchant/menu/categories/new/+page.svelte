@@ -82,11 +82,11 @@
 	<div>
 		<a
 			href="/merchant/menu/categories"
-			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+			class="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground"
 		>
 			<ArrowLeft class="w-3.5 h-3.5" /> Back to Categories
 		</a>
-		<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight mt-2">
+		<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight mt-2">
 			{policy.can_create_root && !initialParentId ? 'New Category' : 'New Subcategory'}
 		</h1>
 	</div>
@@ -94,18 +94,18 @@
 	<MenuTabs />
 
 	{#if loading}
-		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
+		<div class="py-20 text-center bg-background rounded-2xl border border-border/80">
+			<div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
 		</div>
 	{:else if policy.effective_mode === 'read_only'}
 		<div
 			class="max-w-xl p-10 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-center space-y-3"
 		>
 			<Lock class="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
-			<p class="text-base font-bold text-slate-900 dark:text-slate-100">
+			<p class="text-base font-bold text-foreground">
 				Category creation is currently disabled
 			</p>
-			<p class="text-xs text-slate-600 dark:text-slate-300">
+			<p class="text-xs text-muted-foreground">
 				Per admin policy, this store's category structure is managed by the admin. You can still add items to existing categories.
 			</p>
 			<Button

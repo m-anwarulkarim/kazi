@@ -85,9 +85,9 @@
 	];
 </script>
 
-<div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4 shadow-xs">
+<div class="rounded-2xl border border-border/80 bg-background p-4 sm:p-5 space-y-4 shadow-xs">
 	<div class="flex items-center justify-between">
-		<h4 class="text-xs font-bold text-slate-800 flex items-center gap-2">
+		<h4 class="text-xs font-bold text-foreground flex items-center gap-2">
 			<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
 			<span>{t('issue_progress_tracker')}</span>
 		</h4>
@@ -95,7 +95,7 @@
 		<button
 			type="button"
 			onclick={() => (showHistory = !showHistory)}
-			class="text-[11px] font-bold text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer"
+			class="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
 		>
 			<History class="w-3.5 h-3.5" />
 			<span>{t('view_timeline_log')}</span>
@@ -110,11 +110,11 @@
 	<!-- Stepper Bar -->
 	<div class="relative pt-2 pb-1">
 		<!-- Connecting background track line -->
-		<div class="absolute top-6 left-6 right-6 h-1 bg-slate-100 rounded-full -translate-y-1/2 z-0"></div>
+		<div class="absolute top-6 left-6 right-6 h-1 bg-muted rounded-full -translate-y-1/2 z-0"></div>
 
 		<!-- Filled active track line -->
 		<div
-			class="absolute top-6 left-6 h-1 bg-gradient-to-r from-[#5B4DFF] to-emerald-500 rounded-full -translate-y-1/2 transition-all duration-500 z-0"
+			class="absolute top-6 left-6 h-1 bg-gradient-to-r from-primary to-emerald-500 rounded-full -translate-y-1/2 transition-all duration-500 z-0"
 			style="width: {currentStep === 0 ? '0%' : currentStep === 1 ? '33%' : currentStep === 2 ? '66%' : 'calc(100% - 3rem)'}"
 		></div>
 
@@ -130,8 +130,8 @@
 						class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-300 {isCompleted
 							? 'bg-emerald-500 text-white shadow-xs'
 							: isCurrent
-								? 'bg-[#5B4DFF] text-white ring-4 ring-[#5B4DFF]/20 shadow-sm scale-110'
-								: 'bg-white border-2 border-slate-200 text-slate-400'}"
+								? 'bg-primary text-white ring-4 ring-primary/20 shadow-sm scale-110'
+								: 'bg-background border-2 border-border text-muted-foreground'}"
 					>
 						{#if isCompleted}
 							<CheckCircle2 class="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
@@ -143,16 +143,16 @@
 					<!-- Label -->
 					<p
 						class="text-[11px] sm:text-xs font-bold mt-2 {isCurrent
-							? 'text-[#5B4DFF]'
+							? 'text-primary'
 							: isCompleted
 								? 'text-emerald-700'
-								: 'text-slate-400'}"
+								: 'text-muted-foreground'}"
 					>
 						{i18n.isBangla ? st.titleBn : st.titleEn}
 					</p>
 
 					<!-- Short subtext on desktop -->
-					<span class="hidden sm:block text-[9px] text-slate-400 mt-0.5 leading-tight">
+					<span class="hidden sm:block text-[9px] text-muted-foreground mt-0.5 leading-tight">
 						{i18n.isBangla ? st.descBn : st.descEn}
 					</span>
 				</div>
@@ -162,15 +162,15 @@
 
 	<!-- Collapsible Timeline Log (Pathao Benchmark) -->
 	{#if showHistory}
-		<div class="pt-3 border-t border-slate-100 space-y-2 animate-in fade-in duration-200">
+		<div class="pt-3 border-t border-border space-y-2 animate-in fade-in duration-200">
 			{#if resolvedAt}
 				<div class="flex items-start gap-2.5 text-xs">
 					<div class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
 					<div>
-						<p class="font-bold text-slate-800">
+						<p class="font-bold text-foreground">
 							{t('ticket_marked_as_resolvedclosed')}
 						</p>
-						<span class="text-[10px] text-slate-400 font-mono">
+						<span class="text-[10px] text-muted-foreground font-mono">
 							{new Date(resolvedAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 						</span>
 					</div>
@@ -179,12 +179,12 @@
 
 			{#if updatedAt && updatedAt !== createdAt}
 				<div class="flex items-start gap-2.5 text-xs">
-					<div class="w-2 h-2 rounded-full bg-[#5B4DFF] mt-1.5 shrink-0"></div>
+					<div class="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0"></div>
 					<div>
-						<p class="font-bold text-slate-800">
+						<p class="font-bold text-foreground">
 							{t('latest_activity_status_update')}
 						</p>
-						<span class="text-[10px] text-slate-400 font-mono">
+						<span class="text-[10px] text-muted-foreground font-mono">
 							{new Date(updatedAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 						</span>
 					</div>
@@ -193,12 +193,12 @@
 
 			{#if createdAt}
 				<div class="flex items-start gap-2.5 text-xs">
-					<div class="w-2 h-2 rounded-full bg-slate-300 mt-1.5 shrink-0"></div>
+					<div class="w-2 h-2 rounded-full bg-muted-foreground/30 mt-1.5 shrink-0"></div>
 					<div>
-						<p class="font-bold text-slate-800">
+						<p class="font-bold text-foreground">
 							{t('support_ticket_created')}
 						</p>
-						<span class="text-[10px] text-slate-400 font-mono">
+						<span class="text-[10px] text-muted-foreground font-mono">
 							{new Date(createdAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 						</span>
 					</div>

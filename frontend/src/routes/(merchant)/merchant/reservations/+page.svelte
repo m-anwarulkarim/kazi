@@ -177,27 +177,27 @@
 		pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
 		confirmed: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
 		seated: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
-		completed: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+		completed: 'bg-muted text-muted-foreground',
 		cancelled: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
 		no_show: 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400'
 	};
 
 	const statusLabels: Record<string, { en: string; bn: string }> = {
-		pending: { en: 'Pending', bn: '' },
-		confirmed: { en: 'Confirmed', bn: '' },
-		seated: { en: 'Seated', bn: '' },
-		completed: { en: 'Completed', bn: '' },
-		cancelled: { en: 'Cancelled', bn: '' },
-		no_show: { en: 'No Show', bn: '' }
+		pending: { en: 'Pending', bn: 'অপেক্ষমাণ' },
+		confirmed: { en: 'Confirmed', bn: 'নিশ্চিত' },
+		seated: { en: 'Seated', bn: 'বসেছে' },
+		completed: { en: 'Completed', bn: 'সম্পন্ন' },
+		cancelled: { en: 'Cancelled', bn: 'বাতিল' },
+		no_show: { en: 'No Show', bn: 'আসেনি' }
 	};
 
 	const tabs = [
-		{ key: 'reservations', icon: CalendarDays, en: 'Reservations', bn: '' },
-		{ key: 'preorders', icon: Package, en: 'Pre-orders', bn: '' },
-		{ key: 'groups', icon: Users, en: 'Groups', bn: '' },
-		{ key: 'qr', icon: QrCode, en: 'QR Sessions', bn: '' },
-		{ key: 'pins', icon: Shield, en: 'Staff PINs', bn: '' },
-		{ key: 'reviews', icon: Star, en: 'Reviews', bn: '' }
+		{ key: 'reservations', icon: CalendarDays, en: 'Reservations', bn: 'রিজার্ভেশন' },
+		{ key: 'preorders', icon: Package, en: 'Pre-orders', bn: 'প্রি-অর্ডার' },
+		{ key: 'groups', icon: Users, en: 'Groups', bn: 'গ্রুপ' },
+		{ key: 'qr', icon: QrCode, en: 'QR Sessions', bn: 'QR সেশন' },
+		{ key: 'pins', icon: Shield, en: 'Staff PINs', bn: 'স্টাফ পিন' },
+		{ key: 'reviews', icon: Star, en: 'Reviews', bn: 'রিভিউ' }
 	] as const;
 
 	async function loadAll() {
@@ -476,7 +476,7 @@
 		{#if stats}
 			<div class="relative z-10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mt-5">
 				{#each statCards as sc}
-					<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3.5">
+					<div class="rounded-2xl bg-background/5 backdrop-blur-sm border border-white/10 p-3.5">
 						<div class="flex items-center gap-2 mb-1.5">
 							<svelte:component this={sc.icon} class="w-3.5 h-3.5 {sc.color}" />
 							<span class="text-[10px] font-medium text-emerald-200/50 uppercase tracking-wider">{sc.label}</span>
@@ -489,14 +489,14 @@
 	</div>
 
 	<!-- ═══ Tab Navigation ═══ -->
-	<div class="flex overflow-x-auto gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl no-scrollbar">
+	<div class="flex overflow-x-auto gap-1 p-1 bg-muted rounded-2xl no-scrollbar">
 		{#each tabs as tab}
 			<button
 				onclick={() => activeTab = tab.key}
 				class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer
 					{activeTab === tab.key
-						? 'bg-white dark:bg-slate-800 text-[#04110D] dark:text-white shadow-sm'
-						: 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}"
+						? 'bg-background text-[#04110D] dark:text-white shadow-sm'
+						: 'text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground'}"
 			>
 				<svelte:component this={tab.icon} class="w-3.5 h-3.5 {activeTab === tab.key ? 'text-[#00EB79]' : ''}" />
 				{isBn ? tab.bn : tab.en}
@@ -532,7 +532,7 @@
 					class="px-3 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer
 						{statusFilter === st
 							? 'bg-[#00EB79] text-[#04110D]'
-							: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+							: 'bg-muted text-muted-foreground hover:bg-muted'}"
 				>
 					{st === 'all' ? (t('filter_all')) : (isBn ? statusLabels[st]?.bn : statusLabels[st]?.en) || st}
 				</button>
@@ -541,12 +541,12 @@
 
 		<!-- QR Table Links (compact) -->
 		{#if tables.length > 0}
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+			<Card class="rounded-2xl border-border">
 				<CardContent class="p-4">
 					<div class="flex items-center justify-between mb-3">
 						<div class="flex items-center gap-2">
 							<QrCode class="w-4 h-4 text-[#00EB79]" />
-							<span class="text-sm font-bold text-slate-900 dark:text-white">{t('ui_table_qr_links')}</span>
+							<span class="text-sm font-bold text-foreground dark:text-white">{t('ui_table_qr_links')}</span>
 						</div>
 						{#if curbsidePath}
 							<button onclick={() => copyLink(curbsidePath)} class="flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer">
@@ -557,11 +557,11 @@
 					<div class="flex flex-wrap gap-2">
 						{#each tables as t (t.table_code)}
 							<button onclick={() => copyLink(t.qr_path)}
-								class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700
-									bg-slate-50 dark:bg-slate-900/50 hover:border-[#00EB79] hover:bg-emerald-50 dark:hover:bg-emerald-950/20
+								class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border
+									bg-muted/50 hover:border-[#00EB79] hover:bg-emerald-50 dark:hover:bg-emerald-950/20
 									transition-all cursor-pointer group">
-								<span class="font-mono font-black text-xs text-slate-900 dark:text-white">{t.table_code}</span>
-								<Copy class="w-3 h-3 text-slate-400 group-hover:text-[#00EB79]" />
+								<span class="font-mono font-black text-xs text-foreground dark:text-white">{t.table_code}</span>
+								<Copy class="w-3 h-3 text-muted-foreground group-hover:text-[#00EB79]" />
 							</button>
 						{/each}
 					</div>
@@ -573,14 +573,14 @@
 		{#if loading}
 			<div class="space-y-3">
 				{#each Array(4) as _}
-					<div class="h-28 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse"></div>
+					<div class="h-28 rounded-2xl bg-muted animate-pulse"></div>
 				{/each}
 			</div>
 		{:else if filteredReservations.length === 0}
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+			<Card class="rounded-2xl border-border">
 				<CardContent class="py-16 text-center space-y-3">
-					<CalendarDays class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-					<p class="text-sm font-medium text-slate-500">
+					<CalendarDays class="w-10 h-10 mx-auto text-muted-foreground" />
+					<p class="text-sm font-medium text-muted-foreground">
 						{searchQuery.trim().length > 0 ? 'No reservations match your search.' : t('ui_no_reservations_found')}
 					</p>
 					{#if searchQuery.trim().length > 0}
@@ -593,19 +593,19 @@
 		{:else}
 			<div class="space-y-3">
 				{#each filteredReservations as r (r.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 hover:shadow-md transition-shadow overflow-hidden">
+					<Card class="rounded-2xl border-border hover:shadow-md transition-shadow overflow-hidden">
 						<CardContent class="p-0">
 							<div class="flex flex-col sm:flex-row">
 								<!-- Left color bar -->
-								<div class="w-full sm:w-1.5 h-1.5 sm:h-auto {r.status === 'pending' ? 'bg-amber-400' : r.status === 'confirmed' ? 'bg-blue-500' : r.status === 'seated' ? 'bg-emerald-500' : r.status === 'completed' ? 'bg-slate-400' : r.status === 'cancelled' ? 'bg-red-400' : 'bg-orange-400'}"></div>
+								<div class="w-full sm:w-1.5 h-1.5 sm:h-auto {r.status === 'pending' ? 'bg-amber-400' : r.status === 'confirmed' ? 'bg-blue-500' : r.status === 'seated' ? 'bg-emerald-500' : r.status === 'completed' ? 'bg-muted-foreground/50' : r.status === 'cancelled' ? 'bg-red-400' : 'bg-orange-400'}"></div>
 
 								<div class="flex-1 p-4">
 									<div class="flex flex-wrap items-start justify-between gap-3">
 										<!-- Guest info -->
 										<div class="flex-1 min-w-0">
 											<div class="flex items-center gap-2 mb-1">
-												<h3 class="font-bold text-sm text-slate-900 dark:text-white truncate">{r.guest_name}</h3>
-												<Badge class="{statusColors[r.status] || 'bg-slate-100'} text-[10px] font-bold px-2 py-0.5 rounded-full">
+												<h3 class="font-bold text-sm text-foreground dark:text-white truncate">{r.guest_name}</h3>
+												<Badge class="{statusColors[r.status] || 'bg-muted'} text-[10px] font-bold px-2 py-0.5 rounded-full">
 													{isBn ? statusLabels[r.status]?.bn : statusLabels[r.status]?.en || r.status}
 												</Badge>
 												{#if r.booking_type === 'curbside'}
@@ -615,7 +615,7 @@
 												{/if}
 											</div>
 
-											<div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+											<div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
 												<span class="flex items-center gap-1">
 													<Phone class="w-3 h-3" />
 												{#if r.guest_phone}
@@ -648,7 +648,7 @@
 														</span>
 													{/if}
 													{#if r.notes}
-														<span class="inline-flex items-center gap-1 text-[10px] text-slate-400 italic max-w-48">
+														<span class="inline-flex items-center gap-1 text-[10px] text-muted-foreground italic max-w-48">
 															<FileText class="w-3 h-3 shrink-0" />
 															<span class="truncate">{r.notes}</span>
 														</span>
@@ -660,12 +660,12 @@
 										<!-- Actions -->
 										<div class="flex flex-wrap items-center gap-1.5">
 											<Button variant="ghost" size="sm" onclick={() => openDetail(r.id)}
-												class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-[#00EB79]">
+												class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-muted-foreground hover:text-[#00EB79]">
 												<Eye class="w-3 h-3" /> {t('ui_detail')}
 											</Button>
 											{#if r.status === 'pending' || r.status === 'confirmed'}
 												<Button variant="ghost" size="sm" onclick={() => openReschedule(r)}
-													class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-indigo-600">
+													class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-muted-foreground hover:text-indigo-600">
 													<Clock class="w-3 h-3" /> {t('ui_reschedule')}
 												</Button>
 											{/if}
@@ -708,8 +708,8 @@
 	{:else if activeTab === 'preorders'}
 		{#if filteredPreorders.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
-				<Package class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">
+				<Package class="w-10 h-10 mx-auto text-muted-foreground" />
+				<p class="text-sm text-muted-foreground">
 					{searchQuery.trim().length > 0 ? 'No pre-orders match your search.' : t('ui_no_pre_orders_yet')}
 				</p>
 				{#if searchQuery.trim().length > 0}
@@ -721,30 +721,30 @@
 		{:else}
 			<div class="space-y-3">
 				{#each filteredPreorders as po (po.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+					<Card class="rounded-2xl border-border">
 						<CardContent class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div>
 									<div class="flex items-center gap-2 mb-1">
-										<span class="font-bold text-sm text-slate-900 dark:text-white">{po.guest_name}</span>
+										<span class="font-bold text-sm text-foreground dark:text-white">{po.guest_name}</span>
 										<Badge class="text-[10px] rounded-full {po.status === 'pending' ? 'bg-amber-100 text-amber-700' : po.status === 'confirmed' ? 'bg-blue-100 text-blue-700' : po.status === 'preparing' ? 'bg-purple-100 text-purple-700' : po.status === 'ready' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">{po.status}</Badge>
 									</div>
-									<div class="flex items-center gap-3 text-[11px] text-slate-500">
+									<div class="flex items-center gap-3 text-[11px] text-muted-foreground">
 										<span><Users class="w-3 h-3 inline" /> {po.party_size}</span>
 										<span><Clock class="w-3 h-3 inline" /> {fmtTime(po.reservation_time)}</span>
 										{#if po.table_code}<span class="font-mono font-bold text-emerald-600">{po.table_code}</span>{/if}
-										<span class="font-bold text-slate-900 dark:text-white">{fmtMoney(po.subtotal)}</span>
+										<span class="font-bold text-foreground dark:text-white">{fmtMoney(po.subtotal)}</span>
 									</div>
 									{#if po.items}
 										{@const items = typeof po.items === 'string' ? JSON.parse(po.items) : po.items}
 										<div class="mt-2 space-y-1">
 											{#each items.slice(0, 5) as item}
-												<div class="text-[11px] text-slate-600 dark:text-slate-400">
+												<div class="text-[11px] text-muted-foreground">
 													<span class="font-medium">{item.qty || 1}×</span> {item.name || item.product_name || 'Item'}
 												</div>
 											{/each}
 											{#if items.length > 5}
-												<div class="text-[10px] text-slate-400">+{items.length - 5} more</div>
+												<div class="text-[10px] text-muted-foreground">+{items.length - 5} more</div>
 											{/if}
 										</div>
 									{/if}
@@ -775,8 +775,8 @@
 	{:else if activeTab === 'groups'}
 		{#if filteredGroupOrders.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
-				<Users class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">
+				<Users class="w-10 h-10 mx-auto text-muted-foreground" />
+				<p class="text-sm text-muted-foreground">
 					{searchQuery.trim().length > 0 ? 'No group orders match your search.' : t('ui_no_group_orders_yet')}
 				</p>
 				{#if searchQuery.trim().length > 0}
@@ -788,17 +788,17 @@
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2">
 				{#each filteredGroupOrders as go2 (go2.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+					<Card class="rounded-2xl border-border">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between mb-2">
-								<span class="font-bold text-sm text-slate-900 dark:text-white">{go2.guest_name}</span>
-								<Badge class="text-[10px] rounded-full {go2.status === 'open' ? 'bg-emerald-100 text-emerald-700' : go2.status === 'locked' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">{go2.status}</Badge>
+								<span class="font-bold text-sm text-foreground dark:text-white">{go2.guest_name}</span>
+								<Badge class="text-[10px] rounded-full {go2.status === 'open' ? 'bg-emerald-100 text-emerald-700' : go2.status === 'locked' ? 'bg-blue-100 text-blue-700' : 'bg-muted text-muted-foreground'}">{go2.status}</Badge>
 							</div>
-							<div class="grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+							<div class="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
 								<div><Users class="w-3 h-3 inline text-purple-500" /> {go2.member_count} {t('members')}</div>
 								<div><Hash class="w-3 h-3 inline text-blue-500" /> {go2.share_code}</div>
 								<div><Clock class="w-3 h-3 inline" /> {fmtTime(go2.reservation_time)}</div>
-								<div class="font-bold text-slate-900 dark:text-white">{fmtMoney(go2.total_subtotal)}</div>
+								<div class="font-bold text-foreground dark:text-white">{fmtMoney(go2.total_subtotal)}</div>
 							</div>
 							{#if go2.table_code}
 								<div class="mt-2 font-mono text-[11px] font-bold text-emerald-600">{go2.table_code}</div>
@@ -812,8 +812,8 @@
 	{:else if activeTab === 'qr'}
 		{#if filteredQrSessions.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
-				<QrCode class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">
+				<QrCode class="w-10 h-10 mx-auto text-muted-foreground" />
+				<p class="text-sm text-muted-foreground">
 					{searchQuery.trim().length > 0 ? 'No QR sessions match your search.' : t('ui_no_active_qr_sessions')}
 				</p>
 				{#if searchQuery.trim().length > 0}
@@ -825,7 +825,7 @@
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each filteredQrSessions as qs (qs.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 {qs.status === 'active' ? 'border-l-4 border-l-emerald-500' : ''}">
+					<Card class="rounded-2xl border-border {qs.status === 'active' ? 'border-l-4 border-l-emerald-500' : ''}">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between mb-2">
 								<div class="flex items-center gap-2">
@@ -833,27 +833,27 @@
 										<QrCode class="w-4 h-4 text-emerald-600" />
 									</div>
 									<div>
-										<div class="font-mono font-black text-sm text-slate-900 dark:text-white">{qs.table_code || '—'}</div>
-										<div class="text-[10px] text-slate-500">{qs.guest_name}</div>
+										<div class="font-mono font-black text-sm text-foreground dark:text-white">{qs.table_code || '—'}</div>
+										<div class="text-[10px] text-muted-foreground">{qs.guest_name}</div>
 									</div>
 								</div>
-								<Badge class="text-[10px] rounded-full {qs.status === 'active' ? 'bg-emerald-100 text-emerald-700' : qs.status === 'bill_requested' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">{qs.status === 'bill_requested' ? (t('ui_bill_requested_2')) : qs.status}</Badge>
+								<Badge class="text-[10px] rounded-full {qs.status === 'active' ? 'bg-emerald-100 text-emerald-700' : qs.status === 'bill_requested' ? 'bg-amber-100 text-amber-700' : 'bg-muted text-muted-foreground'}">{qs.status === 'bill_requested' ? (t('ui_bill_requested_2')) : qs.status}</Badge>
 							</div>
 							<div class="grid grid-cols-3 gap-2 text-center mt-3">
-								<div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-									<div class="text-lg font-black text-slate-900 dark:text-white">{qs.round_count}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{t('ui_rounds')}</div>
+								<div class="p-2 rounded-xl bg-muted/50">
+									<div class="text-lg font-black text-foreground dark:text-white">{qs.round_count}</div>
+									<div class="text-[9px] text-muted-foreground uppercase">{t('ui_rounds')}</div>
 								</div>
-								<div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-									<div class="text-lg font-black text-slate-900 dark:text-white">{qs.party_size}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{t('ui_guests_4')}</div>
+								<div class="p-2 rounded-xl bg-muted/50">
+									<div class="text-lg font-black text-foreground dark:text-white">{qs.party_size}</div>
+									<div class="text-[9px] text-muted-foreground uppercase">{t('ui_guests_4')}</div>
 								</div>
 								<div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20">
 									<div class="text-lg font-black text-emerald-600">{fmtMoney(qs.running_total)}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{t('total')}</div>
+									<div class="text-[9px] text-muted-foreground uppercase">{t('total')}</div>
 								</div>
 							</div>
-							<div class="mt-2 text-[10px] text-slate-400">{t('ui_started')}: {fmtTime(qs.started_at)}</div>
+							<div class="mt-2 text-[10px] text-muted-foreground">{t('ui_started')}: {fmtTime(qs.started_at)}</div>
 						</CardContent>
 					</Card>
 				{/each}
@@ -869,21 +869,21 @@
 		</div>
 		{#if filteredStaffPins.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
-				<Shield class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				<Shield class="w-10 h-10 mx-auto text-muted-foreground" />
 				{#if searchQuery.trim().length > 0}
-					<p class="text-sm text-slate-500">No staff PINs match your search.</p>
+					<p class="text-sm text-muted-foreground">No staff PINs match your search.</p>
 					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
 						Clear search
 					</Button>
 				{:else}
-					<p class="text-sm text-slate-500">{t('ui_no_staff_pins_yet')}</p>
-					<p class="text-[11px] text-slate-400 mt-1">{t('ui_add_staff_pins_to_unlock_qr_order_rounds')}</p>
+					<p class="text-sm text-muted-foreground">{t('ui_no_staff_pins_yet')}</p>
+					<p class="text-[11px] text-muted-foreground mt-1">{t('ui_add_staff_pins_to_unlock_qr_order_rounds')}</p>
 				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each filteredStaffPins as pin (pin.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 {!pin.is_active ? 'opacity-50' : ''}">
+					<Card class="rounded-2xl border-border {!pin.is_active ? 'opacity-50' : ''}">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between">
 								<div class="flex items-center gap-3">
@@ -891,10 +891,10 @@
 										<Shield class="w-5 h-5 text-[#00EB79]" />
 									</div>
 									<div>
-										<div class="font-bold text-sm text-slate-900 dark:text-white">{pin.staff_name}</div>
+										<div class="font-bold text-sm text-foreground dark:text-white">{pin.staff_name}</div>
 										<div class="flex items-center gap-2 mt-0.5">
 											<span class="font-mono font-black text-[#00EB79] text-sm tracking-widest">{pin.pin}</span>
-											<Badge class="text-[9px] rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600">{pin.role}</Badge>
+											<Badge class="text-[9px] rounded-full bg-muted text-muted-foreground">{pin.role}</Badge>
 										</div>
 									</div>
 								</div>
@@ -914,8 +914,8 @@
 	{:else if activeTab === 'reviews'}
 		{#if filteredReviews.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
-				<Star class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">
+				<Star class="w-10 h-10 mx-auto text-muted-foreground" />
+				<p class="text-sm text-muted-foreground">
 					{searchQuery.trim().length > 0 ? 'No reviews match your search.' : t('ui_no_reviews_yet')}
 				</p>
 				{#if searchQuery.trim().length > 0}
@@ -927,27 +927,27 @@
 		{:else}
 			<div class="space-y-3">
 				{#each filteredReviews as rv (rv.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+					<Card class="rounded-2xl border-border">
 						<CardContent class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="flex-1 min-w-0">
 									<div class="flex items-center gap-2 mb-1">
-										<span class="font-bold text-sm text-slate-900 dark:text-white">{rv.guest_name}</span>
+										<span class="font-bold text-sm text-foreground dark:text-white">{rv.guest_name}</span>
 										<span class="inline-flex items-center gap-0.5">
 											{#each [1, 2, 3, 4, 5] as star}
-												<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+												<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}" />
 											{/each}
 										</span>
-										<span class="text-xs font-bold text-slate-500">{rv.overall_rating.toFixed(1)}</span>
+										<span class="text-xs font-bold text-muted-foreground">{rv.overall_rating.toFixed(1)}</span>
 									</div>
-									<div class="flex flex-wrap gap-3 text-[11px] text-slate-500 mb-2">
+									<div class="flex flex-wrap gap-3 text-[11px] text-muted-foreground mb-2">
 										<span class="inline-flex items-center gap-1"><UtensilsCrossed class="w-3 h-3" /> Food {rv.food_rating.toFixed(1)}</span>
 										<span class="inline-flex items-center gap-1"><Handshake class="w-3 h-3" /> Service {rv.service_rating.toFixed(1)}</span>
 										<span class="inline-flex items-center gap-1"><Sparkles class="w-3 h-3" /> Ambience {rv.ambience_rating.toFixed(1)}</span>
 										<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" /> {fmtTime(rv.created_at)}</span>
 									</div>
 									{#if rv.comment}
-										<p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{rv.comment}</p>
+										<p class="text-xs text-foreground leading-relaxed">{rv.comment}</p>
 									{/if}
 									{#if rv.merchant_reply}
 										<div class="mt-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800">
@@ -996,7 +996,7 @@
 					<Badge class="{statusColors[res.status]} text-xs font-bold px-3 py-1 rounded-full">{res.status}</Badge>
 				</div>
 				{#if res.table_code}
-					<div class="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-xs font-mono font-bold text-[#00EB79]">
+					<div class="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-background/10 text-xs font-mono font-bold text-[#00EB79]">
 						<MapPin class="w-3 h-3" /> {res.table_code}
 					</div>
 				{/if}
@@ -1034,13 +1034,13 @@
 							<Package class="w-4 h-4 text-orange-500" />
 							<span class="text-xs font-bold text-orange-700 dark:text-orange-400">{t('ui_pre_order')}</span>
 							<Badge class="text-[9px] rounded-full bg-orange-100 text-orange-700">{po.status}</Badge>
-							<span class="ml-auto font-bold text-xs text-slate-900 dark:text-white">{fmtMoney(po.subtotal)}</span>
+							<span class="ml-auto font-bold text-xs text-foreground dark:text-white">{fmtMoney(po.subtotal)}</span>
 						</div>
 						{#if po.items}
 							{@const items = typeof po.items === 'string' ? JSON.parse(po.items) : po.items}
 							<div class="space-y-1">
 								{#each items as item}
-									<div class="text-[11px] text-slate-600 dark:text-slate-400">{item.qty || 1}× {item.name || item.product_name}</div>
+									<div class="text-[11px] text-muted-foreground">{item.qty || 1}× {item.name || item.product_name}</div>
 								{/each}
 							</div>
 						{/if}
@@ -1061,7 +1061,7 @@
 							<div class="space-y-1">
 								{#each detailData.group_members as member}
 									<div class="flex items-center justify-between text-[11px]">
-										<span class="text-slate-600 dark:text-slate-400">{member.guest_name}</span>
+										<span class="text-muted-foreground">{member.guest_name}</span>
 										<span class="font-bold">{fmtMoney(member.subtotal)}</span>
 									</div>
 								{/each}
@@ -1087,13 +1087,13 @@
 										<span class="font-medium">{t('ui_round')} #{round.round_number}</span>
 										<div class="flex items-center gap-2">
 											<span class="font-bold">{fmtMoney(round.subtotal)}</span>
-											<Badge class="text-[9px] rounded-full {round.status === 'sent' ? 'bg-amber-100 text-amber-700' : round.status === 'served' ? 'bg-emerald-100 text-emerald-700' : round.status === 'locked' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700'}">{round.status}</Badge>
+											<Badge class="text-[9px] rounded-full {round.status === 'sent' ? 'bg-amber-100 text-amber-700' : round.status === 'served' ? 'bg-emerald-100 text-emerald-700' : round.status === 'locked' ? 'bg-muted text-foreground' : 'bg-blue-100 text-blue-700'}">{round.status}</Badge>
 											{#if round.status === 'sent'}
 												<button onclick={() => advanceRound(round.id, 'preparing')} class="text-[10px] font-bold text-purple-600 cursor-pointer">{t('ui_preparing')}</button>
 											{:else if round.status === 'preparing'}
 												<button onclick={() => advanceRound(round.id, 'served')} class="text-[10px] font-bold text-emerald-600 cursor-pointer">{t('ui_served')}</button>
 											{:else if round.status === 'served'}
-												<button onclick={() => advanceRound(round.id, 'locked')} class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 cursor-pointer"><Lock class="w-3 h-3 shrink-0" /> {t('ui_lock')}</button>
+												<button onclick={() => advanceRound(round.id, 'locked')} class="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground cursor-pointer"><Lock class="w-3 h-3 shrink-0" /> {t('ui_lock')}</button>
 											{:else if round.status === 'locked'}
 												<button onclick={() => unlockRound(round.id)} class="text-[10px] font-bold text-amber-600 cursor-pointer">{t('ui_unlock_pin')}</button>
 											{/if}
@@ -1114,12 +1114,12 @@
 							<span class="text-xs font-bold text-yellow-700 dark:text-yellow-400">{t('review')}</span>
 							<span class="inline-flex items-center gap-0.5">
 								{#each [1, 2, 3, 4, 5] as star}
-									<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+									<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}" />
 								{/each}
 							</span>
 						</div>
 						{#if rv.comment}
-							<p class="text-xs text-slate-700 dark:text-slate-300">{rv.comment}</p>
+							<p class="text-xs text-foreground">{rv.comment}</p>
 						{/if}
 						{#if rv.merchant_reply}
 							<div class="mt-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-[11px] text-emerald-700 dark:text-emerald-300 flex items-start gap-1.5">
@@ -1141,7 +1141,7 @@
 			<Dialog.Title class="font-bold">{t('ui_reschedule_reservation')}</Dialog.Title>
 		</Dialog.Header>
 		<div class="py-3 space-y-2">
-			<label class="text-xs font-medium text-slate-600 block">{t('ui_new_date_time')}</label>
+			<label class="text-xs font-medium text-muted-foreground block">{t('ui_new_date_time')}</label>
 			<Input type="datetime-local" bind:value={rescheduleValue} class="rounded-xl" />
 		</div>
 		<div class="flex gap-2 mt-2">
@@ -1161,22 +1161,22 @@
 		</Dialog.Header>
 		<div class="space-y-3 py-3">
 			<div>
-				<label class="text-xs font-medium text-slate-600 mb-1 block">{t('ui_staff_name')}</label>
+				<label class="text-xs font-medium text-muted-foreground mb-1 block">{t('ui_staff_name')}</label>
 				<Input bind:value={newPinName} placeholder="e.g. Rahim" class="rounded-xl" />
 			</div>
 			<div>
-				<label class="text-xs font-medium text-slate-600 mb-1 block">PIN (4-6 digits)</label>
+				<label class="text-xs font-medium text-muted-foreground mb-1 block">PIN (4-6 digits)</label>
 				<Input bind:value={newPinCode} placeholder="e.g. 1234" maxlength={6} class="rounded-xl font-mono tracking-widest text-center text-lg" />
 			</div>
 			<div>
-				<label class="text-xs font-medium text-slate-600 mb-1 block">{t('role')}</label>
+				<label class="text-xs font-medium text-muted-foreground mb-1 block">{t('role')}</label>
 				<div class="flex gap-2">
 					{#each ['waiter', 'captain', 'manager'] as role}
 						<button onclick={() => newPinRole = role}
 							class="flex-1 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all
 								{newPinRole === role
 									? 'bg-[#00EB79] text-[#04110D]'
-									: 'bg-slate-100 dark:bg-slate-800 text-slate-600'}">{role}</button>
+									: 'bg-muted text-muted-foreground'}">{role}</button>
 					{/each}
 				</div>
 			</div>
@@ -1196,7 +1196,7 @@
 		</Dialog.Header>
 		<div class="py-3">
 			<textarea bind:value={replyText} placeholder={t('ui_write_your_reply')}
-				class="w-full h-24 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]"></textarea>
+				class="w-full h-24 p-3 rounded-xl border border-border bg-transparent text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]"></textarea>
 		</div>
 		<div class="flex gap-2">
 			<Button variant="outline" onclick={() => replyDialogOpen = false} class="flex-1 rounded-xl cursor-pointer">{t('p4_cancel')}</Button>

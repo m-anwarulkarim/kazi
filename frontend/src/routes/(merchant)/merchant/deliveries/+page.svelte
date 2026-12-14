@@ -441,7 +441,7 @@
 
   function onMapClick(lat: number, lng: number) {
     if (!isInsideBangladesh(lat, lng)) {
-      toast.error("Please pick a valid drop-off point on the map");
+      toast.error(t('md_pick_valid_dropoff'));
       return;
     }
     setDrop(lat, lng);
@@ -468,7 +468,7 @@
       clearPin();
       addressText = r.dropoff_address;
       focusField("br-dropoff");
-      toast.info("Pick the exact drop-off point for this address.");
+      toast.info(t('md_pick_exact_dropoff'));
     }
   }
 
@@ -499,7 +499,7 @@
     } else {
       clearPin();
       addressText = o.address;
-      toast.info("Pick the exact drop-off point for this address.");
+      toast.info(t('md_pick_exact_dropoff'));
       focusField("br-dropoff");
     }
     toast.success(`Order #${o.order_number} loaded`);
@@ -518,7 +518,7 @@
         lng: dropLng,
       });
       addressSaved = true;
-      toast.success("Address saved");
+      toast.success(t('md_address_saved'));
     } catch (e) {
       toast.error(errorText(e, "Could not save the address"));
     } finally {
@@ -828,9 +828,9 @@
         <Truck class="h-6 w-6" aria-hidden="true" />
       </div>
       <div>
-        <h1 class="text-2xl font-black tracking-tight">{"Deliveries"}</h1>
+        <h1 class="text-2xl font-black tracking-tight">{t('md_deliveries')}</h1>
         <p class="text-sm text-muted-foreground">
-          Send a customer order, a parcel or a cash collection with a KAZI courier / delivery partner — straight from your store.
+          {t('md_deliveries_subtitle')}
         </p>
       </div>
     </div>
@@ -852,17 +852,17 @@
   {#if !allowed}
     <Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
       <AlertTriangle class="h-4 w-4" />
-      <Alert.Title>{"Your role cannot send deliveries"}</Alert.Title>
-      <Alert.Description>{"Ask the store owner or a manager."}</Alert.Description>
+      <Alert.Title>{t('md_your_role_cannot_send')}</Alert.Title>
+      <Alert.Description>{t('md_ask_store_owner')}</Alert.Description>
     </Alert.Root>
   {:else}
     <!-- Overview -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {#each [
-        { label: "Active now", value: counts.active, icon: Truck, tone: "text-primary bg-primary/10" },
-        { label: "Waiting for delivery partner", value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
-        { label: "Delivered today", value: deliveredToday, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
-        { label: "Delivery fees today", value: feesToday, icon: Banknote, tone: "text-violet-600 bg-violet-500/10", money: true }
+        { label: t('md_active_now'), value: counts.active, icon: Truck, tone: "text-primary bg-primary/10" },
+        { label: t('md_waiting_for_partner'), value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
+        { label: t('md_delivered_today'), value: deliveredToday, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
+        { label: t('md_delivery_fees_today'), value: feesToday, icon: Banknote, tone: "text-violet-600 bg-violet-500/10", money: true }
       ] as s (s.label)}
         {@const SIcon = s.icon}
         <Card>
@@ -879,13 +879,13 @@
 
     <Tabs.Root value={tab} onValueChange={(v) => (tab = v as typeof tab)}>
       <Tabs.List>
-        <Tabs.Trigger value="new" class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Tabs.Trigger>
+        <Tabs.Trigger value="new" class="gap-1.5"><Send class="h-4 w-4" />{t('md_new_delivery')}</Tabs.Trigger>
         <Tabs.Trigger value="active" class="gap-1.5">
-          <Package class="h-4 w-4" />{"Active"}
+          <Package class="h-4 w-4" />{t('md_active')}
           {#if counts.active > 0}<Badge class="ml-1 h-5 px-1.5">{formatNumber(counts.active)}</Badge>{/if}
         </Tabs.Trigger>
-        <Tabs.Trigger value="bulk" class="gap-1.5"><Layers class="h-4 w-4" />{"Bulk send"}</Tabs.Trigger>
-        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{"History"}</Tabs.Trigger>
+        <Tabs.Trigger value="bulk" class="gap-1.5"><Layers class="h-4 w-4" />{t('md_bulk_send')}</Tabs.Trigger>
+        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{t('common.history')}</Tabs.Trigger>
       </Tabs.List>
     </Tabs.Root>
 
@@ -912,22 +912,22 @@
             <CardContent class="space-y-4 p-5">
               <div class="flex items-center gap-2">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">1</span>
-                <h2 class="text-sm font-black">{"Who is receiving it?"}</h2>
+                <h2 class="text-sm font-black">{t('md_who_receiving')}</h2>
               </div>
 
               <div class="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={() => (addressBookOpen = true)}>
-                  <BookUser class="h-4 w-4" />{"Saved addresses"}
+                  <BookUser class="h-4 w-4" />{t('md_saved_addresses')}
                 </Button>
                 <Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={() => (orderPickerOpen = true)}>
-                  <ReceiptText class="h-4 w-4" />{"From an order"}
+                  <ReceiptText class="h-4 w-4" />{t('md_from_an_order')}
                 </Button>
               </div>
 
               {#if recentCustomers.length > 0}
                 <div>
                   <p class="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-                    <History class="h-3.5 w-3.5" aria-hidden="true" />{"Send to a previous customer"}
+                    <History class="h-3.5 w-3.5" aria-hidden="true" />{t('md_send_to_previous')}
                   </p>
                   <div class="flex flex-wrap gap-1.5">
                     {#each recentCustomers as c (c.id)}
@@ -980,7 +980,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">2</span>
-                  <h2 class="text-sm font-black">{"Where should it go?"}</h2>
+                  <h2 class="text-sm font-black">{t('md_where_should_go')}</h2>
                 </div>
                 <p class="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground" title={profile?.address || ""}>
                   <Store class="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -1007,7 +1007,7 @@
                     onkeydown={onAddressKey}
                     onblur={() => setTimeout(() => (suggOpen = false), 150)}
                     autocomplete="off"
-                    placeholder={"Type the area / road, then pick a suggestion"}
+                    placeholder={t('md_type_area_road')}
                     class="h-11 pl-9 pr-9"
                   />
                   {#if searching}<Loader2 class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />{/if}
@@ -1048,18 +1048,18 @@
 
               <div id="br-dropoff-hint" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] {dropSet ? 'font-semibold text-emerald-700' : 'text-muted-foreground'}">
                 {#if dropSet}
-                  <span class="inline-flex items-center gap-1"><CheckCircle2 class="h-3.5 w-3.5" aria-hidden="true" />{"Drop-off pin set"}</span>
+                  <span class="inline-flex items-center gap-1"><CheckCircle2 class="h-3.5 w-3.5" aria-hidden="true" />{t('md_drop_off_pin_set')}</span>
                   <button type="button" onclick={clearPin} class="inline-flex min-h-8 cursor-pointer items-center gap-1 font-semibold text-muted-foreground hover:text-destructive">
-                    <X class="h-3 w-3" aria-hidden="true" />{"Remove pin"}
+                    <X class="h-3 w-3" aria-hidden="true" />{t('md_remove_pin')}
                   </button>
                 {:else}
-                  {"Pick a suggestion or tap the map to set the exact point."}
+                  {"{t('md_pick_suggestion')}"}
                 {/if}
               </div>
               {#if dropSet && receiverName.trim() && receiverPhone.trim() && !addressSaved}
                 <Button type="button" variant="ghost" size="sm" class="h-8 gap-1.5 px-2 text-[11px]" disabled={savingAddress} onclick={saveAddress}>
                   {#if savingAddress}<Loader2 class="h-3.5 w-3.5 animate-spin" />{:else}<BookmarkPlus class="h-3.5 w-3.5" />{/if}
-                  {"Save this address"}
+                  {t('md_save_this_address')}
                 </Button>
               {/if}
               {#if addressEdited}
@@ -1077,7 +1077,7 @@
             <CardContent class="space-y-4 p-5">
               <div class="flex items-center gap-2">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">3</span>
-                <h2 class="text-sm font-black">{"What are you sending?"}</h2>
+                <h2 class="text-sm font-black">{t('md_what_sending')}</h2>
               </div>
 
               {#if !cfg && !cfgFailed}
@@ -1086,8 +1086,8 @@
                 <Alert.Root variant="destructive">
                   <AlertTriangle class="h-4 w-4" />
                   <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
-                    {"Parcel options could not be loaded."}
-                    <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{"Try again"}</Button>
+                    {"{t('md_parcel_options_error')}"}
+                    <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{t('md_try_again')}</Button>
                   </Alert.Description>
                 </Alert.Root>
               {:else}
@@ -1126,13 +1126,13 @@
 
               <div class="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
                 <Label for="br-fragile" class="flex cursor-pointer items-center gap-2 font-bold text-amber-900">
-                  <AlertTriangle class="h-4 w-4 text-amber-600" aria-hidden="true" />{"Fragile or liquid — extra care"}
+                  <AlertTriangle class="h-4 w-4 text-amber-600" aria-hidden="true" />{t('md_fragile_liquid')}
                 </Label>
                 <Switch id="br-fragile" checked={isFragile} onCheckedChange={(v) => (isFragile = v)} />
               </div>
 
               <div class="space-y-1.5">
-                <Label for="br-notes">{"Note for the delivery partner (optional)"}</Label>
+                <Label for="br-notes">{t('md_note_for_partner')}</Label>
                 <Textarea id="br-notes" bind:value={notes} maxlength={500} rows={2} placeholder={"e.g. hot food, handle carefully"} />
                 <div class="flex flex-wrap gap-1.5">
                   {#each NOTE_CHIPS as [en, bn] (en)}
@@ -1161,7 +1161,7 @@
                   }}
                   class="h-11 gap-1.5"
                 >
-                  <Banknote class="h-4 w-4" aria-hidden="true" />{"Collect cash"}
+                  <Banknote class="h-4 w-4" aria-hidden="true" />{t('md_collect_cash')}
                 </Button>
                 <Button
                   type="button"
@@ -1174,13 +1174,13 @@
                   }}
                   class="h-11 gap-1.5"
                 >
-                  <CreditCard class="h-4 w-4" aria-hidden="true" />{"Already paid"}
+                  <CreditCard class="h-4 w-4" aria-hidden="true" />{t('md_already_paid')}
                 </Button>
               </div>
               {#if paymentMethod === "cod"}
                 <div class="space-y-1.5">
                   <Label for="br-cod">
-                    {"Cash the delivery partner collects from the customer"} ({currencySymbol})
+                    {"{t('md_cash_partner_collects')}"} ({currencySymbol})
                     <span class="text-destructive" aria-hidden="true">*</span>
                   </Label>
                   <Input
@@ -1199,7 +1199,7 @@
                 </div>
               {:else}
                 <p class="text-[11px] font-semibold text-emerald-700">
-                  {"The customer has already paid — the delivery partner will not collect any cash."}
+                  {"{t('md_customer_already_paid')}"}
                 </p>
               {/if}
             </CardContent>
@@ -1211,7 +1211,7 @@
               <CardContent class="space-y-3 p-5">
                 <div class="flex items-center gap-2">
                   <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">5</span>
-                  <h2 class="text-sm font-black">{"When should the delivery partner come?"}</h2>
+                  <h2 class="text-sm font-black">{t('md_when_partner_come')}</h2>
                 </div>
                 <SchedulePicker bind:value={scheduleAt} minLeadMinutes={cfg.schedule.min_lead_minutes} maxDaysAhead={cfg.schedule.max_days_ahead} error={errors.schedule ?? ""} />
               </CardContent>
@@ -1225,20 +1225,20 @@
 
           <Card>
             <CardContent class="space-y-3 p-5" aria-live="polite">
-              <p class="flex items-center gap-2 text-sm font-black"><Navigation class="h-4 w-4 text-primary" aria-hidden="true" />{"Delivery summary"}</p>
+              <p class="flex items-center gap-2 text-sm font-black"><Navigation class="h-4 w-4 text-primary" aria-hidden="true" />{t('md_delivery_summary')}</p>
               <dl class="space-y-2 text-xs">
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"To"}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted-foreground">{"Drop-off"}</dt><dd class="line-clamp-2 text-right font-semibold">{addressText.trim() || "—"}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"Parcel"}</dt><dd class="text-right font-semibold">{category ? categoryLabel(category) : "—"}{#if toNum(weightKg, 0) > 0} · {toNum(weightKg, 0)} {t('kg')}{/if}{#if isFragile} · {t('fragile')}{/if}{#if vehicle} · {vehicleLabelOf(vehicle)}{/if}</dd></div>
-                {#if scheduledLabel}<div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"Pickup"}</dt><dd class="flex items-center gap-1 text-right font-semibold"><CalendarClock class="h-3.5 w-3.5 text-primary" />{scheduledLabel}</dd></div>{/if}
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('co_step_payment')}</dt><dd class="text-right font-semibold">{paymentMethod === "cod" ? (toNum(codAmount, 0) > 0 ? `${"Collect"} ${money(toNum(codAmount, 0))}` : "Collect cash") : "Already paid"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('common.to')}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted-foreground">{t('md_drop_off')}</dt><dd class="line-clamp-2 text-right font-semibold">{addressText.trim() || "—"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('md_parcel')}</dt><dd class="text-right font-semibold">{category ? categoryLabel(category) : "—"}{#if toNum(weightKg, 0) > 0} · {toNum(weightKg, 0)} {t('kg')}{/if}{#if isFragile} · {t('fragile')}{/if}{#if vehicle} · {vehicleLabelOf(vehicle)}{/if}</dd></div>
+                {#if scheduledLabel}<div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('md_pickup')}</dt><dd class="flex items-center gap-1 text-right font-semibold"><CalendarClock class="h-3.5 w-3.5 text-primary" />{scheduledLabel}</dd></div>{/if}
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('co_step_payment')}</dt><dd class="text-right font-semibold">{paymentMethod === "cod" ? (toNum(codAmount, 0) > 0 ? `${t('md_collect')} ${money(toNum(codAmount, 0))}` : t('md_collect_cash_short')) : t('md_already_paid')}</dd></div>
               </dl>
 
               <div class="rounded-xl border bg-muted/40 p-3">
                 {#if !dropSet}
-                  <p class="text-[11px] text-muted-foreground">{"Set the drop-off to see the delivery fee before you book."}</p>
+                  <p class="text-[11px] text-muted-foreground">{"{t('md_set_dropoff_see_fee')}"}</p>
                 {:else if estimating}
-                  <p class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{"Calculating the delivery fee…"}</p>
+                  <p class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{"{t('md_calculating_fee')}"}</p>
                 {:else if estimate}
                   <p class="text-[11px] font-bold text-muted-foreground">{t('delivery_fee_7')}</p>
                   <p class="font-mono text-2xl font-black">{money(estimate.delivery_fee_bdt)}</p>
@@ -1247,13 +1247,13 @@
                     · {"calculated from the real distance"}
                   </p>
                 {:else if estimateFailed}
-                  <p class="text-[11px] text-muted-foreground">{"The fee could not be previewed right now — it will be shown right after you book."}</p>
+                  <p class="text-[11px] text-muted-foreground">{"{t('md_fee_not_previewed')}"}</p>
                 {/if}
               </div>
 
               <Button type="button" onclick={review} disabled={submitting || !cfg} class="h-12 w-full gap-1.5 text-sm font-black">
                 {#if submitting}
-                  <Loader2 class="h-4 w-4 animate-spin" />{"Finding a delivery partner…"}
+                  <Loader2 class="h-4 w-4 animate-spin" />{t('md_finding_partner')}
                 {:else}
                   <Truck class="h-4 w-4" />{scheduleAt ? "Review & schedule delivery" : "Review & send delivery"}
                 {/if}
@@ -1269,8 +1269,8 @@
         <Alert.Root variant="destructive">
           <AlertTriangle class="h-4 w-4" />
           <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
-            {"Delivery options could not be loaded."}
-            <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{"Try again"}</Button>
+            {"{t('md_delivery_options_error')}"}
+            <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{t('md_try_again')}</Button>
           </Alert.Description>
         </Alert.Root>
       {:else}
@@ -1299,7 +1299,7 @@
             />
           </div>
           {#if tab === "active"}
-            <div class="p-4 pb-0"><ActiveMap requests={tabList} storeLabel={"Where your active deliveries are going"} /></div>
+            <div class="p-4 pb-0"><ActiveMap requests={tabList} storeLabel={"{t('md_active_deliveries_map')}"} /></div>
           {/if}
           <div class="p-4">
             {#if poller.loading}
@@ -1319,7 +1319,7 @@
                     {tab === "active" ? "No active deliveries" : "Nothing in your history yet"}
                   </p>
                   <p class="text-xs text-muted-foreground">{"Send your first delivery from the “New delivery” tab."}</p>
-                  <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Button>
+                  <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{t('md_new_delivery')}</Button>
                 {/if}
               </div>
             {:else}

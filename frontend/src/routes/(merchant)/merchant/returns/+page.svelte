@@ -88,11 +88,11 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+			<h1 class="text-xl sm:text-2xl font-extrabold text-foreground dark:text-white flex items-center gap-2">
 				<RotateCcw class="w-6 h-6 text-amber-500" />
 				{t('ui_return_parcel_inspection_refunds')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{t('ui_inspect_returned_parcels_and_trigger_insta')}
 			</p>
 		</div>
@@ -107,7 +107,7 @@
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 		{#if filteredReturns.length === 0 && !loading}
 			<Card class="md:col-span-2 rounded-3xl p-10 text-center space-y-3">
-				<p class="text-xs text-slate-500">
+				<p class="text-xs text-muted-foreground">
 					{searchQuery.trim().length > 0 ? 'No return shipments match your search.' : t('ui_no_return_shipments_for_your_store')}
 				</p>
 				{#if searchQuery.trim().length > 0}
@@ -118,8 +118,8 @@
 			</Card>
 		{:else}
 			{#each filteredReturns as rt (rt.id)}
-				<Card class="rounded-3xl border-slate-200 dark:border-slate-800">
-					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+				<Card class="rounded-3xl border-border">
+					<CardHeader class="pb-3 border-b border-border flex flex-row items-center justify-between">
 						<div>
 							<CardTitle class="text-sm font-extrabold">#{rt.order_number} · {rt.customer_name}</CardTitle>
 							<p class="text-[11px] font-mono text-indigo-600">{rt.tracking_code}</p>

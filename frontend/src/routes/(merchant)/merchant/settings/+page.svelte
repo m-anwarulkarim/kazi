@@ -361,7 +361,7 @@
 			(crSelectedCuisineIds.length !== crOriginalCuisineIds.length ||
 				crSelectedCuisineIds.some((c) => !crOriginalCuisineIds.includes(c)));
 		if (!servicesChanged && !scopeChanged && !cuisinesChanged) {
-			toast.error('Change something before submitting a request');
+			toast.error(t('md_change_before_submit'));
 			return;
 		}
 		crSaving = true;
@@ -744,7 +744,7 @@
 	async function geocodeStoreAddress(showToast = true) {
 		const q = fullAddress.trim();
 		if (q.length < 2) {
-			if (showToast) toast.error('Enter an address first');
+			if (showToast) toast.error(t('md_enter_address_first'));
 			return false;
 		}
 		geocodingAddress = true;
@@ -758,9 +758,9 @@
 				}
 				return true;
 			}
-			if (showToast) toast.error('Could not find coordinates for this address');
+			if (showToast) toast.error(t('md_coords_not_found'));
 		} catch {
-			if (showToast) toast.error('Location lookup failed');
+			if (showToast) toast.error(t('md_location_lookup_failed'));
 		} finally {
 			geocodingAddress = false;
 		}
@@ -824,7 +824,7 @@
 			const latNum = Number(latitude);
 			const lngNum = Number(longitude);
 			if (!isValidCoordinate(latNum, lngNum)) {
-				toast.error('Please enter valid Latitude and Longitude coordinates');
+				toast.error(t('md_enter_valid_coords'));
 				return;
 			}
 			body.latitude = latNum;
@@ -1156,26 +1156,26 @@
 <div class="space-y-6 max-w-5xl pb-10">
 	<!-- Page Header -->
 	<div
-		class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800"
+		class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/80"
 	>
 		<div>
 			<h1
-				class="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5"
+				class="text-2xl font-black text-foreground dark:text-white tracking-tight flex items-center gap-2.5"
 			>
 				<div
-					class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-violet-400 flex items-center justify-center shrink-0"
+					class="w-10 h-10 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary dark:text-violet-400 flex items-center justify-center shrink-0"
 				>
 					<Settings class="w-5 h-5" />
 				</div>
 				<span>{t('store_operations_settings')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('prep_time_minimum_order_autoaccept_and_payout_acco')}
 			</p>
 		</div>
 
 		<Button
-			class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
+			class="bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm shadow-primary/25 cursor-pointer"
 			onclick={saveSettings}
 			disabled={saving || loading || !dirty}
 		>
@@ -1257,20 +1257,20 @@
 	{#if loading}
 		<div class="py-24 text-center">
 			<div
-				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
+				class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{t('loading_settings')}</p>
+			<p class="text-xs font-semibold text-muted-foreground" role="status">{t('loading_settings')}</p>
 		</div>
 	{:else if restaurant}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 			<!-- Store Info Card -->
 			<div
-				class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5"
+				class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5"
 			>
 				<div
-					class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3"
+					class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white border-b border-border pb-3"
 				>
-					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+					<Store class="w-4 h-4 text-primary dark:text-violet-400" />
 					<span>{merchantStore.terminology.storeLabel} Profile & Info</span>
 				</div>
 
@@ -1296,15 +1296,15 @@
 						onclick={() => logoInputEl?.click()}
 						disabled={uploadingLogo}
 						aria-label={t('upload_store_logo')}
-						class="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer shrink-0"
+						class="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-border hover:border-primary dark:hover:border-violet-400 transition-colors group cursor-pointer shrink-0"
 					>
 						{#if restaurant.logo_url}
 							<img src={restaurant.logo_url} alt={t('store_logo')} class="w-full h-full object-cover" />
 						{:else}
 							<div
-								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center"
+								class="w-full h-full bg-muted flex items-center justify-center"
 							>
-								<Store class="w-6 h-6 text-slate-300 dark:text-slate-600" />
+								<Store class="w-6 h-6 text-muted-foreground" />
 							</div>
 						{/if}
 						<div
@@ -1323,16 +1323,16 @@
 						onclick={() => bannerInputEl?.click()}
 						disabled={uploadingBanner}
 						aria-label={t('upload_cover_banner')}
-						class="relative flex-1 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer"
+						class="relative flex-1 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-border hover:border-primary dark:hover:border-violet-400 transition-colors group cursor-pointer"
 					>
 						{#if restaurant.banner_url}
 							<img src={restaurant.banner_url} alt={t('cover_banner')} class="w-full h-full object-cover" />
 						{:else}
 							<div
-								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center gap-1"
+								class="w-full h-full bg-muted flex flex-col items-center justify-center gap-1"
 							>
-								<ImagePlus class="w-5 h-5 text-slate-300 dark:text-slate-600" />
-								<span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium"
+								<ImagePlus class="w-5 h-5 text-muted-foreground" />
+								<span class="text-[10px] text-muted-foreground font-medium"
 									>{t('upload_cover_banner')}</span
 								>
 							</div>
@@ -1348,7 +1348,7 @@
 						</div>
 					</button>
 				</div>
-				<div class="text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
+				<div class="text-[11px] text-muted-foreground space-y-0.5">
 					<p>{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}</p>
 					<p class="font-medium">Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)</p>
 				</div>
@@ -1381,59 +1381,59 @@
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div class="space-y-1.5">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
+						<span class="text-xs font-medium text-muted-foreground block"
 							>{t('business_store_name')}</span
 						>
 						<Input
 							type="text"
 							bind:value={businessName}
 							placeholder="Store / Business Name"
-							class="h-10 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs font-bold rounded-xl bg-muted border-border"
 						/>
 					</div>
 					<div class="space-y-1.5">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Owner / Contact Name</span>
+						<span class="text-xs font-medium text-muted-foreground block">Owner / Contact Name</span>
 						<Input
 							type="text"
 							bind:value={ownerName}
 							placeholder="Owner or manager full name"
-							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs rounded-xl bg-muted border-border"
 						/>
 					</div>
 					<div class="space-y-1.5">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Phone</span>
+						<span class="text-xs font-medium text-muted-foreground block">Store Phone</span>
 						<Input
 							type="tel"
 							bind:value={storePhone}
 							placeholder={getCountryPlaceholders(country.code, country.current).phone}
-							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs font-mono rounded-xl bg-muted border-border"
 						/>
 					</div>
 					<div class="space-y-1.5">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Email</span>
+						<span class="text-xs font-medium text-muted-foreground block">Store Email</span>
 						<Input
 							type="email"
 							bind:value={storeEmail}
 							placeholder="store@example.com"
-							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs rounded-xl bg-muted border-border"
 						/>
 					</div>
 					<div class="space-y-1.5 sm:col-span-2">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Tax / VAT Registration ID</span>
+						<span class="text-xs font-medium text-muted-foreground block">Tax / VAT Registration ID</span>
 						<Input
 							type="text"
 							bind:value={taxId}
 							placeholder="e.g. GB123456789 / BIN-123456789"
-							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs font-mono rounded-xl bg-muted border-border"
 						/>
 					</div>
 					<div class="space-y-2 sm:col-span-2">
 						<div class="flex items-center justify-between gap-2">
-							<span class="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-								<Briefcase class="w-3.5 h-3.5 text-[#5B4DFF]" />
+							<span class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+								<Briefcase class="w-3.5 h-3.5 text-primary" />
 								<span>Business Models</span>
 							</span>
-							<span class="text-[11px] text-slate-400 dark:text-slate-500">Multi-select</span>
+							<span class="text-[11px] text-muted-foreground">Multi-select</span>
 						</div>
 						<div class="flex flex-wrap gap-2">
 							{#each BUSINESS_MODEL_OPTIONS as bm (bm.value)}
@@ -1443,8 +1443,8 @@
 									onclick={() => toggleBusinessModel(bm.value)}
 									aria-pressed={selected}
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {selected
-										? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-										: 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+										? 'bg-primary text-white border-primary shadow-xs'
+										: 'bg-muted text-foreground border-border hover:border-primary/50'}"
 								>
 									{#if selected}<Check class="w-3.5 h-3.5" />{/if}
 									<span>{bm.label}</span>
@@ -1460,33 +1460,33 @@
 				     service(s) their store is actually operating under. -->
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Context</span>
+						<span class="text-xs font-medium text-muted-foreground block">Store Context</span>
 						<button
 							type="button"
 							onclick={openChangeRequestModal}
-							class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF]/20 dark:bg-violet-500/15 dark:text-violet-300 cursor-pointer"
+							class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-primary/10 text-primary hover:bg-primary/20 dark:bg-violet-500/15 dark:text-violet-300 cursor-pointer"
 						>
 							<LayoutGrid class="w-3 h-3" />
 							Request Service / Scope Change
 						</button>
 					</div>
-					<div class="flex flex-wrap items-center gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
-						<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+					<div class="flex flex-wrap items-center gap-1.5 p-3 rounded-xl bg-muted border border-border/60">
+						<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold bg-background border border-border text-foreground">
 							<CountryFlag code={country.current?.code ?? merchantStore.profile?.country_code} size="xs" />
 							{country.current?.name ?? merchantStore.profile?.country_code ?? '—'}
 						</span>
 						{#if merchantStore.profile?.zone_id}
-							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-background border border-border text-foreground">
 								Zone assigned
 							</span>
 						{/if}
 						{#if merchantStore.profile?.delivery_radius_km}
-							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-background border border-border text-foreground">
 								{merchantStore.profile.delivery_radius_km} km radius
 							</span>
 						{/if}
 						{#each merchantStore.serviceSlugs as slug (slug)}
-							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/15 dark:text-violet-300">
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-primary/10 text-primary dark:bg-violet-500/15 dark:text-violet-300">
 								{slug}
 							</span>
 						{/each}
@@ -1514,9 +1514,9 @@
 					<div class="space-y-1.5">
 						<label
 							for="merchant-landmark-input"
-							class="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+							class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
 						>
-							<MapPin class="w-3.5 h-3.5 text-[#5B4DFF]" />
+							<MapPin class="w-3.5 h-3.5 text-primary" />
 							<span>Landmark</span>
 						</label>
 						<Input
@@ -1525,13 +1525,13 @@
 							maxlength={255}
 							bind:value={landmark}
 							placeholder="e.g. Opposite City Bank / Next to Tube Station"
-							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							class="h-10 text-xs rounded-xl bg-muted border-border"
 						/>
 					</div>
 				</div>
 
 				<div class="space-y-1.5">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
+					<span class="text-xs font-medium text-muted-foreground block"
 						>{t('platform_commission_rate')}</span
 					>
 					<div
@@ -1543,7 +1543,7 @@
 						</div>
 						<a
 							href="/merchant/payouts?tab=rates"
-							class="text-[11px] font-sans font-bold text-[#5B4DFF] hover:underline"
+							class="text-[11px] font-sans font-bold text-primary hover:underline"
 						>
 							View Rates & Negotiate →
 						</a>
@@ -1552,14 +1552,14 @@
 			</div>
 
 			<!-- Operational Parameters -->
-			<div class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
-				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
+			<div class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5">
+				<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white border-b border-border pb-3">
 					<Clock class="w-4 h-4 text-amber-500" />
 					<span>{t('operations')}</span>
 				</div>
 
 				<div>
-					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="prep-time-input" class="text-xs text-foreground font-bold block mb-1.5">
 						{merchantStore.terminology.prepTimeLabel} (Internal — Rider Dispatch)
 					</label>
 					<input
@@ -1574,9 +1574,9 @@
 						aria-invalid={formErrors.prep ? 'true' : undefined}
 						aria-describedby="prep-time-help"
 						placeholder={t('pm_secret_not_set')}
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.prep ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
+						class="w-full h-11 px-3 rounded-xl bg-muted border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 {formErrors.prep ? 'border-rose-400' : 'border-border'}"
 					/>
-					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-muted-foreground'}">
 						{formErrors.prep ??
 							merchantStore.isFoodStore
 								? 'Internal kitchen time used to decide when to dispatch a delivery rider.'
@@ -1586,12 +1586,12 @@
 
 				<!-- Manual Delivery Time Range -->
 				<div class="sm:col-span-2">
-					<label class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label class="text-xs text-foreground font-bold block mb-1.5">
 						{'Customer Delivery Time Range (Total Minutes Shown to Customer)'}
 					</label>
 					<div class="flex items-center gap-3">
 						<div class="flex-1">
-							<label for="manual-dt-min" class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">
+							<label for="manual-dt-min" class="text-[10px] text-muted-foreground font-semibold block mb-1">
 								{t('min_26')}
 							</label>
 							<input
@@ -1603,12 +1603,12 @@
 								inputmode="numeric"
 								bind:value={manualDeliveryTimeMin}
 								placeholder={t('eg_30')}
-								class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+								class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 							/>
 						</div>
-						<span class="text-slate-400 font-bold mt-5">—</span>
+						<span class="text-muted-foreground font-bold mt-5">—</span>
 						<div class="flex-1">
-							<label for="manual-dt-max" class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">
+							<label for="manual-dt-max" class="text-[10px] text-muted-foreground font-semibold block mb-1">
 								{t('max')}
 							</label>
 							<input
@@ -1620,17 +1620,17 @@
 								inputmode="numeric"
 								bind:value={manualDeliveryTimeMax}
 								placeholder={t('eg_45')}
-								class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+								class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 							/>
 						</div>
 					</div>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">
+					<p class="text-[11px] mt-1.5 text-muted-foreground">
 						{t('override_the_autocalculated_delivery_time_customer')}
 					</p>
 				</div>
 
 				<div>
-					<label for="min-order-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="min-order-input" class="text-xs text-foreground font-bold block mb-1.5">
 						{t('pm_min_amount')}
 					</label>
 					<input
@@ -1644,18 +1644,18 @@
 						aria-invalid={formErrors.min ? 'true' : undefined}
 						aria-describedby="min-order-help"
 						placeholder={t('no_minimum')}
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.min ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
+						class="w-full h-11 px-3 rounded-xl bg-muted border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 {formErrors.min ? 'border-rose-400' : 'border-border'}"
 					/>
-					<p id="min-order-help" class="text-[11px] mt-1.5 {formErrors.min ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+					<p id="min-order-help" class="text-[11px] mt-1.5 {formErrors.min ? 'text-rose-600 font-semibold' : 'text-muted-foreground'}">
 						{formErrors.min ??
 							t('customers_cannot_check_out_below_this_amount_leave')}
 					</p>
 				</div>
 
 				<div>
-					<label for="desc-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold flex items-center justify-between mb-1.5">
+					<label for="desc-input" class="text-xs text-foreground font-bold flex items-center justify-between mb-1.5">
 						<span>{t('store_description')}</span>
-						<span class="font-mono text-[10px] font-semibold {description.length > DESC_MAX ? 'text-rose-600' : 'text-slate-400'}">{description.length}/{DESC_MAX}</span>
+						<span class="font-mono text-[10px] font-semibold {description.length > DESC_MAX ? 'text-rose-600' : 'text-muted-foreground'}">{description.length}/{DESC_MAX}</span>
 					</label>
 					<textarea
 						id="desc-input"
@@ -1665,10 +1665,10 @@
 						aria-invalid={formErrors.desc ? 'true' : undefined}
 						aria-describedby="desc-help"
 						placeholder={t('tell_customers_about_your_store')}
-						class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.desc ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
+						class="w-full px-3 py-2.5 rounded-xl bg-muted border text-sm text-foreground dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 {formErrors.desc ? 'border-rose-400' : 'border-border'}"
 					></textarea>
 					<div class="flex items-center justify-between gap-2 mt-1.5">
-						<p id="desc-help" class="text-[11px] {formErrors.desc ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+						<p id="desc-help" class="text-[11px] {formErrors.desc ? 'text-rose-600 font-semibold' : 'text-muted-foreground'}">
 							{formErrors.desc ?? t('empty_the_box_and_save_to_remove_the_description')}
 						</p>
 						{#if description}
@@ -1679,12 +1679,12 @@
 					</div>
 				</div>
 
-				<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+				<div class="pt-4 border-t border-border space-y-2">
 					<div class="flex items-center justify-between gap-4">
 						<div class="space-y-0.5">
 							<div class="flex items-center gap-2">
 								<Zap class="w-4 h-4 text-amber-500 dark:text-amber-400" aria-hidden="true" />
-								<div id="auto-accept-label" class="text-xs font-bold text-slate-900 dark:text-white">
+								<div id="auto-accept-label" class="text-xs font-bold text-foreground dark:text-white">
 									{t('autoaccept_orders')}
 								</div>
 								{#if autoAccept}
@@ -1694,7 +1694,7 @@
 									</span>
 								{/if}
 							</div>
-							<div id="auto-accept-help" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+							<div id="auto-accept-help" class="text-[11px] text-muted-foreground mt-0.5">
 								{t('new_orders_are_confirmed_instantly_onlinepayment_o')}
 							</div>
 						</div>
@@ -1709,12 +1709,12 @@
 				</div>
 
 				<!-- Thermal Printer & Auto-Print Settings -->
-				<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+				<div class="pt-4 border-t border-border space-y-3">
 					<div class="flex items-center justify-between gap-4">
 						<div class="space-y-0.5">
 							<div class="flex items-center gap-2">
 								<Printer class="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-								<div id="auto-print-label" class="text-xs font-bold text-slate-900 dark:text-white">
+								<div id="auto-print-label" class="text-xs font-bold text-foreground dark:text-white">
 									{t('autoprint_orders_pos_kot')}
 								</div>
 								{#if autoPrint}
@@ -1724,7 +1724,7 @@
 									</span>
 								{/if}
 							</div>
-							<div id="auto-print-help" class="text-[11px] text-slate-500 dark:text-slate-400">
+							<div id="auto-print-help" class="text-[11px] text-muted-foreground">
 								{t('automatically_prints_kitchen_ticket_kot_or_custome')}
 							</div>
 						</div>
@@ -1732,10 +1732,10 @@
 					</div>
 
 					{#if autoPrint}
-						<div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3.5 transition-all">
+						<div class="p-3.5 rounded-2xl bg-muted/80/60 border border-border/80 space-y-3.5 transition-all">
 							<!-- Format Selector -->
 							<div>
-								<div class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+								<div class="text-[11px] font-semibold text-foreground mb-1.5">
 									{t('print_format')}
 								</div>
 								<div class="grid grid-cols-3 gap-2">
@@ -1744,7 +1744,7 @@
 										onclick={() => (autoPrintFormat = 'kot')}
 										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'kot'
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+											: 'bg-background text-foreground border-border hover:border-border'}"
 									>
 										<div class="font-bold">{merchantStore.isFoodStore ? 'KOT' : 'Packing Slip'}</div>
 										<div class="text-[10px] opacity-80">{merchantStore.isFoodStore ? t('kitchen_ticket') : 'Order pick list'}</div>
@@ -1754,7 +1754,7 @@
 										onclick={() => (autoPrintFormat = 'receipt')}
 										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'receipt'
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+											: 'bg-background text-foreground border-border hover:border-border'}"
 									>
 										<div class="font-bold">{t('receipt')}</div>
 										<div class="text-[10px] opacity-80">{t('customer_bill')}</div>
@@ -1764,7 +1764,7 @@
 										onclick={() => (autoPrintFormat = 'both')}
 										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'both'
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+											: 'bg-background text-foreground border-border hover:border-border'}"
 									>
 										<div class="font-bold">{t('both')}</div>
 										<div class="text-[10px] opacity-80">{t('kot_receipt')}</div>
@@ -1773,18 +1773,18 @@
 							</div>
 
 							<!-- Copies & Test Print Row -->
-							<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
+							<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60/80">
 								<div class="flex items-center gap-2">
-									<span class="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+									<span class="text-[11px] font-semibold text-foreground">
 										{t('copies_per_order')}
 									</span>
-									<div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-white dark:bg-slate-800">
+									<div class="inline-flex rounded-lg border border-border p-0.5 bg-background">
 										<button
 											type="button"
 											onclick={() => (autoPrintCopies = 1)}
 											class="px-2.5 py-0.5 text-xs font-bold rounded-md transition-all cursor-pointer {autoPrintCopies === 1
 												? 'bg-emerald-600 text-white shadow-xs'
-												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
+												: 'text-muted-foreground hover:text-foreground'}"
 										>
 											1
 										</button>
@@ -1793,7 +1793,7 @@
 											onclick={() => (autoPrintCopies = 2)}
 											class="px-2.5 py-0.5 text-xs font-bold rounded-md transition-all cursor-pointer {autoPrintCopies === 2
 												? 'bg-emerald-600 text-white shadow-xs'
-												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
+												: 'text-muted-foreground hover:text-foreground'}"
 										>
 											2
 										</button>
@@ -1827,7 +1827,7 @@
 								<p class="text-[10.5px] text-blue-800/90 dark:text-blue-300/90 leading-relaxed">
 									{t('to_print_tickets_directly_without_showing_print_di')}
 								</p>
-								<code class="block font-mono text-[10px] bg-white/80 dark:bg-slate-900 px-2 py-1 rounded-md text-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-800 select-all overflow-x-auto">
+								<code class="block font-mono text-[10px] bg-background/80 px-2 py-1 rounded-md text-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-800 select-all overflow-x-auto">
 									chrome.exe --kiosk --kiosk-printing http://localhost:3000/merchant/orders
 								</code>
 							</div>
@@ -1835,16 +1835,16 @@
 					{/if}
 				</div>
 
-				<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
-					<div class="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+				<div class="pt-4 border-t border-border">
+					<div class="flex items-center gap-2 text-xs font-bold text-foreground dark:text-white">
 						<Star class="w-4 h-4 text-amber-500" aria-hidden="true" />
 						<span>{t('featured_placement')}</span>
-						<span class="ml-auto inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full {restaurant.is_featured ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
+						<span class="ml-auto inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full {restaurant.is_featured ? 'bg-amber-100 text-amber-800' : 'bg-muted text-muted-foreground'}">
 							<Lock class="w-3 h-3" aria-hidden="true" />
 							{restaurant.is_featured ? t('featured') : t('not_featured')}
 						</span>
 					</div>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+					<p class="text-[11px] text-muted-foreground mt-1">
 						{t('contact_admin_to_feature_your_store_this_cannot_be')}
 					</p>
 				</div>
@@ -1852,9 +1852,9 @@
 		</div>
 
 		<!-- Cash on Delivery (COD) Mutual Approval Card -->
-		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+				<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white">
 					<Banknote class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 					<span>Cash on Delivery (COD)</span>
 				</div>
@@ -1874,7 +1874,7 @@
 						<span>Rejected</span>
 					</span>
 				{:else}
-					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
 						<Lock class="w-3.5 h-3.5" />
 						<span>Disabled</span>
 					</span>
@@ -1882,7 +1882,7 @@
 			</div>
 
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-				<p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+				<p class="text-xs text-muted-foreground leading-relaxed">
 					{#if codStatus === 'approved'}
 						Cash on Delivery is currently active for your store. Customers can choose to pay in cash upon delivery. You can disable it instantly at any time.
 					{:else if codStatus === 'pending_approval'}
@@ -1940,19 +1940,19 @@
 		</section>
 
 		<!-- Delivery Pricing & Radius Card (Task 1) -->
-		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
-			<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
-				<MapPin class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5">
+			<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white border-b border-border pb-3">
+				<MapPin class="w-4 h-4 text-primary dark:text-violet-400" />
 				<span>Delivery Pricing &amp; Radius</span>
 			</div>
-			<p class="text-[11px] text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] text-muted-foreground">
 				Feeds the live checkout pricing engine — distinct from the "Operations" prep/delivery-time fields above, which only drive dispatch timing.
 			</p>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 				{#if merchantStore.hasSettingModule('avg_prep_time')}
 					<div>
-						<label for="avg-prep-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						<label for="avg-prep-mins-input" class="text-xs text-foreground font-bold block mb-1.5">
 							Internal {merchantStore.terminology.prepTimeLabel} (mins)
 						</label>
 						<input
@@ -1964,13 +1964,13 @@
 							inputmode="numeric"
 							bind:value={avgPrepTimeMins}
 							placeholder="Not set"
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 						/>
-						<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Internal-only estimate for dispatch &amp; disputes — never shown to customers.</p>
+						<p class="text-[11px] mt-1.5 text-muted-foreground">Internal-only estimate for dispatch &amp; disputes — never shown to customers.</p>
 					</div>
 				{/if}
 				<div>
-					<label for="customer-eta-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="customer-eta-mins-input" class="text-xs text-foreground font-bold block mb-1.5">
 						Customer Delivery ETA (mins)
 					</label>
 					<input
@@ -1982,12 +1982,12 @@
 						inputmode="numeric"
 						bind:value={customerDeliveryTimeMins}
 						placeholder="Not set"
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Shown to customers at checkout.</p>
+					<p class="text-[11px] mt-1.5 text-muted-foreground">Shown to customers at checkout.</p>
 				</div>
 				<div>
-					<label for="free-delivery-radius-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="free-delivery-radius-input" class="text-xs text-foreground font-bold block mb-1.5">
 						Free Delivery Radius ({country.distanceUnit === 'miles' ? 'mi' : 'km'})
 					</label>
 					<input
@@ -1998,12 +1998,12 @@
 						inputmode="decimal"
 						bind:value={freeDeliveryRadius}
 						placeholder="0"
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Delivery is free within this radius (subject to the minimum order below).</p>
+					<p class="text-[11px] mt-1.5 text-muted-foreground">Delivery is free within this radius (subject to the minimum order below).</p>
 				</div>
 				<div>
-					<label for="free-delivery-min-order-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="free-delivery-min-order-input" class="text-xs text-foreground font-bold block mb-1.5">
 						Free Delivery Min Order ({country.currencySymbol})
 					</label>
 					<input
@@ -2014,12 +2014,12 @@
 						inputmode="decimal"
 						bind:value={freeDeliveryMinOrderMajor}
 						placeholder="0.00"
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Orders at or above this amount get free delivery within the radius above.</p>
+					<p class="text-[11px] mt-1.5 text-muted-foreground">Orders at or above this amount get free delivery within the radius above.</p>
 				</div>
 				<div>
-					<label for="extra-per-mile-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="extra-per-mile-input" class="text-xs text-foreground font-bold block mb-1.5">
 						Extra Charge per {country.distanceUnit === 'miles' ? 'Mile' : 'Km'} ({country.currencySymbol})
 					</label>
 					<input
@@ -2030,12 +2030,12 @@
 						inputmode="decimal"
 						bind:value={extraPerMileChargeMajor}
 						placeholder="0.00"
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Charged for every {country.distanceUnit === 'miles' ? 'mile' : 'km'} beyond the free-delivery radius.</p>
+					<p class="text-[11px] mt-1.5 text-muted-foreground">Charged for every {country.distanceUnit === 'miles' ? 'mile' : 'km'} beyond the free-delivery radius.</p>
 				</div>
 				<div>
-					<label for="max-delivery-radius-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+					<label for="max-delivery-radius-input" class="text-xs text-foreground font-bold block mb-1.5">
 						Max Delivery Radius ({country.distanceUnit === 'miles' ? 'mi' : 'km'})
 					</label>
 					<input
@@ -2046,22 +2046,22 @@
 						inputmode="decimal"
 						bind:value={maxDeliveryRadius}
 						placeholder={t('pm_secret_not_set')}
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Hard cutoff — orders beyond this distance can't be placed. Leave empty to use the platform default.</p>
+					<p class="text-[11px] mt-1.5 text-muted-foreground">Hard cutoff — orders beyond this distance can't be placed. Leave empty to use the platform default.</p>
 				</div>
 			</div>
 
 			<!-- Store VAT Rate (Task 2) -->
-			<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
-				<span class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">Store VAT Rate</span>
+			<div class="pt-4 border-t border-border space-y-2">
+				<span class="text-xs text-foreground font-bold block mb-1.5">Store VAT Rate</span>
 				<div class="flex flex-wrap gap-2">
 					<button
 						type="button"
 						onclick={() => (vatMode = 'inherit')}
 						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'inherit'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-foreground border-border'}"
 					>
 						Inherit Country Default
 					</button>
@@ -2069,8 +2069,8 @@
 						type="button"
 						onclick={() => (vatMode = 'exempt')}
 						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'exempt'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-foreground border-border'}"
 					>
 						0% (Exempt)
 					</button>
@@ -2078,8 +2078,8 @@
 						type="button"
 						onclick={() => (vatMode = 'custom')}
 						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'custom'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-foreground border-border'}"
 					>
 						Custom %
 					</button>
@@ -2094,10 +2094,10 @@
 						inputmode="decimal"
 						bind:value={vatCustomValue}
 						placeholder="e.g. 20"
-						class="w-full sm:w-48 h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full sm:w-48 h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 					/>
 				{/if}
-				<p class="text-[11px] text-slate-400 dark:text-slate-500">
+				<p class="text-[11px] text-muted-foreground">
 					Applies to every product unless it has its own VAT override. "Inherit" leaves it to the country default; "Exempt" is explicitly 0%.
 				</p>
 			</div>
@@ -2105,9 +2105,9 @@
 
 		<!-- Dynamic Service-Specific Module: Pharmacy Compliance -->
 		{#if merchantStore.hasSettingModule('pharmacy_compliance')}
-			<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-				<div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-					<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+			<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-4">
+				<div class="flex items-center justify-between gap-2 border-b border-border pb-3">
+					<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white">
 						<ShieldCheck class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 						<span>Pharmacy Compliance &amp; Prescription Settings</span>
 					</div>
@@ -2119,7 +2119,7 @@
 				</div>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
 					<div>
-						<label for="drug-license-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						<label for="drug-license-input" class="text-xs text-foreground font-bold block mb-1.5">
 							Drug License / Pharmacist Registration #
 						</label>
 						<input
@@ -2128,18 +2128,18 @@
 							maxlength="100"
 							bind:value={drugLicenseNumber}
 							placeholder="e.g. DGDA-123456"
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 						/>
 					</div>
-					<div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800">
+					<div class="flex items-center justify-between p-3.5 rounded-xl bg-muted border border-border/80">
 						<div>
-							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">24/7 Instant Pharmacy</p>
-							<p class="text-[11px] text-slate-500 dark:text-slate-400">Priority emergency medicine dispatch</p>
+							<p class="text-xs font-bold text-foreground">24/7 Instant Pharmacy</p>
+							<p class="text-[11px] text-muted-foreground">Priority emergency medicine dispatch</p>
 						</div>
 						<input
 							type="checkbox"
 							bind:checked={isInstantPharmacy}
-							class="h-4 w-4 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF] cursor-pointer"
+							class="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
 						/>
 					</div>
 				</div>
@@ -2148,14 +2148,14 @@
 
 		<!-- Dynamic Service-Specific Module: Retail Policies -->
 		{#if merchantStore.hasSettingModule('retail_policies')}
-			<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
-					<ShieldCheck class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+			<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-4">
+				<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white border-b border-border pb-3">
+					<ShieldCheck class="w-4 h-4 text-primary dark:text-violet-400" />
 					<span>Retail Return &amp; Warranty Policies</span>
 				</div>
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 					<div>
-						<label for="return-window-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						<label for="return-window-input" class="text-xs text-foreground font-bold block mb-1.5">
 							Return / Exchange Window (days)
 						</label>
 						<input
@@ -2167,11 +2167,11 @@
 							inputmode="numeric"
 							bind:value={returnWindowDays}
 							placeholder="e.g. 7"
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 						/>
 					</div>
 					<div class="sm:col-span-2">
-						<label for="warranty-policy-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						<label for="warranty-policy-input" class="text-xs text-foreground font-bold block mb-1.5">
 							Warranty &amp; Replacement Terms
 						</label>
 						<input
@@ -2180,7 +2180,7 @@
 							maxlength="500"
 							bind:value={warrantyPolicy}
 							placeholder="e.g. 7-day easy replacement for unopened or defective items"
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							class="w-full h-11 px-3 rounded-xl bg-muted border border-border text-sm font-medium text-foreground dark:text-white focus:bg-background dark:focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
 						/>
 					</div>
 				</div>
@@ -2188,10 +2188,10 @@
 		{/if}
 
 		<!-- Store Schedule & Time Slots Card -->
-		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
-			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-					<Clock class="w-4 h-4 text-[#5B4DFF]" />
+		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+				<div class="flex items-center gap-2 text-sm font-bold text-foreground dark:text-white">
+					<Clock class="w-4 h-4 text-primary" />
 					<span>{'Store Schedule & Time Slots'}</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
@@ -2200,28 +2200,28 @@
 						onclick={() => (is247 = !is247)}
 						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {is247
 							? 'bg-emerald-600 text-white border-emerald-600'
-							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+							: 'bg-muted text-foreground border-border'}"
 					>
 						{is247 ? '24/7 Active' : 'Enable 24/7'}
 					</button>
 					{#if merchantStore.hasSettingModule('meal_slots')}
-						<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'2 Slots'}
 						</button>
-						<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'3 Slots'}
 						</button>
-						<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'4 Slots'}
 						</button>
 					{:else}
-						<button type="button" onclick={() => applyRetailPreset('standard')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applyRetailPreset('standard')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'Standard (9am–10pm)'}
 						</button>
-						<button type="button" onclick={() => applyRetailPreset('extended')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applyRetailPreset('extended')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'Extended (7am–11pm)'}
 						</button>
-						<button type="button" onclick={() => applyRetailPreset('split')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						<button type="button" onclick={() => applyRetailPreset('split')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-border hover:bg-muted cursor-pointer">
 							{'Split Shift (Morning & Evening)'}
 						</button>
 					{/if}
@@ -2233,7 +2233,7 @@
 
 			<!-- Weekly Open Days -->
 			<div class="space-y-2">
-				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+				<span class="text-xs font-bold text-foreground block">
 					{'Weekly Open Days'}
 				</span>
 				<div class="flex flex-wrap gap-2">
@@ -2242,8 +2242,8 @@
 							type="button"
 							onclick={() => toggleOpenDay(d.key)}
 							class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {openDays.includes(d.key)
-								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-								: 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'}"
+								? 'bg-primary text-white border-primary'
+								: 'bg-muted text-muted-foreground border-border'}"
 						>
 							{i18n.isBangla ? d.bn : d.en}
 						</button>
@@ -2254,15 +2254,15 @@
 			{#if !is247}
 				<div class="space-y-2.5">
 					{#each scheduleSlots as sl, idx (idx)}
-						<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800">
+						<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-3 rounded-xl bg-muted border border-border/80">
 							<Input
 								type="text"
 								bind:value={sl.slot}
 								placeholder={merchantStore.hasSettingModule('meal_slots') ? 'Slot name (e.g. Lunch)' : 'Shift label (e.g. Store Hours)'}
-								class="h-9 text-xs bg-white dark:bg-slate-900"
+								class="h-9 text-xs bg-background"
 							/>
-							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
-							<Input type="time" bind:value={sl.close} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
+							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-background font-mono" />
+							<Input type="time" bind:value={sl.close} class="h-9 text-xs bg-background font-mono" />
 							<div class="flex justify-end">
 								{#if scheduleSlots.length > 1}
 									<button
@@ -2288,7 +2288,7 @@
 					type="button"
 					onclick={saveStoreSchedule}
 					disabled={savingSchedule}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold h-9 px-4 cursor-pointer"
+					class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold h-9 px-4 cursor-pointer"
 				>
 					{savingSchedule ? 'Saving...' : 'Save Schedule'}
 				</Button>
@@ -2298,10 +2298,10 @@
 		<!-- Payout & Bank Account Configuration Card -->
 		<section
 			id="payout-accounts"
-			class="scroll-mt-24 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-6"
+			class="scroll-mt-24 p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-6"
 		>
 			<div
-				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4"
+				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4"
 			>
 				<div class="flex items-start gap-3">
 					<div
@@ -2310,10 +2310,10 @@
 						<Wallet class="w-5 h-5" />
 					</div>
 					<div>
-						<h2 class="text-base font-black text-slate-900 dark:text-white">
+						<h2 class="text-base font-black text-foreground dark:text-white">
 							{t('payout_bank_accounts')}
 						</h2>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						<p class="text-xs text-muted-foreground mt-0.5">
 							{t('save_your_preferred_payout_method_mfs_numbers_and')}
 						</p>
 					</div>
@@ -2321,7 +2321,7 @@
 
 				<a
 					href="/merchant/payouts"
-					class="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors shrink-0"
+					class="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl border border-border bg-muted/80 text-xs font-bold text-foreground hover:border-primary hover:text-primary dark:hover:text-violet-300 transition-colors shrink-0"
 				>
 					<span>{t('go_to_payouts')}</span>
 					<ArrowUpRight class="w-3.5 h-3.5" />
@@ -2330,7 +2330,7 @@
 
 			<!-- Default Payout Method Selector -->
 			<div class="space-y-2.5">
-				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+				<span class="text-xs font-bold text-foreground block">
 					{t('default_payout_method')}
 				</span>
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
@@ -2342,7 +2342,7 @@
 							onclick={() => (defaultMethod = method.id)}
 							class="p-3 rounded-xl border-2 text-left transition-all cursor-pointer {isSelected
 								? method.accent + ' shadow-xs'
-								: 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'}"
+								: 'border-border bg-muted/70/60 text-foreground hover:border-border dark:hover:border-border'}"
 						>
 							<div class="flex items-center justify-between gap-1">
 								<span class="text-xs font-extrabold truncate">
@@ -2363,8 +2363,8 @@
 			<!-- MFS Numbers Section -->
 			{#if supportsMfs}
 			<div class="space-y-3">
-				<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-					<Smartphone class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+				<div class="flex items-center gap-2 text-xs font-bold text-foreground">
+					<Smartphone class="w-4 h-4 text-primary dark:text-violet-400" />
 					<span>
 						{t('mobile_financial_services_mfs_numbers')}
 					</span>
@@ -2375,7 +2375,7 @@
 					<div class="space-y-1.5">
 						<label
 							for="payout-bkash-input"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
+							class="text-xs font-bold text-foreground flex items-center justify-between"
 						>
 							<span>{t('bkash_number')}</span>
 							{#if defaultMethod === 'bkash'}
@@ -2393,9 +2393,9 @@
 							maxlength={14}
 							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							bind:value={bkashNumber}
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white {bkashInvalid
+							class="h-10 rounded-xl bg-muted font-mono text-xs text-foreground dark:text-white {bkashInvalid
 								? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
-								: 'border-slate-200 dark:border-slate-700 focus:border-[#5B4DFF]'}"
+								: 'border-border focus:border-primary'}"
 						/>
 						{#if bkashInvalid}
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
@@ -2405,7 +2405,7 @@
 								</span>
 							</p>
 						{:else}
-							<p class="text-[10px] text-slate-400 dark:text-slate-500">
+							<p class="text-[10px] text-muted-foreground">
 								{t('11digit_personal_or_merchant_number')}
 							</p>
 						{/if}
@@ -2415,7 +2415,7 @@
 					<div class="space-y-1.5">
 						<label
 							for="payout-nagad-input"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
+							class="text-xs font-bold text-foreground flex items-center justify-between"
 						>
 							<span>{t('nagad_number')}</span>
 							{#if defaultMethod === 'nagad'}
@@ -2433,9 +2433,9 @@
 							maxlength={14}
 							placeholder="018XXXXXXXX"
 							bind:value={nagadNumber}
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white {nagadInvalid
+							class="h-10 rounded-xl bg-muted font-mono text-xs text-foreground dark:text-white {nagadInvalid
 								? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
-								: 'border-slate-200 dark:border-slate-700 focus:border-[#5B4DFF]'}"
+								: 'border-border focus:border-primary'}"
 						/>
 						{#if nagadInvalid}
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
@@ -2445,7 +2445,7 @@
 								</span>
 							</p>
 						{:else}
-							<p class="text-[10px] text-slate-400 dark:text-slate-500">
+							<p class="text-[10px] text-muted-foreground">
 								{t('11digit_nagad_account_number')}
 							</p>
 						{/if}
@@ -2455,7 +2455,7 @@
 					<div class="space-y-1.5">
 						<label
 							for="payout-rocket-input"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
+							class="text-xs font-bold text-foreground flex items-center justify-between"
 						>
 							<span>{t('rocket_number')}</span>
 							{#if defaultMethod === 'rocket'}
@@ -2473,9 +2473,9 @@
 							maxlength={15}
 							placeholder={getCountryPlaceholders(country.code, country.current).phone}
 							bind:value={rocketNumber}
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white {rocketInvalid
+							class="h-10 rounded-xl bg-muted font-mono text-xs text-foreground dark:text-white {rocketInvalid
 								? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
-								: 'border-slate-200 dark:border-slate-700 focus:border-[#5B4DFF]'}"
+								: 'border-border focus:border-primary'}"
 						/>
 						{#if rocketInvalid}
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
@@ -2485,7 +2485,7 @@
 								</span>
 							</p>
 						{:else}
-							<p class="text-[10px] text-slate-400 dark:text-slate-500">
+							<p class="text-[10px] text-muted-foreground">
 								{t('11_or_12digit_rocket_number')}
 							</p>
 						{/if}
@@ -2496,10 +2496,10 @@
 
 			<!-- Bank Account Details Subgroup -->
 			<div
-				class="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4"
+				class="p-4 sm:p-5 rounded-2xl border border-border/80 bg-muted/70/60 space-y-4"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+					<div class="flex items-center gap-2 text-xs font-bold text-foreground">
 						<Landmark class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
 						<span>
 							{t('bank_account_details_eft_npsb_transfer')}
@@ -2518,7 +2518,7 @@
 					<div class="space-y-1.5">
 						<label
 							for="payout-bank-name"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+							class="text-xs font-bold text-foreground block"
 						>
 							{t('bank_name')}
 						</label>
@@ -2527,14 +2527,14 @@
 							type="text"
 							placeholder={t('eg_dutchbangla_bank')}
 							bind:value={bankName}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground dark:text-white focus:border-primary"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
 						<label
 							for="payout-bank-branch"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+							class="text-xs font-bold text-foreground block"
 						>
 							{t('branch_name')}
 						</label>
@@ -2543,14 +2543,14 @@
 							type="text"
 							placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Branch`}
 							bind:value={bankBranch}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground dark:text-white focus:border-primary"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
 						<label
 							for="payout-bank-routing"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+							class="text-xs font-bold text-foreground block"
 						>
 							{t('routing_number_optional')}
 						</label>
@@ -2560,14 +2560,14 @@
 							inputmode="numeric"
 							placeholder="090261188"
 							bind:value={routingNumber}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
+							class="h-10 rounded-xl bg-background border-border font-mono text-xs text-foreground dark:text-white focus:border-primary"
 						/>
 					</div>
 
 					<div class="space-y-1.5 sm:col-span-1 lg:col-span-1">
 						<label
 							for="payout-bank-acc-num"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+							class="text-xs font-bold text-foreground block"
 						>
 							{t('bank_account_number_125')}
 						</label>
@@ -2576,14 +2576,14 @@
 							type="text"
 							placeholder="1234567890123"
 							bind:value={bankAccountNumber}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
+							class="h-10 rounded-xl bg-background border-border font-mono text-xs text-foreground dark:text-white focus:border-primary"
 						/>
 					</div>
 
 					<div class="space-y-1.5 sm:col-span-2 lg:col-span-2">
 						<label
 							for="payout-bank-acc-name"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+							class="text-xs font-bold text-foreground block"
 						>
 							{t('account_holder_name_126')}
 						</label>
@@ -2592,7 +2592,7 @@
 							type="text"
 							placeholder={t('registered_account_holder_or_business_name')}
 							bind:value={bankAccountName}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground dark:text-white focus:border-primary"
 						/>
 					</div>
 				</div>
@@ -2600,16 +2600,16 @@
 
 			<!-- Footer Action Bar -->
 			<div
-				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800"
+				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border"
 			>
-				<p class="text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="text-[11px] text-muted-foreground">
 					{t('saved_payout_details_will_automatically_prefill_on')}
 				</p>
 
 				<div class="flex items-center gap-2 shrink-0">
 					<a
 						href="/merchant/payouts"
-						class="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+						class="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl border border-border bg-background text-xs font-bold text-foreground hover:bg-muted transition-colors"
 					>
 						<span>{t('go_to_payouts')}</span>
 						<ArrowUpRight class="w-3.5 h-3.5" />
@@ -2648,20 +2648,20 @@
 		</Dialog.Header>
 
 		{#if crLoading}
-			<div class="py-10 flex justify-center"><Loader2 class="w-5 h-5 animate-spin text-slate-400" /></div>
+			<div class="py-10 flex justify-center"><Loader2 class="w-5 h-5 animate-spin text-muted-foreground" /></div>
 		{:else}
 			<div class="space-y-4">
 				<div>
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Services Offered</span>
-					<div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+					<span class="text-xs font-bold text-foreground block mb-1.5">Services Offered</span>
+					<div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl border border-border">
 						{#each crServiceTree as vertical (vertical.id)}
 							{#each vertical.services || [] as svc (svc.id)}
 								<button
 									type="button"
 									onclick={() => toggleCrService(svc.slug)}
 									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer {crSelectedServiceIds.includes(svc.slug)
-										? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-										: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+										? 'bg-primary text-white border-primary'
+										: 'bg-background text-muted-foreground border-border'}"
 								>
 									{svc.name}
 								</button>
@@ -2671,15 +2671,15 @@
 				</div>
 
 				<div>
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Service Scope</span>
+					<span class="text-xs font-bold text-foreground block mb-1.5">Service Scope</span>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [['local', 'Local'], ['national', 'National'], ['global', 'Global']] as [val, label] (val)}
 							<button
 								type="button"
 								onclick={() => (crServiceScope = val as 'local' | 'national' | 'global')}
 								class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center cursor-pointer {crServiceScope === val
-									? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-									: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+									? 'bg-primary text-white border-primary'
+									: 'bg-background text-muted-foreground border-border'}"
 							>
 								{label}
 							</button>
@@ -2689,15 +2689,15 @@
 
 				{#if merchantStore.hasSettingModule('cuisines')}
 					<div>
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Cuisines</span>
-						<div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+						<span class="text-xs font-bold text-foreground block mb-1.5">Cuisines</span>
+						<div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border border-border">
 							{#each crCuisineOptions as c (c.id)}
 								<button
 									type="button"
 									onclick={() => toggleCrCuisine(c.id)}
 									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer {crSelectedCuisineIds.includes(c.id)
 										? 'bg-emerald-600 text-white border-emerald-600'
-										: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+										: 'bg-background text-muted-foreground border-border'}"
 								>
 									{c.name}
 								</button>
@@ -2713,7 +2713,7 @@
 				<X class="h-3.5 w-3.5 mr-1" />
 				{t('p4_cancel') || 'Cancel'}
 			</Button>
-			<Button size="sm" onclick={submitChangeRequest} disabled={crSaving || crLoading} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white">
+			<Button size="sm" onclick={submitChangeRequest} disabled={crSaving || crLoading} class="bg-primary hover:bg-primary/90 text-white">
 				{#if crSaving}
 					<Loader2 class="h-3.5 w-3.5 mr-1 animate-spin" />
 				{:else}

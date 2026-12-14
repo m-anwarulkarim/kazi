@@ -132,23 +132,23 @@
 	<div class="flex items-center gap-3">
 		<a
 			href="/merchant/ads"
-			class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+			class="p-2 rounded-xl bg-background border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shadow-2xs"
 		>
 			<ArrowLeft class="w-4 h-4" />
 		</a>
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+			<h1 class="text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
 				<Megaphone class="w-6 h-6 text-indigo-600" />
 				{t('mads_edit_title')}
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{t('update_budget_dates_headlines_and_creative_media')}
 			</p>
 		</div>
 	</div>
 
 	{#if loading}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-12 text-center text-muted-foreground">
 			<div class="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
 			{t('loading_ad_details')}
 		</Card>
@@ -157,40 +157,40 @@
 			<!-- Left Form Column -->
 			<div class="lg:col-span-7 space-y-6">
 				<!-- Basic Details Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
-					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 sm:p-7 space-y-5">
+					<div class="text-sm font-bold text-foreground border-b border-border pb-3 flex items-center gap-2">
 						<Tag class="w-4 h-4 text-indigo-600" />
 						{t('campaign_basics')}
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-bold text-slate-700">
+						<label class="block text-xs font-bold text-foreground">
 							{t('ad_campaign_name')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.name}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						/>
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('placement_type')}
 							</label>
-							<div class="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600 uppercase">
+							<div class="px-4 py-2.5 rounded-xl border border-border bg-muted text-xs font-bold text-muted-foreground uppercase">
 								{form.type.replace('_', ' ')}
 							</div>
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('admin_col_status')}
 							</label>
 							<select
 								bind:value={form.status}
-								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							>
 								<option value="active">{t('active')}</option>
 								<option value="paused">{t('mads_status_paused')}</option>
@@ -200,41 +200,41 @@
 				</Card>
 
 				<!-- Budget & Schedule Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
-					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 sm:p-7 space-y-5">
+					<div class="text-sm font-bold text-foreground border-b border-border pb-3 flex items-center gap-2">
 						<DollarSign class="w-4 h-4 text-emerald-600" />
 						{t('budget_schedule')}
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('mads_field_total')}
 							</label>
 							<div class="relative">
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{country.currencySymbol}</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">{country.currencySymbol}</span>
 								<input
 									type="number"
 									min="100"
 									step="50"
 									bind:value={form.budget_total_bdt}
-									class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+									class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-bold text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 								/>
 							</div>
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('daily_budget_bdt')}
 							</label>
 							<div class="relative">
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{country.currencySymbol}</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">{country.currencySymbol}</span>
 								<input
 									type="number"
 									min="50"
 									step="50"
 									bind:value={form.budget_daily_bdt}
-									class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+									class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-bold text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 								/>
 							</div>
 						</div>
@@ -242,32 +242,32 @@
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('mads_field_starts')}
 							</label>
 							<input
 								type="date"
 								bind:value={form.starts_at}
-								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							/>
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('mads_field_ends')}
 							</label>
 							<input
 								type="date"
 								bind:value={form.ends_at}
-								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							/>
 						</div>
 					</div>
 				</Card>
 
 				<!-- Creative Content Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
-					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+				<Card class="rounded-3xl border-border/80 shadow-xs bg-background p-6 sm:p-7 space-y-5">
+					<div class="text-sm font-bold text-foreground border-b border-border pb-3 flex items-center gap-2">
 						<ImageIcon class="w-4 h-4 text-purple-600" />
 						{t('ad_creative_copy_media')}
 					</div>
@@ -285,51 +285,51 @@
 					/>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-bold text-slate-700">
+						<label class="block text-xs font-bold text-foreground">
 							{t('ad_headline')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.headline}
 							placeholder={t('eg_50_off_mega_biryani_feast')}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-bold text-slate-700">
+						<label class="block text-xs font-bold text-foreground">
 							{t('body_description')}
 						</label>
 						<textarea
 							rows="3"
 							bind:value={form.body}
 							placeholder={t('describe_your_offer')}
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-none"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-none"
 						></textarea>
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="block text-xs font-bold text-slate-700">
+						<label class="block text-xs font-bold text-foreground">
 							{t('banner_image_url')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.media_url}
 							placeholder="https://... or /media/ads/..."
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+							class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						/>
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('call_to_action_cta')}
 							</label>
 							<input
 								type="text"
 								list="merchant-edit-cta-presets"
 								bind:value={form.cta_text}
-								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							/>
 							<datalist id="merchant-edit-cta-presets">
 								<option value="Order Now">{t('order_now')}</option>
@@ -340,13 +340,13 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-slate-700">
+							<label class="block text-xs font-bold text-foreground">
 								{t('target_route')}
 							</label>
 							<input
 								type="text"
 								bind:value={form.cta_link}
-								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							/>
 						</div>
 					</div>

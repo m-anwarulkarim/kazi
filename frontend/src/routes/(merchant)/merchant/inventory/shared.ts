@@ -94,7 +94,7 @@ export function reasonBadgeClass(r: string): string {
 		case 'restock':
 			return 'bg-emerald-100 text-emerald-700 border-emerald-200';
 		case 'order':
-			return 'bg-violet-100 text-[#5B4DFF] border-violet-200';
+			return 'bg-violet-100 text-primary border-violet-200';
 		case 'return':
 			return 'bg-sky-100 text-sky-700 border-sky-200';
 		case 'expiry':

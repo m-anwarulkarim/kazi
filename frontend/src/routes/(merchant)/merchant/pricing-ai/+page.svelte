@@ -114,18 +114,18 @@
 			<h1 class="mt-2 text-2xl font-black tracking-tight">
 				{t('ui_ai_dynamic_pricing_competitor_intel_waste_')}
 			</h1>
-			<p class="mt-1 text-xs text-slate-300">
+			<p class="mt-1 text-xs text-muted-foreground">
 				{t('ui_optimize_margins_with_weather_demand_prici')}
 			</p>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<select bind:value={weather} class="h-9 rounded-xl border border-white/20 bg-slate-900 px-3 text-xs font-bold text-white">
+			<select bind:value={weather} class="h-9 rounded-xl border border-white/20 bg-background px-3 text-xs font-bold text-white">
 				<option value="clear">{t('ui_clear_weather')}</option>
 				<option value="rainy">{t('ui_rainy_surge_demand')}</option>
 				<option value="peak_heat">{t('ui_peak_heat')}</option>
 			</select>
-			<Button class="bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400" disabled={generating} onclick={generateRules}>
+			<Button class="bg-emerald-500 font-bold text-foreground hover:bg-emerald-400" disabled={generating} onclick={generateRules}>
 				<TrendingUp class="mr-1.5 h-4 w-4" />
 				{generating ? (t('ui_analyzing')) : (t('ui_generate_ai_prices'))}
 			</Button>
@@ -133,35 +133,35 @@
 	</div>
 
 	{#if loading}
-		<div class="h-48 animate-pulse rounded-2xl bg-slate-200"></div>
+		<div class="h-48 animate-pulse rounded-2xl bg-muted"></div>
 	{:else}
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<!-- Dynamic Pricing Suggestions -->
-			<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-				<h2 class="mb-3 flex items-center gap-2 text-base font-extrabold text-slate-900">
+			<section class="rounded-2xl border border-border bg-background p-5 shadow-xs">
+				<h2 class="mb-3 flex items-center gap-2 text-base font-extrabold text-foreground">
 					<Flame class="h-4 w-4 text-amber-500" />
 					{t('ui_ai_dynamic_menu_pricing_suggestions')}
 				</h2>
 				{#if rules.length === 0}
-					<p class="py-8 text-center text-xs text-slate-400">
+					<p class="py-8 text-center text-xs text-muted-foreground">
 						{t('ui_click_generate_ai_prices_above_to_compute_')}
 					</p>
 				{:else}
 					<div class="max-h-96 space-y-2.5 overflow-y-auto pr-1">
 						{#each rules as rule (rule.id)}
-							<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+							<div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3.5">
 								<div class="min-w-0 flex-1">
 									<div class="flex items-center gap-2">
-										<p class="truncate text-sm font-bold text-slate-900">{rule.product_name}</p>
+										<p class="truncate text-sm font-bold text-foreground">{rule.product_name}</p>
 										<Badge class={rule.status === 'applied' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
 											{rule.status}
 										</Badge>
 									</div>
-									<p class="mt-0.5 text-xs text-slate-500">{rule.reason}</p>
+									<p class="mt-0.5 text-xs text-muted-foreground">{rule.reason}</p>
 									<div class="mt-1.5 flex items-center gap-2 text-xs">
-										<span class="text-slate-400 line-through">{formatPrice(Math.round(rule.current_price / 100))}</span>
+										<span class="text-muted-foreground line-through">{formatPrice(Math.round(rule.current_price / 100))}</span>
 										<span class="font-black text-indigo-700">→ {formatPrice(Math.round(rule.suggested_price / 100))}</span>
-										<span class="text-[10px] text-slate-400">({rule.weather_factor})</span>
+										<span class="text-[10px] text-muted-foreground">({rule.weather_factor})</span>
 									</div>
 								</div>
 								{#if rule.status === 'pending'}
@@ -181,10 +181,10 @@
 					<Leaf class="h-4 w-4 text-emerald-600" />
 					{t('ui_expiry_surplus_waste_rescue')}
 				</h2>
-				<div class="space-y-3 rounded-xl border border-emerald-200 bg-white p-4">
+				<div class="space-y-3 rounded-xl border border-emerald-200 bg-background p-4">
 					<div>
-						<label class="mb-1 block text-xs font-bold text-slate-700" for="wr-prod">{t('ui_select_product_2')}</label>
-						<select id="wr-prod" bind:value={wasteProductId} class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs">
+						<label class="mb-1 block text-xs font-bold text-foreground" for="wr-prod">{t('ui_select_product_2')}</label>
+						<select id="wr-prod" bind:value={wasteProductId} class="h-9 w-full rounded-lg border border-border bg-muted px-3 text-xs">
 							{#each products as p (p.id)}
 								<option value={p.id}>{p.name} ({formatPrice(Math.round(p.price / 100))})</option>
 							{/each}
@@ -192,15 +192,15 @@
 					</div>
 					<div class="grid grid-cols-3 gap-2">
 						<div>
-							<label class="mb-1 block text-[11px] font-bold text-slate-600" for="wr-disc">{t('ui_discount_3')}</label>
+							<label class="mb-1 block text-[11px] font-bold text-muted-foreground" for="wr-disc">{t('ui_discount_3')}</label>
 							<Input id="wr-disc" type="number" bind:value={wasteDiscountPct} min={10} max={85} />
 						</div>
 						<div>
-							<label class="mb-1 block text-[11px] font-bold text-slate-600" for="wr-qty">{t('ord_detail_col_qty')}</label>
+							<label class="mb-1 block text-[11px] font-bold text-muted-foreground" for="wr-qty">{t('ord_detail_col_qty')}</label>
 							<Input id="wr-qty" type="number" bind:value={wasteQuantity} min={1} />
 						</div>
 						<div>
-							<label class="mb-1 block text-[11px] font-bold text-slate-600" for="wr-hrs">{t('ui_hours_valid')}</label>
+							<label class="mb-1 block text-[11px] font-bold text-muted-foreground" for="wr-hrs">{t('ui_hours_valid')}</label>
 							<Input id="wr-hrs" type="number" bind:value={wasteHoursValid} min={1} max={48} />
 						</div>
 					</div>
@@ -214,10 +214,10 @@
 					<div class="mt-4 space-y-2">
 						<p class="text-xs font-bold text-emerald-900">{t('ui_active_surplus_listings')}</p>
 						{#each surplusListings as s (s.id)}
-							<div class="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs shadow-2xs">
-								<span class="font-bold text-slate-800">{s.product_name} (x{s.quantity})</span>
+							<div class="flex items-center justify-between rounded-xl bg-background px-3 py-2 text-xs shadow-2xs">
+								<span class="font-bold text-foreground">{s.product_name} (x{s.quantity})</span>
 								<span>
-									<span class="text-slate-400 line-through">{formatPrice(Math.round(s.original_price / 100))}</span>
+									<span class="text-muted-foreground line-through">{formatPrice(Math.round(s.original_price / 100))}</span>
 									<b class="ml-1.5 text-emerald-700">{formatPrice(Math.round(s.discounted_price / 100))}</b>
 								</span>
 							</div>
@@ -228,15 +228,15 @@
 		</div>
 
 		<!-- Competitor Price Intelligence -->
-		<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-			<h2 class="mb-3 flex items-center gap-2 text-base font-extrabold text-slate-900">
+		<section class="rounded-2xl border border-border bg-background p-5 shadow-xs">
+			<h2 class="mb-3 flex items-center gap-2 text-base font-extrabold text-foreground">
 				<BarChart3 class="h-4 w-4 text-indigo-600" />
 				{t('ui_competitor_price_intelligence_same_categor')}
 			</h2>
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-xs">
 					<thead>
-						<tr class="border-b border-slate-200 text-slate-500">
+						<tr class="border-b border-border text-muted-foreground">
 							<th class="py-2.5 pr-4 font-bold">{t('ui_product')}</th>
 							<th class="py-2.5 pr-4 font-bold">{t('ui_my_price')}</th>
 							<th class="py-2.5 pr-4 font-bold">{t('ui_market_avg')}</th>
@@ -244,13 +244,13 @@
 							<th class="py-2.5 font-bold">{t('ui_position')}</th>
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-slate-100">
+					<tbody class="divide-y divide-border">
 						{#each intel as row (row.product_id)}
 							<tr>
-								<td class="py-3 pr-4 font-bold text-slate-900">{row.product_name}</td>
+								<td class="py-3 pr-4 font-bold text-foreground">{row.product_name}</td>
 								<td class="py-3 pr-4 font-extrabold text-indigo-700">{formatPrice(Math.round(row.my_price / 100))}</td>
-								<td class="py-3 pr-4 font-semibold text-slate-700">{formatPrice(Math.round(row.market_avg_price / 100))}</td>
-								<td class="py-3 pr-4 text-slate-500">
+								<td class="py-3 pr-4 font-semibold text-foreground">{formatPrice(Math.round(row.market_avg_price / 100))}</td>
+								<td class="py-3 pr-4 text-muted-foreground">
 									{formatPrice(Math.round(row.market_min_price / 100))} – {formatPrice(Math.round(row.market_max_price / 100))}
 								</td>
 								<td class="py-3">

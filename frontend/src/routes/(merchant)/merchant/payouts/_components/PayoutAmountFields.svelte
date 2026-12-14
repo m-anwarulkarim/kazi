@@ -15,14 +15,14 @@
 	<div class="lg:col-span-6 space-y-3">
 		<label
 			for="payout-amount-input"
-			class="block text-xs font-bold text-slate-700 dark:text-slate-200"
+			class="block text-xs font-bold text-foreground"
 		>
 			2. Withdrawal Amount ({merchantStore.currencyCode})
 		</label>
 
 		<div class="relative">
 			<span
-				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-black text-base select-none"
+				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground font-black text-base select-none"
 			>
 				{merchantStore.currencySymbol}
 			</span>
@@ -33,18 +33,18 @@
 				autocomplete="off"
 				bind:value={amountInput}
 				placeholder={t('eg_500_or_1000')}
-				class="w-full pl-9 pr-16 py-3 rounded-2xl border text-base font-black font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none transition-all {amountFeedback.tone === 'error'
+				class="w-full pl-9 pr-16 py-3 rounded-2xl border text-base font-black font-mono bg-background text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none transition-all {amountFeedback.tone === 'error'
 					? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
 					: amountFeedback.tone === 'warn'
 						? 'border-amber-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20'
-						: 'border-slate-200 dark:border-slate-700 focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20'}"
+						: 'border-border focus:border-primary focus:ring-2 focus:ring-primary/20'}"
 			/>
 			{#if amountInput}
 				<button
 					type="button"
 					onclick={() => (amountInput = '')}
 					aria-label={t('clear_amount')}
-					class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+					class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground hover:bg-muted cursor-pointer"
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -60,8 +60,8 @@
 					disabled={exceeds}
 					onclick={() => setAmountFromTaka(amt)}
 					class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold font-mono transition-colors {exceeds
-						? 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-						: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] dark:hover:border-violet-400 dark:hover:text-violet-300 cursor-pointer'}"
+						? 'border-border bg-muted/50 text-muted-foreground cursor-not-allowed'
+						: 'border-border bg-muted/70 text-foreground hover:border-primary hover:text-primary dark:hover:border-violet-400 dark:hover:text-violet-300 cursor-pointer'}"
 				>
 					{i18n.formatPrice(amt, merchantStore.currencyCode)}
 				</button>
@@ -72,8 +72,8 @@
 				onclick={() => setPercentageAmount(50)}
 				class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors {availableBalancePaisa <
 				minPayoutPaisa
-					? 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-					: 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-violet-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer'}"
+					? 'border-border bg-muted/50 text-muted-foreground cursor-not-allowed'
+					: 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-primary dark:text-violet-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer'}"
 			>
 				{t('50')}
 			</button>
@@ -83,7 +83,7 @@
 				onclick={() => setPercentageAmount(100)}
 				class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors {availableBalancePaisa <
 				minPayoutPaisa
-					? 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+					? 'border-border bg-muted/50 text-muted-foreground cursor-not-allowed'
 					: 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 cursor-pointer'}"
 			>
 				{t('all_balance')}
@@ -98,18 +98,18 @@
 					? 'text-amber-600 dark:text-amber-400'
 					: amountFeedback.tone === 'ok'
 						? 'text-emerald-600 dark:text-emerald-400'
-						: 'text-slate-500 dark:text-slate-400'}"
+						: 'text-muted-foreground'}"
 		>
 			{amountFeedback.text}
 		</p>
 
 		<!-- Live Fee & Net Receivable Preview Strip -->
 		<div
-			class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/70 p-3.5 space-y-2.5"
+			class="rounded-2xl border border-border/90 bg-muted/80/70 p-3.5 space-y-2.5"
 		>
-			<div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+			<div class="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
 				<span class="inline-flex items-center gap-1.5">
-					<Calculator class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-violet-400" />
+					<Calculator class="w-3.5 h-3.5 text-primary dark:text-violet-400" />
 					<span>
 						{t('live_fee_net_preview')}
 					</span>
@@ -123,17 +123,17 @@
 				</span>
 			</div>
 
-			<div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+			<div class="grid grid-cols-3 gap-2 pt-1 border-t border-border/70">
 				<div>
-					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+					<p class="text-[10px] font-semibold text-muted-foreground">
 						{t('gross_amount')}
 					</p>
-					<p class="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">
+					<p class="text-sm font-black font-mono text-foreground dark:text-white mt-0.5">
 						{formatMoney(parsedAmountPaisa)}
 					</p>
 				</div>
 				<div>
-					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+					<p class="text-[10px] font-semibold text-muted-foreground">
 						{t('ui_fee_3', { p0: activeFeePercent })}
 					</p>
 					<p
@@ -147,7 +147,7 @@
 					</p>
 				</div>
 				<div class="text-right">
-					<p class="text-[10px] font-bold text-[#5B4DFF] dark:text-violet-400">
+					<p class="text-[10px] font-bold text-primary dark:text-violet-400">
 						{t('net_receivable')}
 					</p>
 					<p class="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
@@ -161,14 +161,14 @@
 	<!-- Step 3: Dynamic Method-Specific Account Fields -->
 	<div class="lg:col-span-6 space-y-3.5">
 		<div class="flex items-center justify-between gap-2 flex-wrap">
-			<span class="text-xs font-bold text-slate-700 dark:text-slate-200">
+			<span class="text-xs font-bold text-foreground">
 				{t('3_destination_account_details')}
 			</span>
 			{#if selectedMethod !== 'wallet' && savedForSelected.hasAny}
 				<button
 					type="button"
 					onclick={() => applySavedAccount(selectedMethod, true)}
-					class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-violet-300 hover:bg-[#5B4DFF]/15 dark:hover:bg-[#5B4DFF]/30 text-[11px] font-bold transition-colors cursor-pointer"
+					class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary dark:text-violet-300 hover:bg-primary/15 dark:hover:bg-primary/30 text-[11px] font-bold transition-colors cursor-pointer"
 				>
 					<BookmarkCheck class="w-3.5 h-3.5" />
 					<span>
@@ -185,37 +185,37 @@
 			>
 				<div class="flex items-start gap-3">
 					<span
-						class="w-10 h-10 rounded-2xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0 shadow-sm"
+						class="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm"
 					>
 						<Zap class="w-5 h-5" />
 					</span>
 					<div>
-						<p class="text-sm font-black text-slate-900 dark:text-white">
+						<p class="text-sm font-black text-foreground dark:text-white">
 							{t('kazi_wallet_instant_credit')}
 						</p>
-						<p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+						<p class="text-xs text-muted-foreground mt-0.5 leading-relaxed">
 							{t('zero_processing_fee_0_and_no_account_number_requir')}
 						</p>
 					</div>
 				</div>
 
 				<div
-					class="rounded-xl bg-white/85 dark:bg-slate-900/80 border border-violet-200/70 dark:border-violet-500/25 p-3 flex items-center justify-between gap-2 text-xs"
+					class="rounded-xl bg-background/85/80 border border-violet-200/70 dark:border-violet-500/25 p-3 flex items-center justify-between gap-2 text-xs"
 				>
 					<div>
-						<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+						<p class="text-[10px] font-semibold text-muted-foreground">
 							{t('current_wallet_balance')}
 						</p>
-						<p class="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">
+						<p class="text-sm font-black font-mono text-foreground dark:text-white mt-0.5">
 							{formatMoney(walletBalancePaisa)}
 						</p>
 					</div>
-					<ArrowRight class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400 shrink-0" />
+					<ArrowRight class="w-4 h-4 text-primary dark:text-violet-400 shrink-0" />
 					<div class="text-right">
 						<p class="text-[10px] font-semibold text-violet-600 dark:text-violet-300">
 							{t('new_balance')}
 						</p>
-						<p class="text-base font-black font-mono text-[#5B4DFF] dark:text-violet-300 mt-0.5">
+						<p class="text-base font-black font-mono text-primary dark:text-violet-300 mt-0.5">
 							{formatMoney(projectedWalletBalancePaisa)}
 						</p>
 					</div>
@@ -227,20 +227,20 @@
 				<div>
 					<label
 						for="payout-bank-name"
-						class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+						class="block text-[11px] font-bold text-muted-foreground mb-1"
 					>
 						{t('bank_name_108')}
 					</label>
 					<div class="relative">
 						<Landmark
-							class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+							class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
 						/>
 						<input
 							id="payout-bank-name"
 							type="text"
 							bind:value={bankName}
 							placeholder={t('eg_brac_bank')}
-							class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+							class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 						/>
 					</div>
 					<div class="flex flex-wrap gap-1.5 mt-2">
@@ -251,7 +251,7 @@
 								class="px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer {bankName ===
 								bank
 									? 'border-blue-500 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
-									: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:border-blue-400'}"
+									: 'border-border bg-muted/60 text-muted-foreground hover:border-blue-400'}"
 							>
 								{bank}
 							</button>
@@ -263,7 +263,7 @@
 					<div>
 						<label
 							for="payout-account-number"
-							class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+							class="block text-[11px] font-bold text-muted-foreground mb-1"
 						>
 							{t('bank_account_number')}
 						</label>
@@ -272,13 +272,13 @@
 							type="text"
 							bind:value={accountNumber}
 							placeholder={t('account_number')}
-							class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+							class="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm font-mono text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 						/>
 					</div>
 					<div>
 						<label
 							for="payout-account-name"
-							class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+							class="block text-[11px] font-bold text-muted-foreground mb-1"
 						>
 							{t('account_holder_name')}
 						</label>
@@ -287,7 +287,7 @@
 							type="text"
 							bind:value={accountName}
 							placeholder={t('full_holder_name')}
-							class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+							class="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 						/>
 					</div>
 				</div>
@@ -298,7 +298,7 @@
 				<div>
 					<label
 						for="payout-account-number"
-						class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+						class="block text-[11px] font-bold text-muted-foreground mb-1"
 					>
 						{#if selectedMethod === 'rocket'}
 							{t('rocket_number_1112_digits')}
@@ -312,13 +312,13 @@
 						inputmode="numeric"
 						bind:value={accountNumber}
 						placeholder={getCountryPlaceholders(country.code, country.current).phone}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+						class="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm font-mono text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 					/>
 				</div>
 				<div>
 					<label
 						for="payout-account-name"
-						class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+						class="block text-[11px] font-bold text-muted-foreground mb-1"
 					>
 						{t('account_name_optional')}
 					</label>
@@ -327,7 +327,7 @@
 						type="text"
 						bind:value={accountName}
 						placeholder={t('account_holder_name_109')}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+						class="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 					/>
 				</div>
 			</div>
@@ -339,11 +339,11 @@
 					id="payout-save-account"
 					type="checkbox"
 					bind:checked={saveAccount}
-					class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B4DFF] focus:ring-[#5B4DFF] cursor-pointer"
+					class="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
 				/>
 				<label
 					for="payout-save-account"
-					class="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none"
+					class="text-xs font-semibold text-muted-foreground cursor-pointer select-none"
 				>
 					{t('save_this_account_for_future_payouts')}
 				</label>
@@ -351,13 +351,13 @@
 		{/if}
 
 		<div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-			<p class="text-[11px] text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] text-muted-foreground">
 				{`Estimated time: ${activeMethodConfig.etaEn}`}
 			</p>
 			<Button
 				type="submit"
 				disabled={submitting || availableBalancePaisa < minPayoutPaisa}
-				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold h-11 px-6 shadow-md shadow-[#5B4DFF]/20 cursor-pointer"
+				class="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-11 px-6 shadow-md shadow-primary/20 cursor-pointer"
 			>
 				<ArrowDownToLine class="w-4 h-4 mr-2" />
 				<span>

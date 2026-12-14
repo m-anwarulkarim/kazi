@@ -362,7 +362,7 @@
 										/>
 										<!-- Play Overlay -->
 										<div class="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/35 transition-colors">
-											<div class="w-11 h-11 rounded-full bg-white/90 text-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+											<div class="w-11 h-11 rounded-full bg-background/90 text-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
 												<Play class="w-5 h-5 ml-0.5 fill-current" />
 											</div>
 										</div>

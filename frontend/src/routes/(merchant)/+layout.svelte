@@ -79,8 +79,8 @@
   setupPortalViewTransition();
 
   let authChecked = $state(false);
-  let roleRefreshTried = false;
-  let autoSwitchAttempted = false;
+  let roleRefreshTried = $state(false);
+  let autoSwitchAttempted = $state(false);
   let switchingToMerchant = $state(false);
   // Merchant profile is fetched ONCE here and shared with every page through merchantStore.
   let merchantId = $derived(merchantStore.profile?.id ?? null);
@@ -494,19 +494,19 @@
 {:else if !authChecked}
   <div class="min-h-screen bg-[#F8F9FD] flex items-center justify-center">
     <div
-      class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
+      class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"
     ></div>
   </div>
 {:else if isOnboardingPage && !auth.isMerchant}
-  <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
-    <header class="h-16 bg-white border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
+  <div class="min-h-screen bg-[#F8F9FD] text-foreground flex flex-col font-sans">
+    <header class="h-16 bg-background border-b border-border/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
       <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-xs shrink-0">
           <Store class="w-5 h-5" />
         </div>
         <div class="min-w-0">
-          <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT ONBOARDING</span>
-          <span class="block text-[10px] text-slate-500 font-medium truncate">Store Partner Onboarding</span>
+          <span class="font-black text-foreground tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT ONBOARDING</span>
+          <span class="block text-[10px] text-muted-foreground font-medium truncate">Store Partner Onboarding</span>
         </div>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -522,15 +522,15 @@
     </main>
   </div>
 {:else if !auth.isMerchant}
-  <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
-    <header class="h-16 bg-white border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
+  <div class="min-h-screen bg-[#F8F9FD] text-foreground flex flex-col font-sans">
+    <header class="h-16 bg-background border-b border-border/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
       <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-xs shrink-0">
           <Store class="w-5 h-5" />
         </div>
         <div class="min-w-0">
-          <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT PORTAL</span>
-          <span class="block text-[10px] text-slate-500 font-medium truncate">{merchantStore.terminology.partnerRoleLabel} Portal</span>
+          <span class="font-black text-foreground tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT PORTAL</span>
+          <span class="block text-[10px] text-muted-foreground font-medium truncate">{merchantStore.terminology.partnerRoleLabel} Portal</span>
         </div>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -542,16 +542,16 @@
       </div>
     </header>
     <main class="max-w-xl mx-auto w-full p-6 sm:p-8 flex-1 flex items-center justify-center">
-      <div class="bg-white border border-slate-200/80 rounded-3xl p-8 shadow-sm text-center space-y-5 w-full">
+      <div class="bg-background border border-border/80 rounded-3xl p-8 shadow-sm text-center space-y-5 w-full">
         <div class="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center mx-auto text-amber-600">
           <Store class="w-8 h-8" />
         </div>
         {#if auth.hasApprovedRole("merchant")}
           <div class="space-y-2">
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            <h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight">
               {t('ui_switch_to_merchant_portal')}
             </h1>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <p class="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {t('ui_your_account_has_approved_merchant_access_')}
             </p>
           </div>
@@ -560,7 +560,7 @@
               type="button"
               onclick={switchToMerchantPortal}
               disabled={switchingToMerchant}
-              class="px-5 py-3 rounded-2xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold text-sm shadow-md shadow-[#5B4DFF]/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+              class="px-5 py-3 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold text-sm shadow-md shadow-primary/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
             >
               {#if switchingToMerchant}
                 <Loader2 class="w-4 h-4 animate-spin" />
@@ -573,17 +573,17 @@
             </button>
             <a
               href="/"
-              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              class="px-5 py-3 rounded-2xl bg-muted hover:bg-muted text-foreground font-bold text-sm flex items-center justify-center gap-2 transition-all"
             >
               <span>{t('back_to_home')}</span>
             </a>
           </div>
         {:else if auth.hasPendingRole("merchant")}
           <div class="space-y-2">
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            <h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight">
               {t('ui_merchant_application_pending_approval')}
             </h1>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <p class="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {t('ui_your_merchant_partner_application_is_pendi')}
             </p>
           </div>
@@ -597,17 +597,17 @@
             </a>
             <a
               href="/"
-              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              class="px-5 py-3 rounded-2xl bg-muted hover:bg-muted text-foreground font-bold text-sm flex items-center justify-center gap-2 transition-all"
             >
               <span>{t('back_to_home')}</span>
             </a>
           </div>
         {:else}
           <div class="space-y-2">
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            <h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight">
               {t('apply_to_become_a_merchant_partner')}
             </h1>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <p class="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {t('you_are_currently_logged_in_as_a_customer_to_acces')}
             </p>
           </div>
@@ -621,7 +621,7 @@
             </a>
             <a
               href="/"
-              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              class="px-5 py-3 rounded-2xl bg-muted hover:bg-muted text-foreground font-bold text-sm flex items-center justify-center gap-2 transition-all"
             >
               <span>{t('back_to_home')}</span>
             </a>
@@ -632,7 +632,7 @@
   </div>
 {:else}
   <div
-    class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800"
+    class="min-h-screen bg-[#F8F9FD] flex font-sans text-foreground"
     data-portal-root="true"
   >
     <!-- Desktop Sidebar (Admin Style with Search & Groups) -->
@@ -671,7 +671,7 @@
     {#if mobileMenuOpen}
       <div class="fixed inset-0 z-50 lg:hidden">
         <div
-          class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+          class="fixed inset-0 bg-background/60 backdrop-blur-xs transition-opacity"
           onclick={() => (mobileMenuOpen = false)}
           role="button"
           tabindex="0"
@@ -679,26 +679,26 @@
         ></div>
 
         <div
-          class="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-2xl flex flex-col z-50"
+          class="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-background shadow-2xl flex flex-col z-50"
         >
           <div
-            class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0"
+            class="h-18 flex items-center justify-between px-5 border-b border-border shrink-0"
           >
             <div class="flex items-center gap-3">
               <div
-                class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
+                class="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-primary/25 shrink-0"
               >
                 <VerticalIcon key={merchantStore.terminology.iconKey} class="w-5 h-5" />
               </div>
               <span
-                class="font-extrabold text-slate-900 text-[15px] tracking-tight"
+                class="font-extrabold text-foreground text-[15px] tracking-tight"
                 >{merchantStore.terminology.portalTitle}</span
               >
             </div>
             <Button
               variant="ghost"
               size="icon"
-              class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              class="w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
               onclick={() => (mobileMenuOpen = false)}
               aria-label={t('close_menu')}
             >
@@ -713,22 +713,22 @@
                 href={item.href}
                 onclick={() => (mobileMenuOpen = false)}
                 class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all group {active
-                  ? 'bg-[#5B4DFF] text-white font-bold shadow-sm shadow-[#5B4DFF]/25'
-                  : 'text-slate-700 hover:bg-slate-100/80 font-semibold'}"
+                  ? 'bg-primary text-white font-bold shadow-sm shadow-primary/25'
+                  : 'text-foreground hover:bg-muted/80 font-semibold'}"
               >
                 <div class="flex items-center gap-3 min-w-0">
                   <item.icon
                     class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
                       ? 'text-white'
-                      : 'text-slate-500'}"
+                      : 'text-muted-foreground'}"
                   />
                   <span class="truncate">{item.title}</span>
                 </div>
                 {#if item.badge}
                   <span
                     class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[#ECEAFE] text-[#5B4DFF]'}"
+                      ? 'bg-background/20 text-white'
+                      : 'bg-[#ECEAFE] text-primary'}"
                   >
                     {item.badge}
                   </span>
@@ -737,21 +737,21 @@
             {/each}
 
             <!-- Drawer Merchant Support & Language -->
-            <div class="pt-3 pb-1 border-t border-slate-100 space-y-2">
+            <div class="pt-3 pb-1 border-t border-border space-y-2">
               <a
                 href="/merchant/support"
                 onclick={() => (mobileMenuOpen = false)}
-                class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF]/40 transition-colors"
+                class="w-full flex items-center justify-between p-2.5 rounded-xl bg-muted border border-border/80 text-xs font-bold text-foreground hover:text-primary hover:border-primary/40 transition-colors"
               >
                 <div class="flex items-center gap-2">
-                  <Headphones class="w-4 h-4 text-[#5B4DFF]" />
+                  <Headphones class="w-4 h-4 text-primary" />
                   <span>{t('admin_support')}</span>
                 </div>
-                <span class="text-[10px] text-slate-400 font-mono">24/7</span>
+                <span class="text-[10px] text-muted-foreground font-mono">24/7</span>
               </a>
 
               <div class="flex items-center justify-between px-1">
-                <span class="text-xs font-bold text-slate-500">{t('ui_language')}</span>
+                <span class="text-xs font-bold text-muted-foreground">{t('ui_language')}</span>
                 <LanguageSwitcher variant="compact" />
               </div>
             </div>
@@ -759,12 +759,12 @@
 
           <!-- Bottom Website View & Logout -->
           <div
-            class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0"
+            class="p-3.5 border-t border-border flex items-center justify-between text-sm shrink-0"
           >
             <a
               href="/"
               target="_blank"
-              class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
+              class="flex items-center gap-2 text-foreground hover:text-primary px-3 py-2 rounded-xl hover:bg-muted transition-colors font-semibold"
             >
               <Eye class="w-4 h-4" />
               <span>{t("admin_website")}</span>
@@ -791,13 +791,13 @@
     >
       <!-- Mobile Top Header -->
       <header
-        class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-3 sm:px-4 shadow-2xs select-none gap-2"
+        class="lg:hidden h-14 bg-background border-b border-border/80 sticky top-0 z-20 flex items-center justify-between px-3 sm:px-4 shadow-2xs select-none gap-2"
       >
         <div class="flex items-center gap-2 shrink-0 min-w-0">
           <button
             type="button"
             onclick={() => (mobileMenuOpen = true)}
-            class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0"
+            class="w-8 h-8 rounded-xl border border-border/80 bg-muted text-muted-foreground hover:bg-muted flex items-center justify-center cursor-pointer shrink-0"
             aria-label={t('open_menu')}
           >
             <MenuIcon class="w-4 h-4" />
@@ -805,12 +805,12 @@
           <PortalBackButton home="/merchant" compact />
           <a href="/merchant" class="flex items-center gap-1.5 shrink-0 group">
             <div
-              class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
+              class="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-primary/25 shrink-0"
             >
               <VerticalIcon key={merchantStore.terminology.iconKey} class="w-4 h-4" />
             </div>
             <span
-              class="hidden sm:inline text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
+              class="hidden sm:inline text-xs font-black tracking-tight text-foreground uppercase shrink-0"
             >
               {merchantStore.terminology.portalShortBadge}
             </span>
@@ -821,7 +821,7 @@
           <!-- Merchant Support (in drawer on mobile, icon on sm+) -->
           <a
             href="/merchant/support"
-            class="hidden sm:inline-flex w-8 h-8 rounded-full bg-[#5B4DFF] text-white items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all cursor-pointer shrink-0"
+            class="hidden sm:inline-flex w-8 h-8 rounded-full bg-primary text-white items-center justify-center shadow-sm shadow-primary/30 active:scale-95 transition-all cursor-pointer shrink-0"
             title={t("admin_support")}
             aria-label={t("admin_support")}
           >
@@ -832,7 +832,7 @@
           <button
             type="button"
             onclick={toggleSoundAlerts}
-            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-700 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer shrink-0"
+            class="w-8 h-8 rounded-full bg-muted/90 text-foreground flex items-center justify-center hover:bg-muted active:scale-95 transition-all cursor-pointer shrink-0"
             title={t("sound_alerts")}
             aria-label={t("sound_alerts")}
             aria-pressed={soundAlerts}
@@ -840,7 +840,7 @@
             {#if soundAlerts}
               <Volume2 class="w-4 h-4 text-emerald-600" />
             {:else}
-              <VolumeX class="w-4 h-4 text-slate-400" />
+              <VolumeX class="w-4 h-4 text-muted-foreground" />
             {/if}
           </button>
 
@@ -856,7 +856,7 @@
                 ? 'bg-rose-600 text-white shadow-xs shadow-rose-500/30'
                 : isBusy
                   ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
-                  : 'bg-slate-100/90 text-slate-600'} flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0"
+                  : 'bg-muted/90 text-muted-foreground'} flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0"
               title={pauseCountdown ? `Paused (${pauseCountdown.remLabel} left)` : t("rush_hour_mode")}
             >
               {#if isPaused}
@@ -874,7 +874,7 @@
                 class="fixed inset-0 z-40 cursor-default"
                 onclick={() => (pauseMenuOpen = false)}
               ></button>
-              <div class="absolute right-0 top-10 z-50 w-56 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-2 space-y-1">
+              <div class="absolute right-0 top-10 z-50 w-56 rounded-2xl border border-border bg-background shadow-xl p-2 space-y-1">
                 {#if pauseCountdown}
                   <div class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                     Paused • {pauseCountdown.remLabel} left
@@ -887,14 +887,14 @@
                 <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, label: 'Busy (+15m ETA)' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-amber-50 text-amber-700 flex items-center gap-2 cursor-pointer">
                   <Flame class="w-3.5 h-3.5" /> Busy (+15m ETA)
                 </button>
-                <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <div class="border-t border-border my-1"></div>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 15 min
                 </button>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 30 min
                 </button>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 1 hour
                 </button>
                 <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_until_eod: true, label: 'Rest of Today' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer">
@@ -908,7 +908,7 @@
           <button
             type="button"
             onclick={() => (commandSearchOpen = true)}
-            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer shrink-0"
+            class="w-8 h-8 rounded-full bg-muted/90 text-muted-foreground flex items-center justify-center hover:bg-muted active:scale-95 transition-all cursor-pointer shrink-0"
             title="{t('search')} (Ctrl+K)"
             aria-label={t("search")}
           >
@@ -917,7 +917,7 @@
           <!-- Notifications Bell -->
           <NotificationBell
             size="compact"
-            buttonClass="bg-slate-100/90 text-slate-600 hover:bg-slate-200"
+            buttonClass="bg-muted/90 text-muted-foreground hover:bg-muted"
           />
 
           <!-- Language Switcher (compact on sm+) -->
@@ -929,7 +929,7 @@
           <!-- Merchant Avatar / Settings -->
           <a
             href="/merchant/settings"
-            class="w-8 h-8 rounded-full bg-violet-100 text-[#5B4DFF] font-black text-xs ring-2 ring-slate-100 flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
+            class="w-8 h-8 rounded-full bg-violet-100 text-primary font-black text-xs ring-2 ring-slate-100 flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
             title={merchantName || t("merchant_manager")}
           >
             {merchantInitials}
@@ -939,13 +939,13 @@
 
       <!-- Desktop Top Sticky Navigation Bar -->
       <header
-        class="hidden lg:flex h-16 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 px-4 xl:px-6 items-center justify-between gap-2 min-w-0 shadow-2xs"
+        class="hidden lg:flex h-16 bg-background border-b border-border/80 sticky top-0 z-30 px-4 xl:px-6 items-center justify-between gap-2 min-w-0 shadow-2xs"
       >
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onclick={toggleSidebar}
-            class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            class="w-9 h-9 rounded-xl border border-border/80 bg-muted/80 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title={sidebarOpen
               ? t('hide_sidebar')
               : t('open_sidebar')}
@@ -954,14 +954,14 @@
             {#if sidebarOpen}
               <PanelLeftClose class="w-4 h-4" />
             {:else}
-              <PanelLeftOpen class="w-4 h-4 text-[#5B4DFF]" />
+              <PanelLeftOpen class="w-4 h-4 text-primary" />
             {/if}
           </button>
           <PortalBackButton home="/merchant" />
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 min-w-0">
               <h1
-                class="text-sm xl:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate"
+                class="text-sm xl:text-base font-extrabold text-foreground dark:text-white tracking-tight truncate"
               >
                 {activeHeaderMeta.title}
               </h1>
@@ -974,7 +974,7 @@
                 {t("active")}
               </Badge>
             </div>
-            <p class="hidden xl:block text-[11px] text-slate-500 truncate">
+            <p class="hidden xl:block text-[11px] text-muted-foreground truncate">
               {activeHeaderMeta.subtitle}
             </p>
           </div>
@@ -995,14 +995,14 @@
                 ? 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-200 shadow-xs'
                 : isBusy
                   ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-xs shadow-amber-500/10'
-                  : 'bg-slate-50 hover:bg-slate-100/80 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300'}"
+                  : 'bg-muted hover:bg-muted/80/5 dark:hover:bg-background/10 border-border/80 dark:border-white/10 text-foreground'}"
             >
               <div
                 class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors {isPaused
                   ? 'bg-rose-600 text-white shadow-xs'
                   : isBusy
                     ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
-                    : 'bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400 group-hover/rush:text-slate-700 dark:group-hover/rush:text-slate-200'}"
+                    : 'bg-muted/70/10 text-muted-foreground group-hover/rush:text-foreground dark:group-hover/rush:text-muted-foreground'}"
               >
                 {#if isTogglingBusy}
                   <Loader2 class="w-3.5 h-3.5 animate-spin" />
@@ -1020,7 +1020,7 @@
                     {t("rush_hour_mode")}
                   {/if}
                 </span>
-                <span class="text-[9px] {isPaused ? 'text-rose-600 dark:text-rose-400 font-semibold' : isBusy ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+                <span class="text-[9px] {isPaused ? 'text-rose-600 dark:text-rose-400 font-semibold' : isBusy ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-muted-foreground'}">
                   {#if pauseCountdown}
                     Until {pauseCountdown.untilFormatted}
                   {:else if isBusy}
@@ -1040,7 +1040,7 @@
                 class="fixed inset-0 z-40 cursor-default"
                 onclick={() => (pauseMenuOpen = false)}
               ></button>
-              <div class="absolute right-0 top-12 z-50 w-60 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-2 space-y-1">
+              <div class="absolute right-0 top-12 z-50 w-60 rounded-2xl border border-border bg-background shadow-xl p-2 space-y-1">
                 {#if pauseCountdown}
                   <div class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                     Orders Paused • {pauseCountdown.remLabel} left
@@ -1053,15 +1053,15 @@
                 <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, label: 'Busy (+15m ETA)' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-amber-50 dark:hover:bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center gap-2 cursor-pointer">
                   <Flame class="w-3.5 h-3.5" /> Busy (+15m ETA)
                 </button>
-                <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
-                <p class="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Temporarily Pause Orders</p>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <div class="border-t border-border my-1"></div>
+                <p class="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Temporarily Pause Orders</p>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 15 min
                 </button>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 30 min
                 </button>
-                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-foreground flex items-center gap-2 cursor-pointer">
                   <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 1 hour
                 </button>
                 <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_until_eod: true, label: 'Rest of Today' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer">
@@ -1074,7 +1074,7 @@
           <Button
             variant="outline"
             size="icon"
-            class="w-9 h-9 rounded-xl border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+            class="w-9 h-9 rounded-xl border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted"
             onclick={toggleSoundAlerts}
             title={t("sound_alerts")}
             aria-label={t("sound_alerts")}
@@ -1083,17 +1083,17 @@
             {#if soundAlerts}
               <Volume2 class="w-4 h-4 text-emerald-600" />
             {:else}
-              <VolumeX class="w-4 h-4 text-slate-400" />
+              <VolumeX class="w-4 h-4 text-muted-foreground" />
             {/if}
           </Button>
 
-          <Separator orientation="vertical" class="h-6 mx-0.5 bg-slate-200" />
+          <Separator orientation="vertical" class="h-6 mx-0.5 bg-muted" />
 
           <MerchantNavbarCallBar />
           <button
             type="button"
             onclick={() => (commandSearchOpen = true)}
-            class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            class="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
             title="{t('search')} (Ctrl+K)"
             aria-label={t("search")}
           >
@@ -1108,17 +1108,17 @@
           <a
             href="/profile"
             title={merchantName || t("profile")}
-            class="flex items-center gap-2 p-1 2xl:pl-1 2xl:pr-2 rounded-full hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            class="flex items-center gap-2 p-1 2xl:pl-1 2xl:pr-2 rounded-full hover:bg-muted transition-colors cursor-pointer shrink-0"
           >
             <Avatar class="w-8 h-8 border border-violet-100 shadow-xs">
               <AvatarFallback
-                class="bg-violet-100 text-[#5B4DFF] font-bold text-xs"
+                class="bg-violet-100 text-primary font-bold text-xs"
               >
                 {merchantInitials}
               </AvatarFallback>
             </Avatar>
             <div class="hidden 2xl:flex flex-col text-left">
-              <span class="text-xs font-bold text-slate-900 dark:text-white leading-none max-w-[120px] truncate"
+              <span class="text-xs font-bold text-foreground dark:text-white leading-none max-w-[120px] truncate"
                 >{merchantName || merchantStore.terminology.portalTitle}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
@@ -1183,7 +1183,7 @@
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav
-        class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 sm:px-3 pt-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex flex-col select-none"
+        class="lg:hidden fixed bottom-0 inset-x-0 bg-background/98 backdrop-blur-md border-t border-border/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 sm:px-3 pt-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex flex-col select-none"
       >
         <div class="flex items-center justify-around w-full">
           <a
@@ -1191,8 +1191,8 @@
             class="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/merchant',
             )
-              ? 'text-[#5B4DFF]'
-              : 'text-slate-500 hover:text-slate-800'}"
+              ? 'text-primary'
+              : 'text-muted-foreground hover:text-foreground'}"
           >
             {#if merchantStore.isFoodStore}
               <CookingPot
@@ -1213,8 +1213,8 @@
             class="relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/merchant/orders',
             )
-              ? 'text-[#5B4DFF]'
-              : 'text-slate-500 hover:text-slate-800'}"
+              ? 'text-primary'
+              : 'text-muted-foreground hover:text-foreground'}"
           >
             <ShoppingBag
               class="w-5 h-5 {isActive('/merchant/orders')
@@ -1231,8 +1231,8 @@
             class="relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/merchant/menu',
             )
-              ? 'text-[#5B4DFF]'
-              : 'text-slate-500 hover:text-slate-800'}"
+              ? 'text-primary'
+              : 'text-muted-foreground hover:text-foreground'}"
           >
             {#if merchantStore.isFoodStore}
               <UtensilsCrossed
@@ -1256,8 +1256,8 @@
             type="button"
             onclick={() => (mobileMenuOpen = true)}
             class="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {mobileMenuOpen
-              ? 'text-[#5B4DFF]'
-              : 'text-slate-500 hover:text-slate-800'} cursor-pointer"
+              ? 'text-primary'
+              : 'text-muted-foreground hover:text-foreground'} cursor-pointer"
           >
             <MenuIcon class="w-5 h-5 stroke-[1.75]" />
             <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"

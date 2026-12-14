@@ -118,11 +118,11 @@
 <div class="space-y-6 p-4 sm:p-6">
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+			<h1 class="text-xl sm:text-2xl font-black text-foreground dark:text-white flex items-center gap-2">
 				<Package class="w-6 h-6 text-[#00EB79]" />
 				<span>{t('p4_subscription_boxes_mrr_allergen_tags')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{t('p4_track_recurring_customer_boxes_and_tag')}
 			</p>
 		</div>
@@ -131,14 +131,14 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'boxes')}
-				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'boxes' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'boxes' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-background border-border text-muted-foreground'}`}
 			>
 				{t('p4_subscriber_boxes')}
 			</button>
 			<button
 				type="button"
 				onclick={() => (activeTab = 'allergens')}
-				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'allergens' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'allergens' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-background border-border text-muted-foreground'}`}
 			>
 				{t('p4_product_allergen_tagging')}
 			</button>
@@ -148,55 +148,55 @@
 	<SearchToolbar bind:value={searchQuery} placeholder={activeTab === 'boxes' ? t('ui_search_subscriptions') : t('ui_search_products')} compact resultCount={activeTab === 'boxes' ? filteredBoxes.length : filteredProducts.length} totalCount={activeTab === 'boxes' ? boxes.length : products.length} />
 
 	{#if loading}
-		<div class="py-16 flex items-center justify-center gap-2 text-slate-400">
+		<div class="py-16 flex items-center justify-center gap-2 text-muted-foreground">
 			<Loader2 class="w-5 h-5 animate-spin text-[#00EB79]" />
 			<span class="text-xs">{t('p4_loading_merchant_subscription_data')}</span>
 		</div>
 	{:else if activeTab === 'boxes'}
 		<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+			<Card class="rounded-2xl border-border">
 				<CardContent class="p-4 flex items-center gap-3">
 					<div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-[#00c766]">
 						<TrendingUp class="w-5 h-5" />
 					</div>
 					<div>
-						<p class="text-[11px] font-bold text-slate-500">{t('p4_estimated_mrr')}</p>
-						<p class="text-xl font-black text-slate-900 dark:text-white">{formatPrice(estimatedMrr)}</p>
+						<p class="text-[11px] font-bold text-muted-foreground">{t('p4_estimated_mrr')}</p>
+						<p class="text-xl font-black text-foreground dark:text-white">{formatPrice(estimatedMrr)}</p>
 					</div>
 				</CardContent>
 			</Card>
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+			<Card class="rounded-2xl border-border">
 				<CardContent class="p-4 flex items-center gap-3">
 					<div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 flex items-center justify-center text-blue-600">
 						<RefreshCw class="w-5 h-5" />
 					</div>
 					<div>
-						<p class="text-[11px] font-bold text-slate-500">{t('p4_active_subscribers')}</p>
-						<p class="text-xl font-black text-slate-900 dark:text-white">{activeCount}</p>
+						<p class="text-[11px] font-bold text-muted-foreground">{t('p4_active_subscribers')}</p>
+						<p class="text-xl font-black text-foreground dark:text-white">{activeCount}</p>
 					</div>
 				</CardContent>
 			</Card>
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+			<Card class="rounded-2xl border-border">
 				<CardContent class="p-4 flex items-center gap-3">
-					<div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+					<div class="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground">
 						<Package class="w-5 h-5" />
 					</div>
 					<div>
-						<p class="text-[11px] font-bold text-slate-500">{t('p4_total_boxes')}</p>
-						<p class="text-xl font-black text-slate-900 dark:text-white">{boxes.length}</p>
+						<p class="text-[11px] font-bold text-muted-foreground">{t('p4_total_boxes')}</p>
+						<p class="text-xl font-black text-foreground dark:text-white">{boxes.length}</p>
 					</div>
 				</CardContent>
 			</Card>
 		</div>
 
-		<Card class="rounded-3xl border-slate-200 dark:border-slate-800">
+		<Card class="rounded-3xl border-border">
 			<CardHeader class="pb-2">
 				<CardTitle class="text-base font-black">{t('p4_subscriber_boxes_list')}</CardTitle>
 			</CardHeader>
 			<CardContent>
 				{#if filteredBoxes.length === 0}
 					<div class="py-10 text-center space-y-2.5">
-						<p class="text-xs text-slate-400">
+						<p class="text-xs text-muted-foreground">
 							{searchQuery.trim().length > 0 ? 'No subscription boxes match your search.' : t('p4_no_active_customer_subscription_boxes_for')}
 						</p>
 						{#if searchQuery.trim().length > 0}
@@ -208,7 +208,7 @@
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-xs text-left">
-							<thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+							<thead class="border-b border-border text-muted-foreground">
 								<tr>
 									<th class="py-2.5 pr-3">Box</th>
 									<th class="py-2.5 pr-3">Customer</th>
@@ -218,10 +218,10 @@
 									<th class="py-2.5">Status</th>
 								</tr>
 							</thead>
-							<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							<tbody class="divide-y divide-border">
 								{#each filteredBoxes as b}
 									<tr>
-										<td class="py-3 pr-3 font-bold text-slate-900 dark:text-white">{b.name}</td>
+										<td class="py-3 pr-3 font-bold text-foreground dark:text-white">{b.name}</td>
 										<td class="py-3 pr-3">{b.customer_name} ({b.customer_phone || '—'})</td>
 										<td class="py-3 pr-3 uppercase font-semibold">{b.frequency}</td>
 										<td class="py-3 pr-3 font-bold">{formatPrice(b.price_per_delivery_bdt)}</td>
@@ -243,7 +243,7 @@
 		<div class="space-y-3">
 			{#if filteredProducts.length === 0}
 				<div class="py-10 text-center space-y-2.5">
-					<p class="text-xs text-slate-400">
+					<p class="text-xs text-muted-foreground">
 						{searchQuery.trim().length > 0 ? 'No products match your search.' : t('p4_no_products_to_tag')}
 					</p>
 					{#if searchQuery.trim().length > 0}
@@ -254,13 +254,13 @@
 				</div>
 			{/if}
 			{#each filteredProducts as prod}
-				<div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+				<div class="rounded-2xl p-4 bg-background border border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
 					<div>
-						<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<h3 class="text-sm font-black text-foreground dark:text-white flex items-center gap-2">
 							<ShieldAlert class="w-4 h-4 text-rose-500" />
 							{prod.name}
 						</h3>
-						<p class="text-xs text-slate-500">{formatPrice(prod.price_bdt)} · {prod.allergens.length} tag(s)</p>
+						<p class="text-xs text-muted-foreground">{formatPrice(prod.price_bdt)} · {prod.allergens.length} tag(s)</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5">
 						{#each ALLERGENS as tag}
@@ -268,7 +268,7 @@
 							<button
 								type="button"
 								onclick={() => toggleTag(prod, tag)}
-								class={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}
+								class={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-muted text-muted-foreground border-border'}`}
 							>
 								{#if active}<Check class="w-3 h-3" />{/if}
 								{tag}

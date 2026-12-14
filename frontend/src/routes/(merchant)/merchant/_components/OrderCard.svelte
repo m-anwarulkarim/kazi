@@ -40,7 +40,7 @@
 		order.requires_rider && Boolean(order.handover_pin) && (order.status === 'PREPARING' || order.status === 'READY_FOR_PICKUP')
 	);
 	const waitCls = $derived(
-		waiting >= 15 ? 'text-rose-600 bg-rose-50 border-rose-200' : waiting >= 8 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-600 bg-slate-50 border-slate-200'
+		waiting >= 15 ? 'text-rose-600 bg-rose-50 border-rose-200' : waiting >= 8 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-muted-foreground bg-muted border-border'
 	);
 
 	function printKot() {
@@ -49,24 +49,24 @@
 </script>
 
 <article
-	class="rounded-2xl border bg-white shadow-xs hover:shadow-md transition-all flex flex-col {isNew
+	class="rounded-2xl border bg-background shadow-xs hover:shadow-md transition-all flex flex-col {isNew
 		? 'border-amber-300 ring-2 ring-amber-100'
 		: order.status === 'READY_FOR_PICKUP'
 			? 'border-emerald-200'
 			: 'border-purple-200'}"
 	aria-label={`Order ${order.order_number}`}
 >
-	<div class="p-4 border-b border-slate-100 bg-slate-50/60 space-y-2.5">
+	<div class="p-4 border-b border-border bg-muted/60 space-y-2.5">
 		<div class="flex items-start justify-between gap-2">
 			<div class="flex items-center gap-1.5 flex-wrap">
-				<span class="font-mono text-sm font-black text-slate-900">#{order.order_number}</span>
+				<span class="font-mono text-sm font-black text-foreground">#{order.order_number}</span>
 				<StatusBadge status={order.status} />
 				<OrderTypeChip type={order.order_type} />
 			</div>
 			<button
 				type="button"
 				onclick={printKot}
-				class="w-10 h-10 shrink-0 rounded-xl border border-slate-200/80 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700 transition-colors cursor-pointer flex items-center justify-center"
+				class="w-10 h-10 shrink-0 rounded-xl border border-border/80 bg-background hover:bg-amber-50 hover:border-amber-200 text-muted-foreground hover:text-amber-700 transition-colors cursor-pointer flex items-center justify-center"
 				aria-label={`Print kitchen ticket for order ${order.order_number}`}
 				title={t('ord_detail_btn_kot')}
 			>
@@ -75,7 +75,7 @@
 		</div>
 
 		<div class="flex items-center gap-1.5 flex-wrap text-[11px]">
-			<span class="inline-flex items-center gap-1 font-mono text-slate-500">
+			<span class="inline-flex items-center gap-1 font-mono text-muted-foreground">
 				<Clock class="w-3 h-3" aria-hidden="true" />{formatDhakaTime(order.created_at)}
 			</span>
 			<span class="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border {waitCls}" title={t('time_since_the_order_was_placed')}>
@@ -97,9 +97,9 @@
 		</div>
 
 		<div class="flex items-center justify-between text-xs gap-2">
-			<span class="font-mono font-black text-slate-900">
+			<span class="font-mono font-black text-foreground">
 				{formatMoney(order.grand_total)}
-				<span class="text-[10px] font-semibold text-slate-400 uppercase ml-1">({order.payment_method})</span>
+				<span class="text-[10px] font-semibold text-muted-foreground uppercase ml-1">({order.payment_method})</span>
 			</span>
 			{#if !order.requires_rider}
 				<span class="text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
@@ -112,7 +112,7 @@
 					{t('rider_assigned_27')}
 				</span>
 			{:else}
-				<span class="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+				<span class="text-[10px] font-bold text-muted-foreground bg-muted border border-border px-2 py-0.5 rounded-full inline-flex items-center gap-1">
 					<Bike class="w-3 h-3" aria-hidden="true" />
 					{t('no_rider_yet')}
 				</span>
@@ -120,7 +120,7 @@
 		</div>
 
 		{#if eta}
-			<div class="text-[11px] font-semibold text-slate-600 flex items-center gap-1 {eta.stale ? 'opacity-60' : ''}">
+			<div class="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 {eta.stale ? 'opacity-60' : ''}">
 				<MapPin class="w-3 h-3" aria-hidden="true" />
 				{t('ord_rider_assigned_label')} {eta.distanceText} · ~{eta.minutesText}
 				{#if eta.stale}<span class="text-amber-600">({t('old_location')})</span>{/if}
@@ -133,7 +133,7 @@
 					<KeyRound class="w-4 h-4 text-amber-600" aria-hidden="true" />
 					<span class="text-xs font-bold text-amber-900">{t('handover_pin')}:</span>
 				</div>
-				<span class="text-base font-black font-mono tracking-wider text-amber-700 bg-white px-2.5 py-0.5 rounded-lg border border-amber-300">
+				<span class="text-base font-black font-mono tracking-wider text-amber-700 bg-background px-2.5 py-0.5 rounded-lg border border-amber-300">
 					{formatNumber(order.handover_pin)}
 				</span>
 			</div>
@@ -141,38 +141,38 @@
 	</div>
 
 	<div class="p-4 flex-1 space-y-2">
-		<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t('items')}</span>
+		<span class="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">{t('items')}</span>
 		{#each order.items as itm (itm.id ?? itm.item_name)}
-			<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+			<div class="p-2.5 rounded-xl bg-muted border border-border">
 				<div class="flex items-center justify-between gap-2">
 					<div class="flex items-center gap-2.5 min-w-0">
 						{#if itm.image_url}
 							<img
 								src={itm.image_url}
 								alt={itm.item_name}
-								class="w-10 h-10 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+								class="w-10 h-10 rounded-lg object-cover border border-border/80 shrink-0 bg-background"
 							/>
 						{:else}
-							<div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
-								<ShoppingBag class="w-4 h-4 text-slate-400" />
+							<div class="w-10 h-10 rounded-lg bg-muted border border-border/60 flex items-center justify-center text-muted-foreground shrink-0">
+								<ShoppingBag class="w-4 h-4 text-muted-foreground" />
 							</div>
 						{/if}
 						<div class="min-w-0">
 							<div class="flex items-center gap-1.5">
-								<span class="min-w-6 h-6 px-1 rounded-md bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-[11px] font-black flex items-center justify-center shrink-0">
+								<span class="min-w-6 h-6 px-1 rounded-md bg-primary/10 text-primary font-mono text-[11px] font-black flex items-center justify-center shrink-0">
 									{formatNumber(itm.quantity)}×
 								</span>
-								<span class="text-xs font-bold text-slate-800 truncate">{itm.item_name}</span>
+								<span class="text-xs font-bold text-foreground truncate">{itm.item_name}</span>
 							</div>
 							{#if itm.addons && itm.addons.length > 0}
-								<p class="text-[10px] text-slate-500 truncate mt-0.5">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
+								<p class="text-[10px] text-muted-foreground truncate mt-0.5">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
 							{/if}
 							{#if itm.notes}
 								<p class="text-[11px] text-amber-700 italic truncate mt-0.5">"{itm.notes}"</p>
 							{/if}
 						</div>
 					</div>
-					<span class="text-xs font-mono font-bold text-slate-600 shrink-0">{formatMoney(itm.total_price)}</span>
+					<span class="text-xs font-mono font-bold text-muted-foreground shrink-0">{formatMoney(itm.total_price)}</span>
 				</div>
 			</div>
 		{/each}
@@ -183,7 +183,7 @@
 		{/if}
 	</div>
 
-	<div class="p-4 border-t border-slate-100 bg-slate-50/40">
+	<div class="p-4 border-t border-border bg-muted/40">
 		<OrderActionButtons {order} {actions} size="lg" />
 	</div>
 </article>

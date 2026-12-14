@@ -254,7 +254,7 @@
 				toast.error(res.error || 'Could not update order');
 			}
 		} catch {
-			toast.error('Network error — please try again');
+			toast.error(t('md_network_error_retry'));
 		} finally {
 			reorderingId = null;
 		}
@@ -301,9 +301,9 @@
 	onMount(loadCategories);
 
 	const th =
-		'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 first:rounded-l-xl last:rounded-r-xl whitespace-nowrap';
+		'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/80 first:rounded-l-xl last:rounded-r-xl whitespace-nowrap';
 	const td =
-		'px-4 py-3 align-middle bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800 first:border-l first:rounded-l-2xl last:border-r last:rounded-r-2xl transition-colors';
+		'px-4 py-3 align-middle bg-background border-y border-border/80 first:border-l first:rounded-l-2xl last:border-r last:rounded-r-2xl transition-colors';
 </script>
 
 <div class="space-y-5">
@@ -311,12 +311,12 @@
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<h1
-				class="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2"
+				class="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2"
 			>
-				<FolderTree class="w-6 h-6 text-[#5B4DFF]" />
+				<FolderTree class="w-6 h-6 text-primary" />
 				<span>{terminology.categoriesTitle} & Subcategories</span>
 			</h1>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				Organize your {terminology.storeLabel.toLowerCase()} catalog neatly with a root and subcategory tree
 			</p>
 		</div>
@@ -331,7 +331,7 @@
 								? '/merchant/menu/categories/new'
 								: `/merchant/menu/categories/new?parent=${categoryTree[0]?.id || ''}`
 						)}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer shadow-xs shadow-[#5B4DFF]/25"
+					class="rounded-xl bg-primary hover:bg-primary/90 text-white h-9 gap-1.5 text-xs font-bold cursor-pointer shadow-xs shadow-primary/25"
 				>
 					<Plus class="w-4 h-4" />
 					<span>{policy.can_create_root ? 'New Category' : 'New Subcategory'}</span>
@@ -340,11 +340,11 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 h-9 gap-1.5 cursor-pointer"
+				class="rounded-xl border-border text-foreground hover:bg-muted h-9 gap-1.5 cursor-pointer"
 				onclick={loadCategories}
 				disabled={loading}
 			>
-				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-primary' : ''}" />
 				<span class="text-xs">Refresh</span>
 			</Button>
 		</div>
@@ -359,23 +359,23 @@
 		>
 			<div class="flex items-start gap-3">
 				<div
-					class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 dark:bg-indigo-500/20 text-[#5B4DFF] dark:text-indigo-300 flex items-center justify-center shrink-0 mt-0.5"
+					class="w-9 h-9 rounded-xl bg-primary/10 dark:bg-indigo-500/20 text-primary dark:text-indigo-300 flex items-center justify-center shrink-0 mt-0.5"
 				>
 					<ShieldCheck class="w-5 h-5" />
 				</div>
 				<div class="text-xs leading-relaxed">
 					<div class="flex items-center gap-2 flex-wrap">
-						<span class="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
+						<span class="font-extrabold text-foreground text-sm">
 							Root Categories Admin-Managed • Subcategories Open
 						</span>
 						<Badge
 							variant="outline"
-							class="border-indigo-300 dark:border-indigo-500/40 bg-white/80 dark:bg-slate-900/60 text-[#5B4DFF] dark:text-indigo-300 text-[10px] font-bold"
+							class="border-indigo-300 dark:border-indigo-500/40 bg-background/80/60 text-primary dark:text-indigo-300 text-[10px] font-bold"
 						>
 							Subcategory Mode
 						</Badge>
 					</div>
-					<p class="text-slate-600 dark:text-slate-300 mt-0.5">
+					<p class="text-muted-foreground mt-0.5">
 						{#if rootCount > 0}
 							Click the <strong>"+ Sub"</strong> button next to any root category to create, edit, and reorder your own subcategories.
 						{:else}
@@ -409,50 +409,50 @@
 	{#if !loading && totalCount > 0}
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 			<div
-				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center gap-3 shadow-2xs"
+				class="rounded-2xl border border-border/80 bg-background p-3.5 flex items-center gap-3 shadow-2xs"
 			>
-				<div class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] flex items-center justify-center shrink-0">
+				<div class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-primary flex items-center justify-center shrink-0">
 					<Layers class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Categories</p>
-					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(totalCount)}</p>
+					<p class="text-[11px] font-bold text-muted-foreground">Total Categories</p>
+					<p class="text-lg font-black text-foreground">{formatNumber(totalCount)}</p>
 				</div>
 			</div>
 
 			<div
-				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center gap-3 shadow-2xs"
+				class="rounded-2xl border border-border/80 bg-background p-3.5 flex items-center gap-3 shadow-2xs"
 			>
 				<div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
 					<FolderTree class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Root Categories</p>
-					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(rootCount)}</p>
+					<p class="text-[11px] font-bold text-muted-foreground">Root Categories</p>
+					<p class="text-lg font-black text-foreground">{formatNumber(rootCount)}</p>
 				</div>
 			</div>
 
 			<div
-				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center gap-3 shadow-2xs"
+				class="rounded-2xl border border-border/80 bg-background p-3.5 flex items-center gap-3 shadow-2xs"
 			>
 				<div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
 					<GitBranch class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Subcategories</p>
-					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(subCount)}</p>
+					<p class="text-[11px] font-bold text-muted-foreground">Subcategories</p>
+					<p class="text-lg font-black text-foreground">{formatNumber(subCount)}</p>
 				</div>
 			</div>
 
 			<div
-				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center gap-3 shadow-2xs"
+				class="rounded-2xl border border-border/80 bg-background p-3.5 flex items-center gap-3 shadow-2xs"
 			>
 				<div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
 					<Package class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Linked {terminology.itemPlural}</p>
-					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(totalDishes)}</p>
+					<p class="text-[11px] font-bold text-muted-foreground">Total Linked {terminology.itemPlural}</p>
+					<p class="text-lg font-black text-foreground">{formatNumber(totalDishes)}</p>
 				</div>
 			</div>
 		</div>
@@ -462,19 +462,19 @@
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="relative flex-1 min-w-[220px] max-w-md">
 			<Search
-				class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+				class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
 			/>
 			<input
 				type="text"
 				bind:value={searchQuery}
 				placeholder="Search categories or subcategories..."
-				class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:border-[#5B4DFF] focus:outline-none text-xs"
+				class="w-full h-9 pl-9 pr-8 rounded-xl border border-border bg-background text-foreground focus:border-primary focus:outline-none text-xs"
 			/>
 			{#if searchQuery}
 				<button
 					type="button"
 					onclick={() => (searchQuery = '')}
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground cursor-pointer"
 					aria-label="Clear search"
 				>
 					<X class="w-3.5 h-3.5" />
@@ -489,7 +489,7 @@
 					variant="outline"
 					size="sm"
 					onclick={expandAll}
-					class="h-8 rounded-xl text-xs gap-1 border-slate-200 dark:border-slate-700 cursor-pointer"
+					class="h-8 rounded-xl text-xs gap-1 border-border cursor-pointer"
 				>
 					<ChevronsUpDown class="w-3.5 h-3.5" />
 					<span>Expand All</span>
@@ -499,7 +499,7 @@
 					variant="outline"
 					size="sm"
 					onclick={collapseAll}
-					class="h-8 rounded-xl text-xs gap-1 border-slate-200 dark:border-slate-700 cursor-pointer"
+					class="h-8 rounded-xl text-xs gap-1 border-border cursor-pointer"
 				>
 					<ChevronsDownUp class="w-3.5 h-3.5" />
 					<span>Collapse All</span>
@@ -510,20 +510,20 @@
 
 	<!-- Content -->
 	{#if loading}
-		<div class="py-24 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+		<div class="py-24 text-center bg-background rounded-2xl border border-border/80">
 			<div
-				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
+				class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading category tree...</p>
+			<p class="text-xs font-semibold text-muted-foreground">Loading category tree...</p>
 		</div>
 	{:else if totalCount === 0 && !uncategorized}
 		<div
-			class="p-14 sm:p-16 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-4 shadow-xs"
+			class="p-14 sm:p-16 rounded-2xl border border-border/80 bg-background text-center space-y-4 shadow-xs"
 		>
-			<FolderTree class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
+			<FolderTree class="w-12 h-12 text-muted-foreground mx-auto" />
 			<div class="space-y-1">
-				<p class="text-base font-bold text-slate-800 dark:text-slate-100">No categories created yet</p>
-				<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+				<p class="text-base font-bold text-foreground">No categories created yet</p>
+				<p class="text-xs text-muted-foreground max-w-md mx-auto">
 					{#if policy.can_create_root}
 						Create your first root category to start organizing your menu. You can then add subcategories under any root category.
 					{:else}
@@ -535,7 +535,7 @@
 				<Button
 					size="sm"
 					onclick={() => goto('/merchant/menu/categories/new')}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-1.5 cursor-pointer"
+					class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold gap-1.5 cursor-pointer"
 				>
 					<Plus class="w-4 h-4" /> Create First Category
 				</Button>
@@ -543,9 +543,9 @@
 		</div>
 	{:else if flatRows.length === 0 && !uncategorized}
 		<div
-			class="p-14 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-center shadow-xs space-y-2"
+			class="p-14 rounded-2xl border border-border/80 bg-background text-center shadow-xs space-y-2"
 		>
-			<p class="text-sm font-bold text-slate-800 dark:text-slate-100">No categories match your search</p>
+			<p class="text-sm font-bold text-foreground">No categories match your search</p>
 			<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
 				Reset Search
 			</Button>
@@ -565,32 +565,32 @@
 				<tbody>
 					{#if uncategorized}
 						<tr>
-							<td class="{td} font-mono text-slate-400">—</td>
+							<td class="{td} font-mono text-muted-foreground">—</td>
 							<td class={td}>
 								<div class="flex items-center gap-2.5">
-									<div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0">
+									<div class="w-9 h-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0">
 										<Layers class="w-4 h-4" />
 									</div>
 									<div>
-										<p class="font-bold text-slate-900 dark:text-slate-100">{uncategorized.name}</p>
-										<p class="text-[11px] text-slate-400">{terminology.itemPlural} not yet assigned to a category</p>
+										<p class="font-bold text-foreground">{uncategorized.name}</p>
+										<p class="text-[11px] text-muted-foreground">{terminology.itemPlural} not yet assigned to a category</p>
 									</div>
 								</div>
 							</td>
 							<td class={td}>
-								<span class="text-xs text-slate-400">—</span>
+								<span class="text-xs text-muted-foreground">—</span>
 							</td>
 							<td class={td}>
 								<a
 									href="/merchant/menu?category={uncategorized.id}"
-									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-primary dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100"
 								>
 									<Package class="w-3 h-3" />
 									{formatNumber(uncategorized.items.length)} {itemPluralLower}
 								</a>
 							</td>
 							<td class="{td} text-right">
-								<span class="text-xs text-slate-400">—</span>
+								<span class="text-xs text-muted-foreground">—</span>
 							</td>
 						</tr>
 					{/if}
@@ -610,7 +610,7 @@
 							<td class={td}>
 								<div class="inline-flex items-center gap-1">
 									<span
-										class="inline-flex items-center justify-center min-w-7 h-7 px-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold text-slate-700 dark:text-slate-300"
+										class="inline-flex items-center justify-center min-w-7 h-7 px-1.5 rounded-lg bg-muted text-xs font-mono font-bold text-foreground"
 									>
 										{cat.sort_order}
 									</span>
@@ -621,7 +621,7 @@
 												disabled={!canMoveUp || reorderingId === cat.id}
 												onclick={() => moveRow(row, -1)}
 												title="Move up"
-												class="w-5 h-4 rounded flex items-center justify-center text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+												class="w-5 h-4 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-violet-50 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
 											>
 												<ArrowUp class="w-3 h-3" />
 											</button>
@@ -630,7 +630,7 @@
 												disabled={!canMoveDown || reorderingId === cat.id}
 												onclick={() => moveRow(row, 1)}
 												title="Move down"
-												class="w-5 h-4 rounded flex items-center justify-center text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+												class="w-5 h-4 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-violet-50 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
 											>
 												<ArrowDown class="w-3 h-3" />
 											</button>
@@ -646,7 +646,7 @@
 										<button
 											type="button"
 											onclick={() => toggleExpand(cat.id)}
-											class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-violet-50 dark:hover:bg-slate-800 hover:text-[#5B4DFF] transition-colors cursor-pointer shrink-0"
+											class="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-violet-50 hover:text-primary transition-colors cursor-pointer shrink-0"
 											aria-label={row.isExpanded ? 'Collapse' : 'Expand'}
 										>
 											{#if row.isExpanded}
@@ -656,7 +656,7 @@
 											{/if}
 										</button>
 									{:else if row.depth > 0}
-										<span class="w-7 h-7 flex items-center justify-center text-slate-300 dark:text-slate-600 shrink-0">
+										<span class="w-7 h-7 flex items-center justify-center text-muted-foreground shrink-0">
 											<CornerDownRight class="w-3.5 h-3.5" />
 										</span>
 									{:else}
@@ -665,12 +665,12 @@
 
 									<!-- Thumbnail / Fallback Icon -->
 									<div
-										class="w-9 h-9 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center shrink-0"
+										class="w-9 h-9 rounded-xl overflow-hidden border border-border/80 bg-muted flex items-center justify-center shrink-0"
 									>
 										{#if cat.icon_url}
 											<img src={cat.icon_url} alt={cat.name} class="w-full h-full object-cover" />
 										{:else if row.depth === 0}
-											<Layers class="w-4 h-4 text-[#5B4DFF]" />
+											<Layers class="w-4 h-4 text-primary" />
 										{:else}
 											<GitBranch class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 										{/if}
@@ -679,7 +679,7 @@
 									<div class="min-w-0">
 										<div class="flex items-center gap-1.5 flex-wrap">
 											<p
-												class="font-bold text-slate-900 dark:text-slate-100 {row.depth === 0
+												class="font-bold text-foreground {row.depth === 0
 													? 'text-sm'
 													: 'text-[13px]'}"
 											>
@@ -688,7 +688,7 @@
 
 											{#if row.depth === 0}
 												<span
-													class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30"
+													class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-primary dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30"
 												>
 													Root
 												</span>
@@ -702,7 +702,7 @@
 
 											{#if row.hasChildren}
 												<span
-													class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+													class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground"
 												>
 													{formatNumber(row.childCount)} sub
 												</span>
@@ -730,7 +730,7 @@
 										</div>
 
 										{#if cat.name_bn && cat.name_bn !== cat.name}
-											<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{cat.name_bn}</p>
+											<p class="text-xs text-muted-foreground mt-0.5">{cat.name_bn}</p>
 										{/if}
 									</div>
 								</div>
@@ -748,14 +748,14 @@
 									class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors {cat.is_active !==
 									false
 										? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-										: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'} {row.isProtected
+										: 'bg-muted text-muted-foreground border-border'} {row.isProtected
 										? 'opacity-80 cursor-default'
 										: 'cursor-pointer hover:brightness-95'}"
 								>
 									<span
 										class="w-1.5 h-1.5 rounded-full {cat.is_active !== false
 											? 'bg-emerald-500'
-											: 'bg-slate-400'}"
+											: 'bg-muted-foreground/50'}"
 									></span>
 									<span>{cat.is_active !== false ? 'Active' : 'Inactive'}</span>
 								</button>
@@ -765,7 +765,7 @@
 							<td class={td}>
 								<a
 									href="/merchant/menu?category={cat.id}"
-									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100 transition-colors"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-primary dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100 transition-colors"
 									title="View {itemPluralLower} in this category"
 								>
 									<Package class="w-3 h-3" />
@@ -780,7 +780,7 @@
 										<button
 											type="button"
 											onclick={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
-											class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer transition-colors"
+											class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-primary dark:text-indigo-300 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer transition-colors"
 											title="Add a subcategory under this category"
 										>
 											<FolderPlus class="w-3.5 h-3.5" />
@@ -791,7 +791,7 @@
 									<button
 										type="button"
 										onclick={() => goto(`/merchant/menu/new?category=${cat.id}`)}
-										class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 text-[11px] font-bold cursor-pointer transition-colors"
+										class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-border bg-muted text-foreground hover:bg-muted text-[11px] font-bold cursor-pointer transition-colors"
 										title="{terminology.addItemLabel} to this category"
 									>
 										<Plus class="w-3.5 h-3.5" />
@@ -801,7 +801,7 @@
 									{#if !row.isProtected}
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger
-												class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+												class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
 												aria-label="Actions"
 												disabled={deletingId === cat.id}
 											>

@@ -7,14 +7,14 @@
 
 {#if summary && (summary.reserve !== undefined || summary.instant_available !== undefined)}
 	<div
-		class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3"
+		class="rounded-2xl border border-border/80 bg-background p-4 shadow-xs space-y-3"
 	>
 		<div class="flex items-center justify-between gap-2">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white">
+			<h2 class="text-sm font-black text-foreground dark:text-white">
 				{t('balance_breakdown')}
 			</h2>
 			{#if summary.settlement_cycle}
-				<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+				<span class="text-[10px] font-semibold text-muted-foreground">
 					{`Settlement cycle: ${summary.settlement_cycle}`}
 				</span>
 			{/if}
@@ -38,11 +38,11 @@
 				</p>
 				<p class="text-lg font-black font-mono mt-1 text-amber-700 dark:text-amber-300">{formatMoney(summary.reserve ?? 0)}</p>
 			</div>
-			<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3">
-				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+			<div class="rounded-xl bg-muted/60 border border-border p-3">
+				<p class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
 					{t('payouts_in_progress')}
 				</p>
-				<p class="text-lg font-black font-mono mt-1 text-slate-800 dark:text-slate-100">{formatMoney(summary.pending_payouts)}</p>
+				<p class="text-lg font-black font-mono mt-1 text-foreground">{formatMoney(summary.pending_payouts)}</p>
 			</div>
 		</div>
 		{#if (summary.clawback_due ?? 0) > 0}
@@ -51,11 +51,11 @@
 			</p>
 		{/if}
 		{#if (summary.unsettled_legacy_orders ?? 0) > 0}
-			<p class="text-[11px] text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] text-muted-foreground">
 				{`${summary.unsettled_legacy_orders} older orders are not yet included in the ledger.`}
 			</p>
 		{/if}
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">
+		<p class="text-[10px] text-muted-foreground">
 			{t('reserve_is_a_share_of_the_last_14_days_net_held_ba')}
 		</p>
 	</div>

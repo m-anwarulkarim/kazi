@@ -42,7 +42,7 @@
 		dispense: { label: 'Dispense Staff', color: 'bg-cyan-100 text-cyan-700' },
 		packer: { label: 'Packer', color: 'bg-orange-100 text-orange-700' },
 		waiter: { label: 'Floor / Waiter', color: 'bg-pink-100 text-pink-700' },
-		staff: { label: 'Staff', color: 'bg-slate-100 text-slate-700' }
+		staff: { label: 'Staff', color: 'bg-muted text-foreground' }
 	};
 
 	function countPerms(raw: unknown): number {
@@ -129,14 +129,14 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">Staff & Access Control</h1>
-			<p class="mt-1 text-sm text-slate-500">
+			<h1 class="text-xl font-black text-foreground">Staff & Access Control</h1>
+			<p class="mt-1 text-sm text-muted-foreground">
 				Manage store team members, vertical role presets, and granular menu/action permissions.
 			</p>
 		</div>
 		{#if canCreate}
 			<a href="/merchant/staff/new">
-				<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+				<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
 					<UserPlus class="h-3.5 w-3.5" />
 					Add / Invite Staff
 				</Button>
@@ -154,15 +154,15 @@
 
 	{#if loading}
 		<div class="flex items-center justify-center py-20">
-			<div class="h-8 w-8 animate-spin rounded-full border-4 border-[#5B4DFF] border-t-transparent"></div>
+			<div class="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
 		</div>
 	{:else if staff.length === 0}
-		<div class="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-3">
-			<Users class="mx-auto h-10 w-10 text-slate-300" />
-			<p class="text-sm font-medium text-slate-500">No staff members added yet.</p>
+		<div class="rounded-2xl border border-border bg-background p-12 text-center space-y-3">
+			<Users class="mx-auto h-10 w-10 text-muted-foreground" />
+			<p class="text-sm font-medium text-muted-foreground">No staff members added yet.</p>
 			{#if canCreate}
 				<a href="/merchant/staff/new" class="inline-block">
-					<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+					<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
 						<UserPlus class="h-3.5 w-3.5" />
 						Add First Staff Member
 					</Button>
@@ -170,8 +170,8 @@
 			{/if}
 		</div>
 	{:else if filteredStaff.length === 0}
-		<div class="space-y-3 rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-			<p class="text-sm text-slate-500">No staff members match your search.</p>
+		<div class="space-y-3 rounded-2xl border border-dashed border-border p-12 text-center">
+			<p class="text-sm text-muted-foreground">No staff members match your search.</p>
 			<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="cursor-pointer rounded-xl text-xs">
 				Clear search
 			</Button>
@@ -182,10 +182,10 @@
 				{@const rl = roleLabels[member.role] || roleLabels.staff}
 				{@const st = memberStatus(member)}
 				{@const permCount = countPerms(member.permissions)}
-				<div class="rounded-2xl border border-slate-200 bg-white p-4">
+				<div class="rounded-2xl border border-border bg-background p-4">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<div class="flex items-center gap-3 min-w-0">
-							<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {st === 'invited' ? 'bg-amber-100 text-amber-600' : 'bg-violet-100 text-[#5B4DFF]'}">
+							<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {st === 'invited' ? 'bg-amber-100 text-amber-600' : 'bg-violet-100 text-primary'}">
 								{#if member.role === 'owner'}
 									<Crown class="h-5 w-5" />
 								{:else if st === 'invited'}
@@ -195,17 +195,17 @@
 								{/if}
 							</div>
 							<div class="min-w-0">
-								<p class="truncate text-sm font-bold text-slate-900">
+								<p class="truncate text-sm font-bold text-foreground">
 									{member.user?.full_name || member.user?.name || (st === 'invited' ? 'Pending Invitation' : 'Staff Member')}
 								</p>
-								<p class="truncate text-[11px] text-slate-500">
+								<p class="truncate text-[11px] text-muted-foreground">
 									{member.user?.phone || member.invited_phone || member.user?.email || member.invited_email || member.user_id}
 								</p>
 							</div>
 						</div>
 						<div class="flex flex-wrap items-center gap-2">
 							<Badge class="{rl.color} text-[10px] font-bold">{rl.label}</Badge>
-							<Badge class="bg-slate-100 text-slate-600 text-[10px] font-semibold">
+							<Badge class="bg-muted text-muted-foreground text-[10px] font-semibold">
 								{permCount} perm{permCount === 1 ? '' : 's'}
 							</Badge>
 							<button
@@ -228,7 +228,7 @@
 							{#if canEdit}
 								<a
 									href="/merchant/staff/{member.id}/edit"
-									class="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+									class="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 									title="Edit staff permissions"
 								>
 									<Edit3 class="h-4 w-4" />

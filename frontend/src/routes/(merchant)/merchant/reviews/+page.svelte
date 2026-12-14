@@ -121,14 +121,14 @@
 <div class="space-y-6">
   <div class="flex items-center justify-between">
     <div>
-      <h1 class="text-xl font-black text-slate-900">
+      <h1 class="text-xl font-black text-foreground">
         {t('customer_reviews')}
       </h1>
-      <p class="text-sm text-slate-500 mt-1">
+      <p class="text-sm text-muted-foreground mt-1">
         {t('view_customer_feedback_and_send_replies')}
       </p>
     </div>
-    <Star class="w-8 h-8 text-[#5B4DFF]" />
+    <Star class="w-8 h-8 text-primary" />
   </div>
 
   <SearchToolbar bind:value={searchQuery} placeholder={t('ui_search_reviews')} compact resultCount={filteredReviews.length} totalCount={reviews.length} />
@@ -136,12 +136,12 @@
   {#if loading}
     <div class="flex items-center justify-center py-20">
       <div
-        class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
+        class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"
       ></div>
     </div>
   {:else if filteredReviews.length === 0}
-    <div class="rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
-      <p class="text-sm text-slate-500">
+    <div class="rounded-2xl border border-dashed border-border p-12 text-center space-y-3">
+      <p class="text-sm text-muted-foreground">
         {searchQuery.trim().length > 0 ? 'No customer reviews match your search.' : t('ui_no_reviews_yet')}
       </p>
       {#if searchQuery.trim().length > 0}
@@ -153,21 +153,21 @@
   {:else}
     <div class="space-y-3">
       {#each filteredReviews as review}
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="bg-background rounded-2xl border border-border p-4 space-y-3">
           <div class="flex items-start justify-between">
             <div>
-              <p class="text-sm font-bold text-slate-900">{review.user_name}</p>
+              <p class="text-sm font-bold text-foreground">{review.user_name}</p>
               <div class="flex items-center gap-2 mt-0.5">
                 <span class="inline-flex items-center gap-0.5">
                   {#each [1, 2, 3, 4, 5] as star}
                     <Star
                       class="w-3.5 h-3.5 {star <= starCount(review.rating)
                         ? 'fill-amber-400 text-amber-400'
-                        : 'text-slate-300'}"
+                        : 'text-muted-foreground'}"
                     />
                   {/each}
                 </span>
-                <span class="text-[10px] text-slate-400"
+                <span class="text-[10px] text-muted-foreground"
                   >{new Date(review.created_at).toLocaleDateString(
                     i18n.isBangla ? "bn-BD" : "en-US",
                   )}</span
@@ -186,31 +186,31 @@
           </div>
 
           {#if review.comment}
-            <p class="text-sm text-slate-700 bg-slate-50 rounded-xl p-3">
+            <p class="text-sm text-foreground bg-muted rounded-xl p-3">
               {review.comment}
             </p>
           {/if}
 
           {#if review.response_text}
             <div class="bg-violet-50 border border-violet-100 rounded-xl p-3">
-              <p class="text-[10px] font-bold text-[#5B4DFF] mb-1">
+              <p class="text-[10px] font-bold text-primary mb-1">
                 {t('your_reply')}
               </p>
-              <p class="text-sm text-slate-700">{review.response_text}</p>
+              <p class="text-sm text-foreground">{review.response_text}</p>
             </div>
           {/if}
 
           {#if replyingTo === review.review_id}
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold text-slate-500">
+                <span class="text-[11px] font-semibold text-muted-foreground">
                   {t('reply_to_customer')}
                 </span>
                 <button
                   type="button"
                   onclick={() => generateAIReply(review)}
                   disabled={generatingReplyFor === review.review_id}
-                  class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-violet-50 text-[#5B4DFF] hover:bg-violet-100 border border-violet-200 transition-colors disabled:opacity-50 cursor-pointer"
+                  class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-violet-50 text-primary hover:bg-violet-100 border border-violet-200 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {#if generatingReplyFor === review.review_id}
                     <Loader2 class="w-3 h-3 animate-spin" />
@@ -226,11 +226,11 @@
                   rows="2"
                   bind:value={replyText}
                   placeholder={t('write_your_reply_or_click_ai_autoreply_above')}
-                  class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF] resize-none"
+                  class="flex-1 px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary resize-none"
                 ></textarea>
                 <div class="flex flex-col gap-1.5">
                   <Button
-                    class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 px-3 rounded-xl cursor-pointer"
+                    class="bg-primary hover:bg-primary/90 text-white h-9 px-3 rounded-xl cursor-pointer"
                     disabled={submitting}
                     onclick={() => respond(review.review_id)}
                   >
@@ -252,7 +252,7 @@
           {:else}
             <div class="flex items-center gap-4">
               <button
-                class="flex items-center gap-1.5 text-xs text-[#5B4DFF] font-bold hover:underline cursor-pointer"
+                class="flex items-center gap-1.5 text-xs text-primary font-bold hover:underline cursor-pointer"
                 onclick={() => {
                   replyingTo = review.review_id;
                   replyText = review.response_text || "";
@@ -277,10 +277,10 @@
         </div>
       {:else}
         <div
-          class="bg-white rounded-2xl border border-slate-200 p-12 text-center"
+          class="bg-background rounded-2xl border border-border p-12 text-center"
         >
-          <Star class="w-10 h-10 mx-auto mb-3 text-slate-300" />
-          <p class="text-sm text-slate-500">
+          <Star class="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
+          <p class="text-sm text-muted-foreground">
             {t('no_reviews_received_yet')}
           </p>
         </div>

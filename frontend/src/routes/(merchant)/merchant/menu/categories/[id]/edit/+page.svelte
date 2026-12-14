@@ -106,11 +106,11 @@
 	<div>
 		<a
 			href="/merchant/menu/categories"
-			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+			class="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground"
 		>
 			<ArrowLeft class="w-3.5 h-3.5" /> Back to Categories
 		</a>
-		<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight mt-2">
+		<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight mt-2">
 			Edit Category{category ? `: ${category.name}` : ''}
 		</h1>
 	</div>
@@ -118,13 +118,13 @@
 	<MenuTabs />
 
 	{#if loading}
-		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
+		<div class="py-20 text-center bg-background rounded-2xl border border-border/80">
+			<div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
 		</div>
 	{:else if !category}
-		<div class="p-14 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-3 shadow-xs">
-			<p class="text-sm font-bold text-slate-800 dark:text-slate-100">Category not found</p>
-			<a href="/merchant/menu/categories" class="text-xs font-bold text-[#5B4DFF] hover:underline">
+		<div class="p-14 rounded-2xl border border-border/80 bg-background text-center space-y-3 shadow-xs">
+			<p class="text-sm font-bold text-foreground">Category not found</p>
+			<a href="/merchant/menu/categories" class="text-xs font-bold text-primary hover:underline">
 				Back to Categories
 			</a>
 		</div>
@@ -133,10 +133,10 @@
 			class="max-w-xl p-10 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-center space-y-3"
 		>
 			<Lock class="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
-			<p class="text-base font-bold text-slate-900 dark:text-slate-100">
+			<p class="text-base font-bold text-foreground">
 				This category is protected by admin
 			</p>
-			<p class="text-xs text-slate-600 dark:text-slate-300">
+			<p class="text-xs text-muted-foreground">
 				Admin-assigned or locked root categories cannot be edited. However, you can add new subcategories or dishes under it.
 			</p>
 			<div class="flex items-center justify-center gap-2 pt-1">
@@ -152,7 +152,7 @@
 					<Button
 						size="sm"
 						onclick={() => goto(`/merchant/menu/categories/new?parent=${category?.id}`)}
-						class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+						class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold cursor-pointer"
 					>
 						Add Subcategory Under This
 					</Button>

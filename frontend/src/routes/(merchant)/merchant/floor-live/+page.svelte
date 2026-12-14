@@ -290,7 +290,7 @@
 		pending: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
 		confirmed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
 		seated: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
-		completed: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+		completed: 'bg-muted text-muted-foreground',
 		cancelled: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
 		no_show: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
 	};
@@ -304,7 +304,7 @@
 	};
 	const LEGEND: DisplayStatus[] = ['free', 'reserved', 'seated', 'ordered', 'bill', 'cleaning'];
 	const chipBtn =
-		'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#00B860] cursor-pointer transition-colors';
+		'inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-bold text-foreground hover:border-[#00B860] cursor-pointer transition-colors';
 
 	onMount(() => {
 		load();
@@ -326,16 +326,16 @@
 <div class="space-y-4">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+			<h1 class="text-xl sm:text-2xl font-extrabold text-foreground dark:text-white flex items-center gap-2">
 				<MonitorPlay class="w-6 h-6 text-[#00EB79]" />
 				{t('ui_live_floor_2')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{`${reservations.length} reservations · ${covers} guests${unassigned ? ` · ${unassigned} need a table` : ''}`}
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
-			<div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+			<div class="inline-flex items-center rounded-xl border border-border bg-background">
 				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, -1)), load())} aria-label={t('ui_previous_day')}><ChevronLeft class="w-4 h-4" /></button>
 				<input type="date" bind:value={date} onchange={() => load()} class="bg-transparent text-sm font-bold px-1 focus:outline-none" aria-label={t('ref_col_date')} />
 				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, 1)), load())} aria-label={t('ui_next_day')}><ChevronRight class="w-4 h-4" /></button>
@@ -354,11 +354,11 @@
 	</div>
 
 	{#if loading && areas.length === 0}
-		<div class="h-[480px] rounded-3xl bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
+		<div class="h-[480px] rounded-3xl bg-muted animate-pulse"></div>
 	{:else if areas.length === 0}
-		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
-			<Armchair class="w-10 h-10 mx-auto text-slate-300" />
-			<p class="font-bold text-slate-700 dark:text-slate-200">{t('ui_no_tables_set_up_yet')}</p>
+		<div class="rounded-3xl border border-dashed border-border p-10 text-center space-y-3">
+			<Armchair class="w-10 h-10 mx-auto text-muted-foreground" />
+			<p class="font-bold text-foreground">{t('ui_no_tables_set_up_yet')}</p>
 			<a href="/merchant/floor-plan"><Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer">{t('ui_create_your_floor_plan')}</Button></a>
 		</div>
 	{:else}
@@ -378,7 +378,7 @@
 					<Hand class="w-4 h-4" />
 					{t('ui_tap_the_table_to_put_them_on', { p0: pickingRes.guest_name, p1: pickingRes.party_size })}
 				</span>
-				<button type="button" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold cursor-pointer" onclick={() => ((pickingRes = null), (pickingSeat = false))}>{t('p4_cancel')}</button>
+				<button type="button" class="rounded-lg bg-background/15 hover:bg-background/25 px-3 py-1 text-xs font-bold cursor-pointer" onclick={() => ((pickingRes = null), (pickingSeat = false))}>{t('p4_cancel')}</button>
 			</div>
 		{/if}
 
@@ -393,7 +393,7 @@
 								onclick={() => (areaIdx = i)}
 								class="shrink-0 rounded-xl px-3 py-1.5 text-sm font-bold cursor-pointer {i === areaIdx
 									? 'bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D]'
-									: 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+									: 'bg-background border border-border text-muted-foreground'}"
 							>
 								{isBn && a.name_bn ? a.name_bn : a.name}
 								<span class="ml-1 text-[11px] opacity-75">{free}/{a.tables.filter((t) => t.is_active).length}</span>
@@ -404,30 +404,30 @@
 				{#if area}
 					<FloorPlan {area} mode="live" {now} {isBn} {highlight} timeZone={tz} selected={tableOpen ? [{ kind: 'table', id: tableOpen.id }] : []} ontableclick={onTableClick} ondropreservation={onDrop} maxHeight="74vh" />
 				{/if}
-				<p class="text-[11px] text-slate-500">
+				<p class="text-[11px] text-muted-foreground">
 					{t('ui_tap_a_table_to_seat_bill_or_clear_it_drag_')}
 				</p>
 			</div>
 
 			<!-- reservations -->
-			<aside class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden lg:sticky lg:top-4">
-				<div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 px-4 py-3">
-					<h2 class="text-sm font-extrabold text-slate-900 dark:text-white">{fmtDate(date)}</h2>
-					<div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5">
-						{#each [{ k: 'upcoming', en: 'Upcoming', bn: '' }, { k: 'seated', en: 'Seated', bn: '' }, { k: 'all', en: 'All', bn: '' }] as f (f.k)}
+			<aside class="rounded-2xl border border-border bg-background overflow-hidden lg:sticky lg:top-4">
+				<div class="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+					<h2 class="text-sm font-extrabold text-foreground dark:text-white">{fmtDate(date)}</h2>
+					<div class="inline-flex rounded-lg bg-muted p-0.5">
+						{#each [{ k: 'upcoming', en: 'Upcoming', bn: 'আসন্ন' }, { k: 'seated', en: 'Seated', bn: 'বসেছে' }, { k: 'all', en: 'All', bn: 'সব' }] as f (f.k)}
 							<button
 								type="button"
 								onclick={() => (filter = f.k as typeof filter)}
-								class="rounded-md px-2 py-1 text-[11px] font-bold cursor-pointer {filter === f.k ? 'bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500'}"
+								class="rounded-md px-2 py-1 text-[11px] font-bold cursor-pointer {filter === f.k ? 'bg-background shadow-sm text-foreground dark:text-white' : 'text-muted-foreground'}"
 							>
 								{isBn ? f.bn : f.en}
 							</button>
 						{/each}
 					</div>
 				</div>
-				<div class="max-h-[70vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+				<div class="max-h-[70vh] overflow-y-auto divide-y divide-border">
 					{#if visibleRes.length === 0}
-						<p class="p-6 text-center text-sm text-slate-500">{t('ui_no_reservations')}</p>
+						<p class="p-6 text-center text-sm text-muted-foreground">{t('ui_no_reservations')}</p>
 					{/if}
 					{#each visibleRes as r (r.id)}
 						{@const late = lateBy(r)}
@@ -446,21 +446,21 @@
 							<div class="flex items-start justify-between gap-2">
 								<div class="min-w-0">
 									<div class="flex items-center gap-2">
-										<span class="font-mono font-black text-sm text-slate-900 dark:text-white">{fmtTime(r.reservation_time)}</span>
+										<span class="font-mono font-black text-sm text-foreground dark:text-white">{fmtTime(r.reservation_time)}</span>
 										<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {STATUS_BADGE[r.status] || STATUS_BADGE.completed}">{STATUS_WORD[r.status] ?? r.status}</span>
 										{#if canSeat && late !== null && late > 0}
 											<span class="text-[10px] font-bold {late > holdMin ? 'text-rose-600' : 'text-amber-600'} flex items-center gap-0.5"><Clock class="w-3 h-3" />{t('ui_m_late', { p0: late })}</span>
 										{/if}
 									</div>
-									<div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{r.guest_name} · {r.party_size} {t('ui_guests_3')}</div>
-									{#if r.guest_phone}<div class="text-[11px] text-slate-500">{r.guest_phone}</div>{/if}
+									<div class="text-sm font-bold text-foreground truncate">{r.guest_name} · {r.party_size} {t('ui_guests_3')}</div>
+									{#if r.guest_phone}<div class="text-[11px] text-muted-foreground">{r.guest_phone}</div>{/if}
 								</div>
-								<span class="shrink-0 rounded-lg px-2 py-1 text-xs font-black font-mono {r.table_ids.length ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}">
+								<span class="shrink-0 rounded-lg px-2 py-1 text-xs font-black font-mono {r.table_ids.length ? 'bg-muted text-foreground' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}">
 									{r.table_code || (t('ui_no_table'))}
 								</span>
 							</div>
 							{#if r.notes || r.seating_preference}
-								<div class="text-[11px] text-slate-500">
+								<div class="text-[11px] text-muted-foreground">
 									{#if r.seating_preference}<span class="font-semibold text-indigo-600 dark:text-indigo-300">{featureLabel(r.seating_preference, isBn)}</span>{/if}
 									{#if r.notes}{r.seating_preference ? ' · ' : ''}{r.notes}{/if}
 								</div>
@@ -475,7 +475,7 @@
 									{#if late !== null && late > holdMin}
 										<button type="button" class="{chipBtn} text-rose-600!" disabled={busy} onclick={() => setStatus(r, 'no_show')}>{t('ui_no_show')}</button>
 									{/if}
-									<button type="button" class="{chipBtn} text-slate-500!" disabled={busy} onclick={() => confirm(t('ui_cancel_this_reservation')) && setStatus(r, 'cancelled')}><X class="w-3.5 h-3.5" /></button>
+									<button type="button" class="{chipBtn} text-muted-foreground!" disabled={busy} onclick={() => confirm(t('ui_cancel_this_reservation')) && setStatus(r, 'cancelled')}><X class="w-3.5 h-3.5" /></button>
 								{:else if r.status === 'seated'}
 									<button type="button" class={chipBtn} disabled={busy} onclick={() => setStatus(r, 'completed')}><Check class="w-3.5 h-3.5" />{t('ui_finished')}</button>
 									<button type="button" class={chipBtn} disabled={busy} onclick={() => ((pickingRes = r), (pickingSeat = false))}><Hand class="w-3.5 h-3.5" />{t('ui_move')}</button>
@@ -510,16 +510,16 @@
 			<div class="space-y-3 text-sm">
 				{#if t.live_status !== 'free' && t.live_status !== 'cleaning'}
 					<div class="rounded-xl bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
-						<div class="font-bold text-slate-800 dark:text-slate-100">
+						<div class="font-bold text-foreground">
 							{seatedRes ? seatedRes.guest_name : i18n.t('ui_walk_in')} · {t.live_party_size ?? '?'} {i18n.t('ui_guests_3')}
 						</div>
-						<div class="text-xs text-slate-500">{`Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
+						<div class="text-xs text-muted-foreground">{`Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
 					</div>
 				{/if}
 				{#if t.next_reservation}
 					<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
 						<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{i18n.t('ui_next_booking')}</div>
-						<div class="font-bold text-slate-800 dark:text-slate-100">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {i18n.t('ui_guests_3')}</div>
+						<div class="font-bold text-foreground">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {i18n.t('ui_guests_3')}</div>
 					</div>
 				{/if}
 
@@ -529,11 +529,11 @@
 							<Armchair class="w-4 h-4" />{i18n.t('ui_seat_3', { p0: nextRes.guest_name })}
 						</Button>
 					{/if}
-					<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
-						<div class="text-xs font-bold text-slate-600 dark:text-slate-300">{i18n.t('ui_walk_in_how_many')}</div>
+					<div class="rounded-xl border border-border p-3 space-y-2">
+						<div class="text-xs font-bold text-muted-foreground">{i18n.t('ui_walk_in_how_many')}</div>
 						<div class="flex flex-wrap gap-1">
 							{#each Array.from({ length: Math.min(t.max_capacity, 10) }, (_, i) => i + 1) as n}
-								<button type="button" onclick={() => (tableParty = n)} class="w-9 h-9 rounded-lg text-sm font-bold border cursor-pointer {tableParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-slate-200 dark:border-slate-700'}">{n}</button>
+								<button type="button" onclick={() => (tableParty = n)} class="w-9 h-9 rounded-lg text-sm font-bold border cursor-pointer {tableParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-border'}">{n}</button>
 							{/each}
 						</div>
 						<Button disabled={busy} onclick={() => walkIn(t.id, tableParty)} class="w-full rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
@@ -574,7 +574,7 @@
 		</Dialog.Header>
 		<div class="flex flex-wrap gap-1.5">
 			{#each [1, 2, 3, 4, 5, 6, 7, 8, 10, 12] as n}
-				<button type="button" onclick={() => (walkInParty = n)} class="w-11 h-11 rounded-xl text-sm font-bold border cursor-pointer {walkInParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-slate-200 dark:border-slate-700'}">{n}</button>
+				<button type="button" onclick={() => (walkInParty = n)} class="w-11 h-11 rounded-xl text-sm font-bold border cursor-pointer {walkInParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-border'}">{n}</button>
 			{/each}
 		</div>
 		<Dialog.Footer class="pt-2">

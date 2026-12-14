@@ -237,7 +237,7 @@
 				return {
 					label: t('menu_catalog'),
 					icon: UtensilsCrossed,
-					cls: 'bg-violet-50 text-[#5B4DFF] border-violet-200'
+					cls: 'bg-violet-50 text-primary border-violet-200'
 				};
 			case 'account':
 				return {
@@ -249,7 +249,7 @@
 				return {
 					label: t('general_support'),
 					icon: HelpCircle,
-					cls: 'bg-slate-50 text-slate-700 border-slate-200'
+					cls: 'bg-muted text-foreground border-border'
 				};
 		}
 	}
@@ -283,14 +283,14 @@
 			case 'closed':
 				return {
 					label: t('closed'),
-					cls: 'bg-slate-100 text-slate-600 border-slate-200',
-					dot: 'bg-slate-400'
+					cls: 'bg-muted text-muted-foreground border-border',
+					dot: 'bg-muted-foreground/50'
 				};
 			default:
 				return {
 					label: status,
-					cls: 'bg-slate-100 text-slate-600 border-slate-200',
-					dot: 'bg-slate-400'
+					cls: 'bg-muted text-muted-foreground border-border',
+					dot: 'bg-muted-foreground/50'
 				};
 		}
 	}
@@ -310,7 +310,7 @@
 			default:
 				return {
 					label: t('normal'),
-					cls: 'bg-slate-100 text-slate-600 border-slate-200'
+					cls: 'bg-muted text-muted-foreground border-border'
 				};
 		}
 	}
@@ -348,17 +348,17 @@
 
 <div class="space-y-6 max-w-7xl mx-auto pb-10">
 	<!-- Top Support Header -->
-	<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl shadow-lg border border-slate-800">
+	<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl shadow-lg border border-border">
 		<div class="space-y-1.5">
 			<div class="flex items-center gap-2">
-				<div class="w-10 h-10 rounded-2xl bg-[#5B4DFF]/30 border border-[#5B4DFF]/40 flex items-center justify-center text-violet-300 shadow-inner">
+				<div class="w-10 h-10 rounded-2xl bg-primary/30 border border-primary/40 flex items-center justify-center text-violet-300 shadow-inner">
 					<Headphones class="w-5 h-5" />
 				</div>
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black tracking-tight">
 						{t('merchant_support_partner_care')}
 					</h1>
-					<p class="text-xs text-slate-300">
+					<p class="text-xs text-muted-foreground">
 						{t('247_live_order_resolution_payout_assistance_and_di')}
 					</p>
 					<div class="pt-2">
@@ -398,7 +398,7 @@
 			<!-- Hotline Call -->
 			<a
 				href="tel:{getCountryPlaceholders(country.code, country.current).supportHotline.tel}"
-				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-background/10 hover:bg-background/15 border border-white/15 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
 			>
 				<Phone class="w-4 h-4 text-amber-300" />
 				<span>Hotline: {getCountryPlaceholders(country.code, country.current).supportHotline.display}</span>
@@ -408,7 +408,7 @@
 			<Button
 				size="sm"
 				onclick={() => goto('/merchant/support/new')}
-				class="h-10 px-4 rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-[#5B4DFF]/30 cursor-pointer"
+				class="h-10 px-4 rounded-2xl bg-gradient-to-r from-primary to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-primary/30 cursor-pointer"
 			>
 				<Plus class="w-4 h-4 mr-1.5" />
 				{t('new_ticket')}
@@ -422,19 +422,19 @@
 		<button
 			type="button"
 			onclick={() => { activeFilter = 'all'; loadTickets(); }}
-			class="p-4 rounded-2xl bg-white border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'all'
-				? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/20 shadow-sm'
-				: 'border-slate-200/90 hover:border-slate-300'}"
+			class="p-4 rounded-2xl bg-background border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'all'
+				? 'border-primary ring-2 ring-primary/20 shadow-sm'
+				: 'border-border/90 hover:border-border'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 					{t('all_issues')}
 				</span>
-				<div class="w-7 h-7 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+				<div class="w-7 h-7 rounded-xl bg-violet-50 text-primary flex items-center justify-center">
 					<MessageSquare class="w-3.5 h-3.5" />
 				</div>
 			</div>
-			<div class="text-2xl font-black text-slate-900 font-mono">
+			<div class="text-2xl font-black text-foreground font-mono">
 				{formatNumber(stats.all || total)}
 			</div>
 		</button>
@@ -443,9 +443,9 @@
 		<button
 			type="button"
 			onclick={() => { activeFilter = 'open'; loadTickets(); }}
-			class="p-4 rounded-2xl bg-white border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'open'
+			class="p-4 rounded-2xl bg-background border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'open'
 				? 'border-blue-500 ring-2 ring-blue-100 shadow-sm'
-				: 'border-slate-200/90 hover:border-slate-300'}"
+				: 'border-border/90 hover:border-border'}"
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
@@ -464,9 +464,9 @@
 		<button
 			type="button"
 			onclick={() => { activeFilter = 'in_progress'; loadTickets(); }}
-			class="p-4 rounded-2xl bg-white border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'in_progress'
+			class="p-4 rounded-2xl bg-background border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'in_progress'
 				? 'border-amber-500 ring-2 ring-amber-100 shadow-sm'
-				: 'border-slate-200/90 hover:border-slate-300'}"
+				: 'border-border/90 hover:border-border'}"
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
@@ -485,9 +485,9 @@
 		<button
 			type="button"
 			onclick={() => { activeFilter = 'resolved'; loadTickets(); }}
-			class="p-4 rounded-2xl bg-white border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'resolved'
+			class="p-4 rounded-2xl bg-background border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'resolved'
 				? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm'
-				: 'border-slate-200/90 hover:border-slate-300'}"
+				: 'border-border/90 hover:border-border'}"
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
@@ -506,19 +506,19 @@
 		<button
 			type="button"
 			onclick={() => { activeFilter = 'closed'; loadTickets(); }}
-			class="p-4 rounded-2xl bg-white border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'closed'
-				? 'border-slate-400 ring-2 ring-slate-200 shadow-sm'
-				: 'border-slate-200/90 hover:border-slate-300'}"
+			class="p-4 rounded-2xl bg-background border text-left transition-all shadow-xs cursor-pointer {activeFilter === 'closed'
+				? 'border-border ring-2 ring-border shadow-sm'
+				: 'border-border/90 hover:border-border'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 					{t('closed')}
 				</span>
-				<div class="w-7 h-7 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center">
+				<div class="w-7 h-7 rounded-xl bg-muted text-muted-foreground flex items-center justify-center">
 					<Lock class="w-3.5 h-3.5" />
 				</div>
 			</div>
-			<div class="text-2xl font-black text-slate-600 font-mono">
+			<div class="text-2xl font-black text-muted-foreground font-mono">
 				{formatNumber(stats.closed)}
 			</div>
 		</button>
@@ -529,15 +529,15 @@
 		<!-- Left Panel: Ticket Feed & Filtering (40% on Desktop) -->
 		<div class="lg:col-span-5 space-y-3 {selectedTicketId ? 'hidden lg:block' : 'block'}">
 			<!-- Search & Filter Controls -->
-			<div class="p-4 rounded-3xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+			<div class="p-4 rounded-3xl bg-background border border-border/90 shadow-xs space-y-3">
 				<div class="flex items-center gap-2">
 					<div class="relative flex-1">
-						<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+						<Search class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
 						<input
 							type="text"
 							bind:value={searchQuery}
 							placeholder={t('search_tickets_or_orders')}
-							class="w-full h-10 pl-10 pr-3 rounded-2xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 bg-slate-50/50"
+							class="w-full h-10 pl-10 pr-3 rounded-2xl border border-border text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 bg-muted/50"
 						/>
 					</div>
 					<Button
@@ -545,7 +545,7 @@
 						size="sm"
 						onclick={() => loadTickets()}
 						disabled={loading}
-						class="h-10 px-3 rounded-2xl border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0"
+						class="h-10 px-3 rounded-2xl border-border text-muted-foreground hover:bg-muted cursor-pointer shrink-0"
 						title={t('refresh')}
 					>
 						<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
@@ -566,8 +566,8 @@
 							type="button"
 							onclick={() => { activeFilter = tab.key as FilterTab; loadTickets(); }}
 							class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap {isAct
-								? 'bg-[#5B4DFF] text-white shadow-xs'
-								: 'bg-slate-100 text-slate-600 hover:bg-slate-200'}"
+								? 'bg-primary text-white shadow-xs'
+								: 'bg-muted text-muted-foreground hover:bg-muted'}"
 						>
 							{i18n.isBangla ? tab.bn : tab.en}
 						</button>
@@ -578,31 +578,31 @@
 			<!-- Ticket Cards Feed -->
 			<div class="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
 				{#if loading && tickets.length === 0}
-					<div class="py-16 text-center rounded-3xl bg-white border border-slate-200/90">
-						<div class="w-8 h-8 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-						<p class="text-xs text-slate-500 font-medium">
+					<div class="py-16 text-center rounded-3xl bg-background border border-border/90">
+						<div class="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+						<p class="text-xs text-muted-foreground font-medium">
 							{t('loading_tickets')}
 						</p>
 					</div>
 				{:else if filteredTickets.length === 0}
-					<div class="py-14 px-6 text-center rounded-3xl bg-white border border-slate-200/90 space-y-3">
-						<div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+					<div class="py-14 px-6 text-center rounded-3xl bg-background border border-border/90 space-y-3">
+						<div class="w-12 h-12 rounded-2xl bg-muted text-muted-foreground mx-auto flex items-center justify-center">
 							<Headphones class="w-6 h-6" />
 						</div>
 						<div>
-							<p class="text-sm font-bold text-slate-700">
+							<p class="text-sm font-bold text-foreground">
 								{searchQuery
 									? (t('no_tickets_match_search'))
 									: (t('no_tickets_in_this_section'))}
 							</p>
-							<p class="text-xs text-slate-400 max-w-xs mx-auto mt-1">
+							<p class="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
 								{t('click_new_ticket_above_to_reach_partner_care')}
 							</p>
 						</div>
 						<Button
 							size="sm"
 							onclick={() => goto('/merchant/support/new')}
-							class="rounded-xl bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer"
+							class="rounded-xl bg-primary text-white text-xs font-bold cursor-pointer"
 						>
 							<Plus class="w-3.5 h-3.5 mr-1.5" />
 							{t('open_ticket')}
@@ -620,8 +620,8 @@
 							type="button"
 							onclick={() => selectTicket(ticket)}
 							class="w-full text-left p-4 rounded-3xl border transition-all cursor-pointer relative group {isSelected
-								? 'bg-violet-50/50 border-[#5B4DFF] ring-2 ring-[#5B4DFF]/20 shadow-sm'
-								: 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-xs'}"
+								? 'bg-violet-50/50 border-primary ring-2 ring-primary/20 shadow-sm'
+								: 'bg-background border-border/90 hover:border-border hover:shadow-xs'}"
 						>
 							<!-- Top line: Category + Date -->
 							<div class="flex items-center justify-between gap-2 mb-2">
@@ -632,30 +632,30 @@
 									</span>
 
 									{#if ticket.order_id}
-										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono bg-slate-100 text-slate-700">
-											<ShoppingBag class="w-2.5 h-2.5 text-[#5B4DFF]" />
+										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono bg-muted text-foreground">
+											<ShoppingBag class="w-2.5 h-2.5 text-primary" />
 											#{ticket.order_id.slice(0, 8)}
 										</span>
 									{/if}
 								</div>
 
-								<span class="text-[10px] text-slate-400 font-medium whitespace-nowrap">
+								<span class="text-[10px] text-muted-foreground font-medium whitespace-nowrap">
 									{getRelativeTime(ticket.created_at)}
 								</span>
 							</div>
 
 							<!-- Subject & Snippet -->
 							<div class="space-y-1">
-								<h3 class="text-xs font-bold text-slate-900 group-hover:text-[#5B4DFF] transition-colors line-clamp-1">
+								<h3 class="text-xs font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">
 									{ticket.subject}
 								</h3>
-								<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+								<p class="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
 									{ticket.description}
 								</p>
 							</div>
 
 							<!-- Bottom Status line -->
-							<div class="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100/80">
+							<div class="flex items-center justify-between pt-2.5 mt-2.5 border-t border-border/80">
 								<div class="flex items-center gap-1.5">
 									<span class="w-2 h-2 rounded-full {stMeta.dot}"></span>
 									<span class="text-[11px] font-bold {stMeta.cls.split(' ')[1]}">
@@ -669,7 +669,7 @@
 											{t('urgent')}
 										</span>
 									{/if}
-									<span class="text-[10px] font-mono font-bold text-slate-400">
+									<span class="text-[10px] font-mono font-bold text-muted-foreground">
 										#{ticket.ticket_number || ticket.id.slice(0, 8)}
 									</span>
 								</div>
@@ -693,7 +693,7 @@
 					<button
 						type="button"
 						onclick={() => (selectedTicketId = null)}
-						class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B4DFF] bg-violet-50 px-3 py-1.5 rounded-xl cursor-pointer"
+						class="inline-flex items-center gap-1.5 text-xs font-bold text-primary bg-violet-50 px-3 py-1.5 rounded-xl cursor-pointer"
 					>
 						<ChevronLeft class="w-4 h-4" />
 						<span>{t('back_to_ticket_list')}</span>
@@ -701,16 +701,16 @@
 				</div>
 
 				<!-- Ticket Context & Header Card -->
-				<div class="p-5 rounded-3xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+				<div class="p-5 rounded-3xl bg-background border border-border/90 shadow-xs space-y-3">
 					<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 						<div class="space-y-1">
 							<div class="flex items-center gap-2 flex-wrap">
-								<span class="text-xs font-mono font-black text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5">
+								<span class="text-xs font-mono font-black text-foreground bg-muted px-2.5 py-0.5 rounded-lg flex items-center gap-1.5">
 									#{activeTicketDetails.ticket_number || activeTicketDetails.id.slice(0, 8)}
 									<button
 										type="button"
 										onclick={() => copyToClipboard(activeTicketDetails?.ticket_number || activeTicketDetails?.id || '', 'ticket')}
-										class="text-slate-400 hover:text-slate-700 cursor-pointer"
+										class="text-muted-foreground hover:text-foreground cursor-pointer"
 										title={t('ord_detail_copy')}
 									>
 										{#if copiedTicketId}
@@ -731,7 +731,7 @@
 								</span>
 							</div>
 
-							<h2 class="text-base font-black text-slate-900 tracking-tight">
+							<h2 class="text-base font-black text-foreground tracking-tight">
 								{activeTicketDetails.subject}
 							</h2>
 						</div>
@@ -762,15 +762,15 @@
 
 					<!-- Associated Order details (if linked) -->
 					{#if activeTicketDetails.order_id}
-						<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+						<div class="p-3 rounded-2xl bg-muted border border-border/80 flex items-center justify-between gap-2 text-xs">
 							<div class="flex items-center gap-2">
-								<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
-								<span class="font-bold text-slate-700">{t('linked_order')}</span>
-								<span class="font-mono font-semibold text-slate-900">#{activeTicketDetails.order_id.slice(0, 8)}</span>
+								<ShoppingBag class="w-4 h-4 text-primary" />
+								<span class="font-bold text-foreground">{t('linked_order')}</span>
+								<span class="font-mono font-semibold text-foreground">#{activeTicketDetails.order_id.slice(0, 8)}</span>
 								<button
 									type="button"
 									onclick={() => copyToClipboard(activeTicketDetails?.order_id || '', 'order')}
-									class="text-slate-400 hover:text-slate-700 cursor-pointer"
+									class="text-muted-foreground hover:text-foreground cursor-pointer"
 								>
 									{#if copiedOrderId}
 										<Check class="w-3 h-3 text-emerald-600" />
@@ -782,7 +782,7 @@
 
 							<a
 								href="/merchant/orders"
-								class="text-[#5B4DFF] hover:underline font-bold flex items-center gap-1 text-[11px]"
+								class="text-primary hover:underline font-bold flex items-center gap-1 text-[11px]"
 							>
 								<span>{t('view_order')}</span>
 								<ExternalLink class="w-3 h-3" />
@@ -791,8 +791,8 @@
 					{/if}
 
 					<!-- Original Description Quote -->
-					<div class="p-3.5 rounded-2xl bg-slate-50/60 border border-slate-100 text-xs text-slate-600 leading-relaxed">
-						<span class="font-bold text-slate-800 block mb-1">
+					<div class="p-3.5 rounded-2xl bg-muted/60 border border-border text-xs text-muted-foreground leading-relaxed">
+						<span class="font-bold text-foreground block mb-1">
 							{t('initial_description')}
 						</span>
 						<p class="whitespace-pre-wrap select-text">{activeTicketDetails.description}</p>
@@ -820,31 +820,31 @@
 				/>
 			{:else}
 				<!-- Sleek Placeholder when no ticket is selected (Desktop) -->
-				<div class="rounded-3xl border border-slate-200/90 bg-white p-8 sm:p-12 text-center space-y-6 shadow-xs">
-					<div class="w-16 h-16 rounded-3xl bg-violet-50 text-[#5B4DFF] mx-auto flex items-center justify-center shadow-inner">
+				<div class="rounded-3xl border border-border/90 bg-background p-8 sm:p-12 text-center space-y-6 shadow-xs">
+					<div class="w-16 h-16 rounded-3xl bg-violet-50 text-primary mx-auto flex items-center justify-center shadow-inner">
 						<Headphones class="w-8 h-8" />
 					</div>
 					<div class="space-y-1.5 max-w-md mx-auto">
-						<h3 class="text-base font-extrabold text-slate-900">
+						<h3 class="text-base font-extrabold text-foreground">
 							{t('select_a_ticket_or_open_a_new_one')}
 						</h3>
-						<p class="text-xs text-slate-500 leading-relaxed">
+						<p class="text-xs text-muted-foreground leading-relaxed">
 							{t('choose_an_active_ticket_from_the_left_panel_to_rev')}
 						</p>
 					</div>
 
 					<Button
 						onclick={() => goto('/merchant/support/new')}
-						class="rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 text-white text-xs font-bold px-6 shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
+						class="rounded-2xl bg-gradient-to-r from-primary to-indigo-600 text-white text-xs font-bold px-6 shadow-md shadow-primary/25 cursor-pointer"
 					>
 						<Plus class="w-4 h-4 mr-1.5" />
 						{t('create_new_support_ticket')}
 					</Button>
 
 					<!-- Quick Knowledge Base FAQs -->
-					<div class="pt-6 border-t border-slate-100 text-left space-y-3">
-						<h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-							<BookOpen class="w-4 h-4 text-[#5B4DFF]" />
+					<div class="pt-6 border-t border-border text-left space-y-3">
+						<h4 class="text-xs font-bold text-foreground flex items-center gap-1.5">
+							<BookOpen class="w-4 h-4 text-primary" />
 							<span>{t('quick_knowledge_base')}</span>
 						</h4>
 
@@ -867,9 +867,9 @@
 									a: t('submit_an_order_dispute_ticket_with_photos_of_pack')
 								}
 							] as faq}
-								<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-									<p class="text-xs font-bold text-slate-900">{faq.q}</p>
-									<p class="text-[11px] text-slate-500 leading-relaxed">{faq.a}</p>
+								<div class="p-3.5 rounded-2xl bg-muted border border-border/80 space-y-1">
+									<p class="text-xs font-bold text-foreground">{faq.q}</p>
+									<p class="text-[11px] text-muted-foreground leading-relaxed">{faq.a}</p>
 								</div>
 							{/each}
 						</div>

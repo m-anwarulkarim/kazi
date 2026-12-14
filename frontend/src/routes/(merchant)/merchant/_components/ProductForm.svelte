@@ -459,7 +459,7 @@
 
 	async function handleAIRefine() {
 		if (!form.name.trim()) {
-			toast.error('Enter dish name first');
+			toast.error(t('md_enter_dish_name'));
 			return;
 		}
 		refiningAI = true;
@@ -509,7 +509,7 @@
 			productVatMode === 'inherit' ? null : productVatMode === 'exempt' ? 0 : productVatCustomValue ?? 0;
 	});
 
-	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
+	const inputCls = 'w-full h-10 px-3 rounded-xl border border-border text-sm bg-background focus:border-primary focus:outline-none';
 	let dynamicDietaryOptions = $state<Array<{ value: string; label: string }>>([]);
 	let lastDietaryVerticalKey = $state('');
 
@@ -580,7 +580,7 @@
 		}
 	}
 
-	const labelCls = 'text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1';
+	const labelCls = 'text-xs font-bold text-foreground block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
 	const currSymbol = $derived(i18n.fxRates[currCode]?.symbol ?? currCode);
 
@@ -817,9 +817,9 @@
 </script>
 
 {#if serviceSlugs.length > 1}
-	<div class="mb-4 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-		<p class="text-xs font-bold text-slate-700 mb-0.5">Which of your services is this item for?</p>
-		<p class="text-[11px] text-slate-500 mb-2.5">
+	<div class="mb-4 bg-background rounded-2xl border border-border/80 p-4 shadow-xs">
+		<p class="text-xs font-bold text-foreground mb-0.5">Which of your services is this item for?</p>
+		<p class="text-[11px] text-muted-foreground mb-2.5">
 			Your store offers several services — pick the one this item belongs to so its fields match (e.g. Drug fields for Pharmacy, not Grocery).
 		</p>
 		<div class="flex flex-wrap gap-1.5">
@@ -830,8 +830,8 @@
 					onclick={() => (form.service_slug = slug)}
 					aria-pressed={active}
 					class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer {active
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-						: 'bg-muted text-foreground/70 border-border hover:border-[#5B4DFF]/50'}"
+						? 'bg-primary text-white border-primary'
+						: 'bg-muted text-foreground/70 border-border hover:border-primary/50'}"
 				>
 					{SERVICE_OPTIONS.find((o) => o.id === slug)?.labelEn ?? slug}
 				</button>
@@ -841,7 +841,7 @@
 {/if}
 
 <!-- 3-Step Wizard Progress Header -->
-<div class="mb-6 bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
+<div class="mb-6 bg-background rounded-2xl border border-border/80 p-3 sm:p-4 shadow-xs">
 	<div class="grid grid-cols-3 gap-2">
 		{#each [
 			...(showFoodFields ? [{ step: 1, title: t('ui_lbl_1_cuisine'), icon: UtensilsCrossed }] : []),
@@ -855,10 +855,10 @@
 				type="button"
 				onclick={() => (currentStep = item.step as 1 | 2 | 3)}
 				class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border {active
-					? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-sm shadow-[#5B4DFF]/25'
+					? 'bg-primary text-white border-primary shadow-sm shadow-primary/25'
 					: done
 					? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-					: 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}"
+					: 'bg-muted text-muted-foreground border-border hover:bg-muted'}"
 			>
 				<StepIcon class="w-3.5 h-3.5 shrink-0" />
 				<span class="truncate">{item.title}</span>
@@ -868,33 +868,33 @@
 </div>
 
 {#if currentStep === 1 && showFoodFields}
-	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
+	<div class="bg-background rounded-2xl border border-border/80 p-5 sm:p-6 space-y-5 shadow-xs">
 		<div>
-			<h2 class="text-base font-black text-slate-900">
+			<h2 class="text-base font-black text-foreground">
 				{t('ui_step_1_which_cuisine_s_does_this_dish_belo')}
 			</h2>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{t('ui_select_one_or_multiple_cuisines_up_to_5')}
 			</p>
 		</div>
 
 		{#if cuisinesLoading}
-			<div class="py-10 text-center text-xs text-slate-400">{t('ui_loading_cuisines_2')}</div>
+			<div class="py-10 text-center text-xs text-muted-foreground">{t('ui_loading_cuisines_2')}</div>
 		{:else}
 			<div class="relative max-w-sm">
-				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				<Search class="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 				<input
 					type="text"
 					bind:value={cuisineSearch}
 					placeholder="Search cuisines..."
-					class="w-full h-9 pl-8 pr-8 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#5B4DFF] focus:outline-none"
+					class="w-full h-9 pl-8 pr-8 rounded-xl border border-border bg-muted text-xs text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-none"
 				/>
 				{#if cuisineSearch}
 					<button
 						type="button"
 						onclick={() => (cuisineSearch = '')}
 						aria-label="Clear cuisine search"
-						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
 					>
 						<X class="w-3.5 h-3.5" />
 					</button>
@@ -907,11 +907,11 @@
 						type="button"
 						onclick={() => toggleDishCuisine(c.id)}
 						class="relative flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 text-center transition-all cursor-pointer {active
-							? 'border-[#5B4DFF] bg-indigo-50/70 text-[#5B4DFF] scale-[1.02] shadow-sm'
-							: 'border-slate-200 bg-slate-50/50 text-slate-700 hover:border-slate-300'}"
+							? 'border-primary bg-indigo-50/70 text-primary scale-[1.02] shadow-sm'
+							: 'border-border bg-muted/50 text-foreground hover:border-border'}"
 					>
 						{#if active}
-							<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center">
+							<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center">
 								<Check class="w-3 h-3" />
 							</span>
 						{/if}
@@ -933,35 +933,35 @@
 			</div>
 		{/if}
 
-		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
+		<div class="flex items-center justify-between pt-4 border-t border-border">
 			<Button type="button" variant="outline" size="sm" onclick={oncancel}>{t('p4_cancel')}</Button>
-			<Button type="button" size="sm" onclick={() => (currentStep = 2)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
+			<Button type="button" size="sm" onclick={() => (currentStep = 2)} class="bg-primary hover:bg-primary/90 text-white font-bold">
 				{t('next_step')}
 				<ArrowRight class="w-4 h-4 ml-1.5" />
 			</Button>
 		</div>
 	</div>
 {:else if currentStep === 2}
-	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
+	<div class="bg-background rounded-2xl border border-border/80 p-5 sm:p-6 space-y-5 shadow-xs">
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div>
-				<h2 class="text-base font-black text-slate-900">
+				<h2 class="text-base font-black text-foreground">
 					{t('ui_step_2_select_categories_multi_select')}
 				</h2>
-				<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
+				<p class="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 flex-wrap">
 					<span>Select one or more categories and mark</span>
 					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
 					<span>as primary</span>
 				</p>
 			</div>
 			{#if categoryPolicy.effective_mode !== 'read_only'}
-				<a href="/merchant/menu/categories/new" class="text-xs font-bold text-[#5B4DFF] hover:underline">
+				<a href="/merchant/menu/categories/new" class="text-xs font-bold text-primary hover:underline">
 					+ {categoryPolicy.can_create_root
 						? t('p4_new_category')
 						: t('ui_new_sub_category_2')}
 				</a>
 			{:else}
-				<a href="/merchant/menu/categories" class="text-xs font-bold text-slate-600 hover:text-[#5B4DFF] hover:underline">
+				<a href="/merchant/menu/categories" class="text-xs font-bold text-muted-foreground hover:text-primary hover:underline">
 					Need another category? Request from Admin
 				</a>
 			{/if}
@@ -977,7 +977,7 @@
 			}}
 		/>
 
-		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
+		<div class="flex items-center justify-between pt-4 border-t border-border">
 			{#if showFoodFields}
 				<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 1)}>
 					<ArrowLeft class="w-4 h-4 mr-1.5" /> {t('ui_back_2')}
@@ -985,7 +985,7 @@
 			{:else}
 				<span></span>
 			{/if}
-			<Button type="button" size="sm" onclick={() => (currentStep = 3)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
+			<Button type="button" size="sm" onclick={() => (currentStep = 3)} class="bg-primary hover:bg-primary/90 text-white font-bold">
 				{t('next_step')}
 				<ArrowRight class="w-4 h-4 ml-1.5" />
 			</Button>
@@ -995,12 +995,12 @@
 <form onsubmit={submit} class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 	<!-- Main details -->
 	<div class="lg:col-span-2 space-y-6">
-		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{t('ui_basic_details')}</h2>
+		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-4 shadow-xs">
+			<h2 class="text-sm font-black text-foreground">{t('ui_basic_details')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div class="md:col-span-2">
 					<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-						<label for="pf-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">
+						<label for="pf-name" class="text-xs font-bold text-foreground">
 							{verticalTerms.itemSingular} Name *
 						</label>
 						<AiCatalogAssistButton
@@ -1028,8 +1028,8 @@
 				</div>
 				<div>
 					<span class={labelCls}>{t('p4_category')}</span>
-					<div class="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs">
-						<span class="font-semibold text-slate-800 truncate">
+					<div class="h-10 px-3 rounded-xl border border-border bg-muted flex items-center justify-between gap-2 text-xs">
+						<span class="font-semibold text-foreground truncate">
 							{allCategoryOptions.find((c) => c.id === primaryCategoryId)?.pathLabel || t('ui_uncategorized')}
 							{#if selectedCategoryIds.length > 1}
 								<span class="text-indigo-600 font-bold ml-1">(+{selectedCategoryIds.length - 1})</span>
@@ -1038,7 +1038,7 @@
 						<button
 							type="button"
 							onclick={() => (currentStep = 2)}
-							class="text-[11px] font-bold text-[#5B4DFF] hover:underline shrink-0 cursor-pointer"
+							class="text-[11px] font-bold text-primary hover:underline shrink-0 cursor-pointer"
 						>
 							Change
 						</button>
@@ -1065,7 +1065,7 @@
 				{#if showFoodFields}
 					<div class="sm:col-span-2">
 						<span class={labelCls}>
-							Dietary Tags <span class="font-normal text-slate-400">(multi-select)</span>
+							Dietary Tags <span class="font-normal text-muted-foreground">(multi-select)</span>
 						</span>
 						<div class="flex flex-wrap gap-1.5">
 							{#each merchantDietaryOptions as tag (tag.value)}
@@ -1075,8 +1075,8 @@
 									onclick={() => toggleMerchantDietary(tag.value)}
 									aria-pressed={active}
 									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {active
-										? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-2xs'
-										: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+										? 'bg-primary text-white border-primary shadow-2xs'
+										: 'bg-muted text-muted-foreground border-border hover:border-border'}"
 								>
 									{tag.label}
 								</button>
@@ -1103,7 +1103,7 @@
 							>
 								<Select.Trigger
 									id="pf-spice"
-									class="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+									class="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground"
 								>
 									{form.spice_level === 'mild'
 										? 'Mild'
@@ -1180,7 +1180,7 @@
 								onclick={() => toggleAllergen(al)}
 								class="px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors {active
 									? 'bg-amber-100 text-amber-800 border-amber-400'
-									: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-amber-300'}"
+									: 'bg-muted text-muted-foreground border-border hover:border-amber-300'}"
 							>
 								{al}
 							</button>
@@ -1196,7 +1196,7 @@
 					bind:value={form.description}
 					rows="3"
 					placeholder={t('ui_description_of_ingredients_and_flavor_prof')}
-					class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:border-[#5B4DFF] focus:outline-none"
+					class="w-full p-3 rounded-xl border border-border text-sm focus:border-primary focus:outline-none"
 				></textarea>
 			</div>
 
@@ -1216,13 +1216,13 @@
 					bind:value={form.ai_description}
 					rows="2"
 					placeholder="Ingredients, dish heritage & dietary summary (2-3 lines)..."
-					class="w-full p-2.5 rounded-xl border border-emerald-200/80 bg-white text-xs focus:border-emerald-500 focus:outline-none"
+					class="w-full p-2.5 rounded-xl border border-emerald-200/80 bg-background text-xs focus:border-emerald-500 focus:outline-none"
 				></textarea>
 			</div>
 		</section>
 
-		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white">
+		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-4 shadow-xs">
+			<h2 class="text-sm font-black text-foreground dark:text-white">
 				{showFoodFields ? 'Pricing, Stock & Preparation' : 'Pricing, Stock & Packaging'}
 			</h2>
 			<div data-field="price">
@@ -1270,15 +1270,15 @@
 			</div>
 
 			<!-- Product VAT Override -->
-			<div class="pt-2 border-t border-slate-100">
+			<div class="pt-2 border-t border-border">
 				<span class={labelCls}>Product VAT Override</span>
 				<div class="flex flex-wrap gap-1.5">
 					<button
 						type="button"
 						onclick={() => (productVatMode = 'inherit')}
 						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'inherit'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-muted-foreground border-border hover:border-border'}"
 					>
 						Inherit Store VAT
 					</button>
@@ -1286,8 +1286,8 @@
 						type="button"
 						onclick={() => (productVatMode = 'exempt')}
 						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'exempt'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-muted-foreground border-border hover:border-border'}"
 					>
 						0% (Exempt)
 					</button>
@@ -1295,8 +1295,8 @@
 						type="button"
 						onclick={() => (productVatMode = 'custom')}
 						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'custom'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-muted text-muted-foreground border-border hover:border-border'}"
 					>
 						Custom %
 					</button>
@@ -1314,33 +1314,33 @@
 						class="{inputCls} mt-2 font-mono max-w-[10rem]"
 					/>
 				{/if}
-				<p class="text-[11px] text-slate-400 mt-1.5">
+				<p class="text-[11px] text-muted-foreground mt-1.5">
 					Overrides the store's VAT rate for this item only. "Inherit" falls back to the store (then country) default.
 				</p>
 			</div>
 
 			<!-- Effective Platform Commission (Read-Only Summary) -->
-			<div class="pt-3 border-t border-slate-100 dark:border-slate-800">
-				<div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/60 px-3.5 py-2.5">
+			<div class="pt-3 border-t border-border">
+				<div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border/80/80 bg-muted/80/60 px-3.5 py-2.5">
 					<div class="flex items-center gap-2.5 min-w-0">
 						<div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
 							<BadgeDollarSign class="w-4 h-4" />
 						</div>
 						<div class="min-w-0">
 							<div class="flex items-center gap-2 flex-wrap">
-								<span class="text-xs font-bold text-slate-800 dark:text-slate-100">Effective Platform Commission</span>
+								<span class="text-xs font-bold text-foreground">Effective Platform Commission</span>
 								<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
 									{commissionSummary?.label ?? `${(merchantStore.merchant as { commission_rate?: number } | null)?.commission_rate ?? 15}%`}
 								</span>
 							</div>
-							<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+							<p class="text-[11px] text-muted-foreground truncate">
 								{commissionSummary?.scope ?? 'Store Standard Rate'} · Category or product overrides apply automatically at checkout
 							</p>
 						</div>
 					</div>
 					<a
 						href="/merchant/payouts?tab=commission"
-						class="inline-flex items-center gap-1 text-xs font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline shrink-0"
+						class="inline-flex items-center gap-1 text-xs font-bold text-primary dark:text-indigo-400 hover:underline shrink-0"
 					>
 						<span>Request Rate Negotiation</span>
 						<ArrowUpRight class="w-3.5 h-3.5" />
@@ -1350,29 +1350,29 @@
 		</section>
 
 		<!-- Global Shipping -->
-		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs {form.is_global_shippable ? 'ring-2 ring-blue-500/30' : ''}">
+		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-4 shadow-xs {form.is_global_shippable ? 'ring-2 ring-blue-500/30' : ''}">
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Globe class="w-4 h-4 text-blue-600" />
-					<h2 class="text-sm font-black text-slate-900">{t('ui_global_shipping')}</h2>
+					<h2 class="text-sm font-black text-foreground">{t('ui_global_shipping')}</h2>
 				</div>
 				<label class="relative inline-flex items-center cursor-pointer">
 					<input type="checkbox" bind:checked={form.is_global_shippable} class="sr-only peer" />
-					<div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+					<div class="w-9 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-background after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
 				</label>
 			</div>
-			<p class="text-[11px] text-slate-500">
+			<p class="text-[11px] text-muted-foreground">
 				{t('ui_enable_this_to_list_this_product_on_the_gl')}
 			</p>
 
 			{#if form.is_global_shippable}
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
 					<div>
 						<label for="pf-shipping-cat" class={labelCls}>{t('ui_shipping_category_2')}</label>
 						<Select.Root type="single" bind:value={form.shipping_category}>
 							<Select.Trigger
 								id="pf-shipping-cat"
-								class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+								class="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground"
 							>
 								{form.shipping_category === 'frozen'
 									? t('ui_frozen')
@@ -1404,7 +1404,7 @@
 							<input id="pf-global-price" type="number" min="0" step="0.01" bind:value={form.global_price} placeholder="12.99" class="{inputCls} font-mono flex-1" />
 							<Select.Root type="single" bind:value={form.global_currency}>
 								<Select.Trigger
-									class="w-24 h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+									class="w-24 h-10 px-2.5 rounded-xl border border-border bg-background text-xs font-mono font-semibold text-foreground"
 								>
 									{form.global_currency || 'USD'}
 								</Select.Trigger>
@@ -1421,11 +1421,11 @@
 		</section>
 
 		<!-- Unified Item-Level Modifier / Option Groups -->
-		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
+		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-4 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
-					<Layers class="w-4 h-4 text-[#5B4DFF]" />
-					<h2 class="text-sm font-black text-slate-900">
+					<Layers class="w-4 h-4 text-primary" />
+					<h2 class="text-sm font-black text-foreground">
 						{t('ui_customizations_variants_add_ons')}
 					</h2>
 				</div>
@@ -1458,14 +1458,14 @@
 					</button>
 				</div>
 			</div>
-			<p class="text-[11px] text-slate-500">
+			<p class="text-[11px] text-muted-foreground">
 				Configure Mandatory or Optional option groups with Single or Multiple selection rules (sizes, toppings, colors, extras).
 			</p>
 
 			<ModifierGroupEditor bind:groups={modifierGroups} showValidation={showModifierValidation} />
 
 			{#if !showFoodFields || (form.sku_variants?.length ?? 0) > 0}
-				<div class="pt-3 border-t border-slate-100">
+				<div class="pt-3 border-t border-border">
 					<SkuVariantEditor
 						bind:variants={form.sku_variants}
 						currencySymbol={country.current?.currency_symbol || ''}
@@ -1475,11 +1475,11 @@
 			{/if}
 
 			{#if (form.addons?.length ?? 0) > 0}
-				<div class="space-y-2 pt-2 border-t border-slate-100">
-					<span class="text-xs font-bold text-slate-700 block">{t('ui_add_ons_extra_items')}</span>
+				<div class="space-y-2 pt-2 border-t border-border">
+					<span class="text-xs font-bold text-foreground block">{t('ui_add_ons_extra_items')}</span>
 					{#each form.addons ?? [] as ad, aIdx (aIdx)}
 						<div class="flex flex-wrap items-center gap-2">
-							<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={t('ui_upload_image_3')}>
+							<label class="w-8 h-8 rounded-lg border border-border bg-background overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-primary" title={t('ui_upload_image_3')}>
 								<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (ad.image_url = url))} />
 								{#if ad.image_url}
 									<img
@@ -1489,18 +1489,18 @@
 										class="w-full h-full object-cover"
 									/>
 								{:else}
-									<Upload class="w-3.5 h-3.5 text-slate-400" />
+									<Upload class="w-3.5 h-3.5 text-muted-foreground" />
 								{/if}
 							</label>
 							<input
 								bind:value={ad.name}
 								placeholder={t('ui_add_on_name_e_g_extra_cheese')}
-								class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+								class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-border bg-background text-xs"
 							/>
 							<input
 								bind:value={ad.image_url}
 								placeholder={t('ui_image_url_optional')}
-								class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
+								class="w-36 h-8 px-2 rounded-lg border border-border bg-background text-[11px]"
 							/>
 							<input
 								type="number"
@@ -1508,7 +1508,7 @@
 								min="0"
 								bind:value={ad.price}
 								placeholder="+1.50"
-								class="w-20 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+								class="w-20 h-8 px-2 rounded-lg border border-border bg-background text-xs font-mono"
 							/>
 							<button
 								type="button"
@@ -1526,9 +1526,9 @@
 
 	<!-- Multi-Image Gallery -->
 	<div class="space-y-6">
-		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
+		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-3 shadow-xs">
 			<div class="flex items-center justify-between gap-2">
-				<h2 class="text-sm font-black text-slate-900">
+				<h2 class="text-sm font-black text-foreground">
 					{showFoodFields ? 'Dish Photos' : 'Product Images'} ({galleryUrls.length})
 				</h2>
 				{#if galleryUrls.length > 0}
@@ -1545,7 +1545,7 @@
 			{#if galleryUrls.length > 0}
 				<div class="grid grid-cols-2 gap-2.5">
 					{#each galleryUrls as url, idx (url + idx)}
-						<div class="group relative aspect-square rounded-xl border border-slate-200 bg-slate-50 overflow-hidden {idx === 0 ? 'col-span-2 aspect-[4/3]' : ''}">
+						<div class="group relative aspect-square rounded-xl border border-border bg-muted overflow-hidden {idx === 0 ? 'col-span-2 aspect-[4/3]' : ''}">
 							<img
 								src={mediaUrl(url)}
 								alt={t('ui_preview')}
@@ -1560,7 +1560,7 @@
 								<button
 									type="button"
 									onclick={() => setCoverImage(idx)}
-									class="absolute top-2 left-2 rounded-md bg-slate-900/75 hover:bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+									class="absolute top-2 left-2 rounded-md bg-background/75 hover:bg-background px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
 								>
 									Set Cover
 								</button>
@@ -1577,13 +1577,13 @@
 					{/each}
 				</div>
 			{:else}
-				<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
-					<span class="text-xs text-slate-400">{t('ui_no_photo_uploaded')}</span>
+				<div class="aspect-square w-full rounded-xl border border-dashed border-border bg-muted overflow-hidden flex items-center justify-center">
+					<span class="text-xs text-muted-foreground">{t('ui_no_photo_uploaded')}</span>
 				</div>
 			{/if}
 
 			<label
-				class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-violet-200 bg-violet-50 text-[#5B4DFF] hover:bg-violet-100 text-xs font-bold cursor-pointer transition-colors"
+				class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-violet-200 bg-violet-50 text-primary hover:bg-violet-100 text-xs font-bold cursor-pointer transition-colors"
 			>
 				<input
 					type="file"
@@ -1620,7 +1620,7 @@
 					<button
 						type="button"
 						onclick={addImageUrlFromInput}
-						class="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 shrink-0 cursor-pointer"
+						class="h-10 px-3 rounded-xl border border-border bg-muted hover:bg-muted text-xs font-bold text-foreground shrink-0 cursor-pointer"
 					>
 						Add
 					</button>
@@ -1630,8 +1630,8 @@
 	</div>
 
 	<!-- Actions -->
-	<div class="lg:col-span-3 flex justify-between items-center gap-2 pt-4 border-t border-slate-200/80">
-		<Button type="button" variant="ghost" size="sm" onclick={clearForm} class="rounded-xl text-xs text-slate-500 hover:text-rose-600 cursor-pointer">
+	<div class="lg:col-span-3 flex justify-between items-center gap-2 pt-4 border-t border-border/80">
+		<Button type="button" variant="ghost" size="sm" onclick={clearForm} class="rounded-xl text-xs text-muted-foreground hover:text-rose-600 cursor-pointer">
 			{t('ui_clear_form')}
 		</Button>
 		<div class="flex gap-2">
@@ -1645,7 +1645,7 @@
 				type="submit"
 				size="sm"
 				disabled={saving || uploading}
-				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+				class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold cursor-pointer"
 			>
 				{saving ? (t('saving')) : submitLabel}
 			</Button>

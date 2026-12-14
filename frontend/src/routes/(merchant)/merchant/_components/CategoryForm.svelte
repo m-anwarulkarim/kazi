@@ -64,8 +64,8 @@
 	);
 
 	const inputCls =
-		'w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 focus:outline-none transition-all';
-	const labelCls = 'text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5';
+		'w-full h-11 px-3.5 rounded-xl border border-border text-sm bg-background/80 text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all';
+	const labelCls = 'text-xs font-bold text-foreground block mb-1.5';
 
 	function findNode(nodes: CategoryTreeItem[], targetId: string): CategoryTreeItem | undefined {
 		for (const n of nodes) {
@@ -107,7 +107,7 @@
 			return;
 		}
 		if (!canCreateRoot && !form.parent_id) {
-			toast.error('Only admins can create root categories. Please select a parent category.');
+			toast.error(t('md_only_admins_root_cat'));
 			return;
 		}
 		const sort = Number(form.sort_order);
@@ -138,7 +138,7 @@
 					</p>
 				</div>
 			{:else}
-				<ShieldCheck class="w-5 h-5 text-[#5B4DFF] dark:text-indigo-400 shrink-0 mt-0.5" />
+				<ShieldCheck class="w-5 h-5 text-primary dark:text-indigo-400 shrink-0 mt-0.5" />
 				<div class="text-xs leading-relaxed">
 					<p class="font-bold">Sub-Category Mode Active</p>
 					<p class="mt-0.5 text-indigo-900/80 dark:text-indigo-300/90">
@@ -150,13 +150,13 @@
 	{/if}
 
 	<section
-		class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-xs"
+		class="bg-background rounded-2xl border border-border/80 p-5 sm:p-6 space-y-5 shadow-xs"
 	>
 		<!-- Parent Category Selector -->
 		{#if selectableParents.length > 0 || !canCreateRoot}
 			<div>
 				<label for="cf-parent" class="{labelCls} flex items-center gap-1.5">
-					<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
+					<GitBranch class="w-3.5 h-3.5 text-primary" />
 					<span>Parent Category {!canCreateRoot ? '*' : '(Optional)'}</span>
 				</label>
 				<select
@@ -176,12 +176,12 @@
 					{/each}
 				</select>
 				{#if selectedParentLabel}
-					<p class="text-[11px] font-semibold text-[#5B4DFF] dark:text-indigo-400 mt-1.5 flex items-center gap-1">
+					<p class="text-[11px] font-semibold text-primary dark:text-indigo-400 mt-1.5 flex items-center gap-1">
 						<Layers class="w-3 h-3" />
 						<span>Nesting path: {selectedParentLabel} › {form.name.trim() || 'New Sub-Category'}</span>
 					</p>
 				{:else if canCreateRoot}
-					<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+					<span class="text-[11px] text-muted-foreground mt-1 block">
 						Leave blank to create a root category, or choose a parent to create a sub-category
 					</span>
 				{/if}
@@ -191,7 +191,7 @@
 		<!-- Name -->
 		<div>
 			<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-				<label for="cf-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">Category Name *</label>
+				<label for="cf-name" class="text-xs font-bold text-foreground">Category Name *</label>
 				<AiCatalogAssistButton
 					entityType="category"
 					currentTitle={form.name}
@@ -226,7 +226,7 @@
 		{/if}
 
 		<!-- Sort Order & Active Status -->
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+		<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
 			<div>
 				<label for="cf-sort" class={labelCls}>Sort Order (lower numbers appear first)</label>
 				<input
@@ -238,10 +238,10 @@
 				/>
 			</div>
 
-			<div class="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3">
+			<div class="flex items-center justify-between rounded-xl border border-border/80 bg-muted/70/40 px-4 py-3">
 				<div>
-					<p class="text-xs font-bold text-slate-800 dark:text-slate-200">Keep Category Active</p>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400">
+					<p class="text-xs font-bold text-foreground">Keep Category Active</p>
+					<p class="text-[11px] text-muted-foreground">
 						{form.is_active ? 'Visible on customer menu' : 'Temporarily hidden from menu'}
 					</p>
 				</div>
@@ -264,7 +264,7 @@
 			type="submit"
 			size="sm"
 			disabled={saving || blockedByMissingRoot}
-			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-5 text-xs font-bold gap-1.5 cursor-pointer shadow-sm shadow-[#5B4DFF]/25"
+			class="rounded-xl bg-primary hover:bg-primary/90 text-white h-10 px-5 text-xs font-bold gap-1.5 cursor-pointer shadow-sm shadow-primary/25"
 		>
 			<Save class="w-3.5 h-3.5" />
 			<span>{saving ? 'Saving...' : submitLabel}</span>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, formatApiError } from '$lib/api';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -104,7 +104,7 @@
 
 	async function createLiveStream() {
 		if (!lTitle.trim() || !lStreamUrl.trim()) {
-			toast.error('Title and stream URL are required.');
+			toast.error(t('md_title_stream_required'));
 			return;
 		}
 		creatingLive = true;
@@ -149,21 +149,21 @@
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 pb-10">
-	<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+	<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background p-5 shadow-xs">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">Shoppable Reels & Live Commerce Studio</h1>
-			<p class="text-xs text-slate-500">
+			<h1 class="text-xl font-black text-foreground">Shoppable Reels & Live Commerce Studio</h1>
+			<p class="text-xs text-muted-foreground">
 				Upload short vertical reels and host live shopping streams with tagged products.
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-3">
-			<div class="inline-flex rounded-xl bg-slate-100 p-1">
+			<div class="inline-flex rounded-xl bg-muted p-1">
 				<button
 					type="button"
 					onclick={() => (tab = 'reels')}
 					class="cursor-pointer rounded-lg px-4 py-1.5 text-xs font-bold {tab === 'reels'
-						? 'bg-white text-indigo-600 shadow-xs'
-						: 'text-slate-600'}"
+						? 'bg-background text-indigo-600 shadow-xs'
+						: 'text-muted-foreground'}"
 				>
 					<Video class="mr-1 inline h-3.5 w-3.5" /> Reels & Stories
 				</button>
@@ -171,8 +171,8 @@
 					type="button"
 					onclick={() => (tab = 'live')}
 					class="cursor-pointer rounded-lg px-4 py-1.5 text-xs font-bold {tab === 'live'
-						? 'bg-white text-rose-600 shadow-xs'
-						: 'text-slate-600'}"
+						? 'bg-background text-rose-600 shadow-xs'
+						: 'text-muted-foreground'}"
 				>
 					<Radio class="mr-1 inline h-3.5 w-3.5" /> Live Streams
 				</button>
@@ -180,7 +180,7 @@
 
 			{#if tab === 'reels'}
 				<a href="/merchant/reels/new">
-					<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+					<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
 						<Plus class="h-3.5 w-3.5" />
 						Create Reel
 					</Button>
@@ -190,9 +190,9 @@
 	</div>
 
 	{#if tab === 'reels'}
-		<div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+		<div class="space-y-4 rounded-2xl border border-border bg-background p-5 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h2 class="text-sm font-extrabold text-slate-900">Published Reels ({reels.length})</h2>
+				<h2 class="text-sm font-extrabold text-foreground">Published Reels ({reels.length})</h2>
 			</div>
 
 			<SearchToolbar
@@ -205,14 +205,14 @@
 
 			{#if loading}
 				<div class="flex items-center justify-center py-16">
-					<div class="h-8 w-8 animate-spin rounded-full border-4 border-[#5B4DFF] border-t-transparent"></div>
+					<div class="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
 				</div>
 			{:else if reels.length === 0}
 				<div class="py-12 text-center space-y-3">
-					<Video class="mx-auto h-10 w-10 text-slate-300" />
-					<p class="text-sm font-medium text-slate-500">No reels published yet.</p>
+					<Video class="mx-auto h-10 w-10 text-muted-foreground" />
+					<p class="text-sm font-medium text-muted-foreground">No reels published yet.</p>
 					<a href="/merchant/reels/new" class="inline-block">
-						<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+						<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
 							<Plus class="h-3.5 w-3.5" />
 							Create Your First Reel
 						</Button>
@@ -220,7 +220,7 @@
 				</div>
 			{:else if filteredReels.length === 0}
 				<div class="space-y-2 py-8 text-center">
-					<p class="text-xs text-slate-400">No reels match your search.</p>
+					<p class="text-xs text-muted-foreground">No reels match your search.</p>
 					<Button
 						variant="outline"
 						size="sm"
@@ -233,9 +233,9 @@
 			{:else}
 				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 					{#each filteredReels as r (r.id)}
-						<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+						<div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3.5">
 							<div class="flex min-w-0 items-center gap-3">
-								<div class="flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-900 text-slate-400">
+								<div class="flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background text-muted-foreground">
 									{#if r.thumbnail_url}
 										<img src={r.thumbnail_url} alt={r.title} class="h-full w-full object-cover" />
 									{:else}
@@ -244,17 +244,17 @@
 								</div>
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-2">
-										<p class="truncate text-sm font-bold text-slate-900">{r.title}</p>
+										<p class="truncate text-sm font-bold text-foreground">{r.title}</p>
 										{#if r.is_story}
 											<Badge class="bg-amber-100 text-amber-800 text-[10px] font-bold">24h Story</Badge>
 										{/if}
 										{#if r.status && r.status !== 'published'}
-											<Badge class="bg-slate-200 text-slate-700 text-[10px] font-bold">
+											<Badge class="bg-muted text-foreground text-[10px] font-bold">
 												{r.status}
 											</Badge>
 										{/if}
 									</div>
-									<div class="mt-1.5 flex items-center gap-3 text-xs text-slate-500">
+									<div class="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
 										<span class="inline-flex items-center gap-1">
 											<Eye class="h-3.5 w-3.5" /> {formatNumber(r.view_count)}
 										</span>
@@ -270,7 +270,7 @@
 							<div class="flex shrink-0 items-center gap-1">
 								<a
 									href="/merchant/reels/{r.id}/edit"
-									class="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white hover:text-slate-800"
+									class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
 									title="Edit reel"
 								>
 									<Edit3 class="h-4 w-4" />
@@ -291,12 +291,12 @@
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
-			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
-				<h2 class="text-sm font-extrabold text-slate-900">Create Live Shopping Stream</h2>
+			<div class="space-y-3 rounded-2xl border border-border bg-background p-5 shadow-xs lg:col-span-2">
+				<h2 class="text-sm font-extrabold text-foreground">Create Live Shopping Stream</h2>
 				<Input bind:value={lTitle} placeholder="Live Show Title" />
 				<Input bind:value={lStreamUrl} placeholder="Stream / Video URL (https://...)" />
 				<Input bind:value={lDesc} placeholder="Show description" />
-				<label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+				<label class="flex items-center gap-2 text-xs font-semibold text-foreground">
 					<input type="checkbox" bind:checked={lGoLiveNow} />
 					Go live immediately
 				</label>
@@ -310,8 +310,8 @@
 				</Button>
 			</div>
 
-			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
-				<h2 class="text-sm font-extrabold text-slate-900">My Live Streams ({streams.length})</h2>
+			<div class="space-y-3 rounded-2xl border border-border bg-background p-5 shadow-xs lg:col-span-3">
+				<h2 class="text-sm font-extrabold text-foreground">My Live Streams ({streams.length})</h2>
 				<SearchToolbar
 					bind:value={searchQuery}
 					placeholder="Search live streams by title, description, or status..."
@@ -321,7 +321,7 @@
 				/>
 				{#if filteredStreams.length === 0}
 					<div class="space-y-2 py-8 text-center">
-						<p class="text-xs text-slate-400">
+						<p class="text-xs text-muted-foreground">
 							{searchQuery.trim().length > 0
 								? 'No live streams match your search.'
 								: 'No live streams created yet.'}
@@ -339,15 +339,15 @@
 					</div>
 				{:else}
 					{#each filteredStreams as st (st.id)}
-						<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+						<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3.5">
 							<div>
 								<div class="flex items-center gap-2">
-									<Badge class={st.status === 'live' ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}>
+									<Badge class={st.status === 'live' ? 'bg-rose-600 text-white' : 'bg-muted text-foreground'}>
 										{st.status.toUpperCase()}
 									</Badge>
-									<p class="text-sm font-bold text-slate-900">{st.title}</p>
+									<p class="text-sm font-bold text-foreground">{st.title}</p>
 								</div>
-								<p class="mt-1 text-xs text-slate-500">
+								<p class="mt-1 text-xs text-muted-foreground">
 									Viewers: {formatNumber(st.viewer_count)} (Peak {formatNumber(st.peak_viewers)}) - Likes: {formatNumber(st.like_count)}
 								</p>
 							</div>

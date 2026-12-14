@@ -804,9 +804,9 @@
 		{ key: 'bar', label: 'Bar' }
 	];
 	const inputCls =
-		'h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-800 dark:text-slate-100 focus:border-[#00B860] focus:outline-none';
+		'h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-[#00B860] focus:outline-none';
 	const chipBtn =
-		'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#00B860] hover:text-[#00995a] cursor-pointer transition-colors';
+		'inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-bold text-foreground hover:border-[#00B860] hover:text-[#00995a] cursor-pointer transition-colors';
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -818,11 +818,11 @@
 	<!-- header -->
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+			<h1 class="text-xl sm:text-2xl font-extrabold text-foreground dark:text-white flex items-center gap-2">
 				<LayoutGrid class="w-6 h-6 text-[#00EB79]" />
 				{t('ui_floor_plan_tables_2')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{t('ui_tables_seats_bookings_are_seated_on_these_', { p0: totals.tables, p1: totals.seats })}
 			</p>
 		</div>
@@ -833,14 +833,14 @@
 	</div>
 
 	<!-- tabs -->
-	<div class="inline-flex rounded-2xl bg-slate-100 dark:bg-slate-900 p-1">
+	<div class="inline-flex rounded-2xl bg-muted p-1">
 		{#each [{ k: 'layout', label: 'Layout', icon: Layers }, { k: 'settings', label: 'Booking rules', icon: Settings }] as tb (tb.k)}
 			<button
 				type="button"
 				onclick={() => (tab = tb.k as 'layout' | 'settings')}
 				class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold cursor-pointer transition-colors {tab === tb.k
-					? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-					: 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}"
+					? 'bg-background text-foreground dark:text-white shadow-sm'
+					: 'text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground'}"
 			>
 				<tb.icon class="w-4 h-4" />{tb.label}
 			</button>
@@ -849,45 +849,45 @@
 
 	{#if loading}
 		<div class="grid gap-4 lg:grid-cols-[1fr_300px]">
-			<div class="h-[420px] rounded-3xl bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
-			<div class="h-[420px] rounded-3xl bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
+			<div class="h-[420px] rounded-3xl bg-muted animate-pulse"></div>
+			<div class="h-[420px] rounded-3xl bg-muted animate-pulse"></div>
 		</div>
 	{:else if tab === 'settings'}
 		{#if settings}
 			{#key settingsKey}
-				<div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5">
+				<div class="rounded-3xl border border-border bg-background p-5">
 					<BookingSettingsForm value={settings} {isBn} saving={savingSettings} onsave={saveSettings} />
 				</div>
 			{/key}
 		{/if}
 	{:else if layout.areas.length === 0}
 		<!-- first run: three ways to start -->
-		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-6 sm:p-10 text-center space-y-6">
+		<div class="rounded-3xl border border-dashed border-border p-6 sm:p-10 text-center space-y-6">
 			<div>
-				<h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{t('ui_set_up_your_dining_room')}</h2>
-				<p class="text-sm text-slate-500 mt-1">{t('ui_pick_any_way_to_start_you_can_change_every')}</p>
+				<h2 class="text-lg font-extrabold text-foreground dark:text-white">{t('ui_set_up_your_dining_room')}</h2>
+				<p class="text-sm text-muted-foreground mt-1">{t('ui_pick_any_way_to_start_you_can_change_every')}</p>
 			</div>
 			<div class="grid gap-3 sm:grid-cols-3 max-w-3xl mx-auto text-left">
-				<button type="button" onclick={openQuick} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
+				<button type="button" onclick={openQuick} class="rounded-2xl border border-border p-5 hover:border-[#00B860] cursor-pointer bg-background">
 					<Users class="w-6 h-6 text-[#00B860]" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_quick_setup')}</div>
-					<div class="text-xs text-slate-500 mt-1">{t('ui_six_4_seat_tables_tell_us_we_lay_them_out')}</div>
+					<div class="mt-3 font-extrabold text-foreground dark:text-white">{t('ui_quick_setup')}</div>
+					<div class="text-xs text-muted-foreground mt-1">{t('ui_six_4_seat_tables_tell_us_we_lay_them_out')}</div>
 				</button>
-				<button type="button" onclick={openTemplates} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
+				<button type="button" onclick={openTemplates} class="rounded-2xl border border-border p-5 hover:border-[#00B860] cursor-pointer bg-background">
 					<WandSparkles class="w-6 h-6 text-indigo-500" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_from_a_template')}</div>
-					<div class="text-xs text-slate-500 mt-1">{t('ui_caf_family_bar_rooftop_pick_one')}</div>
+					<div class="mt-3 font-extrabold text-foreground dark:text-white">{t('ui_from_a_template')}</div>
+					<div class="text-xs text-muted-foreground mt-1">{t('ui_caf_family_bar_rooftop_pick_one')}</div>
 				</button>
-				<button type="button" onclick={() => addArea(t('ui_indoor'))} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
+				<button type="button" onclick={() => addArea(t('ui_indoor'))} class="rounded-2xl border border-border p-5 hover:border-[#00B860] cursor-pointer bg-background">
 					<Pencil class="w-6 h-6 text-amber-500" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_draw_it_yourself')}</div>
-					<div class="text-xs text-slate-500 mt-1">{t('ui_drag_tables_doors_and_toilets_into_place')}</div>
+					<div class="mt-3 font-extrabold text-foreground dark:text-white">{t('ui_draw_it_yourself')}</div>
+					<div class="text-xs text-muted-foreground mt-1">{t('ui_drag_tables_doors_and_toilets_into_place')}</div>
 				</button>
 			</div>
 		</div>
 	{:else}
 		<!-- toolbar -->
-		<div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-2">
+		<div class="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-background p-2">
 			<div class="flex items-center gap-1 overflow-x-auto max-w-full">
 				{#each layout.areas as a, i (a.id)}
 					<button
@@ -898,13 +898,13 @@
 						}}
 						class="shrink-0 rounded-xl px-3 py-1.5 text-sm font-bold cursor-pointer {i === areaIdx
 							? 'bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D]'
-							: 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900'} {a.is_active ? '' : 'line-through opacity-60'}"
+							: 'text-muted-foreground hover:bg-muted dark:hover:bg-background'} {a.is_active ? '' : 'line-through opacity-60'}"
 					>
 						{isBn && a.name_bn ? a.name_bn : a.name}
 						<span class="ml-1 text-[10px] opacity-70">{a.tables.length}</span>
 					</button>
 				{/each}
-				<button type="button" onclick={() => addArea()} class="shrink-0 rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer" title={t('ui_new_area')}>
+				<button type="button" onclick={() => addArea()} class="shrink-0 rounded-xl p-1.5 text-muted-foreground hover:bg-muted dark:hover:bg-background cursor-pointer" title={t('ui_new_area')}>
 					<Plus class="w-4 h-4" />
 				</button>
 			</div>
@@ -912,7 +912,7 @@
 				<button type="button" class={chipBtn} onclick={undo} disabled={past.length === 0} title="Ctrl+Z"><Undo2 class="w-4 h-4" /></button>
 				<button type="button" class={chipBtn} onclick={redo} disabled={future.length === 0} title="Ctrl+Shift+Z"><Redo2 class="w-4 h-4" /></button>
 				<button type="button" class={chipBtn} onclick={() => (zoom = Math.max(0.6, +(zoom - 0.2).toFixed(1)))} title={t('ui_zoom_out_2')}><ZoomOut class="w-4 h-4" /></button>
-				<span class="text-xs font-bold text-slate-500 w-10 text-center">{Math.round(zoom * 100)}%</span>
+				<span class="text-xs font-bold text-muted-foreground w-10 text-center">{Math.round(zoom * 100)}%</span>
 				<button type="button" class={chipBtn} onclick={() => (zoom = Math.min(2.4, +(zoom + 0.2).toFixed(1)))} title={t('ui_zoom_in_3')}><ZoomIn class="w-4 h-4" /></button>
 				<button type="button" class={chipBtn} onclick={openQuick}><Users class="w-4 h-4" />{t('ui_quick_add')}</button>
 				<button type="button" class={chipBtn} onclick={openTemplates}><WandSparkles class="w-4 h-4" />{t('ui_templates')}</button>
@@ -926,17 +926,17 @@
 		<div class="grid gap-4 lg:grid-cols-[1fr_310px] items-start">
 			<div class="space-y-3 min-w-0">
 				<!-- palette -->
-				<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 space-y-2.5">
+				<div class="rounded-2xl border border-border bg-background p-3 space-y-2.5">
 					<!-- Interaction Mode Bar -->
-					<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+					<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
 						<div class="flex flex-wrap items-center gap-1.5">
-							<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_tool')}</span>
+							<span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground mr-1">{t('ui_tool')}</span>
 							<button
 								type="button"
 								onclick={() => (drawTool = 'select')}
 								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'select'
 									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
-									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
+									: 'border-border text-muted-foreground hover:border-[#00B860]'}"
 							>
 								<MousePointer2 class="w-3.5 h-3.5" />{t('ui_select_move')}
 							</button>
@@ -945,7 +945,7 @@
 								onclick={() => { drawTool = drawTool === 'wall' ? 'select' : 'wall'; selection = []; }}
 								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'wall'
 									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
-									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
+									: 'border-border text-muted-foreground hover:border-[#00B860]'}"
 							>
 								<Pencil class="w-3.5 h-3.5" />{t('ui_draw_wall')}
 							</button>
@@ -954,7 +954,7 @@
 								onclick={() => { drawTool = drawTool === 'erase' ? 'select' : 'erase'; selection = []; }}
 								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'erase'
 									? 'bg-rose-600 text-white border-rose-600'
-									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-400 hover:text-rose-600'}"
+									: 'border-border text-muted-foreground hover:border-rose-400 hover:text-rose-600'}"
 							>
 								<Eraser class="w-3.5 h-3.5" />{t('ui_eraser')}
 							</button>
@@ -968,7 +968,7 @@
 										onclick={() => (wallDrawStyle = ws.key)}
 										class="rounded-lg px-2 py-1 text-[11px] font-bold border cursor-pointer {wallDrawStyle === ws.key
 											? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/50 text-[#047857] dark:text-[#00EB79]'
-											: 'border-slate-200 dark:border-slate-700 text-slate-500'}"
+											: 'border-border text-muted-foreground'}"
 									>
 										{isBn ? ws.bn : ws.en}
 									</button>
@@ -979,7 +979,7 @@
 
 					<!-- 1-Click Wall Shapes & Architectural Presets -->
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_walls_shapes')}</span>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground mr-1">{t('ui_walls_shapes')}</span>
 						<button type="button" class={chipBtn} onclick={() => addWallPreset('straight')}><Plus class="w-3 h-3" />{t('ui_wall')}</button>
 						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_h')}><Plus class="w-3 h-3" />{t('ui_full_width_wall')}</button>
 						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_v')}><Plus class="w-3 h-3" />{t('ui_full_height_wall')}</button>
@@ -992,7 +992,7 @@
 					</div>
 
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_tables')}</span>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground mr-1">{t('ui_tables')}</span>
 						{#each TABLE_PRESETS as p (p.key)}
 							<button type="button" class={chipBtn} onclick={() => addTable(p)}>
 								<Plus class="w-3 h-3" />{isBn ? p.bn : p.en}
@@ -1000,7 +1000,7 @@
 						{/each}
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_room')}</span>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground mr-1">{t('ui_room')}</span>
 						{#each OBJECT_KINDS.filter((k) => k !== 'wall') as k (k)}
 							<button type="button" class={chipBtn} onclick={() => addObject(k)}>
 								<Plus class="w-3 h-3" />{isBn ? OBJECT_META[k].bn : OBJECT_META[k].en}
@@ -1040,23 +1040,23 @@
 						maxHeight="68vh"
 					/>
 				{/if}
-				<p class="text-[11px] text-slate-500 leading-relaxed">
+				<p class="text-[11px] text-muted-foreground leading-relaxed">
 					{t('ui_tips_drag_to_move_drag_green_handles_on_an')}
 				</p>
 			</div>
 
 			<!-- inspector -->
 			<aside class="space-y-3 lg:sticky lg:top-4">
-				<label class="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 lg:hidden">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-200">{t('ui_multi_select_touch')}</span>
+				<label class="flex items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 py-3 lg:hidden">
+					<span class="text-xs font-bold text-foreground">{t('ui_multi_select_touch')}</span>
 					<Switch bind:checked={multiSelect} size="sm" />
 				</label>
 
 				{#if selTables.length === 1}
 					{@const tbl = selTables[0]}
-					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
+					<div class="rounded-2xl border border-border bg-background p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('table')} {tbl.code}</h3>
+							<h3 class="font-extrabold text-foreground dark:text-white">{t('table')} {tbl.code}</h3>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={rotateSelected} title="R"><RotateCw class="w-3.5 h-3.5" /></button>
 								<button type="button" class={chipBtn} onclick={duplicateSelected} title="Ctrl+D"><Copy class="w-3.5 h-3.5" /></button>
@@ -1064,21 +1064,21 @@
 							</div>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-code">{t('ui_table_code')}</label>
+							<label class="text-xs font-bold text-muted-foreground" for="ti-code">{t('ui_table_code')}</label>
 							<input id="ti-code" class={inputCls} value={tbl.code} maxlength="20" onchange={(e) => updateTable(tbl.id, { code: e.currentTarget.value.trim() })} />
 						</div>
 						<div class="grid grid-cols-2 gap-2">
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-min">{t('ui_min_guests')}</label>
+								<label class="text-xs font-bold text-muted-foreground" for="ti-min">{t('ui_min_guests')}</label>
 								<input id="ti-min" type="number" min="1" max="40" class={inputCls} value={tbl.min_capacity} onchange={(e) => setCapacity(tbl, Number(e.currentTarget.value), tbl.max_capacity)} />
 							</div>
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-max">{t('ui_max_guests')}</label>
+								<label class="text-xs font-bold text-muted-foreground" for="ti-max">{t('ui_max_guests')}</label>
 								<input id="ti-max" type="number" min="1" max="40" class={inputCls} value={tbl.max_capacity} onchange={(e) => setCapacity(tbl, tbl.min_capacity, Number(e.currentTarget.value))} />
 							</div>
 						</div>
 						<div class="space-y-1.5">
-							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_shape')}</span>
+							<span class="text-xs font-bold text-muted-foreground">{t('ui_shape')}</span>
 							<div class="flex flex-wrap gap-1">
 								{#each SHAPES as sh (sh.key)}
 									<button
@@ -1086,13 +1086,13 @@
 										onclick={() => setShape(tbl, sh.key)}
 										class="rounded-lg px-2.5 py-1 text-xs font-bold border cursor-pointer {tbl.shape === sh.key
 											? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
-											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{sh.label}</button
+											: 'border-border text-muted-foreground'}">{sh.label}</button
 									>
 								{/each}
 							</div>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {tbl.w}×{tbl.h}</span>
+							<span class="font-bold text-muted-foreground">{t('ui_size')} {tbl.w}×{tbl.h}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(1, 0)}>W+</button>
@@ -1101,7 +1101,7 @@
 							</div>
 						</div>
 						<div class="space-y-1.5">
-							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_features_guests_can_ask_for_these')}</span>
+							<span class="text-xs font-bold text-muted-foreground">{t('ui_features_guests_can_ask_for_these')}</span>
 							<div class="flex flex-wrap gap-1">
 								{#each FEATURES as f (f.key)}
 									<button
@@ -1109,26 +1109,26 @@
 										onclick={() => toggleFeature(tbl, f.key)}
 										class="rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer {tbl.features.includes(f.key)
 											? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
-											: 'border-slate-200 dark:border-slate-700 text-slate-500'}">{isBn ? f.bn : f.en}</button
+											: 'border-border text-muted-foreground'}">{isBn ? f.bn : f.en}</button
 									>
 								{/each}
 							</div>
 						</div>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_bookable_online')}</span>
+							<span class="font-semibold text-foreground">{t('ui_bookable_online')}</span>
 							<Switch checked={tbl.is_reservable} onCheckedChange={(v) => updateTable(tbl.id, { is_reservable: v })} size="sm" />
 						</label>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_in_use')}</span>
+							<span class="font-semibold text-foreground">{t('ui_in_use')}</span>
 							<Switch checked={tbl.is_active} onCheckedChange={(v) => updateTable(tbl.id, { is_active: v })} size="sm" />
 						</label>
 					</div>
 				{:else if selTables.length > 1}
 					<div class="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 space-y-3">
-						<h3 class="font-extrabold text-slate-900 dark:text-white">
+						<h3 class="font-extrabold text-foreground dark:text-white">
 							{t('ui_tables_selected', { p0: selTables.length })}
 						</h3>
-						<p class="text-xs text-slate-600 dark:text-slate-300">
+						<p class="text-xs text-muted-foreground">
 							{t('ui_join_them_so_a_big_party_can_sit_together_', { p0: selTables.reduce((s, t) => s + t.max_capacity, 0) })}
 						</p>
 						<div class="flex gap-2">
@@ -1143,9 +1143,9 @@
 				{:else if selObject}
 					{@const o = selObject}
 					{@const currentWallStyle = getWallStyle(o)}
-					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
+					<div class="rounded-2xl border border-border bg-background p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{isBn ? OBJECT_META[o.kind].bn : OBJECT_META[o.kind].en}</h3>
+							<h3 class="font-extrabold text-foreground dark:text-white">{isBn ? OBJECT_META[o.kind].bn : OBJECT_META[o.kind].en}</h3>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={rotateSelected}><RotateCw class="w-3.5 h-3.5" /></button>
 								<button type="button" class={chipBtn} onclick={duplicateSelected}><Copy class="w-3.5 h-3.5" /></button>
@@ -1153,7 +1153,7 @@
 							</div>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="oi-label">{t('ui_label_optional')}</label>
+							<label class="text-xs font-bold text-muted-foreground" for="oi-label">{t('ui_label_optional')}</label>
 							<input
 								id="oi-label"
 								class={inputCls}
@@ -1174,7 +1174,7 @@
 						</div>
 						{#if o.kind === 'wall'}
 							<div class="space-y-1.5">
-								<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_wall_shape_material')}</span>
+								<span class="text-xs font-bold text-muted-foreground">{t('ui_wall_shape_material')}</span>
 								<div class="grid grid-cols-2 gap-1.5">
 									{#each WALL_STYLES as ws (ws.key)}
 										<button
@@ -1182,7 +1182,7 @@
 											onclick={() => setWallStyleOnSelected(ws.key)}
 											class="rounded-xl px-2.5 py-1.5 text-xs font-bold border text-left cursor-pointer transition-colors {currentWallStyle === ws.key
 												? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
-												: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}"
+												: 'border-border text-muted-foreground hover:border-border'}"
 										>
 											{isBn ? ws.bn : ws.en}
 										</button>
@@ -1191,7 +1191,7 @@
 							</div>
 						{/if}
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {o.w}×{o.h}</span>
+							<span class="font-bold text-muted-foreground">{t('ui_size')} {o.w}×{o.h}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(1, 0)}>W+</button>
@@ -1212,13 +1212,13 @@
 					</div>
 				{:else if area}
 					<!-- area settings -->
-					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
+					<div class="rounded-2xl border border-border bg-background p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('ui_area_2')}</h3>
+							<h3 class="font-extrabold text-foreground dark:text-white">{t('ui_area_2')}</h3>
 							<button type="button" class="{chipBtn} hover:border-rose-400! hover:text-rose-600!" onclick={deleteArea}><Trash2 class="w-3.5 h-3.5" /></button>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name">{t('ui_name')}</label>
+							<label class="text-xs font-bold text-muted-foreground" for="ai-name">{t('ui_name')}</label>
 							<input
 								id="ai-name"
 								class={inputCls}
@@ -1232,7 +1232,7 @@
 							/>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_floor_size')} {area.grid_cols}×{area.grid_rows}</span>
+							<span class="font-bold text-muted-foreground">{t('ui_floor_size')} {area.grid_cols}×{area.grid_rows}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeGrid(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeGrid(1, 0)}>W+</button>
@@ -1241,29 +1241,29 @@
 							</div>
 						</div>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_bookable_online')}</span>
+							<span class="font-semibold text-foreground">{t('ui_bookable_online')}</span>
 							<Switch checked={area.is_reservable} onCheckedChange={(v) => mutate((l) => (l.areas[areaIdx].is_reservable = v))} size="sm" />
 						</label>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_open_2')}</span>
+							<span class="font-semibold text-foreground">{t('ui_open_2')}</span>
 							<Switch checked={area.is_active} onCheckedChange={(v) => mutate((l) => (l.areas[areaIdx].is_active = v))} size="sm" />
 						</label>
-						<p class="text-[11px] text-slate-500">{t('ui_click_any_table_or_item_to_edit_it_here')}</p>
+						<p class="text-[11px] text-muted-foreground">{t('ui_click_any_table_or_item_to_edit_it_here')}</p>
 					</div>
 				{/if}
 
 				{#if areaCombos.length}
-					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-2">
-						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+					<div class="rounded-2xl border border-border bg-background p-4 space-y-2">
+						<h3 class="text-sm font-extrabold text-foreground dark:text-white flex items-center gap-1.5">
 							<Link2 class="w-4 h-4 text-indigo-500" />{t('ui_joined_tables')}
 						</h3>
 						{#each areaCombos as c (c.id)}
 							<div class="flex items-center justify-between gap-2 text-xs">
-								<button type="button" class="font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer text-left" onclick={() => (selection = c.table_ids.map((id) => ({ kind: 'table' as const, id })))}>
+								<button type="button" class="font-mono font-bold text-foreground hover:underline cursor-pointer text-left" onclick={() => (selection = c.table_ids.map((id) => ({ kind: 'table' as const, id })))}>
 									{comboCodes(c.table_ids)}
 								</button>
-								<span class="text-slate-500 shrink-0">{c.min_capacity}–{c.max_capacity} {t('ui_guests_3')}</span>
-								<button type="button" class="p-1 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => removeCombo(c.id)} title={t('ui_unjoin')}>
+								<span class="text-muted-foreground shrink-0">{c.min_capacity}–{c.max_capacity} {t('ui_guests_3')}</span>
+								<button type="button" class="p-1 text-muted-foreground hover:text-rose-500 cursor-pointer" onclick={() => removeCombo(c.id)} title={t('ui_unjoin')}>
 									<Unlink class="w-3.5 h-3.5" />
 								</button>
 							</div>
@@ -1286,7 +1286,7 @@
 		</Dialog.Header>
 		<div class="space-y-4 pt-1">
 			<div class="space-y-1">
-				<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="qs-area">{t('ui_area_name')}</label>
+				<label class="text-xs font-bold text-muted-foreground" for="qs-area">{t('ui_area_name')}</label>
 				<input id="qs-area" class={inputCls} bind:value={quickArea} list="qs-areas" />
 				<datalist id="qs-areas">
 					{#each layout.areas as a (a.id)}<option value={a.name}></option>{/each}
@@ -1297,14 +1297,14 @@
 				{#each quickGroups as g, i}
 					<div class="flex items-center gap-2 text-sm">
 						<input type="number" min="1" max="100" bind:value={g.count} class="{inputCls} w-16!" aria-label={t('ui_how_many')} />
-						<span class="text-slate-500">×</span>
+						<span class="text-muted-foreground">×</span>
 						<select bind:value={g.capacity} class="{inputCls} w-24!" aria-label={t('ui_seats')}>
 							{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}<option value={n}>{n} {t('ui_seats_4')}</option>{/each}
 						</select>
 						<select bind:value={g.shape} class="{inputCls} flex-1" aria-label={t('ui_shape_2')}>
 							{#each SHAPES as sh (sh.key)}<option value={sh.key}>{sh.label}</option>{/each}
 						</select>
-						<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={t('remove')}>
+						<button type="button" class="p-1.5 text-muted-foreground hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={t('remove')}>
 							<Trash2 class="w-4 h-4" />
 						</button>
 					</div>
@@ -1338,11 +1338,11 @@
 			<Dialog.Description class="text-xs">{t('ui_apply_one_then_tweak_it_to_match_your_room')}</Dialog.Description>
 		</Dialog.Header>
 		{#if templates.length === 0}
-			<div class="py-10 flex justify-center"><Loader2 class="w-6 h-6 animate-spin text-slate-400" /></div>
+			<div class="py-10 flex justify-center"><Loader2 class="w-6 h-6 animate-spin text-muted-foreground" /></div>
 		{:else}
 			<div class="grid gap-4 sm:grid-cols-2">
 				{#each templates as tp (tp.key)}
-					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3 space-y-3">
+					<div class="rounded-2xl border border-border p-3 space-y-3">
 						{#if tp.preview?.[0]}
 							<div class="pointer-events-none">
 								<FloorPlan
@@ -1360,9 +1360,9 @@
 						{/if}
 						<div class="flex items-start justify-between gap-2">
 							<div>
-								<div class="font-extrabold text-slate-900 dark:text-white">{isBn ? tp.name_bn : tp.name}</div>
-								<div class="text-xs text-slate-500">{isBn ? tp.description_bn : tp.description}</div>
-								<div class="text-[11px] text-slate-400 mt-0.5">
+								<div class="font-extrabold text-foreground dark:text-white">{isBn ? tp.name_bn : tp.name}</div>
+								<div class="text-xs text-muted-foreground">{isBn ? tp.description_bn : tp.description}</div>
+								<div class="text-[11px] text-muted-foreground mt-0.5">
 									{t('ui_tables_seats_area_s', { p0: tp.tables, p1: tp.seats, p2: tp.preview.length })}
 								</div>
 							</div>
@@ -1388,9 +1388,9 @@
 		</Dialog.Header>
 		<ul class="space-y-1.5 text-sm max-h-60 overflow-y-auto">
 			{#each conflict?.reservations || [] as r}
-				<li class="flex justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-900 px-3 py-2">
+				<li class="flex justify-between gap-2 rounded-xl bg-muted px-3 py-2">
 					<span class="font-semibold">{r.guest_name}</span>
-					<span class="text-slate-500">{new Date(r.time).toLocaleString(isBn ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {r.table_code}</span>
+					<span class="text-muted-foreground">{new Date(r.time).toLocaleString(isBn ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {r.table_code}</span>
 				</li>
 			{/each}
 		</ul>

@@ -134,21 +134,21 @@
 	});
 </script>
 
-<div class="rounded-3xl border border-slate-200/90 bg-white flex flex-col h-[520px] sm:h-[580px] shadow-xs overflow-hidden">
+<div class="rounded-3xl border border-border/90 bg-background flex flex-col h-[520px] sm:h-[580px] shadow-xs overflow-hidden">
 	<!-- Feed Header -->
-	<div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+	<div class="px-5 py-3.5 bg-muted/80 border-b border-border flex items-center justify-between">
 		<div class="flex items-center gap-2">
-			<Headphones class="w-4 h-4 text-[#5B4DFF]" />
-			<span class="text-xs font-bold text-slate-800">
+			<Headphones class="w-4 h-4 text-primary" />
+			<span class="text-xs font-bold text-foreground">
 				{t('partner_support_conversation')}
 			</span>
-			<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+			<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-muted text-foreground">
 				#{ticketNumber}
 			</span>
 		</div>
 
 		{#if isClosed}
-			<div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+			<div class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
 				<Lock class="w-3.5 h-3.5" />
 				<span>{t('closed')}</span>
 			</div>
@@ -167,17 +167,17 @@
 	<!-- Scrollable Messages Container -->
 	<div
 		bind:this={chatContainerRef}
-		class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-slate-50/30"
+		class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-muted/30"
 	>
 		{#if messages.length === 0}
 			<div class="h-full flex flex-col items-center justify-center text-center p-6 space-y-2">
-				<div class="w-10 h-10 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+				<div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
 					<Headphones class="w-5 h-5" />
 				</div>
-				<p class="text-xs font-bold text-slate-700">
+				<p class="text-xs font-bold text-foreground">
 					{t('awaiting_support_agent_response')}
 				</p>
-				<p class="text-[11px] text-slate-400 max-w-xs">
+				<p class="text-[11px] text-muted-foreground max-w-xs">
 					{t('our_support_team_is_reviewing_your_ticket_and_will')}
 				</p>
 			</div>
@@ -188,9 +188,9 @@
 				
 				<div class="flex flex-col {isMerchant ? 'items-end' : 'items-start'}">
 					<!-- Sender label -->
-					<div class="flex items-center gap-1.5 mb-1 px-1 text-[10px] text-slate-400 font-semibold">
+					<div class="flex items-center gap-1.5 mb-1 px-1 text-[10px] text-muted-foreground font-semibold">
 						{#if !isMerchant}
-							<div class="w-4 h-4 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center text-[9px] font-bold">
+							<div class="w-4 h-4 rounded-full bg-primary text-white flex items-center justify-center text-[9px] font-bold">
 								<Headphones class="w-2.5 h-2.5" />
 							</div>
 						{/if}
@@ -202,8 +202,8 @@
 					<!-- Message Bubble -->
 					<div
 						class="max-w-[85%] sm:max-w-[75%] rounded-2xl p-3.5 text-xs shadow-xs leading-relaxed space-y-2 {isMerchant
-							? 'bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white rounded-tr-xs'
-							: 'bg-white text-slate-800 border border-slate-200/90 rounded-tl-xs'}"
+							? 'bg-gradient-to-br from-primary to-indigo-600 text-white rounded-tr-xs'
+							: 'bg-background text-foreground border border-border/90 rounded-tl-xs'}"
 					>
 						<p class="whitespace-pre-wrap select-text">{msg.message}</p>
 
@@ -236,11 +236,11 @@
 
 		<!-- Closed or Solved Announcement Banner -->
 		{#if isClosed}
-			<div class="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center space-y-2 my-2 animate-in fade-in duration-200">
-				<p class="text-xs font-bold text-slate-700">
+			<div class="p-4 rounded-2xl bg-muted border border-border text-center space-y-2 my-2 animate-in fade-in duration-200">
+				<p class="text-xs font-bold text-foreground">
 					{t('this_ticket_has_been_marked_as_closed_and_resolved')}
 				</p>
-				<p class="text-[11px] text-slate-500">
+				<p class="text-[11px] text-muted-foreground">
 					{t('if_you_still_need_assistance_you_can_open_a_new_ti')}
 				</p>
 				<div class="flex items-center justify-center gap-2 pt-1">
@@ -256,7 +256,7 @@
 					<button
 						type="button"
 						onclick={onOpenNewTicket}
-						class="px-3.5 py-1.5 rounded-xl bg-[#5B4DFF] hover:bg-indigo-600 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+						class="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-indigo-600 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
 					>
 						<Plus class="w-3.5 h-3.5" />
 						<span>{t('new_ticket_128')}</span>
@@ -300,17 +300,17 @@
 	/>
 
 	<!-- Message Input Form -->
-	<div class="p-3 bg-white border-t border-slate-100 flex items-end gap-2">
+	<div class="p-3 bg-background border-t border-border flex items-end gap-2">
 		<!-- Paperclip button -->
 		<button
 			type="button"
 			disabled={isClosed || uploadingImage}
 			onclick={() => fileInputRef?.click()}
-			class="p-2.5 rounded-xl text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+			class="p-2.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-muted transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
 			title={t('attach_screenshot')}
 		>
 			{#if uploadingImage}
-				<div class="w-4 h-4 border-2 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+				<div class="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
 			{:else}
 				<Paperclip class="w-4 h-4" />
 			{/if}
@@ -325,7 +325,7 @@
 			placeholder={isClosed
 				? (t('this_ticket_is_closed'))
 				: (t('write_a_message_enter_to_send_shiftenter_for_new_l'))}
-			class="flex-1 p-2.5 max-h-24 min-h-[40px] rounded-xl border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 resize-none disabled:bg-slate-100 disabled:text-slate-400 leading-relaxed font-medium"
+			class="flex-1 p-2.5 max-h-24 min-h-[40px] rounded-xl border border-border text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none disabled:bg-muted disabled:text-muted-foreground leading-relaxed font-medium"
 		></textarea>
 
 		<!-- Send Button -->
@@ -333,7 +333,7 @@
 			size="sm"
 			disabled={isClosed || sending || (!replyText.trim() && !attachmentUrl)}
 			onclick={handleSendReply}
-			class="h-10 px-4 rounded-xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-40 shrink-0"
+			class="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-40 shrink-0"
 		>
 			{#if sending}
 				<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

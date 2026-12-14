@@ -29,7 +29,7 @@
 	{#if a}
 		<div class="flex items-center justify-between gap-2">
 			<OrderTypeChip type={a.order_type} />
-			<span class="font-mono font-black text-sm text-slate-900">{formatMoney(a.grand_total)}</span>
+			<span class="font-mono font-black text-sm text-foreground">{formatMoney(a.grand_total)}</span>
 		</div>
 		<ul class="space-y-1 max-h-40 overflow-y-auto">
 			{#each a.items as it}
@@ -37,7 +37,7 @@
 			{/each}
 		</ul>
 		<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer min-h-10">
-			<input type="checkbox" data-autofocus bind:checked={actions.startCookingOnAccept} class="w-5 h-5 accent-[#5B4DFF]" />
+			<input type="checkbox" data-autofocus bind:checked={actions.startCookingOnAccept} class="w-5 h-5 accent-primary" />
 			{t('start_cooking_right_away')}
 		</label>
 	{/if}

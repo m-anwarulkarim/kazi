@@ -17,6 +17,6 @@
 	};
 </script>
 
-<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap {cls[status] ?? 'bg-slate-100 text-slate-800 border-slate-200'}">
+<span class="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap {cls[status] ?? 'bg-muted text-foreground border-border'}">
 	{statusLabel(status)}
 </span>

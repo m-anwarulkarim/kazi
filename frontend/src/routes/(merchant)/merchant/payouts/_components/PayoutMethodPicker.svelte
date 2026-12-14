@@ -10,7 +10,7 @@
 <div class="space-y-2.5">
 	<span
 		id="payout-method-label"
-		class="block text-xs font-bold text-slate-700 dark:text-slate-200"
+		class="block text-xs font-bold text-foreground"
 	>
 		{t('1_select_payout_method')}
 	</span>
@@ -29,7 +29,7 @@
 				onclick={() => selectMethod(m.value)}
 				class="text-left rounded-2xl border p-3 transition-all cursor-pointer flex flex-col justify-between gap-2.5 {isSelected
 					? m.activeRing
-					: 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'}"
+					: 'border-border bg-muted/50/60 hover:border-border dark:hover:border-border'}"
 			>
 				<div class="flex items-center justify-between gap-2">
 					<span
@@ -39,20 +39,20 @@
 					</span>
 					{#if isSelected}
 						<span
-							class="w-5 h-5 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shrink-0"
+							class="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shrink-0"
 						>
 							<Check class="w-3 h-3" />
 						</span>
 					{/if}
 				</div>
 				<div>
-					<p class="text-xs font-black text-slate-900 dark:text-white leading-tight">
+					<p class="text-xs font-black text-foreground dark:text-white leading-tight">
 						{getMethodLabel(m)}
 					</p>
-					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 inline-flex items-center gap-1">
+					<p class="text-[10px] font-semibold text-muted-foreground mt-0.5 inline-flex items-center gap-1">
 						<span>{getMethodSubtitle(m, mfsFeePercent)}</span>
 						{#if m.value === 'wallet'}
-							<Zap class="w-3 h-3 text-[#5B4DFF] dark:text-violet-300 shrink-0" />
+							<Zap class="w-3 h-3 text-primary dark:text-violet-300 shrink-0" />
 						{/if}
 					</p>
 				</div>

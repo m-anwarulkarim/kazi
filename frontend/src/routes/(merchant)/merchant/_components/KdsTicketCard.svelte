@@ -101,24 +101,24 @@
 </script>
 
 <article
-	class="rounded-3xl bg-white border shadow-sm overflow-hidden {overdue
+	class="rounded-3xl bg-background border shadow-sm overflow-hidden {overdue
 		? 'border-rose-300 ring-2 ring-rose-200/70'
 		: isPlaced
 			? 'border-amber-300 ring-2 ring-amber-100'
-			: 'border-slate-200'}"
+			: 'border-border'}"
 	aria-label={`Kitchen ticket ${n}`}
 >
 	<div class="p-4 sm:p-5 space-y-3.5">
 		<div class="flex items-start justify-between gap-2">
 			<div class="flex items-center gap-2 flex-wrap min-w-0">
-				<span class="font-mono font-black text-xl text-slate-900">#{n}</span>
+				<span class="font-mono font-black text-xl text-foreground">#{n}</span>
 				<StatusBadge status={s} />
 				<OrderTypeChip type={ticket.order_type} />
 			</div>
 			<button
 				type="button"
 				onclick={printKot}
-				class="w-11 h-11 shrink-0 rounded-xl border border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 flex items-center justify-center cursor-pointer"
+				class="w-11 h-11 shrink-0 rounded-xl border border-border text-muted-foreground hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 flex items-center justify-center cursor-pointer"
 				aria-label={`Print kitchen ticket for order ${n}`}
 				title={t('ord_detail_btn_kot')}
 			>
@@ -141,7 +141,7 @@
 					<CalendarClock class="w-4 h-4 text-indigo-600" aria-hidden="true" />
 					{t('scheduled_for')} {scheduledTime}
 				</span>
-				<span class="px-2 py-0.5 rounded-full bg-white border border-indigo-200 font-black text-indigo-700">
+				<span class="px-2 py-0.5 rounded-full bg-background border border-indigo-200 font-black text-indigo-700">
 					{startsInText()}
 				</span>
 			</div>
@@ -152,7 +152,7 @@
 				<span
 					class="inline-flex items-center gap-1.5 font-black px-2.5 py-1 rounded-full border {waiting >= 8
 						? 'bg-amber-50 text-amber-700 border-amber-200'
-						: 'bg-slate-50 text-slate-700 border-slate-200'}"
+						: 'bg-muted text-foreground border-border'}"
 					title={t('time_since_the_order_was_placed')}
 				>
 					<Clock class="w-3.5 h-3.5" aria-hidden="true" />
@@ -174,24 +174,24 @@
 				</span>
 			{/if}
 			{#if ticket.grand_total > 0}
-				<span class="font-mono font-black text-slate-900 ml-auto">
+				<span class="font-mono font-black text-foreground ml-auto">
 					{formatMoney(ticket.grand_total)}
-					<span class="text-[10px] font-semibold text-slate-400 uppercase">({ticket.payment_method})</span>
+					<span class="text-[10px] font-semibold text-muted-foreground uppercase">({ticket.payment_method})</span>
 				</span>
 			{/if}
 		</div>
 
 		<!-- 3.2 Cooking timer + progress bar -->
 		{#if isCooking}
-			<div class="space-y-1.5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-				<div class="flex items-center justify-between text-xs font-bold {overdue ? 'text-rose-700' : progressPercent > 80 ? 'text-amber-700' : 'text-slate-700'}">
+			<div class="space-y-1.5 p-3 rounded-2xl bg-muted border border-border">
+				<div class="flex items-center justify-between text-xs font-bold {overdue ? 'text-rose-700' : progressPercent > 80 ? 'text-amber-700' : 'text-foreground'}">
 					<span class="flex items-center gap-1.5">
-						<Flame class="w-3.5 h-3.5 {overdue ? 'text-rose-500 animate-pulse' : progressPercent > 80 ? 'text-amber-500' : 'text-[#5B4DFF]'}" aria-hidden="true" />
+						<Flame class="w-3.5 h-3.5 {overdue ? 'text-rose-500 animate-pulse' : progressPercent > 80 ? 'text-amber-500' : 'text-primary'}" aria-hidden="true" />
 						{`Cooking ${cookingMinutes} / ${ticket.prep_time_min} min`}
 					</span>
 					<span class="font-mono">{formatNumber(progressPercent)}%</span>
 				</div>
-				<div class="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
+				<div class="w-full bg-muted/70 rounded-full h-1.5 overflow-hidden">
 					<div
 						class="h-full rounded-full transition-all duration-300 {progressPercent > 100 ? 'bg-rose-500' : progressPercent > 80 ? 'bg-amber-500' : 'bg-emerald-500'}"
 						style="width: {Math.min(100, progressPercent)}%"
@@ -225,33 +225,33 @@
 				<span class="flex items-center gap-2 text-xs font-black text-amber-900">
 					<KeyRound class="w-4 h-4" aria-hidden="true" />{t('handover_pin')}
 				</span>
-				<span class="font-mono text-xl font-black tracking-widest text-amber-950 bg-white px-3 py-1 rounded-xl border border-amber-300">
+				<span class="font-mono text-xl font-black tracking-widest text-amber-950 bg-background px-3 py-1 rounded-xl border border-amber-300">
 					{formatNumber(ticket.handover_pin)}
 				</span>
 			</div>
 		{/if}
 
-		<ul class="space-y-2.5 border-y border-slate-100 py-3">
+		<ul class="space-y-2.5 border-y border-border py-3">
 			{#each ticket.items as item (item.id)}
 				<li class="flex items-start gap-2.5">
 					{#if item.image_url}
 						<img
 							src={item.image_url}
 							alt={item.item_name}
-							class="w-11 h-11 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+							class="w-11 h-11 rounded-lg object-cover border border-border/80 shrink-0 bg-background"
 						/>
 					{:else}
-						<div class="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
-							<ShoppingBag class="w-5 h-5 text-slate-400" />
+						<div class="w-11 h-11 rounded-lg bg-muted border border-border/60 flex items-center justify-center text-muted-foreground shrink-0">
+							<ShoppingBag class="w-5 h-5 text-muted-foreground" />
 						</div>
 					{/if}
 					<div class="min-w-0 flex-1">
-						<div class="flex items-start gap-2 text-sm font-bold text-slate-900">
-							<span class="font-mono font-black px-2 py-0.5 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] shrink-0">{formatNumber(item.quantity)}×</span>
+						<div class="flex items-start gap-2 text-sm font-bold text-foreground">
+							<span class="font-mono font-black px-2 py-0.5 rounded-lg bg-primary/10 text-primary shrink-0">{formatNumber(item.quantity)}×</span>
 							<span class="truncate">{item.item_name}</span>
 						</div>
 						{#if item.addons && item.addons.length > 0}
-							<p class="text-xs text-slate-500 truncate mt-0.5">+ {item.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
+							<p class="text-xs text-muted-foreground truncate mt-0.5">+ {item.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
 						{/if}
 						{#if item.notes}
 							<p class="text-xs font-bold text-amber-800 italic truncate mt-0.5">"{item.notes}"</p>
@@ -259,19 +259,19 @@
 					</div>
 				</li>
 			{:else}
-				<li class="text-xs text-slate-400">{t('no_items_listed')}</li>
+				<li class="text-xs text-muted-foreground">{t('no_items_listed')}</li>
 			{/each}
 		</ul>
 
 		{#if ticket.delivery_notes}
-			<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-				<span class="font-bold text-slate-900">{t('customer_note_28')}:</span> "{ticket.delivery_notes}"
+			<div class="p-3 rounded-xl bg-muted border border-border text-xs text-foreground">
+				<span class="font-bold text-foreground">{t('customer_note_28')}:</span> "{ticket.delivery_notes}"
 			</div>
 		{/if}
 
 		{#if open}
 			<div class="flex items-center justify-between gap-2" role="group" aria-label={t('prep_time')}>
-				<span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+				<span class="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
 					<Flame class="w-4 h-4 text-amber-500" aria-hidden="true" />
 					{`Prep time: ${ticket.prep_time_min} min`}
 				</span>
@@ -280,7 +280,7 @@
 						type="button"
 						onclick={() => onprep(-5)}
 						disabled={prepBusy || ticket.prep_time_min <= 5}
-						class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
+						class="w-12 h-12 rounded-xl bg-muted hover:bg-muted text-foreground flex items-center justify-center cursor-pointer disabled:opacity-50"
 						aria-label={`Reduce prep time of order ${n} by 5 minutes`}
 					>
 						<Minus class="w-5 h-5" />
@@ -289,7 +289,7 @@
 						type="button"
 						onclick={() => onprep(5)}
 						disabled={prepBusy || ticket.prep_time_min >= 120}
-						class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
+						class="w-12 h-12 rounded-xl bg-muted hover:bg-muted text-foreground flex items-center justify-center cursor-pointer disabled:opacity-50"
 						aria-label={`Add 5 minutes to prep time of order ${n}`}
 					>
 						<Plus class="w-5 h-5" />
@@ -332,7 +332,7 @@
 				<OrderActionButtons order={ticket} {actions} size="lg" />
 			{/if}
 			{#if s === 'READY_FOR_PICKUP' && ticket.requires_rider && rider}
-				<p class="text-[11px] text-slate-500 text-center">{t('waiting_for_the_rider_to_pick_this_up')}</p>
+				<p class="text-[11px] text-muted-foreground text-center">{t('waiting_for_the_rider_to_pick_this_up')}</p>
 			{/if}
 		{/if}
 	</div>

@@ -262,14 +262,14 @@
 <OrderDialogs actions={board.actions} />
 
 <div class="space-y-5 max-w-7xl mx-auto px-2 sm:px-4 pb-12">
-	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
 		<div class="flex items-center gap-3">
-			<div class="w-12 h-12 rounded-2xl bg-linear-to-tr from-[#5B4DFF] to-violet-500 text-white flex items-center justify-center shadow-md shadow-[#5B4DFF]/20">
+			<div class="w-12 h-12 rounded-2xl bg-linear-to-tr from-primary to-violet-500 text-white flex items-center justify-center shadow-md shadow-primary/20">
 				<CookingPot class="w-6 h-6" />
 			</div>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{isPharmacy ? (t('ui_pharmacy_order_board')) : t('kitchen_display_19')}</h1>
-				<p class="text-xs text-slate-500 mt-0.5">
+				<h1 class="text-xl sm:text-2xl font-black text-foreground">{isPharmacy ? (t('ui_pharmacy_order_board')) : t('kitchen_display_19')}</h1>
+				<p class="text-xs text-muted-foreground mt-0.5">
 					{isPharmacy ? (t('ui_live_prescription_medicine_queue_packing_a')) : t('live_tickets_prep_timers_and_rider_handover')}
 				</p>
 			</div>
@@ -288,7 +288,7 @@
 				type="button"
 				onclick={() => sound.toggle()}
 				aria-pressed={sound.enabled}
-				class="{pill} {sound.enabled ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-100 border-slate-300 text-slate-500'}"
+				class="{pill} {sound.enabled ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-muted border-border text-muted-foreground'}"
 				aria-label={sound.enabled ? t('mute_newticket_sound') : t('turn_on_newticket_sound')}
 			>
 				{#if sound.enabled}<Volume2 class="w-4 h-4" />{:else}<VolumeX class="w-4 h-4" />{/if}
@@ -298,19 +298,19 @@
 				type="button"
 				onclick={toggleWakeLock}
 				aria-pressed={wakeLockEnabled}
-				class="{pill} {wakeLockEnabled ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-slate-100 border-slate-300 text-slate-500'}"
+				class="{pill} {wakeLockEnabled ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-muted border-border text-muted-foreground'}"
 				aria-label={wakeLockEnabled ? t('screen_kept_awake') : t('keep_screen_awake')}
 				title={t('keep_screen_on')}
 			>
-				<Sun class="w-4 h-4 {wakeLockEnabled ? 'text-amber-600' : 'text-slate-400'}" />
+				<Sun class="w-4 h-4 {wakeLockEnabled ? 'text-amber-600' : 'text-muted-foreground'}" />
 				<span class="hidden sm:inline">{t('keep_screen_on')}</span>
 			</button>
-			<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label={t('layout')}>
+			<div class="inline-flex p-1 rounded-xl bg-muted border border-border" role="group" aria-label={t('layout')}>
 				<button
 					type="button"
 					onclick={() => setView('grid')}
 					aria-pressed={view === 'grid'}
-					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'grid' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
+					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'grid' ? 'bg-background text-primary shadow-xs' : 'text-muted-foreground'}"
 				>
 					<LayoutGrid class="w-4 h-4" />{t('tabs_21')}
 				</button>
@@ -318,7 +318,7 @@
 					type="button"
 					onclick={() => setView('kanban')}
 					aria-pressed={view === 'kanban'}
-					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'kanban' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
+					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'kanban' ? 'bg-background text-primary shadow-xs' : 'text-muted-foreground'}"
 				>
 					<Kanban class="w-4 h-4" />{t('board')}
 				</button>
@@ -330,7 +330,7 @@
 				class="rounded-xl min-h-11 px-4 text-xs font-bold cursor-pointer gap-1.5"
 				aria-label={t('refresh_tickets')}
 			>
-				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin text-primary' : ''}" />
 				<span class="hidden sm:inline">{t('common.refresh')}</span>
 			</Button>
 		</div>
@@ -359,27 +359,27 @@
 			<div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{t('ready')}</div>
 			<div class="text-3xl font-black text-emerald-950 mt-0.5">{formatNumber(readyT.length)}</div>
 		</div>
-		<div class="p-4 rounded-2xl border {overdueCount > 0 ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-200/50' : 'bg-slate-50 border-slate-200'}">
-			<div class="text-[11px] font-bold uppercase tracking-wider {overdueCount > 0 ? 'text-rose-800' : 'text-slate-500'}">{t('overdue')}</div>
-			<div class="text-3xl font-black mt-0.5 {overdueCount > 0 ? 'text-rose-600' : 'text-slate-700'}">{formatNumber(overdueCount)}</div>
+		<div class="p-4 rounded-2xl border {overdueCount > 0 ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-200/50' : 'bg-muted border-border'}">
+			<div class="text-[11px] font-bold uppercase tracking-wider {overdueCount > 0 ? 'text-rose-800' : 'text-muted-foreground'}">{t('overdue')}</div>
+			<div class="text-3xl font-black mt-0.5 {overdueCount > 0 ? 'text-rose-600' : 'text-foreground'}">{formatNumber(overdueCount)}</div>
 		</div>
 	</div>
 
-	<div class="p-3 rounded-2xl bg-white border border-slate-200 flex flex-col md:flex-row gap-3 md:items-center">
+	<div class="p-3 rounded-2xl bg-background border border-border flex flex-col md:flex-row gap-3 md:items-center">
 		<div class="relative flex-1">
-			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+			<Search class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
 			<input
 				type="search"
 				bind:value={query}
 				aria-label={t('search_tickets_22')}
 				placeholder={t('search_order_item_or_note')}
-				class="w-full pl-9 pr-10 min-h-11 rounded-xl text-sm bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+				class="w-full pl-9 pr-10 min-h-11 rounded-xl text-sm bg-muted border border-border focus:outline-none focus:ring-2 focus:ring-primary/30"
 			/>
 			{#if query}
 				<button
 					type="button"
 					onclick={() => (query = '')}
-					class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+					class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
 					aria-label={t('clear_search')}
 				>
 					<X class="w-4 h-4" />
@@ -391,7 +391,7 @@
 				type="button"
 				aria-pressed={filter === 'overdue'}
 				onclick={() => (filter = filter === 'overdue' ? 'all' : 'overdue')}
-				class="{pill} {filter === 'overdue' ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-slate-200 text-slate-600'}"
+				class="{pill} {filter === 'overdue' ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-background border-border text-muted-foreground'}"
 			>
 				<AlertTriangle class="w-4 h-4 text-rose-500" />{t('overdue_only')}
 			</button>
@@ -399,36 +399,36 @@
 				type="button"
 				aria-pressed={filter === 'no_rider'}
 				onclick={() => (filter = filter === 'no_rider' ? 'all' : 'no_rider')}
-				class="{pill} {filter === 'no_rider' ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-white border-slate-200 text-slate-600'}"
+				class="{pill} {filter === 'no_rider' ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-background border-border text-muted-foreground'}"
 			>
 				<Bike class="w-4 h-4 text-amber-600" />{t('needs_rider')}
 			</button>
 			<button
 				type="button"
 				onclick={() => (fifo = !fifo)}
-				class="{pill} bg-white border-slate-200 text-slate-600"
+				class="{pill} bg-background border-border text-muted-foreground"
 				title={fifo ? t('oldest_tickets_first') : t('newest_tickets_first')}
 			>
-				<ArrowUpDown class="w-4 h-4 text-[#5B4DFF]" />{fifo ? t('oldest_first') : t('newest_first')}
+				<ArrowUpDown class="w-4 h-4 text-primary" />{fifo ? t('oldest_first') : t('newest_first')}
 			</button>
 		</div>
 	</div>
 
 	{#if poller.loading}
-		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200" role="status">
-			<div class="w-12 h-12 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-bold text-slate-500">{t('syncing_kitchen_tickets')}</p>
+		<div class="py-24 text-center bg-background rounded-3xl border border-border" role="status">
+			<div class="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-bold text-muted-foreground">{t('syncing_kitchen_tickets')}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
-		<div class="py-20 text-center bg-white rounded-3xl border border-rose-200 space-y-3" role="alert">
+		<div class="py-20 text-center bg-background rounded-3xl border border-rose-200 space-y-3" role="alert">
 			<AlertTriangle class="w-8 h-8 text-rose-500 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{poller.errorMessage || t('could_not_load_tickets')}</p>
-			<Button onclick={() => board.refresh()} class="min-h-11 rounded-xl bg-[#5B4DFF] text-white font-bold cursor-pointer">
+			<p class="text-sm font-bold text-foreground">{poller.errorMessage || t('could_not_load_tickets')}</p>
+			<Button onclick={() => board.refresh()} class="min-h-11 rounded-xl bg-primary text-white font-bold cursor-pointer">
 				{t('try_again')}
 			</Button>
 		</div>
 	{:else if view === 'grid'}
-		<div class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200" role="tablist" aria-label={t('ticket_status')}>
+		<div class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-border" role="tablist" aria-label={t('ticket_status')}>
 			{#each tabs as t (t.key)}
 				{@const Icon = t.icon}
 				<button
@@ -439,11 +439,11 @@
 					aria-selected={tab === t.key}
 					onclick={() => (tab = t.key)}
 					class="inline-flex items-center gap-2 px-4 min-h-12 rounded-2xl text-xs font-black border cursor-pointer shrink-0 {tab === t.key
-						? 'bg-white border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'}"
+						? 'bg-background border-primary text-primary shadow-xs'
+						: 'bg-muted border-transparent text-muted-foreground hover:bg-muted'}"
 				>
 					<Icon class="w-4 h-4" />{t.label}
-					<span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-200 text-slate-700">{formatNumber(t.count)}</span>
+					<span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-muted text-foreground">{formatNumber(t.count)}</span>
 				</button>
 			{/each}
 		</div>
@@ -453,11 +453,11 @@
 				id="kds-tabpanel"
 				role="tabpanel"
 				aria-labelledby={`kds-tab-${tab}`}
-				class="py-20 text-center bg-white rounded-3xl border border-slate-200 space-y-2"
+				class="py-20 text-center bg-background rounded-3xl border border-border space-y-2"
 			>
-				<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
-				<h3 class="font-bold text-slate-800 text-sm">{t('no_kitchen_tickets_here')}</h3>
-				<p class="text-xs text-slate-400 max-w-sm mx-auto">
+				<CookingPot class="w-10 h-10 text-muted-foreground mx-auto" />
+				<h3 class="font-bold text-foreground text-sm">{t('no_kitchen_tickets_here')}</h3>
+				<p class="text-xs text-muted-foreground max-w-sm mx-auto">
 					{query
 						? `No tickets match "${query}"`
 						: t('new_orders_appear_here_automatically')}
@@ -479,15 +479,15 @@
 		<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 			{#each columns as col (col.key)}
 				<section class="rounded-3xl border {col.tone} p-3.5 space-y-3 min-h-80 flex flex-col" aria-label={col.title}>
-					<div class="flex items-center justify-between pb-2.5 border-b border-slate-200/70">
-						<h2 class="font-black text-sm text-slate-900 truncate">{col.title}</h2>
-						<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 font-mono text-xs font-bold">{formatNumber(col.list.length)}</span>
+					<div class="flex items-center justify-between pb-2.5 border-b border-border/70">
+						<h2 class="font-black text-sm text-foreground truncate">{col.title}</h2>
+						<span class="px-2 py-0.5 rounded-full bg-background border border-border font-mono text-xs font-bold">{formatNumber(col.list.length)}</span>
 					</div>
 					<div class="space-y-3 flex-1">
 						{#each col.list as t (t.id)}
 							<KdsTicketCard ticket={t} actions={board.actions} prepBusy={board.prepBusy === t.id} onprep={(d) => board.adjustPrep(t, d)} />
 						{:else}
-							<p class="py-12 text-center text-xs text-slate-400">{t('no_tickets_in_this_stage')}</p>
+							<p class="py-12 text-center text-xs text-muted-foreground">{t('no_tickets_in_this_stage')}</p>
 						{/each}
 					</div>
 				</section>

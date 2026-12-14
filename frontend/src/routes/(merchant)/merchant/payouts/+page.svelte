@@ -661,24 +661,24 @@
 		<div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
 			{#each [1, 2, 3, 4, 5] as idx (idx)}
 				<div
-					class="h-36 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 animate-pulse {idx === 1 ? 'col-span-2 lg:col-span-1' : ''}"
+					class="h-36 rounded-2xl border border-border bg-background p-4 animate-pulse {idx === 1 ? 'col-span-2 lg:col-span-1' : ''}"
 				>
-					<div class="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-3"></div>
-					<div class="h-7 w-28 bg-slate-200 dark:bg-slate-800 rounded mb-4"></div>
-					<div class="h-2.5 w-full bg-slate-200 dark:bg-slate-800 rounded"></div>
+					<div class="h-3 w-24 bg-muted rounded mb-3"></div>
+					<div class="h-7 w-28 bg-muted rounded mb-4"></div>
+					<div class="h-2.5 w-full bg-muted rounded"></div>
 				</div>
 			{/each}
 		</div>
 		<div
-			class="h-96 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 animate-pulse"
+			class="h-96 rounded-3xl border border-border bg-background p-6 animate-pulse"
 		>
-			<div class="h-5 w-48 bg-slate-200 dark:bg-slate-800 rounded mb-6"></div>
+			<div class="h-5 w-48 bg-muted rounded mb-6"></div>
 			<div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
 				{#each [1, 2, 3, 4, 5] as m (m)}
-					<div class="h-20 rounded-2xl bg-slate-200 dark:bg-slate-800"></div>
+					<div class="h-20 rounded-2xl bg-muted"></div>
 				{/each}
 			</div>
-			<div class="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800"></div>
+			<div class="h-28 rounded-2xl bg-muted"></div>
 		</div>
 	{:else}
 		<!-- 5 KPI Summary Cards -->
@@ -703,19 +703,19 @@
 		<!-- Smart Method-Aware Payout Request Form + Live Fee Calculator -->
 		<form
 			onsubmit={validateAndOpenReview}
-			class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-6"
+			class="rounded-3xl border border-border/80 bg-background p-5 sm:p-6 shadow-xs space-y-6"
 		>
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 				<div>
-					<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+					<h2 class="text-base font-black text-foreground dark:text-white flex items-center gap-2">
 						<span>{t('new_payout_request')}</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					<p class="text-xs text-muted-foreground mt-0.5">
 						{t('choose_your_payout_channel_enter_the_amount_and_re')}
 					</p>
 				</div>
 				<span
-					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 self-start sm:self-auto"
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted text-[11px] font-bold text-muted-foreground self-start sm:self-auto"
 				>
 					<ShieldCheck class="w-3.5 h-3.5 text-emerald-500" />
 					<span>
@@ -756,13 +756,13 @@
 
 		<!-- 2-Tab History & Commission Ledger -->
 		<div
-			class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs"
+			class="rounded-3xl border border-border/80 bg-background overflow-hidden shadow-xs"
 		>
 			<!-- Tab Header Bar -->
 			<PayoutTabsHeader {payouts} {commissions} bind:activeTab />
 
 			{#if activeTab === 'history' || activeTab === 'commission'}
-				<div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800/80">
+				<div class="px-5 py-3 border-b border-border/80">
 					<SearchToolbar
 						bind:value={searchQuery}
 						placeholder={activeTab === 'history'
@@ -778,13 +778,13 @@
 			{#if activeTab === 'history'}
 				{#if searchQuery.trim().length > 0 && filteredPayouts.length === 0}
 					<div class="p-12 text-center space-y-3">
-						<div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+						<div class="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
 							<History class="w-6 h-6" />
 						</div>
-						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+						<p class="text-sm font-bold text-foreground">
 							No payout records match your search
 						</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400">
+						<p class="text-xs text-muted-foreground">
 							Try searching by another reference ID, account number, method, or status.
 						</p>
 						<Button
@@ -816,13 +816,13 @@
 			{:else}
 				{#if searchQuery.trim().length > 0 && filteredCommissions.length === 0}
 					<div class="p-12 text-center space-y-3">
-						<div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+						<div class="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
 							<Calculator class="w-6 h-6" />
 						</div>
-						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+						<p class="text-sm font-bold text-foreground">
 							No commission entries match your search
 						</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400">
+						<p class="text-xs text-muted-foreground">
 							Try another order number, payment method, or status.
 						</p>
 						<Button

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Check, Clock, RotateCcw, Save, Search, Send, X } from 'lucide-svelte';
@@ -124,7 +125,7 @@
 			selectedIds = selectedIds.filter((x) => x !== id);
 		} else {
 			if (selectedIds.length >= 10) {
-				toast.error('Maximum 10 cuisines allowed.');
+				toast.error(t('md_max_cuisines'));
 				return;
 			}
 			selectedIds = [...selectedIds, id];
@@ -145,7 +146,7 @@
 
 	async function handleSaveOrRequest() {
 		if (selectedIds.length === 0) {
-			toast.error('Please select at least 1 cuisine.');
+			toast.error(t('md_min_cuisines'));
 			return;
 		}
 		saving = true;
@@ -188,9 +189,9 @@
 	<!-- Header row -->
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex items-center gap-2">
-			<span class="text-xs font-medium text-slate-600 dark:text-slate-300">Cuisines</span>
+			<span class="text-xs font-medium text-muted-foreground">Cuisines</span>
 			<span
-				class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300"
+				class="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
 			>
 				{selectedIds.length}/10
 			</span>
@@ -203,14 +204,14 @@
 				</span>
 			{/if}
 		</div>
-		<span class="text-[11px] text-slate-400 dark:text-slate-500">
+		<span class="text-[11px] text-muted-foreground">
 			Helps customers discover your store
 		</span>
 	</div>
 
 	{#if loading}
 		<div
-			class="h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 px-3 flex items-center text-xs text-slate-400"
+			class="h-10 rounded-xl border border-border bg-muted/70 px-3 flex items-center text-xs text-muted-foreground"
 		>
 			Loading cuisines...
 		</div>
@@ -232,11 +233,11 @@
 						inputEl?.focus();
 					}
 				}}
-				class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 p-2 transition-colors focus-within:border-[#5B4DFF] focus-within:ring-2 focus-within:ring-[#5B4DFF]/20 cursor-text"
+				class="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/70 p-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 cursor-text"
 			>
 				{#each selectedCuisines as c (c.id)}
 					<span
-						class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs"
+						class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs"
 					>
 						{#if c.icon_url && !brokenIcons[c.id]}
 							<img
@@ -259,7 +260,7 @@
 								e.stopPropagation();
 								toggleCuisine(c.id);
 							}}
-							class="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
+							class="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
 						>
 							<X class="h-3 w-3" />
 						</button>
@@ -267,7 +268,7 @@
 				{/each}
 
 				<div class="relative flex min-w-[140px] flex-1 items-center gap-1.5 px-1 py-0.5">
-					<Search class="h-3.5 w-3.5 text-slate-400 shrink-0" />
+					<Search class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
 					<input
 						bind:this={inputEl}
 						type="text"
@@ -276,7 +277,7 @@
 						oninput={() => (dropdownOpen = true)}
 						onkeydown={handleKeydown}
 						placeholder="Search or add cuisines..."
-						class="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+						class="w-full bg-transparent text-xs text-foreground dark:text-white placeholder:text-muted-foreground focus:outline-none"
 					/>
 				</div>
 			</div>
@@ -286,10 +287,10 @@
 				<div
 					id="merchant-cuisine-listbox"
 					role="listbox"
-					class="absolute left-0 right-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-lg"
+					class="absolute left-0 right-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-border bg-background p-1 shadow-lg"
 				>
 					{#if filteredOptions.length === 0}
-						<div class="px-3 py-4 text-center text-xs text-slate-400">
+						<div class="px-3 py-4 text-center text-xs text-muted-foreground">
 							No matching cuisines found for your country.
 						</div>
 					{:else}
@@ -304,8 +305,8 @@
 									toggleCuisine(opt.id);
 								}}
 								class="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer {isSelected
-									? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/15 dark:text-violet-300 font-bold'
-									: 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'}"
+									? 'bg-primary/10 text-primary dark:bg-violet-500/15 dark:text-violet-300 font-bold'
+									: 'text-foreground hover:bg-muted font-medium'}"
 							>
 								<div class="flex min-w-0 items-center gap-2">
 									{#if opt.icon_url && !brokenIcons[opt.id]}
@@ -349,7 +350,7 @@
 					size="sm"
 					onclick={resetSelection}
 					disabled={saving}
-					class="h-8 rounded-lg border-slate-200 dark:border-slate-700 text-xs font-semibold"
+					class="h-8 rounded-lg border-border text-xs font-semibold"
 				>
 					<RotateCcw class="mr-1 h-3 w-3" />
 					Reset
@@ -359,7 +360,7 @@
 					size="sm"
 					onclick={handleSaveOrRequest}
 					disabled={saving || (effectiveRequiresApproval && hasPendingCuisineRequest)}
-					class="h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+					class="h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
 				>
 					{#if effectiveRequiresApproval}
 						<Send class="mr-1.5 h-3 w-3" />

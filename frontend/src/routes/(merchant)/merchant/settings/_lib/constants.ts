@@ -119,7 +119,7 @@ export const PAYOUT_METHODS: {
 		labelEn: 'KAZI Wallet',
 		hintBn: '',
 		hintEn: 'Instant balance',
-		accent: 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-400/60'
+		accent: 'border-primary bg-primary/10 text-primary dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-400/60'
 	}
 ];
 

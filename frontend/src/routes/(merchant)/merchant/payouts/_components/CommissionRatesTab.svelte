@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -196,7 +197,7 @@
 	async function runEstimate() {
 		const amt = Number(estAmountMajor);
 		if (!Number.isFinite(amt) || amt <= 0) {
-			toast.error('Enter a valid order amount');
+			toast.error(t('md_enter_valid_order_amount'));
 			return;
 		}
 		estimating = true;
@@ -230,15 +231,15 @@
 	async function submitNegotiation(e: Event) {
 		e.preventDefault();
 		if (!reqReason.trim()) {
-			toast.error('Please provide a reason for your commission rate request');
+			toast.error(t('md_provide_reason'));
 			return;
 		}
 		if (reqScope === 'category' && !reqCategoryId) {
-			toast.error('Please select a category');
+			toast.error(t('md_select_category'));
 			return;
 		}
 		if (reqScope === 'product' && !reqProductId) {
-			toast.error('Please select a product');
+			toast.error(t('md_select_product'));
 			return;
 		}
 
@@ -292,26 +293,26 @@
 
 <div class="p-5 space-y-6">
 	{#if loading}
-		<div class="py-12 text-center text-xs text-slate-400">
-			<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
+		<div class="py-12 text-center text-xs text-muted-foreground">
+			<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-primary" />
 			Loading your commission structure...
 		</div>
 	{:else}
 		<!-- Top Summary & Action Bar -->
-		<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-[#5B4DFF]/10 via-violet-50/70 to-emerald-50/60 dark:from-[#5B4DFF]/20 dark:via-slate-900 dark:to-emerald-950/30 border border-[#5B4DFF]/20">
+		<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-primary/10 via-violet-50/70 to-emerald-50/60 dark:from-primary/20 dark:via-slate-900 dark:to-emerald-950/30 border border-primary/20">
 			<div class="flex items-start gap-3">
-				<div class="w-11 h-11 rounded-2xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0 shadow-xs">
+				<div class="w-11 h-11 rounded-2xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
 					<Percent class="w-5 h-5" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF]">
+					<p class="text-[11px] font-bold uppercase tracking-wider text-primary">
 						Store Base Commission Rate (Read-Only)
 					</p>
 					<div class="flex items-baseline gap-2 mt-0.5">
-						<span class="text-2xl font-black font-mono text-slate-900 dark:text-white">
+						<span class="text-2xl font-black font-mono text-foreground dark:text-white">
 							{data?.default_rate_pct ?? 15}%
 						</span>
-						<span class="text-xs text-slate-500 dark:text-slate-400">
+						<span class="text-xs text-muted-foreground">
 							Hybrid priority: Product &gt; Category &gt; Store &gt; Zone &gt; Global
 						</span>
 					</div>
@@ -333,7 +334,7 @@
 					type="button"
 					size="sm"
 					onclick={() => (modalOpen = true)}
-					class="rounded-xl text-xs font-bold gap-1.5 bg-[#5B4DFF] hover:bg-[#493CE6] text-white cursor-pointer"
+					class="rounded-xl text-xs font-bold gap-1.5 bg-primary hover:bg-[#493CE6] text-white cursor-pointer"
 				>
 					<MessageSquarePlus class="w-3.5 h-3.5" />
 					Request Rate Negotiation
@@ -342,16 +343,16 @@
 		</div>
 
 		<!-- Read-Only Earnings Estimator -->
-		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-950/40">
+		<div class="rounded-2xl border border-border/80 p-4 space-y-3 bg-muted/60/40">
 			<div class="flex items-center gap-2">
-				<Calculator class="w-4 h-4 text-[#5B4DFF]" />
-				<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+				<Calculator class="w-4 h-4 text-primary" />
+				<h3 class="text-xs font-extrabold uppercase tracking-wider text-foreground">
 					Earnings & Commission Estimator
 				</h3>
 			</div>
 			<div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
 				<div class="flex-1 max-w-xs space-y-1">
-					<label for="est-amt" class="text-[11px] font-semibold text-slate-500">
+					<label for="est-amt" class="text-[11px] font-semibold text-muted-foreground">
 						Sample Order Subtotal ({currencyCode})
 					</label>
 					<Input
@@ -360,14 +361,14 @@
 						min="1"
 						step="0.5"
 						bind:value={estAmountMajor}
-						class="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-mono"
+						class="h-9 rounded-xl bg-background text-xs font-mono"
 					/>
 				</div>
 				<Button
 					type="button"
 					onclick={runEstimate}
 					disabled={estimating}
-					class="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white text-xs font-bold cursor-pointer"
+					class="h-9 px-4 rounded-xl bg-background hover:bg-muted text-white text-xs font-bold cursor-pointer"
 				>
 					{estimating ? 'Calculating...' : 'Estimate Payout'}
 				</Button>
@@ -375,31 +376,31 @@
 
 			{#if preview}
 				<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-					<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-						<p class="text-[10px] font-bold uppercase text-slate-400">Order Subtotal</p>
-						<p class="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">
+					<div class="p-3 rounded-xl bg-background border border-border/80">
+						<p class="text-[10px] font-bold uppercase text-muted-foreground">Order Subtotal</p>
+						<p class="text-sm font-black font-mono text-foreground dark:text-white mt-0.5">
 							{fmt(Math.round(estAmountMajor * 100))}
 						</p>
 					</div>
-					<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-						<p class="text-[10px] font-bold uppercase text-slate-400">Platform Commission</p>
+					<div class="p-3 rounded-xl bg-background border border-border/80">
+						<p class="text-[10px] font-bold uppercase text-muted-foreground">Platform Commission</p>
 						<p class="text-sm font-black font-mono text-rose-600 mt-0.5">
 							-{fmt(preview.total_commission)}
 						</p>
-						<p class="text-[10px] text-slate-400">{(preview.effective_rate_pct ?? 0).toFixed(2)}% effective</p>
+						<p class="text-[10px] text-muted-foreground">{(preview.effective_rate_pct ?? 0).toFixed(2)}% effective</p>
 					</div>
-					<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60">
+					<div class="p-3 rounded-xl bg-background border border-emerald-200 dark:border-emerald-800/60">
 						<p class="text-[10px] font-bold uppercase text-emerald-600">Estimated Net Payout</p>
 						<p class="text-sm font-black font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
 							{fmt(Math.max(0, Math.round(estAmountMajor * 100) - preview.total_commission))}
 						</p>
 					</div>
-					<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-						<p class="text-[10px] font-bold uppercase text-slate-400">Applied Rule</p>
-						<p class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5 truncate" title={preview.winning_rule_name}>
+					<div class="p-3 rounded-xl bg-background border border-border/80">
+						<p class="text-[10px] font-bold uppercase text-muted-foreground">Applied Rule</p>
+						<p class="text-xs font-bold text-foreground mt-0.5 truncate" title={preview.winning_rule_name}>
 							{preview.winning_rule_name || 'Default Rate'}
 						</p>
-						<p class="text-[10px] text-slate-400 uppercase">{preview.winning_scope}</p>
+						<p class="text-[10px] text-muted-foreground uppercase">{preview.winning_scope}</p>
 					</div>
 				</div>
 			{/if}
@@ -409,36 +410,36 @@
 		<div class="space-y-3">
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
-					<Layers class="w-4 h-4 text-[#5B4DFF]" />
-					<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+					<Layers class="w-4 h-4 text-primary" />
+					<h3 class="text-xs font-extrabold uppercase tracking-wider text-foreground">
 						Active Commission Rules ({allActiveRules.length})
 					</h3>
 				</div>
-				<span class="text-[11px] text-slate-400">Managed by Platform Admin</span>
+				<span class="text-[11px] text-muted-foreground">Managed by Platform Admin</span>
 			</div>
 
 			{#if allActiveRules.length === 0}
-				<div class="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+				<div class="p-6 rounded-2xl border border-dashed border-border text-center text-xs text-muted-foreground">
 					Your store uses the standard base commission rate of <strong>{data?.default_rate_pct ?? 15}%</strong>.
 				</div>
 			{:else}
-				<div class="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+				<div class="overflow-x-auto rounded-2xl border border-border/80">
 					<table class="w-full text-left border-collapse">
-						<thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800">
+						<thead class="bg-muted/60 border-b border-border/80">
 							<tr>
-								<th class="px-3.5 py-2.5 text-[11px] font-bold text-slate-500">Rule</th>
-								<th class="px-3.5 py-2.5 text-[11px] font-bold text-slate-500">Scope</th>
-								<th class="px-3.5 py-2.5 text-[11px] font-bold text-slate-500">Target</th>
-								<th class="px-3.5 py-2.5 text-[11px] font-bold text-slate-500">Rate / Structure</th>
-								<th class="px-3.5 py-2.5 text-[11px] font-bold text-slate-500">Min Order</th>
+								<th class="px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground">Rule</th>
+								<th class="px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground">Scope</th>
+								<th class="px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground">Target</th>
+								<th class="px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground">Rate / Structure</th>
+								<th class="px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground">Min Order</th>
 							</tr>
 						</thead>
-						<tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+						<tbody class="divide-y divide-border text-xs">
 							{#each allActiveRules as r (r.id)}
-								<tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-									<td class="px-3.5 py-2.5 font-bold text-slate-900 dark:text-white">{r.name}</td>
+								<tr class="hover:bg-muted/70/30">
+									<td class="px-3.5 py-2.5 font-bold text-foreground dark:text-white">{r.name}</td>
 									<td class="px-3.5 py-2.5">
-										<Badge class="text-[10px] font-bold capitalize gap-1 bg-slate-100 text-slate-700 border border-slate-200">
+										<Badge class="text-[10px] font-bold capitalize gap-1 bg-muted text-foreground border border-border">
 											{#if r.rule_type === 'product'}
 												<Package class="w-3 h-3" />
 											{:else if r.rule_type === 'category'}
@@ -449,13 +450,13 @@
 											{r.rule_type}
 										</Badge>
 									</td>
-									<td class="px-3.5 py-2.5 text-slate-600 dark:text-slate-300">
+									<td class="px-3.5 py-2.5 text-muted-foreground">
 										{r.product_name || r.category_name || 'All Store Orders'}
 									</td>
 									<td class="px-3.5 py-2.5">
-										<span class="font-mono font-black text-[#5B4DFF]">{formatRuleSummary(r)}</span>
+										<span class="font-mono font-black text-primary">{formatRuleSummary(r)}</span>
 										{#if r.calc_type === 'tiered' && r.tiers?.length}
-											<div class="mt-1 space-y-0.5 text-[10px] text-slate-500 font-mono">
+											<div class="mt-1 space-y-0.5 text-[10px] text-muted-foreground font-mono">
 												{#each r.tiers as slab}
 													<div>
 														{fmt(slab.min_amount)} – {slab.max_amount == null ? '∞' : fmt(slab.max_amount)}:
@@ -465,7 +466,7 @@
 											</div>
 										{/if}
 									</td>
-									<td class="px-3.5 py-2.5 font-mono text-slate-600 dark:text-slate-400">
+									<td class="px-3.5 py-2.5 font-mono text-muted-foreground">
 										{r.min_order > 0 ? fmt(r.min_order) : '—'}
 									</td>
 								</tr>
@@ -478,34 +479,34 @@
 
 		<!-- Negotiation Request History -->
 		<div class="space-y-3">
-			<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+			<h3 class="text-xs font-extrabold uppercase tracking-wider text-foreground">
 				Rate Negotiation Requests ({data?.recent_requests?.length ?? 0})
 			</h3>
 			{#if !data?.recent_requests?.length}
-				<div class="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+				<div class="p-6 rounded-2xl border border-dashed border-border text-center text-xs text-muted-foreground">
 					No commission negotiation requests submitted yet. Click <strong>Request Rate Negotiation</strong> above to propose a custom rate.
 				</div>
 			{:else}
 				<div class="space-y-2.5">
 					{#each data.recent_requests as req (req.id)}
-						<div class="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+						<div class="p-3.5 rounded-2xl border border-border/80 bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 							<div class="space-y-1">
 								<div class="flex items-center gap-2 flex-wrap">
 									<Badge class="text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">
 										{req.scope}
 									</Badge>
 									{#if req.product_name || req.category_name}
-										<span class="text-xs font-bold text-slate-800 dark:text-slate-200">
+										<span class="text-xs font-bold text-foreground">
 											{req.product_name || req.category_name}
 										</span>
 									{/if}
-									<span class="text-xs font-mono font-black text-[#5B4DFF]">
+									<span class="text-xs font-mono font-black text-primary">
 										Proposed: {formatReqProposal(req)}
 									</span>
 								</div>
-								<p class="text-xs text-slate-600 dark:text-slate-300">{req.reason}</p>
+								<p class="text-xs text-muted-foreground">{req.reason}</p>
 								{#if req.admin_note}
-									<p class="text-[11px] text-slate-500 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-lg">
+									<p class="text-[11px] text-muted-foreground bg-muted/60 px-2.5 py-1.5 rounded-lg">
 										<strong>Admin note:</strong> {req.admin_note}
 									</p>
 								{/if}
@@ -535,17 +536,17 @@
 
 <!-- Request Rate Negotiation Modal -->
 {#if modalOpen}
-	<div class="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-		<div class="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-			<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+	<div class="fixed inset-0 z-[100] bg-background/50 backdrop-blur-xs flex items-center justify-center p-4">
+		<div class="w-full max-w-lg rounded-3xl bg-background border border-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+			<div class="px-5 py-4 border-b border-border flex items-center justify-between">
 				<div>
-					<h2 class="text-sm font-black text-slate-900 dark:text-white">Request Commission Negotiation</h2>
-					<p class="text-[11px] text-slate-500">Propose a store, category, or product commission rate for Admin approval.</p>
+					<h2 class="text-sm font-black text-foreground dark:text-white">Request Commission Negotiation</h2>
+					<p class="text-[11px] text-muted-foreground">Propose a store, category, or product commission rate for Admin approval.</p>
 				</div>
 				<button
 					type="button"
 					onclick={() => (modalOpen = false)}
-					class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+					class="p-1.5 rounded-xl text-muted-foreground hover:bg-muted cursor-pointer"
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -554,15 +555,15 @@
 			<form onsubmit={submitNegotiation} class="p-5 space-y-4 overflow-y-auto">
 				<!-- Scope -->
 				<div class="space-y-1.5">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">Scope</span>
+					<span class="text-xs font-bold text-foreground block">Scope</span>
 					<div class="grid grid-cols-3 gap-2">
 						{#each (['merchant', 'category', 'product'] as const) as sc}
 							<button
 								type="button"
 								onclick={() => (reqScope = sc)}
 								class="py-2 px-3 rounded-xl text-xs font-bold capitalize border transition-all cursor-pointer {reqScope === sc
-									? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-									: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+									? 'bg-primary text-white border-primary'
+									: 'bg-muted text-muted-foreground border-border'}"
 							>
 								{sc === 'merchant' ? 'Whole Store' : sc}
 							</button>
@@ -572,11 +573,11 @@
 
 				{#if reqScope === 'category'}
 					<div class="space-y-1">
-						<label for="neg-cat" class="text-xs font-bold text-slate-700 dark:text-slate-300">Select Category</label>
+						<label for="neg-cat" class="text-xs font-bold text-foreground">Select Category</label>
 						<select
 							id="neg-cat"
 							bind:value={reqCategoryId}
-							class="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs"
+							class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
 						>
 							<option value="">-- Choose category --</option>
 							{#each myCategories as c (c.id)}
@@ -586,11 +587,11 @@
 					</div>
 				{:else if reqScope === 'product'}
 					<div class="space-y-1">
-						<label for="neg-prod" class="text-xs font-bold text-slate-700 dark:text-slate-300">Select Product</label>
+						<label for="neg-prod" class="text-xs font-bold text-foreground">Select Product</label>
 						<select
 							id="neg-prod"
 							bind:value={reqProductId}
-							class="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs"
+							class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
 						>
 							<option value="">-- Choose product --</option>
 							{#each myProducts as p (p.id)}
@@ -602,7 +603,7 @@
 
 				<!-- Calc Type -->
 				<div class="space-y-1.5">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">Proposed Model</span>
+					<span class="text-xs font-bold text-foreground block">Proposed Model</span>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
 							{ id: 'percentage', label: 'Fixed %' },
@@ -613,8 +614,8 @@
 								type="button"
 								onclick={() => (reqCalcType = opt.id as 'percentage' | 'flat_amount' | 'tiered')}
 								class="py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer {reqCalcType === opt.id
-									? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-									: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+									? 'bg-primary text-white border-primary'
+									: 'bg-muted text-muted-foreground border-border'}"
 							>
 								{opt.label}
 							</button>
@@ -624,23 +625,23 @@
 
 				{#if reqCalcType === 'percentage'}
 					<div class="space-y-1">
-						<label for="neg-pct" class="text-xs font-bold text-slate-700 dark:text-slate-300">Proposed Percentage (%)</label>
+						<label for="neg-pct" class="text-xs font-bold text-foreground">Proposed Percentage (%)</label>
 						<Input id="neg-pct" type="number" min="0" max="100" step="0.25" bind:value={reqPct} class="h-9 rounded-xl text-xs font-mono" />
 					</div>
 				{:else if reqCalcType === 'flat_amount'}
 					<div class="grid grid-cols-2 gap-3">
 						<div class="space-y-1">
-							<label for="neg-flat" class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							<label for="neg-flat" class="text-xs font-bold text-foreground">
 								Flat Fee ({currencyCode})
 							</label>
 							<Input id="neg-flat" type="number" min="0" step="0.1" bind:value={reqFlatMajor} class="h-9 rounded-xl text-xs font-mono" />
 						</div>
 						<div class="space-y-1">
-							<label for="neg-per" class="text-xs font-bold text-slate-700 dark:text-slate-300">Apply Per</label>
+							<label for="neg-per" class="text-xs font-bold text-foreground">Apply Per</label>
 							<select
 								id="neg-per"
 								bind:value={reqApplyPer}
-								class="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs"
+								class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
 							>
 								<option value="order">Per Order</option>
 								<option value="item">Per Item</option>
@@ -650,7 +651,7 @@
 				{:else}
 					<div class="space-y-2">
 						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							<span class="text-xs font-bold text-foreground">
 								Order Range Tiers ({currencyCode})
 							</span>
 							<Button type="button" variant="outline" size="sm" onclick={addTierRow} class="h-7 px-2.5 text-[11px] rounded-lg gap-1 cursor-pointer">
@@ -661,7 +662,7 @@
 							<div class="grid grid-cols-12 gap-1.5 items-center">
 								<Input type="number" min="0" step="0.5" bind:value={row.min_major} placeholder="Min" class="col-span-3 h-8 text-xs font-mono rounded-lg" />
 								<Input type="number" min="0" step="0.5" bind:value={row.max_major} placeholder="∞" class="col-span-3 h-8 text-xs font-mono rounded-lg" />
-								<select bind:value={row.rate_type} class="col-span-3 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-[11px]">
+								<select bind:value={row.rate_type} class="col-span-3 h-8 rounded-lg border border-border bg-background px-1.5 text-[11px]">
 									<option value="percentage">%</option>
 									<option value="flat_amount">{currencyCode}</option>
 								</select>
@@ -681,7 +682,7 @@
 
 				<!-- Justification -->
 				<div class="space-y-1">
-					<label for="neg-reason" class="text-xs font-bold text-slate-700 dark:text-slate-300">
+					<label for="neg-reason" class="text-xs font-bold text-foreground">
 						Justification / Business Case *
 					</label>
 					<textarea
@@ -689,7 +690,7 @@
 						rows="3"
 						bind:value={reqReason}
 						placeholder="Explain your order volume, category margin, or promotional partnership..."
-						class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						class="w-full rounded-xl border border-border bg-muted p-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
 					></textarea>
 				</div>
 
@@ -700,7 +701,7 @@
 					<Button
 						type="submit"
 						disabled={submittingReq}
-						class="rounded-xl text-xs font-bold bg-[#5B4DFF] hover:bg-[#493CE6] text-white cursor-pointer"
+						class="rounded-xl text-xs font-bold bg-primary hover:bg-[#493CE6] text-white cursor-pointer"
 					>
 						{submittingReq ? 'Submitting...' : 'Submit Request'}
 					</Button>

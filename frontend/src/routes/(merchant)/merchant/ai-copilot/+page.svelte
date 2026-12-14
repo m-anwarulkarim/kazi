@@ -386,13 +386,13 @@
 <div class="space-y-6 max-w-6xl mx-auto">
 	<!-- Page Header -->
 	<div>
-		<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
-			<span class="w-9 h-9 rounded-2xl bg-[#5B4DFF]/10 flex items-center justify-center">
-				<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
+		<h1 class="text-2xl font-black text-foreground flex items-center gap-2.5">
+			<span class="w-9 h-9 rounded-2xl bg-primary/10 flex items-center justify-center">
+				<Sparkles class="w-5 h-5 text-primary" />
 			</span>
 			<span>{t('mcop_heading')}</span>
 		</h1>
-		<p class="text-xs text-slate-500 mt-1">{t('mcop_subtitle')}</p>
+		<p class="text-xs text-muted-foreground mt-1">{t('mcop_subtitle')}</p>
 	</div>
 
 	<!-- Live Store Snapshot Bar -->
@@ -401,32 +401,32 @@
 			<CardContent class="p-4 sm:p-5 space-y-3">
 				<div class="flex items-center justify-between flex-wrap gap-2">
 					<div class="flex items-center gap-2">
-						<Store class="w-4 h-4 text-[#5B4DFF]" />
-						<span class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+						<Store class="w-4 h-4 text-primary" />
+						<span class="text-xs font-extrabold text-foreground uppercase tracking-wide">
 							{t('mcop_live_snapshot')}
 						</span>
 						{#if displayStoreName}
-							<Badge class="bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 text-[11px] font-bold">
+							<Badge class="bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold">
 								{displayStoreName}
 							</Badge>
 						{/if}
 					</div>
 					{#if copilotMetrics?.orders_today != null}
-						<span class="text-[11px] font-semibold text-slate-500">
+						<span class="text-[11px] font-semibold text-muted-foreground">
 							{t('todays_orders')}:
-							<strong class="text-slate-800">{formatNumber(copilotMetrics.orders_today)}</strong>
+							<strong class="text-foreground">{formatNumber(copilotMetrics.orders_today)}</strong>
 						</span>
 					{/if}
 				</div>
 
 				<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-					<div class="p-3 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-3">
+					<div class="p-3 rounded-2xl bg-background border border-border/80 flex items-center gap-3">
 						<div class="w-9 h-9 rounded-xl bg-violet-50 flex items-center justify-center shrink-0">
-							<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
+							<ShoppingBag class="w-4 h-4 text-primary" />
 						</div>
 						<div>
-							<p class="text-[11px] text-slate-500 font-medium">{t('mcop_metric_orders_7d')}</p>
-							<p class="text-base font-black text-slate-900">
+							<p class="text-[11px] text-muted-foreground font-medium">{t('mcop_metric_orders_7d')}</p>
+							<p class="text-base font-black text-foreground">
 								{copilotMetrics?.orders_7_days != null
 									? formatNumber(copilotMetrics.orders_7_days)
 									: '—'}
@@ -434,13 +434,13 @@
 						</div>
 					</div>
 
-					<div class="p-3 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-3">
+					<div class="p-3 rounded-2xl bg-background border border-border/80 flex items-center gap-3">
 						<div class="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
 							<TrendingUp class="w-4 h-4 text-emerald-600" />
 						</div>
 						<div>
-							<p class="text-[11px] text-slate-500 font-medium">{t('mcop_metric_rev_7d')}</p>
-							<p class="text-base font-black text-slate-900">
+							<p class="text-[11px] text-muted-foreground font-medium">{t('mcop_metric_rev_7d')}</p>
+							<p class="text-base font-black text-foreground">
 								{copilotMetrics?.revenue_7_days_bdt != null
 									? formatPrice(Math.round(copilotMetrics.revenue_7_days_bdt))
 									: '—'}
@@ -448,13 +448,13 @@
 						</div>
 					</div>
 
-					<div class="p-3 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-3">
+					<div class="p-3 rounded-2xl bg-background border border-border/80 flex items-center gap-3">
 						<div class="w-9 h-9 rounded-xl bg-sky-50 flex items-center justify-center shrink-0">
 							<Receipt class="w-4 h-4 text-sky-600" />
 						</div>
 						<div>
-							<p class="text-[11px] text-slate-500 font-medium">{t('mcop_metric_aov')}</p>
-							<p class="text-base font-black text-slate-900">
+							<p class="text-[11px] text-muted-foreground font-medium">{t('mcop_metric_aov')}</p>
+							<p class="text-base font-black text-foreground">
 								{copilotMetrics?.avg_order_value_bdt != null
 									? formatPrice(Math.round(copilotMetrics.avg_order_value_bdt))
 									: '—'}
@@ -462,17 +462,17 @@
 						</div>
 					</div>
 
-					<div class="p-3 rounded-2xl bg-white border border-slate-200/80 flex items-center gap-3">
+					<div class="p-3 rounded-2xl bg-background border border-border/80 flex items-center gap-3">
 						<div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
 							<Star class="w-4 h-4 text-amber-500" />
 						</div>
 						<div>
-							<p class="text-[11px] text-slate-500 font-medium">{t('mcop_metric_rating')}</p>
-							<p class="text-base font-black text-slate-900">
+							<p class="text-[11px] text-muted-foreground font-medium">{t('mcop_metric_rating')}</p>
+							<p class="text-base font-black text-foreground">
 								{#if displayRating !== null}
 									{formatNumber(Number(displayRating).toFixed(1))}
 									{#if displayRatingCount !== null}
-										<span class="text-[11px] font-semibold text-slate-400">
+										<span class="text-[11px] font-semibold text-muted-foreground">
 											({formatNumber(displayRatingCount)})
 										</span>
 									{/if}
@@ -486,12 +486,12 @@
 
 				{#if copilotMetrics?.top_items && copilotMetrics.top_items.length > 0}
 					<div class="flex items-center flex-wrap gap-1.5 pt-1">
-						<span class="text-[11px] font-bold text-slate-500 inline-flex items-center gap-1 mr-1">
+						<span class="text-[11px] font-bold text-muted-foreground inline-flex items-center gap-1 mr-1">
 							<Flame class="w-3.5 h-3.5 text-orange-500" />
 							{t('top_items')}
 						</span>
 						{#each copilotMetrics.top_items as item}
-							<span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+							<span class="px-2.5 py-0.5 rounded-full bg-background border border-border text-[11px] font-semibold text-foreground">
 								{item}
 							</span>
 						{/each}
@@ -503,9 +503,9 @@
 
 	<!-- Multi-Turn Business Strategy Assistant -->
 	<Card class="rounded-3xl border-violet-200/80 shadow-xs">
-		<CardHeader class="border-b border-slate-100 pb-3 flex flex-row items-center justify-between gap-2">
-			<CardTitle class="text-sm font-black flex items-center gap-2 text-slate-900">
-				<Sparkles class="w-4 h-4 text-[#5B4DFF]" />
+		<CardHeader class="border-b border-border pb-3 flex flex-row items-center justify-between gap-2">
+			<CardTitle class="text-sm font-black flex items-center gap-2 text-foreground">
+				<Sparkles class="w-4 h-4 text-primary" />
 				{t('mcop_chat_title')}
 			</CardTitle>
 			{#if messages.length > 0}
@@ -513,7 +513,7 @@
 					variant="outline"
 					size="sm"
 					onclick={clearChat}
-					class="rounded-xl text-[11px] font-bold text-slate-600 hover:text-rose-600 cursor-pointer gap-1 h-8"
+					class="rounded-xl text-[11px] font-bold text-muted-foreground hover:text-rose-600 cursor-pointer gap-1 h-8"
 				>
 					<Trash2 class="w-3.5 h-3.5" />
 					{t('mcop_clear_chat')}
@@ -529,7 +529,7 @@
 						type="button"
 						disabled={asking}
 						onclick={() => askCopilot(qp)}
-						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-violet-50 hover:bg-violet-100 text-[#5B4DFF] border border-violet-200 transition-colors cursor-pointer disabled:opacity-50"
+						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-violet-50 hover:bg-violet-100 text-primary border border-violet-200 transition-colors cursor-pointer disabled:opacity-50"
 					>
 						<Sparkles class="w-3 h-3 shrink-0" />
 						<span>{qp}</span>
@@ -543,21 +543,21 @@
 					{#each messages as msg (msg.id)}
 						{#if msg.role === 'user'}
 							<div class="flex justify-end">
-								<div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-md bg-[#5B4DFF] text-white text-sm font-medium shadow-xs">
+								<div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-md bg-primary text-white text-sm font-medium shadow-xs">
 									{msg.text}
 								</div>
 							</div>
 						{:else}
 							<div class="flex justify-start">
-								<div class="w-full max-w-[92%] p-4 rounded-2xl rounded-bl-md bg-slate-50 border border-slate-200/90 space-y-3">
+								<div class="w-full max-w-[92%] p-4 rounded-2xl rounded-bl-md bg-muted border border-border/90 space-y-3">
 									<div class="flex items-center justify-between gap-2">
 										<div class="flex items-center gap-1.5">
-											<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
-											<span class="text-[11px] font-extrabold text-[#5B4DFF]">
+											<Sparkles class="w-3.5 h-3.5 text-primary" />
+											<span class="text-[11px] font-extrabold text-primary">
 												KAZI AI Copilot
 											</span>
 											{#if msg.modelUsed}
-												<Badge variant="outline" class="text-[10px] py-0 bg-white">
+												<Badge variant="outline" class="text-[10px] py-0 bg-background">
 													{msg.modelUsed}
 												</Badge>
 											{/if}
@@ -565,7 +565,7 @@
 										<button
 											type="button"
 											onclick={() => copyText(msg.text, msg.id)}
-											class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#5B4DFF] hover:bg-white border border-transparent hover:border-slate-200 cursor-pointer"
+											class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-muted-foreground hover:text-primary hover:bg-background border border-transparent hover:border-border cursor-pointer"
 										>
 											{#if copiedKey === msg.id}
 												<Check class="w-3.5 h-3.5 text-emerald-600" />
@@ -578,15 +578,15 @@
 									</div>
 
 									<!-- Safe structured markdown lines (no raw ** asterisks, zero XSS risk) -->
-									<div class="text-sm text-slate-800 leading-relaxed space-y-1.5">
+									<div class="text-sm text-foreground leading-relaxed space-y-1.5">
 										{#each parseMarkdownLines(msg.text) as line}
 											{#if line.isBullet}
 												<div class="flex items-start gap-2 pl-1">
-													<span class="text-[#5B4DFF] font-black mt-0.5">•</span>
+													<span class="text-primary font-black mt-0.5">•</span>
 													<p class="flex-1">
 														{#each line.segments as seg}
 															{#if seg.bold}
-																<strong class="font-bold text-slate-900">{seg.text}</strong>
+																<strong class="font-bold text-foreground">{seg.text}</strong>
 															{:else}
 																{seg.text}
 															{/if}
@@ -597,7 +597,7 @@
 												<p>
 													{#each line.segments as seg}
 														{#if seg.bold}
-															<strong class="font-bold text-slate-900">{seg.text}</strong>
+															<strong class="font-bold text-foreground">{seg.text}</strong>
 														{:else}
 															{seg.text}
 														{/if}
@@ -608,13 +608,13 @@
 									</div>
 
 									{#if msg.insights && msg.insights.length > 0}
-										<div class="pt-2.5 border-t border-slate-200/70 space-y-1.5">
-											<p class="text-[11px] font-bold text-slate-500">
+										<div class="pt-2.5 border-t border-border/70 space-y-1.5">
+											<p class="text-[11px] font-bold text-muted-foreground">
 												{t('mcop_insights_label')}:
 											</p>
 											<div class="flex flex-wrap gap-1.5">
 												{#each msg.insights as ins}
-													<span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-700 font-medium">
+													<span class="px-2.5 py-1 rounded-lg bg-background border border-border text-[11px] text-foreground font-medium">
 														{ins}
 													</span>
 												{/each}
@@ -629,7 +629,7 @@
 													type="button"
 													disabled={asking}
 													onclick={() => askCopilot(sg)}
-													class="px-2.5 py-1 rounded-full bg-violet-50 hover:bg-violet-100 text-[#5B4DFF] text-[11px] font-semibold border border-violet-200 cursor-pointer disabled:opacity-50"
+													class="px-2.5 py-1 rounded-full bg-violet-50 hover:bg-violet-100 text-primary text-[11px] font-semibold border border-violet-200 cursor-pointer disabled:opacity-50"
 												>
 													→ {sg}
 												</button>
@@ -643,8 +643,8 @@
 
 					{#if asking}
 						<div class="flex justify-start">
-							<div class="px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs text-slate-500">
-								<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+							<div class="px-4 py-3 rounded-2xl bg-muted border border-border flex items-center gap-2 text-xs text-muted-foreground">
+								<Loader2 class="w-4 h-4 animate-spin text-primary" />
 								<span>{t('loading')}</span>
 							</div>
 						</div>
@@ -665,12 +665,12 @@
 					id="copilot-question"
 					bind:value={question}
 					placeholder={t('mcop_chat_ph')}
-					class="flex-1 h-11 px-4 rounded-2xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/15"
+					class="flex-1 h-11 px-4 rounded-2xl border border-border bg-background text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
 				/>
 				<Button
 					type="submit"
 					disabled={asking || !question.trim()}
-					class="h-11 px-5 rounded-2xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white font-bold text-xs cursor-pointer gap-1.5"
+					class="h-11 px-5 rounded-2xl bg-primary hover:bg-[#4A3CE8] text-white font-bold text-xs cursor-pointer gap-1.5"
 				>
 					{#if asking}
 						<Loader2 class="w-4 h-4 animate-spin" />
@@ -686,9 +686,9 @@
 	<!-- Two Side-by-Side AI Tools -->
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
 		<!-- 1. AI Menu Description Generator -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs">
-			<CardHeader class="border-b border-slate-100 pb-3">
-				<CardTitle class="text-sm font-black flex items-center gap-2 text-slate-900">
+		<Card class="rounded-3xl border-border/80 shadow-xs">
+			<CardHeader class="border-b border-border pb-3">
+				<CardTitle class="text-sm font-black flex items-center gap-2 text-foreground">
 					<Wand2 class="w-4 h-4 text-emerald-600" />
 					{t('mcop_menu_title')}
 				</CardTitle>
@@ -697,7 +697,7 @@
 				<form onsubmit={generateMenuCopy} class="space-y-3.5">
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 						<div class="sm:col-span-2">
-							<label for="menu-dish-name" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="menu-dish-name" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_dish_ph')}
 							</label>
 							<input
@@ -706,11 +706,11 @@
 								required
 								bind:value={menuItemName}
 								placeholder={t('mcop_menu_dish_ph')}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
+								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
 							/>
 						</div>
 						<div>
-							<label for="menu-dish-price" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="menu-dish-price" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_price_ph')}
 							</label>
 							<input
@@ -721,20 +721,20 @@
 								inputmode="decimal"
 								bind:value={menuPrice}
 								placeholder={t('mcop_menu_price_ph')}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
+								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
 							/>
 						</div>
 					</div>
 
 					<div class="grid grid-cols-2 gap-2.5">
 						<div>
-							<label for="menu-food-type" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="menu-food-type" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_food_type')}
 							</label>
 							<select
 								id="menu-food-type"
 								bind:value={menuFoodType}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
+								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
 							>
 								<option value="NON_VEG">
 									{t('non_veg')}
@@ -746,13 +746,13 @@
 						</div>
 
 						<div>
-							<label for="menu-spicy-level" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="menu-spicy-level" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_spicy')}
 							</label>
 							<select
 								id="menu-spicy-level"
 								bind:value={menuSpicyLevel}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
+								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
 							>
 								<option value="mild">{t('mild')}</option>
 								<option value="medium">{t('medium')}</option>
@@ -794,7 +794,7 @@
 											.join('\n\n'),
 										'menu-copy'
 									)}
-								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer shrink-0"
+								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-background border border-emerald-200 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer shrink-0"
 							>
 								{#if copiedKey === 'menu-copy'}
 									<Check class="w-3.5 h-3.5" />
@@ -813,7 +813,7 @@
 						{#if menuResult.suggested_tags.length > 0}
 							<div class="flex flex-wrap gap-1.5 pt-1">
 								{#each menuResult.suggested_tags as tag}
-									<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-bold text-emerald-800">
+									<span class="px-2 py-0.5 rounded-full bg-background border border-emerald-200 text-[10px] font-bold text-emerald-800">
 										#{tag}
 									</span>
 								{/each}
@@ -825,9 +825,9 @@
 		</Card>
 
 		<!-- 2. AI Review Reply Drafter -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs">
-			<CardHeader class="border-b border-slate-100 pb-3">
-				<CardTitle class="text-sm font-black flex items-center gap-2 text-slate-900">
+		<Card class="rounded-3xl border-border/80 shadow-xs">
+			<CardHeader class="border-b border-border pb-3">
+				<CardTitle class="text-sm font-black flex items-center gap-2 text-foreground">
 					<MessageSquareReply class="w-4 h-4 text-amber-600" />
 					{t('mcop_review_title')}
 				</CardTitle>
@@ -835,7 +835,7 @@
 			<CardContent class="p-5 space-y-3.5">
 				{#if recentReviews.length > 0}
 					<div class="space-y-1.5">
-						<p class="text-[11px] font-bold text-slate-500">{t('mcop_recent_reviews')}:</p>
+						<p class="text-[11px] font-bold text-muted-foreground">{t('mcop_recent_reviews')}:</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each recentReviews.slice(0, 4) as rev (rev.review_id)}
 								<button
@@ -854,7 +854,7 @@
 
 				<form onsubmit={generateReviewReply} class="space-y-3">
 					<div>
-						<label for="review-input" class="text-xs font-bold text-slate-700 block mb-1">
+						<label for="review-input" class="text-xs font-bold text-foreground block mb-1">
 							{t('mcop_review_title')}
 						</label>
 						<textarea
@@ -863,13 +863,13 @@
 							rows="3"
 							required
 							placeholder={t('mcop_review_ph')}
-							class="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
+							class="w-full p-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-amber-500"
 						></textarea>
 					</div>
 
 					<div class="grid grid-cols-2 gap-2.5">
 						<div>
-							<label for="review-rating" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="review-rating" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_metric_rating')}
 							</label>
 							<div class="relative">
@@ -877,7 +877,7 @@
 								<select
 									id="review-rating"
 									bind:value={reviewRating}
-									class="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
+									class="w-full h-10 pl-8 pr-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-amber-500"
 								>
 									<option value={5}>{formatNumber(5)} {t('stars')}</option>
 									<option value={4}>{formatNumber(4)} {t('stars')}</option>
@@ -889,13 +889,13 @@
 						</div>
 
 						<div>
-							<label for="review-tone" class="text-xs font-bold text-slate-700 block mb-1">
+							<label for="review-tone" class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_review_tone')}
 							</label>
 							<select
 								id="review-tone"
 								bind:value={reviewTone}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
+								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-amber-500"
 							>
 								<option value="warm">{t('mcop_tone_warm')}</option>
 								<option value="professional">{t('mcop_tone_professional')}</option>
@@ -929,7 +929,7 @@
 							<button
 								type="button"
 								onclick={() => copyText(replyResult?.reply || '', 'review-reply')}
-								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-background border border-amber-200 text-[11px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
 							>
 								{#if copiedKey === 'review-reply'}
 									<Check class="w-3.5 h-3.5 text-emerald-600" />

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api, formatApiError } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import { t } from '$lib/i18n';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Copy, Check } from 'lucide-svelte';
 	import StaffForm, { type StaffFormPayload } from '../_components/StaffForm.svelte';
@@ -12,7 +13,7 @@
 
 	async function handleCreate(payload: StaffFormPayload) {
 		if (!payload.user_id && !payload.email && !payload.phone) {
-			toast.error('Please provide a staff phone number, email, or user ID.');
+			toast.error(t('md_provide_staff_contact'));
 			return;
 		}
 		saving = true;
@@ -58,13 +59,13 @@
 </svelte:head>
 
 {#if inviteToken}
-	<div class="mx-auto max-w-lg rounded-2xl border border-emerald-200 bg-white p-6 space-y-4 shadow-sm">
-		<h2 class="text-lg font-black text-slate-900">Invitation Created</h2>
-		<p class="text-xs text-slate-600">
+	<div class="mx-auto max-w-lg rounded-2xl border border-emerald-200 bg-background p-6 space-y-4 shadow-sm">
+		<h2 class="text-lg font-black text-foreground">Invitation Created</h2>
+		<p class="text-xs text-muted-foreground">
 			This user isn't registered yet. Share this one-time secure invite token (expires in 7 days) so they can accept after signing up:
 		</p>
-		<div class="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3">
-			<code class="flex-1 truncate text-xs font-mono text-slate-800">{inviteToken}</code>
+		<div class="flex items-center gap-2 rounded-xl bg-muted border border-border p-3">
+			<code class="flex-1 truncate text-xs font-mono text-foreground">{inviteToken}</code>
 			<Button type="button" size="sm" variant="outline" onclick={copyToken} class="cursor-pointer rounded-lg text-xs">
 				{#if copied}
 					<Check class="h-3.5 w-3.5 text-emerald-600" />
@@ -74,7 +75,7 @@
 			</Button>
 		</div>
 		<div class="flex justify-end">
-			<Button type="button" onclick={() => goto('/merchant/staff')} class="cursor-pointer rounded-xl bg-[#5B4DFF] text-xs font-bold text-white">
+			<Button type="button" onclick={() => goto('/merchant/staff')} class="cursor-pointer rounded-xl bg-primary text-xs font-bold text-white">
 				Done — Back to Staff
 			</Button>
 		</div>

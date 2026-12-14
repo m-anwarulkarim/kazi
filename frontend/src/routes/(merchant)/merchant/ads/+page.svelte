@@ -223,7 +223,7 @@
 			case 'completed':
 				return 'bg-sky-100 text-sky-700 border-sky-200';
 			default:
-				return 'bg-slate-100 text-slate-600 border-slate-200';
+				return 'bg-muted text-muted-foreground border-border';
 		}
 	}
 
@@ -507,13 +507,13 @@
 	<!-- Header -->
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
-				<span class="w-9 h-9 rounded-2xl bg-[#5B4DFF]/10 flex items-center justify-center">
-					<Megaphone class="w-5 h-5 text-[#5B4DFF]" />
+			<h1 class="text-2xl font-black text-foreground flex items-center gap-2.5">
+				<span class="w-9 h-9 rounded-2xl bg-primary/10 flex items-center justify-center">
+					<Megaphone class="w-5 h-5 text-primary" />
 				</span>
 				<span>{t('mads_heading')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">{t('mads_subtitle')}</p>
+			<p class="text-xs text-muted-foreground mt-1">{t('mads_subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
 			<Button
@@ -528,7 +528,7 @@
 			</Button>
 			<a
 				href="/merchant/ads/create"
-				class="inline-flex items-center rounded-xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white text-xs font-bold gap-1.5 px-3.5 py-2 shadow-sm transition-all"
+				class="inline-flex items-center rounded-xl bg-primary hover:bg-[#4A3CE8] text-white text-xs font-bold gap-1.5 px-3.5 py-2 shadow-sm transition-all"
 			>
 				<Plus class="w-4 h-4" />
 				{t('mads_new_campaign')}
@@ -537,24 +537,24 @@
 	</div>
 
 	<!-- Ad Wallet & Escrow Summary Bar -->
-	<div class="rounded-2xl border border-slate-200/80 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/70 px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+	<div class="rounded-2xl border border-border/80 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/70 px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
 			<div>
-				<span class="text-slate-500 font-semibold block">Ad Wallet Balance</span>
-				<span class="text-base font-black text-slate-900">
+				<span class="text-muted-foreground font-semibold block">Ad Wallet Balance</span>
+				<span class="text-base font-black text-foreground">
 					{formatPrice(Math.round((summary.wallet_balance || 0) / 100))}
 				</span>
 			</div>
-			<div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+			<div class="h-7 w-px bg-muted hidden sm:block"></div>
 			<div>
-				<span class="text-slate-500 font-semibold block">Escrow Locked</span>
+				<span class="text-muted-foreground font-semibold block">Escrow Locked</span>
 				<span class="text-sm font-bold text-indigo-700">
 					{formatPrice(Math.round((summary.total_locked_budget || 0) / 100))}
 				</span>
 			</div>
-			<div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+			<div class="h-7 w-px bg-muted hidden sm:block"></div>
 			<div>
-				<span class="text-slate-500 font-semibold block">Attributed Revenue (24h)</span>
+				<span class="text-muted-foreground font-semibold block">Attributed Revenue (24h)</span>
 				<span class="text-sm font-bold text-emerald-700">
 					{formatPrice(Math.round((summary.total_attributed_revenue || 0) / 100))}
 				</span>
@@ -567,7 +567,7 @@
 		</div>
 		<a
 			href="/merchant/wallet"
-			class="text-xs font-bold text-[#5B4DFF] hover:underline"
+			class="text-xs font-bold text-primary hover:underline"
 		>
 			Manage Wallet →
 		</a>
@@ -575,28 +575,28 @@
 
 	<!-- 4 Real KPI Cards -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-2xl border-border/80 shadow-xs">
 			<CardContent class="p-4 flex justify-between items-start">
 				<div>
-					<p class="text-xs font-semibold text-slate-500">{t('mads_stat_active')}</p>
-					<p class="text-2xl font-black text-slate-900 mt-1">
+					<p class="text-xs font-semibold text-muted-foreground">{t('mads_stat_active')}</p>
+					<p class="text-2xl font-black text-foreground mt-1">
 						{formatNumber(summary.active_count)}
 					</p>
-					<p class="text-[11px] text-slate-400 mt-0.5">
+					<p class="text-[11px] text-muted-foreground mt-0.5">
 						{t('mads_status_paused')}: {formatNumber(summary.paused_count)}
 					</p>
 				</div>
-				<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 flex items-center justify-center">
-					<Megaphone class="w-5 h-5 text-[#5B4DFF]" />
+				<div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+					<Megaphone class="w-5 h-5 text-primary" />
 				</div>
 			</CardContent>
 		</Card>
 
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-2xl border-border/80 shadow-xs">
 			<CardContent class="p-4 flex justify-between items-start">
 				<div>
-					<p class="text-xs font-semibold text-slate-500">{t('mads_stat_budget')}</p>
-					<p class="text-2xl font-black text-slate-900 mt-1">
+					<p class="text-xs font-semibold text-muted-foreground">{t('mads_stat_budget')}</p>
+					<p class="text-2xl font-black text-foreground mt-1">
 						{formatPrice(Math.round(summary.total_budget / 100))}
 					</p>
 					<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
@@ -609,16 +609,16 @@
 			</CardContent>
 		</Card>
 
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-2xl border-border/80 shadow-xs">
 			<CardContent class="p-4 flex justify-between items-start">
 				<div>
-					<p class="text-xs font-semibold text-slate-500">{t('mads_stat_clicks')}</p>
-					<p class="text-2xl font-black text-slate-900 mt-1">
+					<p class="text-xs font-semibold text-muted-foreground">{t('mads_stat_clicks')}</p>
+					<p class="text-2xl font-black text-foreground mt-1">
 						{formatNumber(summary.total_impressions)}
-						<span class="text-sm font-bold text-slate-400">/</span>
+						<span class="text-sm font-bold text-muted-foreground">/</span>
 						{formatNumber(summary.total_clicks)}
 					</p>
-					<p class="text-[11px] text-[#5B4DFF] font-semibold mt-0.5">
+					<p class="text-[11px] text-primary font-semibold mt-0.5">
 						CTR: {formatNumber(summary.ctr_pct.toFixed(1))}%
 					</p>
 				</div>
@@ -628,14 +628,14 @@
 			</CardContent>
 		</Card>
 
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-2xl border-border/80 shadow-xs">
 			<CardContent class="p-4 flex justify-between items-start">
 				<div>
-					<p class="text-xs font-semibold text-slate-500">{t('mads_stat_roas')}</p>
+					<p class="text-xs font-semibold text-muted-foreground">{t('mads_stat_roas')}</p>
 					<p class="text-2xl font-black text-emerald-600 mt-1">
 						{summary.roas > 0 ? `${formatNumber(summary.roas.toFixed(1))}x` : '—'}
 					</p>
-					<p class="text-[11px] text-slate-400 mt-0.5">
+					<p class="text-[11px] text-muted-foreground mt-0.5">
 						{t('conversions')}: {formatNumber(summary.total_conversions)}
 					</p>
 				</div>
@@ -662,14 +662,14 @@
 				onclick={() => (statusFilter = tab.id as AdStatusFilter)}
 				class="px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 {statusFilter ===
 				tab.id
-					? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-					: 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}"
+					? 'bg-primary text-white border-primary shadow-xs'
+					: 'bg-background text-muted-foreground border-border hover:border-border'}"
 			>
 				<span>{tab.label}</span>
 				<span
 					class="px-1.5 py-0.5 rounded-full text-[10px] {statusFilter === tab.id
-						? 'bg-white/20 text-white'
-						: 'bg-slate-100 text-slate-500'}"
+						? 'bg-background/20 text-white'
+						: 'bg-muted text-muted-foreground'}"
 				>
 					{formatNumber(tab.count)}
 				</span>
@@ -682,17 +682,17 @@
 	<!-- Campaign List -->
 	<div class="space-y-3">
 		{#if loading}
-			<div class="flex items-center justify-center py-16 gap-2 text-xs text-slate-500">
-				<Loader2 class="w-5 h-5 animate-spin text-[#5B4DFF]" />
+			<div class="flex items-center justify-center py-16 gap-2 text-xs text-muted-foreground">
+				<Loader2 class="w-5 h-5 animate-spin text-primary" />
 				<span>{t('loading')}</span>
 			</div>
 		{:else if filteredAds.length === 0}
-			<Card class="rounded-2xl border-dashed border-slate-300">
+			<Card class="rounded-2xl border-dashed border-border">
 				<CardContent class="p-12 text-center space-y-3">
 					<div class="w-12 h-12 rounded-2xl bg-violet-50 mx-auto flex items-center justify-center">
-						<Megaphone class="w-6 h-6 text-[#5B4DFF]" />
+						<Megaphone class="w-6 h-6 text-primary" />
 					</div>
-					<p class="text-sm text-slate-500">
+					<p class="text-sm text-muted-foreground">
 						{searchQuery.trim().length > 0 ? 'No ad campaigns match your search.' : t('mads_empty')}
 					</p>
 					<div class="flex items-center justify-center gap-2 flex-wrap">
@@ -723,45 +723,45 @@
 			{#each filteredAds as ad (ad.id)}
 				{@const pct = spendPct(ad)}
 				{@const ctr = calcCtr(ad)}
-				<Card class="rounded-2xl border-slate-200/80 hover:border-violet-200 transition-colors">
+				<Card class="rounded-2xl border-border/80 hover:border-violet-200 transition-colors">
 					<CardContent class="p-5 space-y-4">
 						<div class="flex flex-wrap items-start justify-between gap-4">
 							<div class="space-y-1.5 min-w-0 flex-1">
 								<div class="flex items-center flex-wrap gap-2">
-									<h3 class="font-extrabold text-sm text-slate-900">
-										<a href="/merchant/ads/{ad.id}" class="hover:text-[#5B4DFF] hover:underline transition-colors">
+									<h3 class="font-extrabold text-sm text-foreground">
+										<a href="/merchant/ads/{ad.id}" class="hover:text-primary hover:underline transition-colors">
 											{ad.name}
 										</a>
 									</h3>
 									<Badge class="border text-[11px] font-bold {statusBadgeClass(ad.status)}">
 										{statusLabel(ad.status)}
 									</Badge>
-									<Badge variant="outline" class="text-[10px] font-semibold bg-slate-50">
+									<Badge variant="outline" class="text-[10px] font-semibold bg-muted">
 										{placementLabel(ad.type)}
 									</Badge>
 								</div>
 
-								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 									<span>
 										{t('mads_field_total')}:
-										<strong class="text-slate-800">
+										<strong class="text-foreground">
 											{formatPrice(Math.round((ad.budget_total || 0) / 100))}
 										</strong>
 									</span>
 									<span>
 										{t('mads_daily_label')}:
-										<strong class="text-slate-800">
+										<strong class="text-foreground">
 											{formatPrice(Math.round((ad.budget_daily || 0) / 100))}
 										</strong>
 									</span>
 									<span>
 										{t('mads_bid_label')}:
-										<strong class="text-slate-800">
+										<strong class="text-foreground">
 											{formatPrice(Math.round((ad.bid_amount || 0) / 100))}
 										</strong>
 									</span>
 									{#if ad.starts_at || ad.ends_at}
-										<span class="inline-flex items-center gap-1 text-[11px] text-slate-400">
+										<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
 											<Calendar class="w-3 h-3" />
 											{formatShortDate(ad.starts_at)} → {formatShortDate(ad.ends_at)}
 										</span>
@@ -781,15 +781,15 @@
 							<div class="flex items-center flex-wrap gap-2">
 								<a
 									href="/merchant/ads/{ad.id}"
-									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-violet-200 hover:bg-violet-50 transition-colors shadow-2xs"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-bold text-foreground hover:text-primary hover:border-violet-200 hover:bg-violet-50 transition-colors shadow-2xs"
 								>
-									<TrendingUp class="w-3.5 h-3.5 text-[#5B4DFF]" />
+									<TrendingUp class="w-3.5 h-3.5 text-primary" />
 									<span>{t('analytics')}</span>
 								</a>
 
 								<a
 									href="/merchant/ads/{ad.id}/edit"
-									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-bold text-foreground hover:text-foreground hover:bg-muted transition-colors shadow-2xs"
 								>
 									<Pencil class="w-3.5 h-3.5" />
 									<span>{t('edit')}</span>
@@ -828,46 +828,46 @@
 						</div>
 
 						<!-- Spend Progress Bar & Performance Stats -->
-						<div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-2 border-t border-slate-100">
+						<div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-2 border-t border-border">
 							<div class="md:col-span-6 space-y-1.5">
 								<div class="flex items-center justify-between text-[11px]">
-									<span class="font-semibold text-slate-500">
+									<span class="font-semibold text-muted-foreground">
 										{t('mads_spent_label')}:
-										<strong class="text-slate-800">
+										<strong class="text-foreground">
 											{formatPrice(Math.round((ad.spent_total || 0) / 100))}
 										</strong>
 										/ {formatPrice(Math.round((ad.budget_total || 0) / 100))}
 									</span>
-									<span class="font-bold {pct >= 90 ? 'text-rose-600' : 'text-[#5B4DFF]'}">
+									<span class="font-bold {pct >= 90 ? 'text-rose-600' : 'text-primary'}">
 										{formatNumber(pct)}%
 									</span>
 								</div>
-								<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+								<div class="w-full h-2 rounded-full bg-muted overflow-hidden">
 									<div
 										class="h-full rounded-full transition-all duration-300 {pct >= 95
 											? 'bg-rose-500'
 											: pct >= 75
 												? 'bg-amber-500'
-												: 'bg-[#5B4DFF]'}"
+												: 'bg-primary'}"
 										style="width: {pct}%"
 									></div>
 								</div>
 							</div>
 
 							<div class="md:col-span-6 flex items-center flex-wrap md:justify-end gap-2">
-								<div class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] flex items-center gap-1.5">
-									<Eye class="w-3.5 h-3.5 text-slate-400" />
-									<span class="text-slate-500">{t('impr')}:</span>
-									<strong class="text-slate-800">{formatNumber(ad.impressions || 0)}</strong>
+								<div class="px-2.5 py-1 rounded-lg bg-muted border border-border/70 text-[11px] flex items-center gap-1.5">
+									<Eye class="w-3.5 h-3.5 text-muted-foreground" />
+									<span class="text-muted-foreground">{t('impr')}:</span>
+									<strong class="text-foreground">{formatNumber(ad.impressions || 0)}</strong>
 								</div>
-								<div class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] flex items-center gap-1.5">
+								<div class="px-2.5 py-1 rounded-lg bg-muted border border-border/70 text-[11px] flex items-center gap-1.5">
 									<MousePointerClick class="w-3.5 h-3.5 text-sky-500" />
-									<span class="text-slate-500">{t('clicks')}:</span>
-									<strong class="text-slate-800">{formatNumber(ad.clicks || 0)}</strong>
+									<span class="text-muted-foreground">{t('clicks')}:</span>
+									<strong class="text-foreground">{formatNumber(ad.clicks || 0)}</strong>
 								</div>
 								<div class="px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200/70 text-[11px] flex items-center gap-1">
-									<span class="text-[#5B4DFF] font-semibold">CTR:</span>
-									<strong class="text-[#5B4DFF]">{formatNumber(ctr.toFixed(1))}%</strong>
+									<span class="text-primary font-semibold">CTR:</span>
+									<strong class="text-primary">{formatNumber(ctr.toFixed(1))}%</strong>
 								</div>
 							</div>
 						</div>
@@ -887,16 +887,16 @@
 >
 	<Dialog.Content class="sm:max-w-md rounded-2xl p-6">
 		<Dialog.Header>
-			<Dialog.Title class="flex items-center gap-2 text-base font-black text-slate-900">
+			<Dialog.Title class="flex items-center gap-2 text-base font-black text-foreground">
 				<span class="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center">
 					<AlertTriangle class="w-4 h-4 text-rose-600" />
 				</span>
 				<span>{t('mads_delete_title')}</span>
 			</Dialog.Title>
-			<Dialog.Description class="text-xs text-slate-600 pt-2 leading-relaxed">
+			<Dialog.Description class="text-xs text-muted-foreground pt-2 leading-relaxed">
 				{t('mads_delete_confirm')}
 				{#if deleteTarget}
-					<span class="block mt-2 font-bold text-slate-900">"{deleteTarget.name}"</span>
+					<span class="block mt-2 font-bold text-foreground">"{deleteTarget.name}"</span>
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>

@@ -190,28 +190,28 @@
 <div class="space-y-6">
 	<!-- 1. STORE CARD + OPEN/CLOSE -->
 	{#if restaurant}
-		<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+		<div class="rounded-2xl border border-border/80 bg-background shadow-xs overflow-hidden">
 			{#if restaurant.cover_image_url}
-				<div class="h-24 w-full bg-slate-100 overflow-hidden">
+				<div class="h-24 w-full bg-muted overflow-hidden">
 					<img src={restaurant.cover_image_url} alt="" class="w-full h-full object-cover" />
 				</div>
 			{:else}
-				<div class="h-16 w-full bg-gradient-to-r from-[#5B4DFF]/10 to-violet-50"></div>
+				<div class="h-16 w-full bg-gradient-to-r from-primary/10 to-violet-50"></div>
 			{/if}
 
 			<div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6 relative">
 				<div class="flex items-end gap-4">
-					<div class="w-16 h-16 rounded-2xl border-4 border-white shadow-md bg-white overflow-hidden shrink-0">
+					<div class="w-16 h-16 rounded-2xl border-4 border-white shadow-md bg-background overflow-hidden shrink-0">
 						{#if restaurant.logo_url}
 							<img src={restaurant.logo_url} alt={restaurant.name} class="w-full h-full object-cover" />
 						{:else}
-							<div class="w-full h-full bg-[#5B4DFF]/10 flex items-center justify-center">
-								<Store class="w-8 h-8 text-[#5B4DFF]" />
+							<div class="w-full h-full bg-primary/10 flex items-center justify-center">
+								<Store class="w-8 h-8 text-primary" />
 							</div>
 						{/if}
 					</div>
 					<div class="pb-1 min-w-0">
-						<h1 class="text-base font-black text-slate-900 leading-tight">
+						<h1 class="text-base font-black text-foreground leading-tight">
 							{restaurant.name || t('merchant_store')}
 						</h1>
 						<div class="flex items-center gap-2.5 mt-0.5 flex-wrap">
@@ -222,7 +222,7 @@
 								</span>
 							{/if}
 							{#if restaurant.total_orders > 0}
-								<span class="text-[11px] text-slate-400">{formatNumber(restaurant.total_orders)}+ {t('orders_count_badge')}</span>
+								<span class="text-[11px] text-muted-foreground">{formatNumber(restaurant.total_orders)}+ {t('orders_count_badge')}</span>
 							{/if}
 							{#if restaurant.is_busy}
 								<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
@@ -240,10 +240,10 @@
 
 				<div class="flex items-center gap-3 sm:flex-shrink-0">
 					<div class="text-right hidden sm:block">
-						<div class="text-xs font-bold {restaurant.is_open ? 'text-emerald-700' : 'text-slate-500'}">
+						<div class="text-xs font-bold {restaurant.is_open ? 'text-emerald-700' : 'text-muted-foreground'}">
 							{restaurant.is_open ? t('accepting_orders') : t('orders_paused')}
 						</div>
-						<div class="text-[11px] text-slate-400">
+						<div class="text-[11px] text-muted-foreground">
 							{restaurant.is_open ? t('customers_can_order_now') : t('no_new_orders_will_come')}
 						</div>
 					</div>
@@ -254,7 +254,7 @@
 						aria-pressed={restaurant.is_open}
 						class="flex items-center gap-2 px-4 min-h-11 rounded-xl font-bold text-sm transition-all shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed {restaurant.is_open
 							? 'bg-emerald-500 hover:bg-emerald-600 text-white'
-							: 'bg-slate-200 hover:bg-slate-300 text-slate-700'}"
+							: 'bg-muted hover:bg-muted-foreground/30 text-foreground'}"
 					>
 						<Power class="w-4 h-4" />
 						{togglingOpen ? t('please_wait_1') : restaurant.is_open ? t('open') : t('closed')}
@@ -282,7 +282,7 @@
 			{/if}
 		</div>
 	{:else if merchantStore.loading || !merchantStore.loaded}
-		<div class="h-32 rounded-2xl bg-white border border-slate-200/80 animate-pulse"></div>
+		<div class="h-32 rounded-2xl bg-background border border-border/80 animate-pulse"></div>
 	{:else}
 		<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-center justify-between gap-3" role="alert">
 			<span class="flex items-center gap-2"><WifiOff class="w-4 h-4" />{t('could_not_load_your_store_profile')}</span>
@@ -299,16 +299,16 @@
 				</div>
 				<div class="min-w-0">
 					<div class="flex items-center gap-2 flex-wrap">
-						<h2 class="text-sm sm:text-base font-black text-slate-900">
+						<h2 class="text-sm sm:text-base font-black text-foreground">
 							{'Prescription Vault'}
 						</h2>
 						{#if restaurant?.pharmacy_code}
-							<Badge class="bg-white text-emerald-700 border border-emerald-200 font-mono text-[11px] font-bold px-2.5 py-0.5">
+							<Badge class="bg-background text-emerald-700 border border-emerald-200 font-mono text-[11px] font-bold px-2.5 py-0.5">
 								{'CODE'}: {restaurant.pharmacy_code}
 							</Badge>
 						{/if}
 					</div>
-					<p class="text-xs text-slate-600 mt-0.5">
+					<p class="text-xs text-muted-foreground mt-0.5">
 						{'Review customer prescriptions, verify dosage & dispense medicines'}
 					</p>
 				</div>
@@ -330,10 +330,10 @@
 			type="button"
 			onclick={() => selectTab('PLACED')}
 			aria-pressed={activeTab === 'PLACED'}
-			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'PLACED' ? 'border-amber-400 ring-2 ring-amber-100 shadow-md' : 'border-slate-200/80 hover:border-amber-300 shadow-xs'}"
+			class="p-5 rounded-2xl bg-background border text-left transition-all cursor-pointer {activeTab === 'PLACED' ? 'border-amber-400 ring-2 ring-amber-100 shadow-md' : 'border-border/80 hover:border-amber-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('new_orders_2')}</span>
+				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('new_orders_2')}</span>
 				<div class="flex items-center gap-1.5">
 					<PresenceAvatars users={presence.othersOnTab('/merchant', 'PLACED')} size="xs" max={2} />
 					<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Clock class="w-4 h-4" /></div>
@@ -343,17 +343,17 @@
 				{formatNumber(store.placed.length)}
 				{#if store.placed.length > 0}<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>{/if}
 			</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{t('needs_your_action')}</span>
+			<span class="text-[11px] text-muted-foreground mt-1 block">{t('needs_your_action')}</span>
 		</button>
 
 		<button
 			type="button"
 			onclick={() => selectTab('COOKING')}
 			aria-pressed={activeTab === 'COOKING'}
-			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-slate-200/80 hover:border-purple-300 shadow-xs'}"
+			class="p-5 rounded-2xl bg-background border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-border/80 hover:border-purple-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 					{merchantStore.isPharmacy ? 'VERIFYING & PACKING' : merchantStore.isFoodStore ? t('in_the_kitchen') : 'PACKING & PREPARING'}
 				</span>
 				<div class="flex items-center gap-1.5">
@@ -364,7 +364,7 @@
 				</div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">
+			<span class="text-[11px] text-muted-foreground mt-1 block">
 				{merchantStore.isPharmacy ? 'Accepted & packing medicines' : merchantStore.isFoodStore ? t('accepted_and_cooking') : 'Accepted & packing items'}
 			</span>
 		</button>
@@ -373,32 +373,32 @@
 			type="button"
 			onclick={() => selectTab('READY')}
 			aria-pressed={activeTab === 'READY'}
-			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'READY' ? 'border-emerald-400 ring-2 ring-emerald-100 shadow-md' : 'border-slate-200/80 hover:border-emerald-300 shadow-xs'}"
+			class="p-5 rounded-2xl bg-background border text-left transition-all cursor-pointer {activeTab === 'READY' ? 'border-emerald-400 ring-2 ring-emerald-100 shadow-md' : 'border-border/80 hover:border-emerald-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('ready')}</span>
+				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('ready')}</span>
 				<div class="flex items-center gap-1.5">
 					<PresenceAvatars users={presence.othersOnTab('/merchant', 'READY')} size="xs" max={2} />
 					<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 			</div>
 			<div class="text-3xl font-black text-emerald-600 font-mono">{formatNumber(store.ready.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{t('waiting_for_rider_or_customer')}</span>
+			<span class="text-[11px] text-muted-foreground mt-1 block">{t('waiting_for_rider_or_customer')}</span>
 		</button>
 
 		{#if showMoney}
-			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-left" aria-busy={today.poller.loading}>
+			<div class="p-5 rounded-2xl bg-background border border-border/80 shadow-xs text-left" aria-busy={today.poller.loading}>
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('todays_earnings')}</span>
-					<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center"><Wallet class="w-4 h-4" /></div>
+					<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('todays_earnings')}</span>
+					<div class="w-8 h-8 rounded-xl bg-violet-50 text-primary flex items-center justify-center"><Wallet class="w-4 h-4" /></div>
 				</div>
 				{#if today.data}
-					<div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatMoney(today.data.net_earnings_bdt)}</div>
-					<span class="text-[11px] text-slate-500 mt-1 block">
+					<div class="text-2xl font-black text-primary font-mono">{formatMoney(today.data.net_earnings_bdt)}</div>
+					<span class="text-[11px] text-muted-foreground mt-1 block">
 						{t('net_after_commission')} ·
 						{`Gross ${formatMoney(today.data.gross_sales_bdt)}`}
 					</span>
-					<span class="text-[11px] text-slate-400 block">
+					<span class="text-[11px] text-muted-foreground block">
 						{`${today.data.delivered_orders} completed`}
 						{#if today.data.cancelled_orders > 0}· {`${today.data.cancelled_orders} cancelled`}{/if}
 					</span>
@@ -409,20 +409,20 @@
 					{/if}
 				{:else if today.poller.failed}
 					<p class="text-xs text-rose-600 font-semibold">{t('could_not_load_todays_numbers')}</p>
-					<button type="button" onclick={() => today.refresh()} class="text-[11px] font-bold underline text-[#5B4DFF] cursor-pointer min-h-8">{t('pm_retry')}</button>
+					<button type="button" onclick={() => today.refresh()} class="text-[11px] font-bold underline text-primary cursor-pointer min-h-8">{t('pm_retry')}</button>
 				{:else}
-					<div class="h-8 w-28 bg-slate-100 rounded-lg animate-pulse"></div>
-					<div class="h-3 w-36 bg-slate-100 rounded mt-2 animate-pulse"></div>
+					<div class="h-8 w-28 bg-muted rounded-lg animate-pulse"></div>
+					<div class="h-3 w-36 bg-muted rounded mt-2 animate-pulse"></div>
 				{/if}
 			</div>
 		{:else}
-			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-left">
+			<div class="p-5 rounded-2xl bg-background border border-border/80 shadow-xs text-left">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('on_the_way_3')}</span>
+					<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('on_the_way_3')}</span>
 					<div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 				<div class="text-3xl font-black text-cyan-700 font-mono">{formatNumber(store.onTheWay.length)}</div>
-				<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? 'Rider has the medicines' : t('rider_has_the_food')}</span>
+				<span class="text-[11px] text-muted-foreground mt-1 block">{isPharmacy ? 'Rider has the medicines' : t('rider_has_the_food')}</span>
 			</div>
 		{/if}
 	</div>
@@ -430,11 +430,11 @@
 	<!-- 3. LIVE HEADER -->
 	<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
 		<div class="flex items-center gap-3 flex-wrap">
-			<h2 class="text-base font-black text-slate-900 flex items-center gap-2">
-				<CookingPot class="w-5 h-5 text-[#5B4DFF]" />
+			<h2 class="text-base font-black text-foreground flex items-center gap-2">
+				<CookingPot class="w-5 h-5 text-primary" />
 				{isPharmacy ? 'Pharmacy Order Queue' : t('kitchen_display')}
 			</h2>
-			<Badge variant="outline" class="border-slate-200/80 text-slate-500 text-xs font-mono">
+			<Badge variant="outline" class="border-border/80 text-muted-foreground text-xs font-mono">
 				{`${filtered.length} shown`}
 			</Badge>
 			<LiveIndicator
@@ -448,18 +448,18 @@
 		</div>
 		<div class="flex items-center gap-2">
 			{#if activeTab !== 'ALL'}
-				<Button variant="outline" class="rounded-xl border-slate-200/80 h-10 gap-1.5 text-xs cursor-pointer" onclick={() => (activeTab = 'ALL')}>
+				<Button variant="outline" class="rounded-xl border-border/80 h-10 gap-1.5 text-xs cursor-pointer" onclick={() => (activeTab = 'ALL')}>
 					<LayoutGrid class="w-3.5 h-3.5" />{t('show_all_active')}
 				</Button>
 			{/if}
 			<Button
 				variant="outline"
-				class="rounded-xl border-slate-200/80 h-10 gap-1.5 text-xs cursor-pointer"
+				class="rounded-xl border-border/80 h-10 gap-1.5 text-xs cursor-pointer"
 				onclick={refreshAll}
 				disabled={poller.refreshing}
 				aria-label={t('refresh_orders')}
 			>
-				<RotateCw class="w-3.5 h-3.5 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<RotateCw class="w-3.5 h-3.5 {poller.refreshing ? 'animate-spin text-primary' : ''}" />
 				{t('common.refresh')}
 			</Button>
 		</div>
@@ -467,9 +467,9 @@
 
 	<!-- 4. ORDER CARDS -->
 	{#if poller.loading && !poller.hasLoadedOnce}
-		<div class="py-20 text-center bg-white rounded-2xl border border-slate-200/80" role="status">
-			<div class="w-9 h-9 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{t('loading_orders_4')}</p>
+		<div class="py-20 text-center bg-background rounded-2xl border border-border/80" role="status">
+			<div class="w-9 h-9 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-semibold text-muted-foreground">{t('loading_orders_4')}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
 		<div class="p-10 rounded-2xl border border-rose-200 bg-rose-50 text-center space-y-3" role="alert">
@@ -479,12 +479,12 @@
 			<Button class="h-11 rounded-xl cursor-pointer" onclick={() => store.refresh(true)}>{t('try_again')}</Button>
 		</div>
 	{:else if filtered.length === 0}
-		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-2 shadow-xs">
-			<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{t('no_orders_here_right_now')}</p>
-			<p class="text-xs text-slate-500">{t('new_orders_appear_here_automatically')}</p>
+		<div class="p-14 rounded-2xl border border-border/80 bg-background text-center space-y-2 shadow-xs">
+			<CookingPot class="w-10 h-10 text-muted-foreground mx-auto" />
+			<p class="text-sm font-bold text-foreground">{t('no_orders_here_right_now')}</p>
+			<p class="text-xs text-muted-foreground">{t('new_orders_appear_here_automatically')}</p>
 			{#if activeTab !== 'ALL' && store.actionable.length > 0}
-				<Button variant="outline" class="mt-2 rounded-xl border-slate-200/80 text-xs h-10 cursor-pointer" onclick={() => (activeTab = 'ALL')}>
+				<Button variant="outline" class="mt-2 rounded-xl border-border/80 text-xs h-10 cursor-pointer" onclick={() => (activeTab = 'ALL')}>
 					{`View all active (${store.actionable.length})`}
 				</Button>
 			{/if}
@@ -506,12 +506,12 @@
 			<ul class="grid grid-cols-1 md:grid-cols-2 gap-2">
 				{#each store.onTheWay as o (o.id)}
 					{@const eta = getRiderEta(o.rider_lat, o.rider_lng, o.merchant_lat, o.merchant_lng, o.rider_location_updated_at)}
-					<li class="flex items-center justify-between gap-2 bg-white rounded-xl border border-cyan-100 px-3 py-2 text-xs">
+					<li class="flex items-center justify-between gap-2 bg-background rounded-xl border border-cyan-100 px-3 py-2 text-xs">
 						<div class="flex items-center gap-2 min-w-0">
-							<span class="font-mono font-black text-slate-900">#{o.order_number}</span>
+							<span class="font-mono font-black text-foreground">#{o.order_number}</span>
 							<OrderTypeChip type={o.order_type} />
 						</div>
-						<div class="flex items-center gap-2 shrink-0 text-slate-600">
+						<div class="flex items-center gap-2 shrink-0 text-muted-foreground">
 							{#if eta}<span class="font-semibold">{eta.distanceText} · ~{eta.minutesText}</span>{/if}
 							<span class="font-mono font-bold">{formatMoney(o.grand_total)}</span>
 						</div>
@@ -522,17 +522,17 @@
 	{/if}
 
 	<!-- 5. MENU QUICK TOGGLE -->
-	<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+	<div class="rounded-2xl border border-border/80 bg-background shadow-xs overflow-hidden">
 		<button
 			type="button"
 			onclick={() => (showMenuSection = !showMenuSection)}
 			aria-expanded={showMenuSection}
-			class="w-full p-5 flex items-center justify-between hover:bg-slate-50/60 transition-colors cursor-pointer"
+			class="w-full p-5 flex items-center justify-between hover:bg-muted/60 transition-colors cursor-pointer"
 		>
 			<div class="flex items-center gap-3">
-				<div class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
+				<div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
 				<div class="text-left">
-					<div class="text-sm font-black text-slate-900 flex items-center gap-2">
+					<div class="text-sm font-black text-foreground flex items-center gap-2">
 						<span>{isPharmacy ? 'Medicine Stock & Availability' : t('menu_item_availability_5')}</span>
 						{#if unavailableCount > 0}
 							<Badge class="bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">
@@ -540,34 +540,34 @@
 							</Badge>
 						{/if}
 					</div>
-					<div class="text-[11px] text-slate-500">
+					<div class="text-[11px] text-muted-foreground">
 						{isPharmacy
 							? `Switch medicines on/off quickly (${allMenuItems.length} items)`
 							: `Switch items on/off quickly (${allMenuItems.length} items)`}
 					</div>
 				</div>
 			</div>
-			<ArrowRight class="w-4 h-4 text-slate-400 transition-transform {showMenuSection ? 'rotate-90' : ''}" />
+			<ArrowRight class="w-4 h-4 text-muted-foreground transition-transform {showMenuSection ? 'rotate-90' : ''}" />
 		</button>
 
 		{#if showMenuSection}
-			<div class="border-t border-slate-100 p-5 space-y-5">
+			<div class="border-t border-border p-5 space-y-5">
 				{#if menuLoading}
-					<p class="text-xs text-slate-500 text-center py-4">{t('loading_1')}</p>
+					<p class="text-xs text-muted-foreground text-center py-4">{t('loading_1')}</p>
 				{:else if menuCategories.length === 0}
-					<p class="text-xs text-slate-500 text-center py-4">{isPharmacy ? 'No medicines added yet' : t('no_menu_items_added_yet')}</p>
+					<p class="text-xs text-muted-foreground text-center py-4">{isPharmacy ? 'No medicines added yet' : t('no_menu_items_added_yet')}</p>
 				{:else}
 					{#each menuCategories as cat (cat.category_id)}
 						<div class="space-y-2">
-							<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-1.5">{cat.category_name}</h3>
+							<h3 class="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border pb-1.5">{cat.category_name}</h3>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								{#each cat.items as item (item.id)}
-									<div class="flex items-center justify-between p-3 rounded-xl border {item.is_available ? 'border-slate-200/80 bg-white' : 'border-slate-200/50 bg-slate-50'} transition-all">
+									<div class="flex items-center justify-between p-3 rounded-xl border {item.is_available ? 'border-border/80 bg-background' : 'border-border/50 bg-muted'} transition-all">
 										<div class="flex items-center gap-2.5 min-w-0">
-											<div class="w-2 h-2 rounded-full shrink-0 {item.is_available ? 'bg-emerald-500' : 'bg-slate-300'}"></div>
+											<div class="w-2 h-2 rounded-full shrink-0 {item.is_available ? 'bg-emerald-500' : 'bg-muted-foreground/30'}"></div>
 											<div class="min-w-0">
-												<p class="text-xs font-bold truncate {item.is_available ? 'text-slate-800' : 'text-slate-400 line-through'}">{item.name}</p>
-												<p class="text-[11px] text-slate-400 font-mono">{formatMoney(item.price_bdt)}</p>
+												<p class="text-xs font-bold truncate {item.is_available ? 'text-foreground' : 'text-muted-foreground line-through'}">{item.name}</p>
+												<p class="text-[11px] text-muted-foreground font-mono">{formatMoney(item.price_bdt)}</p>
 											</div>
 										</div>
 										<button
@@ -582,7 +582,7 @@
 											{#if item.is_available}
 												<ToggleRight class="w-8 h-8 text-emerald-500" />
 											{:else}
-												<ToggleLeft class="w-8 h-8 text-slate-300" />
+												<ToggleLeft class="w-8 h-8 text-muted-foreground" />
 											{/if}
 										</button>
 									</div>

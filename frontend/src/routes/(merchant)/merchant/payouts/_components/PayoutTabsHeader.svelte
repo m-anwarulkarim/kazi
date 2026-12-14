@@ -6,12 +6,12 @@
 </script>
 
 <div
-	class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+	class="px-5 py-4 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
 >
 	<div
 		role="tablist"
 		aria-label={t('ledger_tabs')}
-		class="inline-flex items-center p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 self-start"
+		class="inline-flex items-center p-1 rounded-2xl bg-muted/80 self-start"
 	>
 		<button
 			type="button"
@@ -20,15 +20,15 @@
 			onclick={() => (activeTab = 'history')}
 			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
 			'history'
-				? 'bg-white dark:bg-slate-900 text-[#5B4DFF] dark:text-violet-300 shadow-xs'
-				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				? 'bg-background text-primary dark:text-violet-300 shadow-xs'
+				: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 		>
 			<History class="w-3.5 h-3.5" />
 			<span>{t('payout_history')}</span>
 			<span
 				class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono {activeTab === 'history'
-					? 'bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/25 text-[#5B4DFF] dark:text-violet-300'
-					: 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}"
+					? 'bg-primary/10 dark:bg-primary/25 text-primary dark:text-violet-300'
+					: 'bg-muted/80 text-muted-foreground'}"
 			>
 				{formatNumber(payouts.length)}
 			</span>
@@ -40,16 +40,16 @@
 			onclick={() => (activeTab = 'commission')}
 			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
 			'commission'
-				? 'bg-white dark:bg-slate-900 text-[#5B4DFF] dark:text-violet-300 shadow-xs'
-				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				? 'bg-background text-primary dark:text-violet-300 shadow-xs'
+				: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 		>
 			<Receipt class="w-3.5 h-3.5" />
 			<span>{t('commission_breakdown')}</span>
 			<span
 				class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono {activeTab ===
 				'commission'
-					? 'bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/25 text-[#5B4DFF] dark:text-violet-300'
-					: 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}"
+					? 'bg-primary/10 dark:bg-primary/25 text-primary dark:text-violet-300'
+					: 'bg-muted/80 text-muted-foreground'}"
 			>
 				{formatNumber(commissions.length)}
 			</span>
@@ -61,8 +61,8 @@
 			onclick={() => (activeTab = 'rates')}
 			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
 			'rates'
-				? 'bg-white dark:bg-slate-900 text-[#5B4DFF] dark:text-violet-300 shadow-xs'
-				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				? 'bg-background text-primary dark:text-violet-300 shadow-xs'
+				: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 		>
 			<Percent class="w-3.5 h-3.5" />
 			<span>Commission & Rates</span>
@@ -74,15 +74,15 @@
 			onclick={() => (activeTab = 'statement')}
 			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
 			'statement'
-				? 'bg-white dark:bg-slate-900 text-[#5B4DFF] dark:text-violet-300 shadow-xs'
-				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				? 'bg-background text-primary dark:text-violet-300 shadow-xs'
+				: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 		>
 			<Calculator class="w-3.5 h-3.5" />
 			<span>{t('statement')}</span>
 		</button>
 	</div>
 
-	<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+	<p class="text-[11px] font-semibold text-muted-foreground">
 		{#if activeTab === 'history'}
 			{t('ui_showing_latest_payout_records', { p0: payouts.length })}
 		{:else if activeTab === 'rates'}

@@ -49,22 +49,22 @@
 			aria-label={t('close')}
 		></button>
 
-		<div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl z-10 overflow-hidden border border-slate-200/90 animate-in zoom-in-95 duration-150">
+		<div class="relative w-full max-w-md bg-background rounded-3xl shadow-2xl z-10 overflow-hidden border border-border/90 animate-in zoom-in-95 duration-150">
 			<!-- Header -->
-			<div class="px-6 pt-6 pb-4 flex items-center justify-between border-b border-slate-100">
+			<div class="px-6 pt-6 pb-4 flex items-center justify-between border-b border-border">
 				<div>
-					<h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+					<h3 class="text-base font-black text-foreground flex items-center gap-2">
 						<Star class="w-5 h-5 text-amber-500 fill-amber-500" />
 						<span>{t('rate_support_experience')}</span>
 					</h3>
-					<p class="text-xs text-slate-500 mt-0.5">
+					<p class="text-xs text-muted-foreground mt-0.5">
 						{t('ui_how_satisfied_are_you_with_ticket', { p0: ticketNumber })}
 					</p>
 				</div>
 				<button
 					type="button"
 					onclick={onClose}
-					class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+					class="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
 					aria-label={t('close')}
 				>
 					<X class="w-4 h-4" />
@@ -88,7 +88,7 @@
 								<Star
 									class="w-8 h-8 transition-colors {(hoverRating || rating) >= star
 										? 'text-amber-400 fill-amber-400'
-										: 'text-slate-200'}"
+										: 'text-muted-foreground'}"
 								/>
 							</button>
 						{/each}
@@ -110,7 +110,7 @@
 
 				<!-- Feedback Comment -->
 				<div class="space-y-1.5">
-					<label for="feedback-comment" class="text-xs font-bold text-slate-700">
+					<label for="feedback-comment" class="text-xs font-bold text-foreground">
 						{t('additional_feedback_optional')}
 					</label>
 					<textarea
@@ -118,24 +118,24 @@
 						bind:value={comment}
 						rows="3"
 						placeholder={t('tell_us_how_our_team_can_assist_you_better')}
-						class="w-full p-3 rounded-2xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 resize-none"
+						class="w-full p-3 rounded-2xl border border-border text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
 					></textarea>
 				</div>
 			</div>
 
 			<!-- Footer -->
-			<div class="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-3">
+			<div class="px-6 py-4 bg-muted/80 border-t border-border flex items-center justify-end gap-3">
 				<Button
 					variant="outline"
 					size="sm"
-					class="rounded-xl border-slate-200 text-xs font-semibold cursor-pointer"
+					class="rounded-xl border-border text-xs font-semibold cursor-pointer"
 					onclick={onClose}
 				>
 					{t('cancel')}
 				</Button>
 				<Button
 					size="sm"
-					class="rounded-xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 text-white text-xs font-bold shadow-sm shadow-[#5B4DFF]/20 cursor-pointer"
+					class="rounded-xl bg-gradient-to-r from-primary to-indigo-600 text-white text-xs font-bold shadow-sm shadow-primary/20 cursor-pointer"
 					onclick={submitRating}
 					disabled={submitting}
 				>

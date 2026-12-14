@@ -2,6 +2,7 @@
 	import { BookUser, Loader2, MapPin, Search, Trash2 } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
@@ -53,7 +54,7 @@
 			await api.delete(`/restaurants/my/delivery-addresses/${a.id}`);
 			items = items.filter((x) => x.id !== a.id);
 			onchange?.(items);
-			toast.success('Address removed');
+			toast.success(t('md_address_removed'));
 		} catch (e) {
 			toast.error(errorText(e, 'Could not remove the address'));
 		} finally {

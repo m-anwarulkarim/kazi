@@ -48,7 +48,7 @@
 	<div class="flex items-center gap-2 {size === 'lg' ? 'w-full' : ''}">
 		{#if f.canAccept}
 			<Button
-				class="{grow} {h} bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl gap-1.5 px-4 cursor-pointer"
+				class="{grow} {h} bg-amber-500 hover:bg-amber-600 text-foreground font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
 				aria-label={`Accept order ${n}`}
 				onclick={() => actions.askAccept(order)}
@@ -135,7 +135,7 @@
 	{#if f.showDispatch}
 		<Button
 			variant="outline"
-			class="{size === 'lg' || size === 'xl' ? 'w-full' : ''} {h} rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 font-bold gap-1.5 cursor-pointer"
+			class="{size === 'lg' || size === 'xl' ? 'w-full' : ''} {h} rounded-xl border-primary/30 text-primary hover:bg-primary/5 font-bold gap-1.5 cursor-pointer"
 			disabled={busy || f.dispatchDisabled}
 			aria-label={`Book delivery partner for order ${n}`}
 			onclick={() => actions.dispatchRider(order)}
@@ -144,7 +144,7 @@
 			{dispatching ? t('finding_rider') : t('call_nearby_rider')}
 		</Button>
 		{#if f.dispatchDisabled}
-			<p class="text-[11px] text-slate-500">{t('accept_the_order_first_to_call_a_rider')}</p>
+			<p class="text-[11px] text-muted-foreground">{t('accept_the_order_first_to_call_a_rider')}</p>
 		{/if}
 	{/if}
 

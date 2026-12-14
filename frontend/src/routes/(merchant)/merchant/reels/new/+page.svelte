@@ -2,13 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { api, formatApiError } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import { t } from '$lib/i18n';
 	import ReelForm, { type ReelFormPayload } from '../_components/ReelForm.svelte';
 
 	let saving = $state(false);
 
 	async function handleCreate(payload: ReelFormPayload) {
 		if (!payload.title || !payload.video_url) {
-			toast.error('Title and video URL are required.');
+			toast.error(t('md_title_url_required'));
 			return;
 		}
 		saving = true;

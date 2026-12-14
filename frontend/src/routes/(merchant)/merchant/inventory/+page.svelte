@@ -252,9 +252,9 @@
 		}
 	}
 
-	const th = 'px-3 py-2.5 text-left text-[11px] font-black uppercase tracking-wide text-slate-500';
+	const th = 'px-3 py-2.5 text-left text-[11px] font-black uppercase tracking-wide text-muted-foreground';
 	const selectCls =
-		'h-9 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 px-2.5 cursor-pointer';
+		'h-9 rounded-xl border border-border bg-background text-xs font-bold text-foreground px-2.5 cursor-pointer';
 </script>
 
 <svelte:head>
@@ -265,11 +265,11 @@
 	<!-- header -->
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-				<Package class="w-6 h-6 text-[#5B4DFF]" />
+			<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+				<Package class="w-6 h-6 text-primary" />
 				{t('inventory_stock')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{t('edit_stock_right_in_the_table_orders_deduct_stock')}
 			</p>
 		</div>
@@ -290,45 +290,45 @@
 	</div>
 
 	{#if poller.loading && !poller.hasLoadedOnce}
-		<div class="py-20 flex items-center justify-center gap-2 text-sm text-slate-500">
-			<Loader2 class="w-5 h-5 animate-spin text-[#5B4DFF]" />
+		<div class="py-20 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+			<Loader2 class="w-5 h-5 animate-spin text-primary" />
 			{t('loading')}
 		</div>
 	{:else}
 		<!-- KPI -->
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 			{#each [
-				{ label: t('total_products'), v: summary.total, icon: Boxes, cls: 'text-slate-700 bg-slate-100', filter: 'all' },
+				{ label: t('total_products'), v: summary.total, icon: Boxes, cls: 'text-foreground bg-muted', filter: 'all' },
 				{ label: t('tracked'), v: summary.tracked, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-100', filter: null },
 				{ label: t('low_stock'), v: summary.low, icon: AlertTriangle, cls: 'text-amber-700 bg-amber-100', filter: 'low' },
 				{ label: t('out_of_stock'), v: summary.oos, icon: Ban, cls: 'text-rose-700 bg-rose-100', filter: 'oos' }
 			] as k (k.label)}
 				<button
 					type="button"
-					class="text-left rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3 {k.filter ? 'hover:border-[#5B4DFF]/40 cursor-pointer' : 'cursor-default'}"
+					class="text-left rounded-2xl border border-border bg-background p-4 flex items-center gap-3 {k.filter ? 'hover:border-primary/40 cursor-pointer' : 'cursor-default'}"
 					onclick={() => k.filter && (filterTab = k.filter as StockFilter)}
 				>
 					<span class="w-10 h-10 rounded-xl inline-flex items-center justify-center {k.cls}">
 						<k.icon class="w-5 h-5" />
 					</span>
 					<span>
-						<span class="block text-xl font-black text-slate-900 leading-none">{formatNumber(k.v)}</span>
-						<span class="block text-[11px] font-bold text-slate-500 mt-1">{k.label}</span>
+						<span class="block text-xl font-black text-foreground leading-none">{formatNumber(k.v)}</span>
+						<span class="block text-[11px] font-bold text-muted-foreground mt-1">{k.label}</span>
 					</span>
 				</button>
 			{/each}
 		</div>
 
 		<!-- toolbar -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
+		<div class="rounded-2xl border border-border bg-background p-3 space-y-3">
 			<div class="flex flex-wrap items-center gap-2">
 				<div class="relative flex-1 min-w-48">
-					<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+					<Search class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
 					<input
 						type="search"
 						bind:value={searchQuery}
 						placeholder={t('minv_search_ph')}
-						class="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]"
+						class="w-full h-9 pl-9 pr-3 rounded-xl border border-border text-sm outline-none focus:border-primary"
 					/>
 				</div>
 				<select bind:value={categoryFilter} class={selectCls} aria-label={t('comm_type_category')}>
@@ -342,7 +342,7 @@
 					<option value="recent">{t('recently_updated')}</option>
 				</select>
 				<form class="inline-flex items-center gap-1.5" onsubmit={saveThreshold}>
-					<label for="inv-threshold" class="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+					<label for="inv-threshold" class="text-[11px] font-bold text-muted-foreground whitespace-nowrap">
 						{t('lowstock_at')}
 					</label>
 					<input
@@ -352,7 +352,7 @@
 						max="1000"
 						bind:value={thresholdInput}
 						oninput={() => (thresholdDirty = true)}
-						class="w-16 h-9 rounded-xl border border-slate-200 text-sm font-bold text-center outline-none focus:border-[#5B4DFF]"
+						class="w-16 h-9 rounded-xl border border-border text-sm font-bold text-center outline-none focus:border-primary"
 					/>
 					{#if thresholdDirty && Number(thresholdInput) !== threshold}
 						<Button type="submit" size="sm" disabled={savingThreshold}>
@@ -371,11 +371,11 @@
 						aria-selected={filterTab === c.key}
 						onclick={() => (filterTab = c.key)}
 						class="h-8 px-3 rounded-full text-xs font-bold border cursor-pointer inline-flex items-center gap-1.5 {filterTab === c.key
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-							: 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}"
+							? 'bg-primary text-white border-primary'
+							: 'bg-background text-muted-foreground border-border hover:bg-muted'}"
 					>
 						{c.label}
-						<span class="text-[10px] px-1.5 rounded-full {filterTab === c.key ? 'bg-white/20 text-white' : 'bg-slate-100 ' + (c.n > 0 ? c.tone : '')}">
+						<span class="text-[10px] px-1.5 rounded-full {filterTab === c.key ? 'bg-background/20 text-white' : 'bg-muted ' + (c.n > 0 ? c.tone : '')}">
 							{formatNumber(c.n)}
 						</span>
 					</button>
@@ -384,7 +384,7 @@
 
 			{#if selectedIds.length > 0}
 				<div class="flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 border border-violet-100 px-3 py-2">
-					<span class="text-xs font-black text-[#5B4DFF]">
+					<span class="text-xs font-black text-primary">
 						{formatNumber(selectedIds.length)} {t('selected')}
 					</span>
 					{#if selectedTracked > 0}
@@ -398,13 +398,13 @@
 							<Ban class="w-4 h-4" /> {t('mark_out_of_stock')}
 						</Button>
 					{:else}
-						<span class="text-[11px] text-slate-500">
+						<span class="text-[11px] text-muted-foreground">
 							{t('bulk_actions_apply_to_tracked_items_only')}
 						</span>
 					{/if}
 					<button
 						type="button"
-						class="ml-auto inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+						class="ml-auto inline-flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
 						onclick={() => toggleAll(false)}
 					>
 						<X class="w-3.5 h-3.5" />{t('clear')}
@@ -414,9 +414,9 @@
 		</div>
 
 		<!-- table -->
-		<div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+		<div class="rounded-2xl border border-border bg-background overflow-hidden">
 			{#if visible.length === 0}
-				<div class="p-12 text-center text-sm text-slate-400">
+				<div class="p-12 text-center text-sm text-muted-foreground">
 					{#if items.length === 0}
 						{t('no_products_yet_add_products_from_the_menu_first')}
 					{:else if filterTab === 'all' && !searchQuery && !categoryFilter}
@@ -428,12 +428,12 @@
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full min-w-176 text-left">
-						<thead class="bg-slate-50 border-b border-slate-200">
+						<thead class="bg-muted border-b border-border">
 							<tr>
 								<th class="{th} w-10">
 									<input
 										type="checkbox"
-										class="w-4 h-4 accent-[#5B4DFF] cursor-pointer"
+										class="w-4 h-4 accent-primary cursor-pointer"
 										checked={allVisibleSelected}
 										onchange={(e) => toggleAll(e.currentTarget.checked)}
 										aria-label={t('select_all')}
@@ -461,7 +461,7 @@
 						</tbody>
 					</table>
 				</div>
-				<p class="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">
+				<p class="px-4 py-2 border-t border-border text-[11px] text-muted-foreground">
 					{`Showing ${visible.length} of ${items.length} • ${summary.units} units in stock`}
 				</p>
 			{/if}
@@ -487,7 +487,7 @@
 	onconfirm={bulkOos}
 	oncancel={() => (confirmOosOpen = false)}
 >
-	<p class="text-sm text-slate-600">
+	<p class="text-sm text-muted-foreground">
 		{`Stock of ${selectedTracked} tracked item(s) will be set to 0 and customers will not be able to order them.`}
 	</p>
 </ConfirmDialog>

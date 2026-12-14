@@ -62,10 +62,10 @@ export const METHODS: MethodConfig[] = [
 		etaEn: 'Instant',
 		isMfs: false,
 		icon: Wallet,
-		iconBg: 'bg-[#5B4DFF]',
-		activeRing: 'border-[#5B4DFF] bg-[#5B4DFF]/5 dark:bg-[#5B4DFF]/15 ring-2 ring-[#5B4DFF]/25',
+		iconBg: 'bg-primary',
+		activeRing: 'border-primary bg-primary/5 dark:bg-primary/15 ring-2 ring-primary/25',
 		pillCls:
-			'bg-violet-100 text-[#5B4DFF] border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
+			'bg-violet-100 text-primary border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
 	}
 ];
 

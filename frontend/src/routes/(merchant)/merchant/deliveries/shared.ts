@@ -68,11 +68,11 @@ export interface FeeEstimate {
 
 /** Progress steps of an active request, in order. */
 export const STEPS: Array<{ key: string; en: string; bn: string }> = [
-	{ key: 'placed', en: 'Finding', bn: '' },
-	{ key: 'rider_assigned', en: 'Confirmed', bn: '' },
-	{ key: 'picked_up', en: 'Picked up', bn: '' },
-	{ key: 'in_transit', en: 'On the way', bn: '' },
-	{ key: 'delivered', en: 'Delivered', bn: '' }
+	{ key: 'placed', en: 'Finding', bn: 'খুঁজছে' },
+	{ key: 'rider_assigned', en: 'Confirmed', bn: 'নিশ্চিত' },
+	{ key: 'picked_up', en: 'Picked up', bn: 'পিক আপ হয়েছে' },
+	{ key: 'in_transit', en: 'On the way', bn: 'পথে আছে' },
+	{ key: 'delivered', en: 'Delivered', bn: 'ডেলিভারি হয়েছে' }
 ];
 
 export function stepIndex(status: string): number {

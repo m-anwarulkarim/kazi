@@ -107,11 +107,11 @@
 	const td = 'px-3 py-3 align-middle';
 </script>
 
-<tr class="border-b border-slate-100 {selected ? 'bg-violet-50/50' : oos ? 'bg-rose-50/30' : 'bg-white'}">
+<tr class="border-b border-border {selected ? 'bg-violet-50/50' : oos ? 'bg-rose-50/30' : 'bg-background'}">
 	<td class="{td} w-10">
 		<input
 			type="checkbox"
-			class="w-4 h-4 accent-[#5B4DFF] cursor-pointer"
+			class="w-4 h-4 accent-primary cursor-pointer"
 			checked={selected}
 			onchange={(e) => onselect(e.currentTarget.checked)}
 			aria-label={t('select')}
@@ -119,9 +119,9 @@
 	</td>
 
 	<td class="{td} min-w-48">
-		<p class="text-sm font-black text-slate-900 leading-tight">{itemName(item)}</p>
+		<p class="text-sm font-black text-foreground leading-tight">{itemName(item)}</p>
 		{#if itemCategory(item)}
-			<p class="text-[11px] font-bold text-slate-400 mt-0.5">{itemCategory(item)}</p>
+			<p class="text-[11px] font-bold text-muted-foreground mt-0.5">{itemCategory(item)}</p>
 		{/if}
 	</td>
 
@@ -135,7 +135,7 @@
 				{formatNumber(item.stock_quantity)} {t('minv_badge_low')}
 			</Badge>
 		{:else if !item.track_stock}
-			<Badge class="border text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200">
+			<Badge class="border text-[10px] font-bold bg-muted text-muted-foreground border-border">
 				<InfinityIcon class="w-3 h-3 mr-1" />{t('minv_badge_unlimited')}
 			</Badge>
 		{:else}
@@ -148,10 +148,10 @@
 	<td class="{td} w-40">
 		{#if item.track_stock}
 			<div class="flex items-center gap-2">
-				<span class="text-sm font-black text-slate-900 tabular-nums w-10 text-right">
+				<span class="text-sm font-black text-foreground tabular-nums w-10 text-right">
 					{formatNumber(item.stock_quantity)}
 				</span>
-				<div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+				<div class="flex-1 h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
 					<div
 						class="h-full rounded-full {oos ? 'bg-rose-500' : low ? 'bg-amber-500' : 'bg-emerald-500'}"
 						style="width: {oos ? 0 : Math.max(pct, 6)}%"
@@ -159,17 +159,17 @@
 				</div>
 			</div>
 		{:else}
-			<span class="text-xs text-slate-400">—</span>
+			<span class="text-xs text-muted-foreground">—</span>
 		{/if}
 	</td>
 
 	<td class="{td}">
 		{#if editing}
 			<div class="flex flex-wrap items-center gap-1.5">
-				<div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+				<div class="inline-flex items-center rounded-lg border border-border bg-background overflow-hidden">
 					<button
 						type="button"
-						class="w-8 h-8 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+						class="w-8 h-8 inline-flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
 						onclick={() => setDraft(draft - 1)}
 						disabled={busy || draft <= 0}
 						aria-label={t('decrease')}
@@ -180,7 +180,7 @@
 						type="number"
 						min="0"
 						inputmode="numeric"
-						class="w-14 h-8 text-center text-sm font-black text-slate-900 border-x border-slate-200 outline-none focus:bg-violet-50 tabular-nums"
+						class="w-14 h-8 text-center text-sm font-black text-foreground border-x border-border outline-none focus:bg-violet-50 tabular-nums"
 						value={draft}
 						oninput={(e) => setDraft(Number(e.currentTarget.value))}
 						onkeydown={onKey}
@@ -189,7 +189,7 @@
 					/>
 					<button
 						type="button"
-						class="w-8 h-8 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+						class="w-8 h-8 inline-flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
 						onclick={() => setDraft(draft + 1)}
 						disabled={busy}
 						aria-label={t('increase')}
@@ -201,7 +201,7 @@
 				{#if changed}
 					{#if !enableTrack}
 						<select
-							class="h-8 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 px-1.5 cursor-pointer"
+							class="h-8 rounded-lg border border-border bg-background text-[11px] font-bold text-foreground px-1.5 cursor-pointer"
 							value={reason}
 							onchange={(e) => (reasonSel = e.currentTarget.value as StockReason)}
 							disabled={busy}
@@ -214,7 +214,7 @@
 					{/if}
 					<button
 						type="button"
-						class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#5B4DFF] text-white hover:bg-[#4a3ee6] cursor-pointer disabled:opacity-60"
+						class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-primary text-white hover:bg-[#4a3ee6] cursor-pointer disabled:opacity-60"
 						onclick={save}
 						disabled={busy}
 						aria-label={t('minv_threshold_save')}
@@ -223,7 +223,7 @@
 					</button>
 					<button
 						type="button"
-						class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer"
+						class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted cursor-pointer"
 						onclick={cancel}
 						disabled={busy}
 						aria-label={t('pm_cancel')}
@@ -231,17 +231,17 @@
 						<X class="w-4 h-4" />
 					</button>
 				{:else if busy}
-					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+					<Loader2 class="w-4 h-4 animate-spin text-primary" />
 				{/if}
 			</div>
 		{:else}
 			<button
 				type="button"
-				class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-60"
+				class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-background text-xs font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-60"
 				onclick={startTracking}
 				disabled={busy}
 			>
-				<Boxes class="w-3.5 h-3.5 text-[#5B4DFF]" />
+				<Boxes class="w-3.5 h-3.5 text-primary" />
 				{t('track_stock')}
 			</button>
 		{/if}
@@ -250,7 +250,7 @@
 	<td class="{td} text-right w-12">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger
-				class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+				class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
 				aria-label={t('actions')}
 			>
 				<MoreVertical class="w-4 h-4" />

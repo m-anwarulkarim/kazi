@@ -9,7 +9,7 @@
 <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
 	<!-- Card 1: Available Balance (Hero Indigo + Daily Limit Progress) -->
 	<div
-		class="col-span-2 lg:col-span-1 relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#5B4DFF] via-indigo-600 to-violet-700 p-4 text-white shadow-lg shadow-[#5B4DFF]/20 flex flex-col justify-between"
+		class="col-span-2 lg:col-span-1 relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-indigo-600 to-violet-700 p-4 text-white shadow-lg shadow-primary/20 flex flex-col justify-between"
 	>
 		<div class="flex items-start justify-between gap-2">
 			<div>
@@ -20,7 +20,7 @@
 					{formatMoney(availableBalancePaisa)}
 				</p>
 			</div>
-			<span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+			<span class="w-8 h-8 rounded-xl bg-background/15 flex items-center justify-center shrink-0">
 				<Wallet class="w-4 h-4 text-white" />
 			</span>
 		</div>
@@ -30,9 +30,9 @@
 				<span>{t('daily_limit')}</span>
 				<span class="font-mono">{formatNumber(dailyProgressPct)}%</span>
 			</div>
-			<div class="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+			<div class="h-1.5 w-full rounded-full bg-background/20 overflow-hidden">
 				<div
-					class="h-full rounded-full bg-white transition-all duration-300"
+					class="h-full rounded-full bg-background transition-all duration-300"
 					style="width: {dailyProgressPct}%"
 				></div>
 			</div>
@@ -44,10 +44,10 @@
 
 	<!-- Card 2: Pending Payouts -->
 	<div
-		class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-between"
+		class="rounded-2xl border border-border/80 bg-background p-4 flex flex-col justify-between"
 	>
 		<div class="flex items-start justify-between gap-2">
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] font-semibold text-muted-foreground">
 				{t('pending_payouts')}
 			</p>
 			<span
@@ -70,10 +70,10 @@
 
 	<!-- Card 3: This Month Revenue -->
 	<div
-		class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-between"
+		class="rounded-2xl border border-border/80 bg-background p-4 flex flex-col justify-between"
 	>
 		<div class="flex items-start justify-between gap-2">
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] font-semibold text-muted-foreground">
 				{t('this_month_revenue')}
 			</p>
 			<span
@@ -82,15 +82,15 @@
 				<TrendingUp class="w-3.5 h-3.5" />
 			</span>
 		</div>
-		<p class="text-xl font-black font-mono text-slate-900 dark:text-white mt-1.5">
+		<p class="text-xl font-black font-mono text-foreground dark:text-white mt-1.5">
 			{formatMoney(thisMonthRevenuePaisa)}
 		</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-3 leading-snug">
+		<p class="text-[10px] text-muted-foreground mt-3 leading-snug">
 			{t('comm_114')}
-			<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
+			<span class="font-mono font-bold text-foreground">
 				{formatMoney(thisMonthCommissionPaisa)}
 			</span>
-			<span class="text-slate-400 dark:text-slate-500">
+			<span class="text-muted-foreground">
 				({formatNumber(commissionRate)}%)
 			</span>
 		</p>
@@ -98,10 +98,10 @@
 
 	<!-- Card 4: Total Paid Out -->
 	<div
-		class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-between"
+		class="rounded-2xl border border-border/80 bg-background p-4 flex flex-col justify-between"
 	>
 		<div class="flex items-start justify-between gap-2">
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+			<p class="text-[11px] font-semibold text-muted-foreground">
 				{t('total_paid_out')}
 			</p>
 			<span
@@ -113,15 +113,15 @@
 		<p class="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1.5">
 			{formatMoney(totalPaidOutPaisa)}
 		</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-3 leading-snug">
+		<p class="text-[10px] text-muted-foreground mt-3 leading-snug">
 			{#if totalFeesPaidPaisa > 0}
 				{t('total_fees_paid')}
-				<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
+				<span class="font-mono font-bold text-foreground">
 					{formatMoney(totalFeesPaidPaisa)}
 				</span>
 			{:else if summary?.lifetime_net && summary.lifetime_net > 0}
 				{t('lifetime_net')}
-				<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
+				<span class="font-mono font-bold text-foreground">
 					{formatMoney(summary.lifetime_net)}
 				</span>
 			{:else}
@@ -139,17 +139,17 @@
 				{t('ref_method_wallet')}
 			</p>
 			<span
-				class="w-7 h-7 rounded-lg bg-[#5B4DFF]/15 dark:bg-[#5B4DFF]/30 text-[#5B4DFF] dark:text-violet-300 flex items-center justify-center shrink-0"
+				class="w-7 h-7 rounded-lg bg-primary/15 dark:bg-primary/30 text-primary dark:text-violet-300 flex items-center justify-center shrink-0"
 			>
 				<Zap class="w-3.5 h-3.5" />
 			</span>
 		</div>
-		<p class="text-xl font-black font-mono text-[#5B4DFF] dark:text-violet-300 mt-1.5">
+		<p class="text-xl font-black font-mono text-primary dark:text-violet-300 mt-1.5">
 			{formatMoney(walletBalancePaisa)}
 		</p>
 		<div class="mt-3">
 			<span
-				class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/25 text-[#5B4DFF] dark:text-violet-200 border border-[#5B4DFF]/20 dark:border-violet-400/30"
+				class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 dark:bg-primary/25 text-primary dark:text-violet-200 border border-primary/20 dark:border-violet-400/30"
 			>
 				{t('instant_0_fee')}
 			</span>

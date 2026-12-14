@@ -52,8 +52,8 @@ export const PROMO_TYPES: {
 		descEn: 'Discount a percentage off the order total',
 		icon: Percent,
 		accent: '#5B4DFF',
-		badgeBg: 'bg-[#5B4DFF]/10',
-		badgeText: 'text-[#5B4DFF]'
+		badgeBg: 'bg-primary/10',
+		badgeText: 'text-primary'
 	},
 	{
 		key: 'flat',

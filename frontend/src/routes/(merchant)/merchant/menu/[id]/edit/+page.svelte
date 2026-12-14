@@ -98,11 +98,11 @@
 	<div>
 		<a
 			href="/merchant/menu"
-			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800"
+			class="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground"
 		>
 			<ArrowLeft class="w-3.5 h-3.5" /> Back to {merchantStore.terminology.itemPlural}
 		</a>
-		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">
+		<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight mt-2">
 			Edit {merchantStore.terminology.itemSingular}{item ? `: ${item.name}` : ''}
 		</h1>
 	</div>
@@ -110,14 +110,14 @@
 	<MenuTabs />
 
 	{#if loading}
-		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">Loading...</p>
+		<div class="py-24 text-center bg-background rounded-2xl border border-border/80">
+			<div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-semibold text-muted-foreground">Loading...</p>
 		</div>
 	{:else if !item}
-		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
-			<p class="text-sm font-bold text-slate-800">{merchantStore.terminology.itemSingular} not found (it may have been deleted)</p>
-			<a href="/merchant/menu" class="text-xs font-bold text-[#5B4DFF] hover:underline">Back to {merchantStore.terminology.itemPlural}</a>
+		<div class="p-14 rounded-2xl border border-border/80 bg-background text-center space-y-3 shadow-xs">
+			<p class="text-sm font-bold text-foreground">{merchantStore.terminology.itemSingular} not found (it may have been deleted)</p>
+			<a href="/merchant/menu" class="text-xs font-bold text-primary hover:underline">Back to {merchantStore.terminology.itemPlural}</a>
 		</div>
 	{:else}
 		<ProductForm

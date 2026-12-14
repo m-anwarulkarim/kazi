@@ -169,15 +169,15 @@
 
 <div class="space-y-6 max-w-6xl mx-auto pb-12">
 	<!-- Top Header -->
-	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/80">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-				<div class="w-10 h-10 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+			<h1 class="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2.5">
+				<div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
 					<Tag class="w-5 h-5" />
 				</div>
 				<span>{t('promotions_special_offers')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('create_discount_coupons_and_special_offers_to_attr')}
 			</p>
 		</div>
@@ -188,15 +188,15 @@
 				size="sm"
 				onclick={loadPromos}
 				disabled={loading}
-				class="rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 h-10 px-4 text-xs font-bold gap-1.5 cursor-pointer shadow-2xs"
+				class="rounded-2xl border-border text-foreground hover:bg-muted h-10 px-4 text-xs font-bold gap-1.5 cursor-pointer shadow-2xs"
 			>
-				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-primary' : ''}" />
 				<span>{t('refresh')}</span>
 			</Button>
 
 			<Button
 				onclick={() => goto('/merchant/promotions/new')}
-				class="rounded-2xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white h-10 px-5 text-xs font-bold gap-2 cursor-pointer shadow-md shadow-[#5B4DFF]/20"
+				class="rounded-2xl bg-primary hover:bg-primary/90 text-white h-10 px-5 text-xs font-bold gap-2 cursor-pointer shadow-md shadow-primary/20"
 			>
 				<Plus class="w-4 h-4" />
 				<span>{t('new_promotion')}</span>
@@ -207,13 +207,13 @@
 	<!-- 4 KPI Stat Cards -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		<!-- Active -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+					<p class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 						{t('active_promotions')}
 					</p>
-					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+					<p class="text-2xl font-black text-foreground mt-1 font-mono">
 						{formatNumber(stats.active)}
 					</p>
 					<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
@@ -227,33 +227,33 @@
 		</Card>
 
 		<!-- Total Used -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+					<p class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 						{t('total_redemptions')}
 					</p>
-					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+					<p class="text-2xl font-black text-foreground mt-1 font-mono">
 						{formatNumber(stats.totalUsed)}
 					</p>
-					<p class="text-[11px] text-[#5B4DFF] font-semibold mt-0.5">
+					<p class="text-[11px] text-primary font-semibold mt-0.5">
 						{t('orders_with_promo_applied')}
 					</p>
 				</div>
-				<div class="w-11 h-11 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+				<div class="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
 					<TrendingUp class="w-5 h-5" />
 				</div>
 			</CardContent>
 		</Card>
 
 		<!-- Scheduled -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+					<p class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 						{t('upcoming_scheduled')}
 					</p>
-					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+					<p class="text-2xl font-black text-foreground mt-1 font-mono">
 						{formatNumber(stats.scheduled)}
 					</p>
 					<p class="text-[11px] text-amber-600 font-semibold mt-0.5">
@@ -267,20 +267,20 @@
 		</Card>
 
 		<!-- Expired / Inactive -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border/80 shadow-xs bg-background">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+					<p class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
 						{t('expired_inactive')}
 					</p>
-					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+					<p class="text-2xl font-black text-foreground mt-1 font-mono">
 						{formatNumber(stats.expired + stats.inactive)}
 					</p>
-					<p class="text-[11px] text-slate-400 font-semibold mt-0.5">
+					<p class="text-[11px] text-muted-foreground font-semibold mt-0.5">
 						{t('not_currently_active')}
 					</p>
 				</div>
-				<div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+				<div class="w-11 h-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center">
 					<Tag class="w-5 h-5" />
 				</div>
 			</CardContent>
@@ -291,18 +291,18 @@
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<!-- Search -->
 		<div class="relative flex-1 sm:max-w-xs">
-			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+			<Search class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 			<input
 				type="text"
 				bind:value={searchQuery}
 				placeholder={t('search_promotions')}
-				class="w-full pl-9 pr-9 h-10 text-xs bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
+				class="w-full pl-9 pr-9 h-10 text-xs bg-background border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
 			/>
 			{#if searchQuery}
 				<button
 					type="button"
 					onclick={() => (searchQuery = '')}
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground cursor-pointer"
 				>
 					<X class="w-3.5 h-3.5" />
 				</button>
@@ -310,7 +310,7 @@
 		</div>
 
 		<!-- Status Filter Tabs -->
-		<div class="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-bold">
+		<div class="flex items-center gap-1 p-1 bg-muted rounded-2xl border border-border/60 overflow-x-auto text-xs font-bold">
 			{#each [
 				{ key: 'all', labelBn: '', labelEn: 'All', count: stats.total },
 				{ key: 'active', labelBn: '', labelEn: 'Active', count: stats.active },
@@ -321,10 +321,10 @@
 				<button
 					type="button"
 					onclick={() => (statusFilter = tab.key as StatusFilter)}
-					class="px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 {statusFilter === tab.key ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}"
+					class="px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 {statusFilter === tab.key ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'}"
 				>
 					<span>{isBn ? tab.labelBn : tab.labelEn}</span>
-					<span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md {statusFilter === tab.key ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/60 text-slate-500'}">
+					<span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md {statusFilter === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted/60 text-muted-foreground'}">
 						{formatNumber(tab.count)}
 					</span>
 				</button>
@@ -334,28 +334,28 @@
 
 	<!-- Promotions Cards List -->
 	{#if loading}
-		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200/80 shadow-xs">
-			<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto mb-3" />
-			<p class="text-xs font-bold text-slate-500">{t('loading_promotions')}</p>
+		<div class="py-24 text-center bg-background rounded-3xl border border-border/80 shadow-xs">
+			<Loader2 class="w-8 h-8 text-primary animate-spin mx-auto mb-3" />
+			<p class="text-xs font-bold text-muted-foreground">{t('loading_promotions')}</p>
 		</div>
 	{:else if filteredPromos.length === 0}
-		<div class="p-16 rounded-3xl border border-slate-200/80 bg-white text-center space-y-4 shadow-xs">
-			<div class="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+		<div class="p-16 rounded-3xl border border-border/80 bg-background text-center space-y-4 shadow-xs">
+			<div class="w-16 h-16 rounded-3xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
 				<Tag class="w-8 h-8" />
 			</div>
 			<div>
-				<h3 class="text-base font-black text-slate-800">
+				<h3 class="text-base font-black text-foreground">
 					{searchQuery
 						? (t('no_promotions_match_your_search'))
 						: (t('no_promotions_found'))}
 				</h3>
-				<p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+				<p class="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
 					{t('create_your_first_special_offer_or_coupon_discount')}
 				</p>
 			</div>
 			<Button
 				onclick={() => goto('/merchant/promotions/new')}
-				class="rounded-2xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white px-5 h-10 text-xs font-bold cursor-pointer gap-2"
+				class="rounded-2xl bg-primary hover:bg-primary/90 text-white px-5 h-10 text-xs font-bold cursor-pointer gap-2"
 			>
 				<Plus class="w-4 h-4" />
 				<span>{t('create_first_promotion')}</span>
@@ -369,7 +369,7 @@
 				{@const status = getPromoStatus(promo)}
 				{@const isBusy = togglingId === promo.id || deletingId === promo.id}
 
-				<div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all p-5 space-y-4 flex flex-col justify-between">
+				<div class="bg-background rounded-3xl border border-border/80 shadow-xs hover:shadow-md transition-all p-5 space-y-4 flex flex-col justify-between">
 					<div class="space-y-3">
 						<!-- Card Top: Type Badge & Status / Switch -->
 						<div class="flex items-start justify-between gap-3">
@@ -393,7 +393,7 @@
 												{t('scheduled')}
 											</Badge>
 										{:else if status === 'expired'}
-											<Badge class="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-bold">
+											<Badge class="bg-muted text-muted-foreground border-border text-[10px] font-bold">
 												{t('expired')}
 											</Badge>
 										{:else}
@@ -402,7 +402,7 @@
 											</Badge>
 										{/if}
 									</div>
-									<h2 class="text-sm font-black text-slate-900 mt-1 line-clamp-1">
+									<h2 class="text-sm font-black text-foreground mt-1 line-clamp-1">
 										{promo.title}
 									</h2>
 								</div>
@@ -414,28 +414,28 @@
 								onclick={() => togglePromo(promo.id, promo.is_active)}
 								disabled={isBusy}
 								title={promo.is_active ? (t('deactivate')) : (t('activate'))}
-								class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {promo.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}"
+								class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {promo.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-muted text-muted-foreground hover:bg-muted'}"
 							>
 								{#if togglingId === promo.id}
 									<Loader2 class="w-4 h-4 animate-spin" />
 								{:else}
-									<CheckCircle2 class="w-4 h-4 {promo.is_active ? 'text-emerald-600' : 'text-slate-400'}" />
+									<CheckCircle2 class="w-4 h-4 {promo.is_active ? 'text-emerald-600' : 'text-muted-foreground'}" />
 								{/if}
 							</button>
 						</div>
 
 						<!-- Details Box -->
-						<div class="bg-slate-50/70 rounded-2xl p-3.5 space-y-2 text-xs">
+						<div class="bg-muted/70 rounded-2xl p-3.5 space-y-2 text-xs">
 							<div class="flex items-center justify-between text-[11px]">
-								<span class="text-slate-500">{t('min_order_116')}</span>
-								<span class="font-bold text-slate-800">
+								<span class="text-muted-foreground">{t('min_order_116')}</span>
+								<span class="font-bold text-foreground">
 									{promo.min_order > 0 ? formatTaka(promo.min_order) : (t('no_minimum'))}
 								</span>
 							</div>
 
 							{#if promo.max_discount}
 								<div class="flex items-center justify-between text-[11px]">
-									<span class="text-slate-500">{t('max_discount')}</span>
+									<span class="text-muted-foreground">{t('max_discount')}</span>
 									<span class="font-bold text-emerald-600">{formatTaka(promo.max_discount)}</span>
 								</div>
 							{/if}
@@ -443,23 +443,23 @@
 							<!-- Usage Progress -->
 							<div class="space-y-1 pt-1">
 								<div class="flex items-center justify-between text-[11px]">
-									<span class="text-slate-500">{t('redemptions_117')}</span>
-									<span class="font-bold text-slate-800">
+									<span class="text-muted-foreground">{t('redemptions_117')}</span>
+									<span class="font-bold text-foreground">
 										{formatNumber(promo.used_count || 0)} {promo.usage_limit ? `/ ${formatNumber(promo.usage_limit)}` : (t('times'))}
 									</span>
 								</div>
 								{#if promo.usage_limit}
 									{@const pct = Math.min(100, Math.round(((promo.used_count || 0) / promo.usage_limit) * 100))}
-									<div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-										<div class="h-full bg-[#5B4DFF] rounded-full transition-all" style="width: {pct}%"></div>
+									<div class="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+										<div class="h-full bg-primary rounded-full transition-all" style="width: {pct}%"></div>
 									</div>
 								{/if}
 							</div>
 
 							<!-- Validity Dates -->
-							<div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60 text-slate-500">
+							<div class="flex items-center justify-between text-[11px] pt-1 border-t border-border/60 text-muted-foreground">
 								<span class="flex items-center gap-1">
-									<Calendar class="w-3.5 h-3.5 text-slate-400" />
+									<Calendar class="w-3.5 h-3.5 text-muted-foreground" />
 									{formatDate(promo.starts_at)} – {formatDate(promo.ends_at)}
 								</span>
 							</div>
@@ -467,14 +467,14 @@
 					</div>
 
 					<!-- Card Actions (Edit & Delete) -->
-					<div class="flex items-center justify-between pt-3 border-t border-slate-100">
+					<div class="flex items-center justify-between pt-3 border-t border-border">
 						<Button
 							variant="outline"
 							size="sm"
 							onclick={() => goto(`/merchant/promotions/${promo.id}/edit`)}
-							class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 px-3.5 text-xs font-bold gap-1.5 cursor-pointer"
+							class="rounded-xl border-border text-foreground hover:bg-muted h-9 px-3.5 text-xs font-bold gap-1.5 cursor-pointer"
 						>
-							<Pencil class="w-3.5 h-3.5 text-slate-500" />
+							<Pencil class="w-3.5 h-3.5 text-muted-foreground" />
 							<span>{t('edit')}</span>
 						</Button>
 
