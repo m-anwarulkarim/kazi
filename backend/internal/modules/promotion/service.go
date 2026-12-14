@@ -91,9 +91,13 @@ func (s *promotionService) calculateDiscount(ctx context.Context, coupon *models
 
 	var discount int64
 	switch couponType {
-	case models.CouponTypePercentage:
-		discount = orderAmount * coupon.Value / 10000
-		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
+	case models.CouponTypePercentage, models.CouponTypeCashback:
+		bps := coupon.Value
+		if bps > 0 && bps <= 100 {
+			bps = bps * 100
+		}
+		discount = orderAmount * bps / 10000
+		if coupon.MaxDiscount != nil && *coupon.MaxDiscount > 0 && discount > *coupon.MaxDiscount {
 			discount = *coupon.MaxDiscount
 		}
 
@@ -107,14 +111,15 @@ func (s *promotionService) calculateDiscount(ctx context.Context, coupon *models
 	case models.CouponTypeFreeDelivery:
 		discount = coupon.Value
 
-	case models.CouponTypeCashback:
-		discount = orderAmount * coupon.Value / 10000
-		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
-			discount = *coupon.MaxDiscount
-		}
-
 	case models.CouponTypeBogo:
-		discount = coupon.Value
+		if coupon.Value <= 100 {
+			discount = orderAmount / 2
+			if coupon.MaxDiscount != nil && *coupon.MaxDiscount > 0 && discount > *coupon.MaxDiscount {
+				discount = *coupon.MaxDiscount
+			}
+		} else {
+			discount = coupon.Value
+		}
 
 	default:
 		discount = coupon.Value

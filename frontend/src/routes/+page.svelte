@@ -333,37 +333,37 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 				{/if}
 			</div>
 
-			<!-- Compact Quick-Switch Pills (Rides · Food · Mart · AI) -->
-			<div class="mt-8 flex items-center justify-center flex-wrap gap-2">
-				<a href="/rides" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+			<!-- Compact Quick-Switch Pills (Single Line on Desktop, Swipeable on Mobile) -->
+			<div class="mt-7 flex items-center sm:justify-center flex-nowrap overflow-x-auto no-scrollbar scrollbar-none max-w-full gap-1.5 sm:gap-2 px-1">
+				<a href="/rides" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Car class="w-3.5 h-3.5" />
 					{t('rides_17')}
 				</a>
-				<a href="/rides?category=school" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#00EB79]/20 hover:bg-[#00EB79]/30 backdrop-blur-md border border-[#00EB79]/40 text-xs font-bold text-[#00EB79] transition-colors shadow-sm">
+				<a href="/rides?category=school" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00EB79]/20 hover:bg-[#00EB79]/30 backdrop-blur-md border border-[#00EB79]/40 text-xs font-bold text-[#00EB79] transition-colors shadow-sm">
 					<Baby class="w-3.5 h-3.5" />
 					{t('ui_kids_saferide')}
 				</a>
-				<a href="/food" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/food" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<UtensilsCrossed class="w-3.5 h-3.5" />
 					{t('food_18')}
 				</a>
-				<a href="/turbo-mart" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/turbo-mart" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Zap class="w-3.5 h-3.5" />
 					{t('turbo_mart_19')}
 				</a>
-				<a href="/parcel" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/parcel" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Package class="w-3.5 h-3.5" />
 					{t('parcel_20')}
 				</a>
-				<a href="/pharmacy" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/pharmacy" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<HeartPulse class="w-3.5 h-3.5" />
 					{t('pharmacy')}
 				</a>
-				<a href="/wallet" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/wallet" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Wallet class="w-3.5 h-3.5" />
 					{t('wallet')}
 				</a>
-				<a href="/profile?tab=rewards" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/profile?tab=rewards" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Sparkles class="w-3.5 h-3.5" />
 					Rewards
 				</a>
@@ -428,23 +428,17 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	{/if}
 
 	<!-- ========================================================= -->
-	<!-- 1c. COUPON STRIP + CLAIMABLE OFFER BANNER                  -->
-	<!-- ========================================================= -->
-	{#if userLocation.isServiceable !== false}
-		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<PromoClaimStrip />
-		</div>
-	{/if}
-
-	<!-- ========================================================= -->
-	<!-- 2. CLEAN EVERYTHING-APP SERVICES GRID                     -->
-	<!-- ========================================================= -->
-	<!-- ========================================================= -->
 	<!-- 2. LOCAL SERVICES GRID (Dynamic from API)                 -->
 	<!-- ========================================================= -->
 	{#each parts.before as sec (sec.id)}
 		{@render homeSection(sec)}
 	{/each}
+
+	{#if userLocation.isServiceable !== false && ![...parts.before, ...parts.after].some((s) => s.type === 'recommended')}
+		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
+			<PromoClaimStrip />
+		</div>
+	{/if}
 
 	{#if parts.offered.length > 0}
 		<PartChain parts={parts.offered} anchor="home-chooser" bind:opened onchange={rememberOpened} content={openedPart} />
@@ -718,6 +712,11 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 {#snippet homeSection(sec: HomeSection)}
 	{#if sec.type === 'recommended'}
 		{@render railOf(sec, 'recommended', t('ui_recommended_for_you'), (sec.config.scope ?? 'local') === 'local')}
+		{#if userLocation.isServiceable !== false && sec.id === [...parts.before, ...parts.after].find((s) => s.type === 'recommended')?.id}
+			<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
+				<PromoClaimStrip />
+			</div>
+		{/if}
 	{:else if sec.type === 'services'}
 		{@render servicesBlock(sec)}
 	{:else if sec.type === 'global_services'}

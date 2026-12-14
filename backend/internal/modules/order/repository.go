@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -406,12 +407,30 @@ func (r *orderRepository) ValidateCoupon(ctx context.Context, code string, order
 	}
 
 	var discount int64
-	if coupon.Type != nil && *coupon.Type == DiscountPercentage {
-		discount = (orderAmountPaisa * coupon.Value) / 10000
-		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
+	cType := ""
+	if coupon.Type != nil {
+		cType = strings.ToLower(strings.TrimSpace(*coupon.Type))
+	}
+	switch cType {
+	case DiscountPercentage, "cashback":
+		bps := coupon.Value
+		if bps > 0 && bps <= 100 {
+			bps = bps * 100
+		}
+		discount = (orderAmountPaisa * bps) / 10000
+		if coupon.MaxDiscount != nil && *coupon.MaxDiscount > 0 && discount > *coupon.MaxDiscount {
 			discount = *coupon.MaxDiscount
 		}
-	} else {
+	case "bogo":
+		if coupon.Value <= 100 {
+			discount = orderAmountPaisa / 2
+			if coupon.MaxDiscount != nil && *coupon.MaxDiscount > 0 && discount > *coupon.MaxDiscount {
+				discount = *coupon.MaxDiscount
+			}
+		} else {
+			discount = coupon.Value
+		}
+	default:
 		discount = coupon.Value
 	}
 

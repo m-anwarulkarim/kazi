@@ -15,9 +15,25 @@ export interface VoucherLike {
 }
 
 /**
+ * Normalizes a coupon percentage value: values > 100 are basis points (e.g. 1500 -> 15%),
+ * while values <= 100 are whole percentages (e.g. 10 -> 10%, 15 -> 15%).
+ */
+export function normalizeCouponPercent(raw: number | null | undefined): number {
+	const val = Number(raw || 0);
+	if (!Number.isFinite(val) || val <= 0) return 0;
+	return val > 100 ? val / 100 : val;
+}
+
+function formatCouponPercentStr(raw: number | null | undefined): string {
+	const pct = normalizeCouponPercent(raw);
+	if (pct <= 0) return '0';
+	return Number.isInteger(pct) ? String(pct) : pct.toFixed(1).replace(/\.0$/, '');
+}
+
+/**
  * Formats a voucher's primary benefit badge strictly from its numeric type & value
  * using the active country's currency (`coupons.value` is stored in minor units for
- * fixed/free_delivery and basis points for percentage/cashback).
+ * fixed/free_delivery, and either whole percentages or basis points for percentage/cashback).
  * Never falls back to hardcoded "Tk" or "৳".
  */
 export function formatVoucherBadge(v: VoucherLike): string {
@@ -28,7 +44,7 @@ export function formatVoucherBadge(v: VoucherLike): string {
 		return t('free_delivery') || 'Free Delivery';
 	}
 	if (type === 'percentage' || type === 'cashback') {
-		const pct = val > 0 ? (val / 100).toFixed(val % 100 === 0 ? 0 : 1) : '0';
+		const pct = formatCouponPercentStr(val);
 		return type === 'cashback' ? `${pct}% CASHBACK` : `${pct}% OFF`;
 	}
 	if (type === 'bogo') {
@@ -50,8 +66,14 @@ export function formatVoucherBenefit(v: VoucherLike): string {
 	if (type === 'free_delivery') {
 		return t('free_delivery') || 'Free Delivery';
 	}
+	if (type === 'bogo') {
+		if (v.max_discount && v.max_discount > 0) {
+			return `Buy 1 Get 1 Free, up to ${formatCurrency(v.max_discount, country.current, { isMinorUnits: true })}`;
+		}
+		return 'Buy 1 Get 1 Free';
+	}
 	if (type === 'percentage' || type === 'cashback') {
-		const pct = val > 0 ? (val / 100).toFixed(val % 100 === 0 ? 0 : 1) : '0';
+		const pct = formatCouponPercentStr(val);
 		const suffix = type === 'cashback' ? 'cashback' : 'off';
 		if (v.max_discount && v.max_discount > 0) {
 			return `${pct}% ${suffix}, up to ${formatCurrency(v.max_discount, country.current, { isMinorUnits: true })}`;
@@ -111,8 +133,16 @@ export function estimateVoucherSavingsMinor(
 	if (type === 'free_delivery') {
 		return deliveryFeeMinor > 0 ? deliveryFeeMinor : val;
 	}
+	if (type === 'bogo') {
+		let disc = Math.floor(subtotalMinor / 2);
+		if (v.max_discount && v.max_discount > 0 && disc > v.max_discount) {
+			disc = v.max_discount;
+		}
+		return Math.min(disc, subtotalMinor);
+	}
 	if (type === 'percentage' || type === 'cashback') {
-		let disc = Math.floor((subtotalMinor * val) / 10000);
+		const pct = normalizeCouponPercent(val);
+		let disc = Math.floor((subtotalMinor * pct) / 100);
 		if (v.max_discount && v.max_discount > 0 && disc > v.max_discount) {
 			disc = v.max_discount;
 		}
