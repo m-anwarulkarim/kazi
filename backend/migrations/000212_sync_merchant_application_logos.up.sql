@@ -5,26 +5,37 @@
 
 BEGIN;
 
--- Step 1: Sync from matching merchants (active first, then soft-deleted if any)
+-- Step 1: Sync from matching merchants via CTE (active first, then soft-deleted if any)
+WITH matched AS (
+    SELECT
+        a.id AS app_id,
+        m.logo_url AS m_logo,
+        m.cover_image_url AS m_cover
+    FROM merchant_onboarding_applications a
+    JOIN LATERAL (
+        SELECT logo_url, cover_image_url
+        FROM merchants
+        WHERE LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name))
+           OR user_id = a.user_id
+        ORDER BY
+            (deleted_at IS NULL) DESC,
+            (LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name))) DESC,
+            (user_id = a.user_id) DESC,
+            created_at DESC
+        LIMIT 1
+    ) m ON TRUE
+)
 UPDATE merchant_onboarding_applications AS a
 SET
-    logo_url = COALESCE(NULLIF(BTRIM(a.logo_url), ''), m.logo_url),
-    store_photo_url = COALESCE(NULLIF(BTRIM(a.store_photo_url), ''), m.cover_image_url),
+    logo_url = COALESCE(NULLIF(BTRIM(a.logo_url), ''), matched.m_logo),
+    store_photo_url = COALESCE(NULLIF(BTRIM(a.store_photo_url), ''), matched.m_cover),
     updated_at = NOW()
-FROM LATERAL (
-    SELECT logo_url, cover_image_url
-    FROM merchants
-    WHERE LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name))
-       OR user_id = a.user_id
-    ORDER BY
-        (deleted_at IS NULL) DESC,
-        (LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name))) DESC,
-        (user_id = a.user_id) DESC,
-        created_at DESC
-    LIMIT 1
-) AS m
-WHERE (COALESCE(BTRIM(a.logo_url), '') = '' AND COALESCE(BTRIM(m.logo_url), '') <> '')
-   OR (COALESCE(BTRIM(a.store_photo_url), '') = '' AND COALESCE(BTRIM(m.cover_image_url), '') <> '');
+FROM matched
+WHERE a.id = matched.app_id
+  AND (
+      (COALESCE(BTRIM(a.logo_url), '') = '' AND COALESCE(BTRIM(matched.m_logo), '') <> '')
+      OR (COALESCE(BTRIM(a.store_photo_url), '') = '' AND COALESCE(BTRIM(matched.m_cover), '') <> '')
+  );
 
 -- Step 2: Backfill vertical-matched studio logo & store photo for any application still missing logo_url
 UPDATE merchant_onboarding_applications
