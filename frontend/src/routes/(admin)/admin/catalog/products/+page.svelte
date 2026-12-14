@@ -17,6 +17,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
+  import FilterDropdown, { type FilterOption } from "./_components/FilterDropdown.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import { toast } from "svelte-sonner";
   import {
@@ -38,6 +39,7 @@
     ChevronLeft,
     ChevronRight,
     SlidersHorizontal,
+    X,
   } from "lucide-svelte";
 
   interface ProductItem {
@@ -88,6 +90,11 @@
     id: string;
     business_name: string;
     slug?: string;
+    logo_url?: string;
+    business_type?: string;
+    country?: {
+      code?: string;
+    };
   }
 
   interface CategoryItem {
@@ -95,6 +102,8 @@
     name: string;
     name_bn?: string;
     merchant_id?: string;
+    icon_url?: string;
+    slug?: string;
   }
 
   let loading = $state(true);
@@ -107,7 +116,7 @@
   let searchQuery = $state("");
   let selectedStore = $state<string>("ALL");
   let selectedCategory = $state<string>("ALL");
-  let selectedStatus = $state<"ALL" | "AVAILABLE" | "UNAVAILABLE">("ALL");
+  let selectedStatus = $state<string>("ALL");
 
   // Assign / Unassign Stores Modal
   let assignTarget = $state<ProductItem | null>(null);
@@ -242,6 +251,122 @@
 
   let unassignedCount = $derived(products.filter((p) => p.is_template).length);
   let storeProdCount = $derived(products.filter((p) => !p.is_template).length);
+
+  // Per-store product counts for rich Store filter dropdown
+  let storeFilterOptions = $derived.by((): FilterOption[] => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      if (!p.is_template && p.merchant_id) {
+        counts.set(p.merchant_id, (counts.get(p.merchant_id) ?? 0) + 1);
+      }
+    }
+    return [...stores]
+      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.business_name.localeCompare(b.business_name))
+      .map((s) => ({
+        value: s.id,
+        label: s.business_name,
+        sublabel: s.business_type ? s.business_type.replace(/_/g, " ") : undefined,
+        badge: s.country?.code ? s.country.code.toUpperCase() : undefined,
+        count: counts.get(s.id) ?? 0,
+        imageUrl: s.logo_url || null,
+      }));
+  });
+
+  // Scoped Category options (filtered by selectedStore, with store sublabel + real thumbnails + product counts)
+  let scopedCategories = $derived.by(() => {
+    if (selectedStore === "ALL") return categories;
+    return categories.filter((c) => !c.merchant_id || c.merchant_id === selectedStore);
+  });
+
+  let categoryFilterOptions = $derived.by((): FilterOption[] => {
+    const counts = new Map<string, number>();
+    for (const p of storeScopedProducts) {
+      if (p.category_id) {
+        counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1);
+      }
+      if (Array.isArray(p.category_ids)) {
+        for (const cid of p.category_ids) {
+          if (cid && cid !== p.category_id) {
+            counts.set(cid, (counts.get(cid) ?? 0) + 1);
+          }
+        }
+      }
+    }
+    const storeNameMap = new Map<string, string>();
+    for (const s of stores) storeNameMap.set(s.id, s.business_name);
+
+    return [...scopedCategories]
+      .sort((a, b) => {
+        const diff = (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0);
+        if (diff !== 0) return diff;
+        return field(a, "name").localeCompare(field(b, "name"));
+      })
+      .map((cat) => ({
+        value: cat.id,
+        label: field(cat, "name"),
+        sublabel: selectedStore === "ALL" && cat.merchant_id ? storeNameMap.get(cat.merchant_id) : undefined,
+        count: counts.get(cat.id) ?? 0,
+        imageUrl: cat.icon_url || null,
+      }));
+  });
+
+  // Live status counts based on current tab + store + category scope
+  let statusFilterOptions = $derived.by((): FilterOption[] => {
+    let base = products;
+    if (catalogTab === "STORE") base = base.filter((p) => !p.is_template);
+    else if (catalogTab === "TEMPLATES") base = base.filter((p) => p.is_template);
+    if (selectedStore !== "ALL") base = base.filter((p) => p.merchant_id === selectedStore);
+    if (selectedCategory !== "ALL") {
+      base = base.filter(
+        (p) => p.category_id === selectedCategory || (p.category_ids?.includes(selectedCategory) ?? false),
+      );
+    }
+    let activeCnt = 0;
+    let inactiveCnt = 0;
+    for (const p of base) {
+      if (p.is_available) activeCnt++;
+      else inactiveCnt++;
+    }
+    return [
+      {
+        value: "AVAILABLE",
+        label: t("admin_filter_only_active"),
+        dotColor: "emerald",
+        count: activeCnt,
+      },
+      {
+        value: "UNAVAILABLE",
+        label: t("admin_filter_only_inactive"),
+        dotColor: "rose",
+        count: inactiveCnt,
+      },
+    ];
+  });
+
+  let hasActiveFilters = $derived(
+    selectedStore !== "ALL" ||
+      selectedCategory !== "ALL" ||
+      selectedStatus !== "ALL" ||
+      searchQuery.trim().length > 0,
+  );
+
+  function resetAllFilters() {
+    selectedStore = "ALL";
+    selectedCategory = "ALL";
+    selectedStatus = "ALL";
+    searchQuery = "";
+    currentPage = 1;
+  }
+
+  function handleStoreChange(nextStore: string) {
+    currentPage = 1;
+    if (selectedCategory !== "ALL" && nextStore !== "ALL") {
+      const cat = categories.find((c) => c.id === selectedCategory);
+      if (cat?.merchant_id && cat.merchant_id !== nextStore) {
+        selectedCategory = "ALL";
+      }
+    }
+  }
 
   // Filtered list
   let filteredProducts = $derived.by(() => {
@@ -431,28 +556,28 @@
   <title>{t("admin_title_products")} | KAZI SuperApp Admin</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-7xl mx-auto pb-12">
+<div class="space-y-5 max-w-7xl mx-auto pb-12 min-w-0">
   <!-- Page Header -->
   <div
-    class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+    class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0"
   >
-    <div>
+    <div class="min-w-0">
       <h1
         class="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5"
       >
         <div
-          class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/30"
+          class="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/30"
         >
           <Package class="w-5 h-5" />
         </div>
-        <span>{t("admin_prod_title")}</span>
+        <span class="truncate">{t("admin_prod_title")}</span>
       </h1>
       <p class="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
         {t("admin_prod_subtitle")}
       </p>
     </div>
 
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2.5 shrink-0">
       <a href="/admin/catalog/categories">
         <Button
           variant="outline"
@@ -505,51 +630,43 @@
     totalCount={storeScopedProducts.length}
   >
     {#snippet filters()}
-      <!-- Store Filter Dropdown -->
-      <div class="w-full md:w-56">
-        <select
-          bind:value={selectedStore}
-          class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-        >
-          <option value="ALL"
-            >{t("admin_filter_all_stores", {
-              count: formatNumber(stores.length),
-            })}</option
-          >
-          {#each stores as store}
-            <option value={store.id}>{store.business_name}</option>
-          {/each}
-        </select>
-      </div>
+      <!-- Store Filter Dropdown (Searchable + Logo + Country + Count) -->
+      <FilterDropdown
+        bind:value={selectedStore}
+        options={storeFilterOptions}
+        allLabel={t("admin_filter_all_stores", { count: formatNumber(stores.length) }).replace(/\s*\(\d+\)\s*$/, "")}
+        allCount={stores.length}
+        placeholder="Search store..."
+        icon={Store}
+        widthClass="w-full md:w-56"
+        menuWidthClass="w-72"
+        onchange={handleStoreChange}
+      />
 
-      <!-- Category Filter Dropdown -->
-      <div class="w-full md:w-48">
-        <select
-          bind:value={selectedCategory}
-          class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-        >
-          <option value="ALL"
-            >{t("admin_filter_all_cats", {
-              count: formatNumber(categories.length),
-            })}</option
-          >
-          {#each categories as cat}
-            <option value={cat.id}>{field(cat, "name")}</option>
-          {/each}
-        </select>
-      </div>
+      <!-- Category Filter Dropdown (Store-Scoped + Searchable + Thumbnails + Store Tag + Count) -->
+      <FilterDropdown
+        bind:value={selectedCategory}
+        options={categoryFilterOptions}
+        allLabel={t("admin_filter_all_cats", { count: formatNumber(scopedCategories.length) }).replace(/\s*\(\d+\)\s*$/, "")}
+        allCount={scopedCategories.length}
+        placeholder="Search category or store..."
+        icon={Layers}
+        widthClass="w-full md:w-56"
+        menuWidthClass="w-80"
+        onchange={() => (currentPage = 1)}
+      />
 
-      <!-- Status Filter Dropdown -->
-      <div class="w-full md:w-36">
-        <select
-          bind:value={selectedStatus}
-          class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-        >
-          <option value="ALL">{t("admin_filter_all_status")}</option>
-          <option value="AVAILABLE">{t("admin_filter_only_active")}</option>
-          <option value="UNAVAILABLE">{t("admin_filter_only_inactive")}</option>
-        </select>
-      </div>
+      <!-- Status Filter Dropdown (Status Dots + Live Counts) -->
+      <FilterDropdown
+        bind:value={selectedStatus}
+        options={statusFilterOptions}
+        allLabel={t("admin_filter_all_status")}
+        searchable={false}
+        icon={SlidersHorizontal}
+        widthClass="w-full md:w-40"
+        menuWidthClass="w-52"
+        onchange={() => (currentPage = 1)}
+      />
     {/snippet}
 
     {#snippet actions()}
@@ -570,6 +687,76 @@
       </Button>
     {/snippet}
   </SearchToolbar>
+
+  <!-- Active Filter Chips -->
+  {#if hasActiveFilters}
+    <div class="flex flex-wrap items-center gap-2 -mt-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active filters:</span>
+      {#if selectedStore !== "ALL"}
+        <button
+          type="button"
+          onclick={() => handleStoreChange((selectedStore = "ALL"))}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[#5B4DFF]/30 bg-[#5B4DFF]/10 px-2.5 py-1 text-xs font-bold text-[#4338CA] hover:bg-[#5B4DFF]/15 cursor-pointer"
+        >
+          <Store class="size-3" />
+          <span>{getStoreName(selectedStore)}</span>
+          <X class="size-3" />
+        </button>
+      {/if}
+      {#if selectedCategory !== "ALL"}
+        {@const activeCat = categories.find((c) => c.id === selectedCategory)}
+        <button
+          type="button"
+          onclick={() => {
+            selectedCategory = "ALL";
+            currentPage = 1;
+          }}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[#5B4DFF]/30 bg-[#5B4DFF]/10 px-2.5 py-1 text-xs font-bold text-[#4338CA] hover:bg-[#5B4DFF]/15 cursor-pointer"
+        >
+          <Layers class="size-3" />
+          <span>{activeCat ? field(activeCat, "name") : "Category"}</span>
+          <X class="size-3" />
+        </button>
+      {/if}
+      {#if selectedStatus !== "ALL"}
+        <button
+          type="button"
+          onclick={() => {
+            selectedStatus = "ALL";
+            currentPage = 1;
+          }}
+          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold cursor-pointer {selectedStatus === 'AVAILABLE'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+            : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'}"
+        >
+          <span class="size-1.5 rounded-full {selectedStatus === 'AVAILABLE' ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+          <span>{selectedStatus === "AVAILABLE" ? t("admin_filter_only_active") : t("admin_filter_only_inactive")}</span>
+          <X class="size-3" />
+        </button>
+      {/if}
+      {#if searchQuery.trim()}
+        <button
+          type="button"
+          onclick={() => {
+            searchQuery = "";
+            currentPage = 1;
+          }}
+          class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+        >
+          <Search class="size-3" />
+          <span>"{searchQuery.trim()}"</span>
+          <X class="size-3" />
+        </button>
+      {/if}
+      <button
+        type="button"
+        onclick={resetAllFilters}
+        class="ml-1 text-xs font-bold text-slate-500 hover:text-rose-600 underline underline-offset-2 cursor-pointer"
+      >
+        Clear all
+      </button>
+    </div>
+  {/if}
 
   <!-- 3. Products Table Card -->
   <Card
