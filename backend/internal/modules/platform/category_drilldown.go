@@ -8,17 +8,23 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
 type categoryNodeDTO struct {
-	ID            uuid.UUID  `gorm:"column:id" json:"id"`
-	ParentID      *uuid.UUID `gorm:"column:parent_id" json:"parent_id,omitempty"`
-	Name          string     `gorm:"column:name" json:"name"`
-	NameBn        string     `gorm:"column:name_bn" json:"name_bn,omitempty"`
-	Slug          string     `gorm:"column:slug" json:"slug"`
-	IconURL       string     `gorm:"column:icon_url" json:"icon_url,omitempty"`
-	ChildrenCount int        `gorm:"column:children_count" json:"children_count"`
+	ID              uuid.UUID        `gorm:"column:id" json:"id"`
+	ParentID        *uuid.UUID       `gorm:"column:parent_id" json:"parent_id,omitempty"`
+	Name            string           `gorm:"column:name" json:"name"`
+	NameBn          string           `gorm:"column:name_bn" json:"name_bn,omitempty"`
+	Slug            string           `gorm:"column:slug" json:"slug"`
+	IconURL         string           `gorm:"column:icon_url" json:"icon_url,omitempty"`
+	CoverURL        string           `gorm:"column:cover_url" json:"cover_url,omitempty"`
+	Description     string           `gorm:"column:description" json:"description,omitempty"`
+	MetaTitle       string           `gorm:"column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription string           `gorm:"column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords    models.StringArr `gorm:"column:meta_keywords;type:text[]" json:"meta_keywords,omitempty"`
+	ChildrenCount   int              `gorm:"column:children_count" json:"children_count"`
 }
 
 type categoryProductDTO struct {
@@ -43,9 +49,10 @@ type categoryProductDTO struct {
 	OffersDelivery  bool      `gorm:"column:offers_delivery" json:"offers_delivery"`
 }
 
-// RegisterCategoryDrilldownRoutes mounts the unified multi-level category drill-down endpoint.
+// RegisterCategoryDrilldownRoutes mounts the unified multi-level category drill-down and public SEO endpoints.
 func (h *Handler) RegisterCategoryDrilldownRoutes(api chi.Router) {
 	api.Get("/catalog/category/{slug}", h.GetCategoryDrilldown)
+	api.Get("/catalog/seo/{entity}/{slug}", h.GetPublicEntitySEO)
 }
 
 func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
@@ -66,11 +73,21 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 	// 1. Find the target category in product_categories (by slug or UUID)
 	var current categoryNodeDTO
 	err := h.db.WithContext(ctx).Raw(`
-		SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, COALESCE(icon_url, '') AS icon_url,
-		       (SELECT COUNT(*) FROM product_categories c2 WHERE c2.parent_id = product_categories.id AND c2.is_active = true) AS children_count
-		FROM product_categories
-		WHERE (LOWER(slug) = LOWER(?) OR id::text = ?) AND is_active = true
-		ORDER BY sort_order ASC
+		SELECT pc.id, pc.parent_id, pc.name, COALESCE(pc.name_bn, '') AS name_bn, pc.slug,
+		       COALESCE(NULLIF(pc.icon_url, ''), mc.icon_url, '') AS icon_url,
+		       COALESCE(mc.cover_url, '') AS cover_url,
+		       COALESCE(mc.description, '') AS description,
+		       COALESCE(NULLIF(pc.meta_title, ''), mc.meta_title, '') AS meta_title,
+		       COALESCE(NULLIF(pc.meta_description, ''), mc.meta_description, '') AS meta_description,
+		       CASE
+		           WHEN cardinality(COALESCE(pc.meta_keywords, '{}'::text[])) > 0 THEN pc.meta_keywords
+		           ELSE COALESCE(mc.meta_keywords, '{}'::text[])
+		       END AS meta_keywords,
+		       (SELECT COUNT(*) FROM product_categories c2 WHERE c2.parent_id = pc.id AND c2.is_active = true) AS children_count
+		FROM product_categories pc
+		LEFT JOIN merchant_categories mc ON (mc.id = pc.master_category_id OR LOWER(mc.slug) = LOWER(pc.slug))
+		WHERE (LOWER(pc.slug) = LOWER(?) OR pc.id::text = ?) AND pc.is_active = true
+		ORDER BY pc.sort_order ASC
 		LIMIT 1
 	`, slug, slug).Scan(&current).Error
 
@@ -78,7 +95,13 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 		// Check merchant_categories (cuisines & vertical categories)
 		var mc categoryNodeDTO
 		mcErr := h.db.WithContext(ctx).Raw(`
-			SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, COALESCE(icon_url, '') AS icon_url,
+			SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug,
+			       COALESCE(icon_url, '') AS icon_url,
+			       COALESCE(cover_url, '') AS cover_url,
+			       COALESCE(description, '') AS description,
+			       COALESCE(meta_title, '') AS meta_title,
+			       COALESCE(meta_description, '') AS meta_description,
+			       COALESCE(meta_keywords, '{}'::text[]) AS meta_keywords,
 			       (SELECT COUNT(*) FROM merchant_categories c2 WHERE c2.parent_id = merchant_categories.id AND c2.is_active = true) AS children_count
 			FROM merchant_categories
 			WHERE (LOWER(slug) = LOWER(?) OR id::text = ?) AND is_active = true
@@ -349,4 +372,138 @@ func parseAllergens(items []categoryProductDTO) {
 			}
 		}
 	}
+}
+
+type publicEntitySEODTO struct {
+	Slug            string           `gorm:"column:slug" json:"slug"`
+	Name            string           `gorm:"column:name" json:"name,omitempty"`
+	Description     string           `gorm:"column:description" json:"description,omitempty"`
+	ImageURL        string           `gorm:"column:image_url" json:"image_url,omitempty"`
+	MetaTitle       string           `gorm:"column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription string           `gorm:"column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords    models.StringArr `gorm:"column:meta_keywords;type:text[]" json:"meta_keywords"`
+}
+
+func expandVerticalSlugCandidates(slug string) []string {
+	s := strings.ToLower(strings.TrimSpace(slug))
+	norm := strings.ReplaceAll(s, "-", "_")
+	switch norm {
+	case "food", "food_delivery", "restaurant", "restaurants":
+		return []string{s, "food", "food_delivery", "restaurant"}
+	case "grocery", "grocery_mart", "turbo_mart", "mart":
+		return []string{s, "grocery", "grocery_mart", "turbo_mart", "turbo-mart", "convenience"}
+	case "pharmacy", "pharmacy_health", "medicine":
+		return []string{s, "pharmacy", "pharmacy_health", "medicine"}
+	case "retail", "retail_shopping", "shopping":
+		return []string{s, "retail", "retail_shopping", "shopping"}
+	default:
+		if norm != s {
+			return []string{s, norm}
+		}
+		return []string{s}
+	}
+}
+
+func (h *Handler) GetPublicEntitySEO(w http.ResponseWriter, r *http.Request) {
+	entity := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "entity")))
+	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
+	if entity == "" || slug == "" {
+		response.Error(w, http.StatusBadRequest, "entity and slug are required")
+		return
+	}
+
+	ctx := r.Context()
+	var out publicEntitySEODTO
+
+	switch entity {
+	case "vertical", "service":
+		candidates := expandVerticalSlugCandidates(slug)
+		// Prefer exact/configured verticals or services row that has SEO metadata, falling back to any active match.
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT slug, name, '' AS description, '' AS image_url,
+			       COALESCE(meta_title, '') AS meta_title,
+			       COALESCE(meta_description, '') AS meta_description,
+			       COALESCE(meta_keywords, '{}'::text[]) AS meta_keywords
+			FROM (
+				SELECT slug, name, meta_title, meta_description, meta_keywords,
+				       CASE WHEN COALESCE(meta_title, '') <> '' OR COALESCE(meta_description, '') <> '' OR cardinality(COALESCE(meta_keywords, '{}'::text[])) > 0 THEN 0 ELSE 1 END AS seo_rank,
+				       0 AS src_rank
+				FROM verticals
+				WHERE LOWER(slug) IN ? AND is_active = true AND deleted_at IS NULL
+				UNION ALL
+				SELECT slug, name, meta_title, meta_description, meta_keywords,
+				       CASE WHEN COALESCE(meta_title, '') <> '' OR COALESCE(meta_description, '') <> '' OR cardinality(COALESCE(meta_keywords, '{}'::text[])) > 0 THEN 0 ELSE 1 END AS seo_rank,
+				       1 AS src_rank
+				FROM services
+				WHERE LOWER(slug) IN ? AND is_active = true AND deleted_at IS NULL
+			) combined
+			ORDER BY seo_rank ASC, src_rank ASC
+			LIMIT 1
+		`, candidates, candidates).Scan(&out).Error
+
+		var svcCard struct {
+			Subtitle string `gorm:"column:subtitle"`
+			ImageURL string `gorm:"column:image_url"`
+		}
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(subtitle, '') AS subtitle, COALESCE(image_url, '') AS image_url
+			FROM service_items
+			WHERE LOWER(slug) IN ? AND is_active = true
+			LIMIT 1
+		`, candidates).Scan(&svcCard).Error
+		if out.ImageURL == "" && svcCard.ImageURL != "" {
+			out.ImageURL = svcCard.ImageURL
+		}
+		if out.Description == "" && svcCard.Subtitle != "" {
+			out.Description = svcCard.Subtitle
+		}
+
+	case "brand":
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT slug, name, '' AS description,
+			       COALESCE(logo_url, '') AS image_url,
+			       COALESCE(meta_title, '') AS meta_title,
+			       COALESCE(meta_description, '') AS meta_description,
+			       COALESCE(meta_keywords, '{}'::text[]) AS meta_keywords
+			FROM brands
+			WHERE LOWER(slug) = LOWER(?) AND is_active = true AND COALESCE(status, 'active') = 'active'
+			LIMIT 1
+		`, slug).Scan(&out).Error
+
+	case "category", "cuisine":
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT slug, name,
+			       COALESCE(description, '') AS description,
+			       COALESCE(NULLIF(cover_url, ''), icon_url, '') AS image_url,
+			       COALESCE(meta_title, '') AS meta_title,
+			       COALESCE(meta_description, '') AS meta_description,
+			       COALESCE(meta_keywords, '{}'::text[]) AS meta_keywords
+			FROM merchant_categories
+			WHERE (LOWER(slug) = LOWER(?) OR id::text = ?) AND COALESCE(is_active, true) = true
+			LIMIT 1
+		`, slug, slug).Scan(&out).Error
+		if out.Slug == "" {
+			_ = h.db.WithContext(ctx).Raw(`
+				SELECT COALESCE(slug, '') AS slug, name, '' AS description,
+				       COALESCE(icon_url, '') AS image_url,
+				       COALESCE(meta_title, '') AS meta_title,
+				       COALESCE(meta_description, '') AS meta_description,
+				       COALESCE(meta_keywords, '{}'::text[]) AS meta_keywords
+				FROM product_categories
+				WHERE (LOWER(slug) = LOWER(?) OR id::text = ?) AND is_active = true
+				LIMIT 1
+			`, slug, slug).Scan(&out).Error
+		}
+	default:
+		response.Error(w, http.StatusBadRequest, "Unsupported SEO entity")
+		return
+	}
+
+	if out.MetaKeywords == nil {
+		out.MetaKeywords = models.StringArr{}
+	}
+	if out.Slug == "" {
+		out.Slug = slug
+	}
+	response.Success(w, http.StatusOK, "SEO metadata retrieved", out)
 }

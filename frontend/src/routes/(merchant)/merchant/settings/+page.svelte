@@ -17,6 +17,7 @@
 	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
 		Settings,
@@ -108,6 +109,10 @@
 	let autoPrintCopies = $state<number>(1);
 	let testPrinting = $state(false);
 	let businessName = $state('');
+	let storeSlug = $state('');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
 	let storePhone = $state('');
 	let storeEmail = $state('');
 	let ownerName = $state('');
@@ -445,7 +450,11 @@
 		warrantyPolicy: '',
 		dineInEnabled: false,
 		deliveryEnabled: true,
-		pickupEnabled: true
+		pickupEnabled: true,
+		storeSlug: '',
+		metaTitle: '',
+		metaDescription: '',
+		metaKeywordsKey: ''
 	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
@@ -485,7 +494,11 @@
 			warrantyPolicy.trim() !== saved.warrantyPolicy ||
 			dineInEnabled !== saved.dineInEnabled ||
 			deliveryEnabled !== saved.deliveryEnabled ||
-			pickupEnabled !== saved.pickupEnabled
+			pickupEnabled !== saved.pickupEnabled ||
+			storeSlug.trim() !== saved.storeSlug ||
+			metaTitle.trim() !== saved.metaTitle ||
+			metaDescription.trim() !== saved.metaDescription ||
+			metaKeywords.map((k) => k.trim()).filter(Boolean).join('|') !== saved.metaKeywordsKey
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it for every other
@@ -680,6 +693,12 @@
 				dineInEnabled = Boolean(rawAny.dine_in_enabled ?? cfgObj.dine_in_enabled ?? false);
 				deliveryEnabled = rawAny.delivery_enabled !== undefined ? Boolean(rawAny.delivery_enabled) : (cfgObj.delivery_enabled !== undefined ? Boolean(cfgObj.delivery_enabled) : true);
 				pickupEnabled = rawAny.pickup_enabled !== undefined ? Boolean(rawAny.pickup_enabled) : (cfgObj.pickup_enabled !== undefined ? Boolean(cfgObj.pickup_enabled) : true);
+				storeSlug = String(rawAny.slug ?? '').trim();
+				metaTitle = String(rawAny.meta_title ?? '').trim();
+				metaDescription = String(rawAny.meta_description ?? '').trim();
+				metaKeywords = Array.isArray(rawAny.meta_keywords)
+					? rawAny.meta_keywords.map((k: unknown) => String(k).trim()).filter(Boolean)
+					: [];
 
 				saved = {
 					businessName: businessName.trim(),
@@ -717,7 +736,11 @@
 					warrantyPolicy,
 					dineInEnabled,
 					deliveryEnabled,
-					pickupEnabled
+					pickupEnabled,
+					storeSlug,
+					metaTitle,
+					metaDescription,
+					metaKeywordsKey: metaKeywords.map((k) => k.trim()).filter(Boolean).join('|')
 				};
 				hydrateOperatingHours(data.operating_hours);
 			} else if (resResult.status === 'rejected') {
@@ -896,10 +919,26 @@
 		if ((merchantStore.hasSettingModule('dine_in') || saved.dineInEnabled) && dineInEnabled !== saved.dineInEnabled) {
 			body.dine_in_enabled = dineInEnabled;
 		}
+		if (storeSlug.trim() !== saved.storeSlug) {
+			body.slug = storeSlug.trim();
+		}
+		if (metaTitle.trim() !== saved.metaTitle) {
+			body.meta_title = metaTitle.trim();
+		}
+		if (metaDescription.trim() !== saved.metaDescription) {
+			body.meta_description = metaDescription.trim();
+		}
+		const currentKwKey = metaKeywords.map((k) => k.trim()).filter(Boolean).join('|');
+		if (currentKwKey !== saved.metaKeywordsKey) {
+			body.meta_keywords = metaKeywords.map((k) => k.trim()).filter(Boolean);
+		}
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
-			await api.put(`/restaurants/${merchantId}`, body);
+			const updateRes = await api.put<RestaurantDetails>(`/restaurants/${merchantId}`, body);
+			if (updateRes.success && updateRes.data?.slug) {
+				storeSlug = updateRes.data.slug;
+			}
 			saved = {
 				businessName: businessName.trim(),
 				storePhone: storePhone.trim(),
@@ -936,7 +975,11 @@
 				warrantyPolicy: warrantyPolicy.trim(),
 				dineInEnabled,
 				deliveryEnabled,
-				pickupEnabled
+				pickupEnabled,
+				storeSlug: storeSlug.trim(),
+				metaTitle: metaTitle.trim(),
+				metaDescription: metaDescription.trim(),
+				metaKeywordsKey: metaKeywords.map((k) => k.trim()).filter(Boolean).join('|')
 			};
 			description = description.trim();
 			if (restaurant) {
@@ -2263,6 +2306,17 @@
 				{/if}
 			</div>
 		</section>
+
+		<!-- Store SEO & Search Metadata -->
+		<SeoMetadataSection
+			bind:slug={storeSlug}
+			bind:metaTitle
+			bind:metaDescription
+			bind:metaKeywords
+			sourceName={businessName}
+			sourceDescription={description}
+			urlPrefix="/restaurants/"
+		/>
 
 		<!-- Store Schedule & Time Slots Card -->
 		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5">

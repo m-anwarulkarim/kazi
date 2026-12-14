@@ -13,6 +13,7 @@
   import DynamicCatalogFilterButton, {
     type CatalogFilterItem,
   } from "$lib/components/shared/DynamicCatalogFilterButton.svelte";
+  import SeoHead from "$lib/components/shared/SeoHead.svelte";
   import { toast } from "svelte-sonner";
   import {
     ArrowLeft,
@@ -34,6 +35,11 @@
     name_bn?: string;
     slug: string;
     icon_url?: string;
+    cover_url?: string;
+    description?: string;
+    meta_title?: string;
+    meta_description?: string;
+    meta_keywords?: string[];
     children_count?: number;
   }
 
@@ -357,9 +363,17 @@
   }
 </script>
 
-<svelte:head>
-  <title>{labelOf(category) || slug} | KAZI</title>
-</svelte:head>
+<SeoHead
+  seoEntity="category"
+  seoSlug={slug}
+  title={category?.meta_title || ""}
+  fallbackTitle={`${labelOf(category) || slug} | KAZI`}
+  description={category?.meta_description || category?.description || ""}
+  fallbackDescription={`Shop ${labelOf(category) || slug} from top verified stores near you with fast delivery on KAZI.`}
+  keywords={category?.meta_keywords}
+  fallbackKeywords={[labelOf(category) || slug, categoryVerticalSlug, "KAZI delivery"]}
+  image={category?.cover_url || category?.icon_url || products[0]?.image_url || ""}
+/>
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#04110D] pb-28">
   <!-- 1. Hero-Free Compact Sticky Breadcrumb Trail Bar (Level 1 -> Level 2 -> Level 3) -->

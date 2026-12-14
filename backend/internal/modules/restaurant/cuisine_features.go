@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -37,11 +38,15 @@ func RequiresCuisines(ctx context.Context, db *gorm.DB, serviceIDs []uuid.UUID) 
 
 // EnsureCatalogTreeAndCuisineSchema guarantees runtime columns and tables from
 // migrations 000115 and 000116 exist even if SQL migrations have not been run manually.
+
+var catalogCuisineSchemaOnce sync.Once
+
 func EnsureCatalogTreeAndCuisineSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		catalogCuisineSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE product_categories
 			ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES product_categories(id),
 			ADD COLUMN IF NOT EXISTS icon_url  VARCHAR(500),
@@ -120,7 +125,10 @@ func EnsureCatalogTreeAndCuisineSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
 
@@ -147,6 +155,9 @@ type PublicCuisineDTO struct {
 	Vertical            string                 `json:"vertical,omitempty"`
 	ChildrenCount       int64                  `json:"children_count"`
 	Translations        json.RawMessage        `json:"translations,omitempty"`
+	MetaTitle           string                 `gorm:"column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription     string                 `gorm:"column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords        models.StringArr       `gorm:"column:meta_keywords;type:text[]" json:"meta_keywords,omitempty"`
 	SuggestedCategories []CuisineSuggestionDTO `gorm:"-" json:"suggested_categories,omitempty"`
 	Children            []PublicCuisineDTO     `gorm:"-" json:"children,omitempty"`
 }
@@ -388,6 +399,9 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			COALESCE(mc.translations, '{}'::jsonb) AS translations,
+			COALESCE(mc.meta_title, '') AS meta_title,
+			COALESCE(mc.meta_description, '') AS meta_description,
+			COALESCE(mc.meta_keywords, '{}'::text[]) AS meta_keywords,
 			COALESCE(cnt.merchant_count, 0) AS merchant_count
 		FROM merchant_categories mc
 		LEFT JOIN (

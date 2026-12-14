@@ -46,6 +46,7 @@
   } from "$lib/config/vertical-form-schemas";
   import AddressMapPicker from "$lib/components/map/AddressMapPicker.svelte";
   import ImageUploadField from "$lib/components/shared/ImageUploadField.svelte";
+  import SeoMetadataSection from "$lib/components/shared/SeoMetadataSection.svelte";
 
   type ServiceOption = { value: string; label: string; vertical?: string };
 
@@ -98,6 +99,12 @@
   }
 
   let businessName = $state(initialStore?.business_name ?? "");
+  let storeSlug = $state(initialStore?.slug ?? "");
+  let metaTitle = $state(initialStore?.meta_title ?? "");
+  let metaDescription = $state(initialStore?.meta_description ?? "");
+  let metaKeywords = $state<string[]>(
+    Array.isArray(initialStore?.meta_keywords) ? [...initialStore.meta_keywords] : [],
+  );
   let businessType = $state(initialStore?.business_type || "restaurant");
   let serviceIds = $state<string[]>(
     Array.isArray(initialStore?.service_ids) && initialStore.service_ids.length > 0
@@ -447,6 +454,10 @@
       global_category_ids: globalCategoryIds,
       service_ids: serviceIds,
       drug_license_number: drugLicenseNumber.trim(),
+      slug: storeSlug.trim(),
+      meta_title: metaTitle.trim(),
+      meta_description: metaDescription.trim(),
+      meta_keywords: metaKeywords,
     };
 
     if (logoUrl.trim()) {
@@ -1044,6 +1055,17 @@
         </p>
       {/if}
     </section>
+
+    <!-- Store SEO & Search Metadata -->
+    <SeoMetadataSection
+      bind:slug={storeSlug}
+      bind:metaTitle
+      bind:metaDescription
+      bind:metaKeywords
+      sourceName={businessName}
+      sourceDescription={description}
+      urlPrefix="/restaurants/"
+    />
   {/snippet}
 
   {#snippet sidebar()}

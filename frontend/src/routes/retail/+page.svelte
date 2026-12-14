@@ -1,13 +1,18 @@
 <script lang="ts">
 	import StorefrontVertical from '$lib/components/verticals/storefront-vertical.svelte';
+	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 </script>
 
-<svelte:head>
-	<title>{t('ui_retail_trolley_stores_kazi_superapp')}</title>
-</svelte:head>
+<SeoHead
+	seoEntity="vertical"
+	seoSlug="retail"
+	fallbackTitle={t('ui_retail_trolley_stores_kazi_superapp')}
+	fallbackDescription="Shop super stores, pound stores, electronics, fashion, and local corner shops delivered fast to your door on KAZI."
+	fallbackKeywords={['retail delivery', 'super store', 'online shopping', 'KAZI Retail']}
+/>
 
 <StorefrontVertical
 	vertical="retail"

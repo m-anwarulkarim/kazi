@@ -29,6 +29,7 @@
 		ChevronRight
 	} from 'lucide-svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
+	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 
@@ -263,9 +264,14 @@
 	});
 </script>
 
-<svelte:head>
-	<title>{meta.title} | KAZI SuperApp</title>
-</svelte:head>
+<SeoHead
+	seoEntity="brand"
+	seoSlug={slug}
+	fallbackTitle={`${meta.title} | KAZI SuperApp`}
+	fallbackDescription={`Browse verified products and outlets from ${meta.title} with fast delivery on KAZI SuperApp.`}
+	fallbackKeywords={[meta.title, 'brand store', 'online delivery', 'KAZI SuperApp']}
+	image={outlets[0]?.logo_url || outlets[0]?.cover_image_url || allDishes[0]?.imageUrl || ''}
+/>
 
 <div class="space-y-6 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
 	<!-- Top Navigation Header -->

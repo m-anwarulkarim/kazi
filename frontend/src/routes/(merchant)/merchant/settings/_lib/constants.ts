@@ -5,8 +5,12 @@
 
 export interface RestaurantDetails {
 	id: string;
+	slug?: string;
 	business_name: string;
 	description: string;
+	meta_title?: string | null;
+	meta_description?: string | null;
+	meta_keywords?: string[];
 	phone?: string;
 	email?: string;
 	owner_name?: string;

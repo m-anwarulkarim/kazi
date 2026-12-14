@@ -14,6 +14,7 @@
   import TrendingRestaurantsRow from "$lib/components/food/trending-restaurants-row.svelte";
   import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
   import PromoClaimStrip from "$lib/components/shared/PromoClaimStrip.svelte";
+  import SeoHead from "$lib/components/shared/SeoHead.svelte";
   import { trackBehavior } from "$lib/utils/personalization";
   import { userLocation } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
@@ -1064,9 +1065,13 @@
   });
 </script>
 
-<svelte:head>
-  <title>KAZI SuperApp | {t("tagline_food_mart_parcel")}</title>
-</svelte:head>
+<SeoHead
+  seoEntity="vertical"
+  seoSlug={isMartMode ? "grocery" : "food"}
+  fallbackTitle={`KAZI SuperApp | ${t("tagline_food_mart_parcel")}`}
+  fallbackDescription="Order hot restaurant meals, global food specialties, fresh groceries, and essentials delivered fast with KAZI SuperApp."
+  fallbackKeywords={["food delivery", "restaurants near me", "online food order", "KAZI SuperApp"]}
+/>
 
 <div
   class="min-h-screen pb-20 bg-[#F8F9FD] dark:bg-[#04110D] text-slate-900 dark:text-[#F0FDF7] transition-colors duration-200 relative overflow-x-clip"

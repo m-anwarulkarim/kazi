@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 	import {
 		Zap,
 		X,
@@ -179,14 +180,35 @@
 		return 'other';
 	}
 
+	let categorySeoMap = $state<
+		Record<string, { meta_title?: string; meta_description?: string; meta_keywords?: string[]; icon_url?: string }>
+	>({});
+
 	async function loadStoreMenu(storeId: string) {
 		loadingLive = true;
 		liveProducts = [];
+		categorySeoMap = {};
 		selectedCategory = 'all';
 		try {
 			const res = await api.get<any[]>(`/restaurants/${storeId}/menu`);
 			const dbList: TurboProduct[] = [];
+			const nextCatSeo: Record<
+				string,
+				{ meta_title?: string; meta_description?: string; meta_keywords?: string[]; icon_url?: string }
+			> = {};
 			for (const cat of Array.isArray(res?.data) ? res.data : []) {
+				const topCatKey = categoryKeyFor(cat.name || '');
+				if (
+					!nextCatSeo[topCatKey] &&
+					(cat.meta_title || cat.meta_description || (Array.isArray(cat.meta_keywords) && cat.meta_keywords.length > 0) || cat.icon_url)
+				) {
+					nextCatSeo[topCatKey] = {
+						meta_title: cat.meta_title || '',
+						meta_description: cat.meta_description || '',
+						meta_keywords: Array.isArray(cat.meta_keywords) ? cat.meta_keywords : [],
+						icon_url: cat.icon_url || ''
+					};
+				}
 				for (const p of Array.isArray(cat.products) ? cat.products : []) {
 					if (p.currency && !menuCurrency) menuCurrency = String(p.currency).toUpperCase();
 					const price = (p.price || 0) / 100;
@@ -224,6 +246,7 @@
 				}
 			}
 			liveProducts = dbList;
+			categorySeoMap = nextCatSeo;
 		} catch (e) {
 			console.error('Failed to load store menu', e);
 		} finally {
@@ -457,11 +480,13 @@
 			selectedCategory !== 'all'
 				? liveCategories.find((c) => c.key === selectedCategory)
 				: null;
+		const activeCatSeo = selectedCategory !== 'all' ? categorySeoMap[selectedCategory] : null;
 		const storeAny: any = store;
 
 		const title =
 			(qv?.meta_title && String(qv.meta_title).trim()) ||
 			(quickViewProduct ? `${quickViewProduct.name} — ${fallbackStore} | ${suffix}` : '') ||
+			(activeCatSeo?.meta_title && String(activeCatSeo.meta_title).trim()) ||
 			(activeCat ? `${activeCat.name} — ${fallbackStore} | ${suffix}` : '') ||
 			(storeAny?.meta_title && String(storeAny.meta_title).trim()) ||
 			`${fallbackStore} | ${suffix}`;
@@ -471,6 +496,7 @@
 			(quickViewProduct
 				? `Buy ${quickViewProduct.name} from ${fallbackStore} with fast delivery on KAZI Turbo Mart.`
 				: '') ||
+			(activeCatSeo?.meta_description && String(activeCatSeo.meta_description).trim()) ||
 			(storeAny?.meta_description && String(storeAny.meta_description).trim()) ||
 			(store?.full_address
 				? `Order groceries and daily essentials from ${fallbackStore} (${store.full_address}) with KAZI Turbo Mart.`
@@ -478,25 +504,33 @@
 
 		const rawKw =
 			(Array.isArray(qv?.meta_keywords) && qv.meta_keywords.length > 0 ? qv.meta_keywords : null) ||
+			(Array.isArray(activeCatSeo?.meta_keywords) && activeCatSeo.meta_keywords.length > 0
+				? activeCatSeo.meta_keywords
+				: null) ||
 			(Array.isArray(storeAny?.meta_keywords) && storeAny.meta_keywords.length > 0
 				? storeAny.meta_keywords
 				: null) ||
 			[fallbackStore, activeCat?.name, quickViewProduct?.name, 'grocery delivery'].filter(Boolean);
 
 		const keywords = rawKw.map((k: any) => String(k).trim()).filter(Boolean).join(', ');
-		return { title, description, keywords };
+		const image =
+			(qv?.images && qv.images[0]) ||
+			qv?.image ||
+			activeCatSeo?.icon_url ||
+			storeAny?.cover_image_url ||
+			storeAny?.logo_url ||
+			'';
+		return { title, description, keywords, image };
 	});
 </script>
 
-<svelte:head>
-	<title>{seoMeta.title}</title>
-	<meta name="description" content={seoMeta.description} />
-	{#if seoMeta.keywords}
-		<meta name="keywords" content={seoMeta.keywords} />
-	{/if}
-	<meta property="og:title" content={seoMeta.title} />
-	<meta property="og:description" content={seoMeta.description} />
-</svelte:head>
+<SeoHead
+	title={seoMeta.title}
+	description={seoMeta.description}
+	keywords={seoMeta.keywords}
+	image={seoMeta.image}
+	type={quickViewProduct ? 'product' : 'website'}
+/>
 
 <!-- Toast Notification -->
 {#if toastMessage}

@@ -10,6 +10,7 @@
 	import DynamicCatalogFilterButton, {
 		type CatalogFilterItem
 	} from '$lib/components/shared/DynamicCatalogFilterButton.svelte';
+	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface MartStore {
@@ -140,10 +141,13 @@
 	}
 </script>
 
-<svelte:head>
-	<title>{t('kazi_turbo_mart_grocery_delivery')}</title>
-	<meta name="description" content="Order groceries and daily essentials from stores near you with KAZI Turbo Mart." />
-</svelte:head>
+<SeoHead
+	seoEntity="vertical"
+	seoSlug="turbo_mart"
+	fallbackTitle={t('kazi_turbo_mart_grocery_delivery')}
+	fallbackDescription="Order groceries and daily essentials from stores near you with KAZI Turbo Mart."
+	fallbackKeywords={['Turbo Mart', '15 min grocery delivery', 'daily essentials', 'KAZI Mart']}
+/>
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#07110C] text-slate-800 dark:text-slate-100 pb-16">
 	<!-- Top Sticky Header -->

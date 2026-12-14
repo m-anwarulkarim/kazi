@@ -15,6 +15,7 @@
   import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
   import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
   import ProductImageGallery from "$lib/components/shared/ProductImageGallery.svelte";
+  import SeoHead from "$lib/components/shared/SeoHead.svelte";
   import {
     formatTierCompactBadge,
     formatTierRewardLabel,
@@ -771,8 +772,15 @@
       [storeTitle, activeCat?.name, detailItem?.name].filter(Boolean);
 
     const keywords = rawKw.map((k: any) => String(k).trim()).filter(Boolean).join(", ");
+    const image =
+      (Array.isArray(itemAny?.image_urls) && itemAny.image_urls[0]) ||
+      itemAny?.image_url ||
+      activeCat?.icon_url ||
+      restaurant?.cover_image_url ||
+      restaurant?.logo_url ||
+      "";
 
-    return { title, description, keywords };
+    return { title, description, keywords, image };
   });
 
   onMount(() => {
@@ -783,15 +791,13 @@
   });
 </script>
 
-<svelte:head>
-  <title>{seoMeta.title}</title>
-  <meta name="description" content={seoMeta.description} />
-  {#if seoMeta.keywords}
-    <meta name="keywords" content={seoMeta.keywords} />
-  {/if}
-  <meta property="og:title" content={seoMeta.title} />
-  <meta property="og:description" content={seoMeta.description} />
-</svelte:head>
+<SeoHead
+  title={seoMeta.title}
+  description={seoMeta.description}
+  keywords={seoMeta.keywords}
+  image={seoMeta.image}
+  type={detailItem ? "product" : "website"}
+/>
 
 <div class="space-y-4 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
   <!-- Food-First Compact Hero (Cover + Identity + Mode & Book a Table) -->
