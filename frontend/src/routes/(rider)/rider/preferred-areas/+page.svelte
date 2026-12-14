@@ -121,10 +121,10 @@
 	<!-- Header -->
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-lg font-black text-slate-900 tracking-tight">
+			<h1 class="text-lg font-black text-foreground tracking-tight">
 				{'Preferred Work Areas'}
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{'Set areas where you prefer to work'}
 			</p>
 		</div>
@@ -132,7 +132,7 @@
 			<button
 				type="button"
 				onclick={() => (showForm = !showForm)}
-				class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4A3DE6] text-white text-xs font-bold transition-colors"
+				class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-[#4A3DE6] text-white text-xs font-bold transition-colors"
 			>
 				<Plus class="w-3.5 h-3.5" />
 				{'Add Area'}
@@ -142,9 +142,9 @@
 
 	<!-- Add Form -->
 	{#if showForm}
-		<div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+		<div class="p-5 rounded-2xl bg-background border border-border shadow-sm space-y-4">
 			<div class="flex items-center justify-between">
-				<h2 class="text-sm font-bold text-slate-800">{'New Area'}</h2>
+				<h2 class="text-sm font-bold text-foreground">{'New Area'}</h2>
 				<button
 					type="button"
 					onclick={useCurrentLocation}
@@ -156,7 +156,7 @@
 			</div>
 
 			<div>
-				<label for="pa-label" class="block text-xs font-semibold text-slate-600 mb-1">
+				<label for="pa-label" class="block text-xs font-semibold text-muted-foreground mb-1">
 					{'Label (optional)'}
 				</label>
 				<input
@@ -164,13 +164,13 @@
 					type="text"
 					bind:value={formLabel}
 					placeholder={'e.g. Near home'}
-					class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
+					class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
 				/>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label for="pa-lat" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="pa-lat" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Latitude'}
 					</label>
 					<input
@@ -179,11 +179,11 @@
 						step="0.000001"
 						bind:value={formLat}
 						placeholder="23.7808"
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
 					/>
 				</div>
 				<div>
-					<label for="pa-lng" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="pa-lng" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Longitude'}
 					</label>
 					<input
@@ -192,7 +192,7 @@
 						step="0.000001"
 						bind:value={formLng}
 						placeholder="90.4000"
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
 					/>
 				</div>
 			</div>
@@ -201,7 +201,7 @@
 			     To re-enable, uncomment the radius input below. -->
 			<div class="grid grid-cols-1 gap-3">
 				<!-- <div>
-					<label for="pa-radius" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="pa-radius" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Radius (km)'}
 					</label>
 					<input
@@ -211,11 +211,11 @@
 						min="0.5"
 						max="20"
 						bind:value={formRadius}
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
 					/>
 				</div> -->
 				<div>
-					<label for="pa-priority" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="pa-priority" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Priority (1 = highest)'}
 					</label>
 					<input
@@ -224,7 +224,7 @@
 						min="1"
 						max="10"
 						bind:value={formPriority}
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
 					/>
 				</div>
 			</div>
@@ -234,7 +234,7 @@
 					type="button"
 					onclick={createArea}
 					disabled={creating}
-					class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4A3DE6] disabled:opacity-50 text-white text-xs font-bold transition-colors"
+					class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-[#4A3DE6] disabled:opacity-50 text-white text-xs font-bold transition-colors"
 				>
 					{#if creating}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
 					{'Save'}
@@ -242,7 +242,7 @@
 				<button
 					type="button"
 					onclick={() => (showForm = false)}
-					class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+					class="px-4 py-2.5 rounded-xl bg-muted hover:bg-slate-200 text-foreground text-xs font-bold transition-colors"
 				>
 					{'Cancel'}
 				</button>
@@ -253,24 +253,24 @@
 	<!-- Area List -->
 	{#if loading}
 		<div class="flex items-center justify-center py-16">
-			<Loader2 class="w-6 h-6 text-[#5B4DFF] animate-spin" />
+			<Loader2 class="w-6 h-6 text-primary animate-spin" />
 		</div>
 	{:else if areas.length === 0}
 		<div class="flex flex-col items-center justify-center py-16 text-center">
-			<div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
-				<MapPin class="w-6 h-6 text-slate-400" />
+			<div class="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-3">
+				<MapPin class="w-6 h-6 text-muted-foreground" />
 			</div>
-			<p class="text-sm font-bold text-slate-700">{'No preferred areas yet'}</p>
-			<p class="text-xs text-slate-500 mt-1 max-w-xs">
+			<p class="text-sm font-bold text-foreground">{'No preferred areas yet'}</p>
+			<p class="text-xs text-muted-foreground mt-1 max-w-xs">
 				{'Add your preferred work areas to get dispatch priority'}
 			</p>
 		</div>
 	{:else}
 		<div class="space-y-2.5">
 			{#each areas as area (area.id)}
-				<div class="flex items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-slate-300 transition-colors">
+				<div class="flex items-center gap-3 p-4 rounded-2xl bg-background border border-border shadow-xs hover:border-border transition-colors">
 					<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0
-						{area.priority === 1 ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'}">
+						{area.priority === 1 ? 'bg-amber-50 text-amber-600' : 'bg-muted text-muted-foreground'}">
 						{#if area.priority === 1}
 							<Star class="w-[18px] h-[18px]" />
 						{:else}
@@ -279,10 +279,10 @@
 					</div>
 
 					<div class="flex-1 min-w-0">
-						<p class="text-sm font-bold text-slate-800 truncate">
+						<p class="text-sm font-bold text-foreground truncate">
 							{area.label || ('Area')}
 						</p>
-						<p class="text-[11px] text-slate-500 mt-0.5">
+						<p class="text-[11px] text-muted-foreground mt-0.5">
 							{area.center_lat.toFixed(4)}, {area.center_lng.toFixed(4)}
 							· {'Priority'}: {area.priority}
 						</p>
@@ -292,7 +292,7 @@
 						type="button"
 						onclick={() => deleteArea(area.id)}
 						disabled={deletingId === area.id}
-						class="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-500 transition-colors disabled:opacity-50"
+						class="p-2 rounded-lg hover:bg-rose-50 text-muted-foreground hover:text-rose-500 transition-colors disabled:opacity-50"
 					>
 						{#if deletingId === area.id}
 							<Loader2 class="w-4 h-4 animate-spin" />
@@ -304,7 +304,7 @@
 			{/each}
 		</div>
 
-		<p class="text-[11px] text-slate-400 text-center">
+		<p class="text-[11px] text-muted-foreground text-center">
 			{areas.length}/{MAX_AREAS} {'areas used'}
 		</p>
 	{/if}

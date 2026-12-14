@@ -148,7 +148,7 @@
             >RIDER</span
           >
         </div>
-        <div class="hidden sm:block text-[11px] text-slate-400 truncate">
+        <div class="hidden sm:block text-[11px] text-muted-foreground truncate">
           {t('delivery_hero_rider_fleet')}
         </div>
       </div>
@@ -158,12 +158,12 @@
     <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
       <LanguageSwitcher
         variant="compact"
-        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-emerald-300 shadow-sm shrink-0"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-background/[0.08] !border-white/15 !text-white hover:!bg-background/[0.15] hover:!text-emerald-300 shadow-sm shrink-0"
       />
 
       <a
         href="/"
-        class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-background/[0.06] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
       >
         <User class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         <span class="sm:hidden">Site</span>
@@ -186,30 +186,30 @@
           <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
             {t('ui_deliver_smarter_across_zones_earn_faster_e')}
           </h2>
-          <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
+          <p class="text-sm sm:text-base text-muted-foreground/70/90 leading-relaxed max-w-xl">
             {t('ui_live_gps_routing_smart_order_batching_inst')}
           </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+          <div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
             <DollarSign class="w-5 h-5 text-emerald-400" />
             <div class="text-xs font-bold text-white">{t('instant_earnings_per_order')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+            <p class="text-[11px] text-muted-foreground leading-snug">
               {t('ui_real_time_earnings_bonus_tracking')}
             </p>
           </div>
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+          <div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
             <Zap class="w-5 h-5 text-cyan-400" />
             <div class="text-xs font-bold text-white">{t('flexible_shifts_live_map')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+            <p class="text-[11px] text-muted-foreground leading-snug">
               {t('ui_go_online_anytime_in_high_demand_zones')}
             </p>
           </div>
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+          <div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
             <Shield class="w-5 h-5 text-teal-400" />
             <div class="text-xs font-bold text-white">{t('ui_lbl_24_7_sos_safety')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+            <p class="text-[11px] text-muted-foreground leading-snug">
               {t('ui_one_tap_emergency_dispatch_live_help')}
             </p>
           </div>
@@ -226,7 +226,7 @@
                 <div class="text-sm font-bold text-white tracking-tight">
                   {t('want_to_become_a_rider')}
                 </div>
-                <div class="text-xs text-slate-300/80">
+                <div class="text-xs text-muted-foreground/70/80">
                   {t('drive_a_bike_or_bicycle_to_start_earning_today')}
                 </div>
               </div>
@@ -244,7 +244,7 @@
 
       <!-- Right Login Card -->
       <section class="lg:col-span-6 order-1 lg:order-2 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
-        <div class="bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden">
+        <div class="bg-background/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden">
           <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500"></div>
 
           <div class="mb-6">
@@ -255,7 +255,7 @@
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
               {t('rider_login')}
             </h1>
-            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
+            <p class="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
               {t('log_in_to_accept_live_orders_navigate_with_gps_and')}
             </p>
           </div>
@@ -269,42 +269,42 @@
           >
             <div class="space-y-1.5">
               <div class="relative z-20 flex items-center justify-between gap-2">
-                <Label for="rider-login-id" class="text-xs font-bold text-slate-300">
+                <Label for="rider-login-id" class="text-xs font-bold text-muted-foreground/70">
                   {t('rider_phone_or_email')}
                 </Label>
                 <CountrySwitcher tone="dark" />
               </div>
               <div class="relative">
-                <Bike class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Bike class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   id="rider-login-id"
                   bind:value={loginInput}
                   autocomplete="username"
                   type="text"
                   placeholder={`rider@kazi.com / ${getCountryPlaceholders(country.code, country.current).phone}`}
-                  class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                  class="h-12 pl-10 pr-4 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-white/15 text-white caret-white placeholder:text-muted-foreground text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
                 />
               </div>
             </div>
 
             <div class="space-y-1.5">
-              <Label for="rider-login-pass" class="text-xs font-bold text-slate-300">
+              <Label for="rider-login-pass" class="text-xs font-bold text-muted-foreground/70">
                 {t('password')}
               </Label>
               <div class="relative">
-                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   id="rider-login-pass"
                   bind:value={loginPassword}
                   autocomplete="current-password"
                   type={showPassword ? "text" : "password"}
                   placeholder={t('enter_rider_password')}
-                  class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                  class="h-12 pl-10 pr-11 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-white/15 text-white caret-white placeholder:text-muted-foreground text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
                 />
                 <button
                   type="button"
                   onclick={() => (showPassword = !showPassword)}
-                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors cursor-pointer"
                 >
                   {#if showPassword}
                     <EyeOff class="w-4 h-4" />
@@ -342,27 +342,27 @@
 
           <!-- Cross Role Login Switcher -->
           <div class="mt-6 pt-5 border-t border-white/[0.08] space-y-2.5 text-center">
-            <p class="text-[11px] text-slate-400 font-semibold">
+            <p class="text-[11px] text-muted-foreground font-semibold">
               {t('looking_for_another_portal')}
             </p>
             <div class="flex items-center justify-center gap-2 flex-wrap">
               <a
                 href="/auth/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
               >
                 <User class="w-3.5 h-3.5 text-cyan-400" />
                 <span>{t('customer_login')}</span>
               </a>
               <a
                 href="/merchant/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
               >
                 <Store class="w-3.5 h-3.5 text-amber-400" />
                 <span>{t('merchant_portal')}</span>
               </a>
               <a
                 href="/admin/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
               >
                 <Shield class="w-3.5 h-3.5 text-violet-400" />
                 <span>{t('admin_console')}</span>
@@ -375,7 +375,7 @@
   </main>
 
   <!-- Footer -->
-  <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
+  <footer class="relative z-10 py-4 text-center text-xs text-muted-foreground">
     <p>{t('2026_kazi_superapp_rider_fleet_all_rights_reserved')}</p>
   </footer>
 </div>

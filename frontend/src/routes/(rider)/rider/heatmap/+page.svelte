@@ -251,11 +251,11 @@
 	<!-- ── Header ── -->
 	<div class="flex items-center justify-between gap-2">
 		<div>
-			<h1 class="text-lg font-black text-slate-900 flex items-center gap-2">
+			<h1 class="text-lg font-black text-foreground flex items-center gap-2">
 				<Flame class="w-5 h-5 text-rose-500" />
 				{t('live_demand_heatmap')}
 			</h1>
-			<p class="text-[11px] text-slate-400 mt-0.5">
+			<p class="text-[11px] text-muted-foreground mt-0.5">
 				{t('realtime_order_density_surge_zones')}
 			</p>
 		</div>
@@ -265,7 +265,7 @@
 					<Compass class="w-3 h-3" /> GPS
 				</span>
 			{/if}
-			<span class="text-[10px] font-mono text-slate-500 bg-slate-100 rounded-full px-2 py-0.5 flex items-center gap-1">
+			<span class="text-[10px] font-mono text-muted-foreground bg-muted rounded-full px-2 py-0.5 flex items-center gap-1">
 				<Clock class="w-3 h-3" /> {countdown}s
 			</span>
 			<Button
@@ -273,7 +273,7 @@
 				size="sm"
 				onclick={loadHeatmap}
 				disabled={loading}
-				class="rounded-xl text-xs font-bold border-slate-200 h-7 px-2.5 cursor-pointer"
+				class="rounded-xl text-xs font-bold border-border h-7 px-2.5 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
 			</Button>
@@ -288,11 +288,11 @@
 			{ label: t('riders'), val: formatNumber(totalOnlineDrivers), Icon: Users, color: 'text-emerald-600' },
 			{ label: t('peak_surge'), val: `${peakSurge.toFixed(1)}x`, Icon: Zap, color: 'text-amber-500' }
 		] as s}
-			<div class="bg-white border border-slate-200/80 rounded-xl p-2.5 flex items-center gap-2 shadow-xs">
+			<div class="bg-background border border-border rounded-xl p-2.5 flex items-center gap-2 shadow-xs">
 				<svelte:component this={s.Icon} class="w-4 h-4 {s.color} shrink-0" />
 				<div>
-					<div class="text-[9px] text-slate-400 font-bold uppercase leading-none">{s.label}</div>
-					<div class="text-sm font-black text-slate-900 font-mono leading-tight">{s.val}</div>
+					<div class="text-[9px] text-muted-foreground font-bold uppercase leading-none">{s.label}</div>
+					<div class="text-sm font-black text-foreground font-mono leading-tight">{s.val}</div>
 				</div>
 			</div>
 		{/each}
@@ -335,7 +335,7 @@
 				<Button
 					size="sm"
 					onclick={() => openGoogleMaps(bestZone!.lat, bestZone!.lng)}
-					class="bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl text-xs font-bold shrink-0 h-9 px-3 cursor-pointer"
+					class="bg-background/20 hover:bg-background/30 text-white border border-white/30 rounded-xl text-xs font-bold shrink-0 h-9 px-3 cursor-pointer"
 				>
 					<Navigation class="w-3.5 h-3.5 mr-1" />
 					{t('go')}
@@ -345,7 +345,7 @@
 	{/if}
 
 	<!-- ── Map ── -->
-	<div class="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
+	<div class="relative rounded-2xl overflow-hidden border border-border shadow-xs">
 		<LeafletMap
 			center={mapCenter}
 			zoom={selectedZone ? 14 : 11}
@@ -355,7 +355,7 @@
 			fitBounds={!selectedZone && zones.length > 0}
 		/>
 		<!-- Map legend overlay -->
-		<div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-xl px-2.5 py-1.5 border border-slate-200/60 shadow-sm flex items-center gap-3 text-[10px] font-bold text-slate-600">
+		<div class="absolute bottom-3 left-3 bg-background/90 backdrop-blur-sm rounded-xl px-2.5 py-1.5 border border-border/60 shadow-sm flex items-center gap-3 text-[10px] font-bold text-muted-foreground">
 			<span class="flex items-center gap-1">
 				<span class="w-2.5 h-2.5 rounded-full bg-rose-500 opacity-80 inline-block"></span>
 				{t('high')}
@@ -370,7 +370,7 @@
 			</span>
 		</div>
 		{#if lastUpdated}
-			<div class="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm rounded-xl px-2 py-1 border border-slate-200/60 shadow-sm text-[9px] text-slate-400 font-mono">
+			<div class="absolute bottom-3 right-3 bg-background/90 backdrop-blur-sm rounded-xl px-2 py-1 border border-border/60 shadow-sm text-[9px] text-muted-foreground font-mono">
 				{lastUpdatedLabel}
 			</div>
 		{/if}
@@ -379,7 +379,7 @@
 	<!-- ── Filter / Sort ── -->
 	{#if !loading && zones.length > 0}
 		<div class="flex items-center gap-2 flex-wrap">
-			<span class="text-[10px] font-bold text-slate-400 flex items-center gap-1 uppercase">
+			<span class="text-[10px] font-bold text-muted-foreground flex items-center gap-1 uppercase">
 				<Filter class="w-3 h-3" />
 			</span>
 			{#each [
@@ -392,7 +392,7 @@
 					class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer
 						{filterLevel === f.val
 							? 'bg-violet-600 text-white border-violet-600'
-							: 'bg-white text-slate-600 border-slate-200 hover:border-violet-300'}"
+							: 'bg-background text-muted-foreground border-border hover:border-violet-300'}"
 				>
 					{f.label}
 				</button>
@@ -400,7 +400,7 @@
 			<div class="ml-auto flex items-center gap-1">
 				<button
 					onclick={() => (sortBy = sortBy === 'demand' ? 'distance' : 'demand')}
-					class="text-[11px] font-bold text-slate-500 hover:text-violet-600 cursor-pointer transition-colors flex items-center gap-1"
+					class="text-[11px] font-bold text-muted-foreground hover:text-violet-600 cursor-pointer transition-colors flex items-center gap-1"
 				>
 					<ArrowUpDown class="w-3 h-3" />
 					{sortBy === 'demand'
@@ -415,22 +415,22 @@
 	{#if loading}
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 			{#each [1, 2, 3] as _}
-				<div class="h-36 rounded-2xl bg-white border border-slate-200/80 animate-pulse"></div>
+				<div class="h-36 rounded-2xl bg-background border border-border animate-pulse"></div>
 			{/each}
 		</div>
 	{:else if zones.length === 0}
-		<div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center">
+		<div class="bg-background border border-border rounded-2xl p-8 text-center">
 			<Flame class="w-8 h-8 text-slate-200 mx-auto mb-2" />
-			<p class="text-sm font-bold text-slate-700">
+			<p class="text-sm font-bold text-foreground">
 				{t('no_active_zones')}
 			</p>
-			<p class="text-xs text-slate-400 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('zones_will_appear_as_demand_builds')}
 			</p>
 		</div>
 	{:else if displayZones.length === 0}
-		<div class="bg-white border border-slate-200/80 rounded-2xl p-6 text-center">
-			<p class="text-sm text-slate-500">
+		<div class="bg-background border border-border rounded-2xl p-6 text-center">
+			<p class="text-sm text-muted-foreground">
 				{t('no_zones_match_this_filter')}
 			</p>
 		</div>
@@ -446,8 +446,8 @@
 					tabindex="0"
 					onclick={() => (selectedZone = isSelected ? null : zone)}
 					onkeydown={(e) => e.key === 'Enter' && (selectedZone = isSelected ? null : zone)}
-					class="relative bg-white border rounded-2xl p-3.5 cursor-pointer transition-all space-y-2.5
-						{isSelected ? 'border-violet-500 ring-2 ring-violet-500/15 bg-violet-50/20' : 'border-slate-200/80 hover:border-violet-300'}
+					class="relative bg-background border rounded-2xl p-3.5 cursor-pointer transition-all space-y-2.5
+						{isSelected ? 'border-violet-500 ring-2 ring-violet-500/15 bg-violet-50/20' : 'border-border hover:border-violet-300'}
 						{isHigh ? 'demand-pulse' : ''}"
 				>
 					<!-- Best badge -->
@@ -461,15 +461,15 @@
 					<!-- Zone name + surge -->
 					<div class="flex items-start justify-between gap-2">
 						<div class="min-w-0">
-							<h3 class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-								<MapPin class="w-3.5 h-3.5 {isHigh ? 'text-rose-500' : 'text-slate-400'} shrink-0" />
+							<h3 class="font-bold text-sm text-foreground flex items-center gap-1.5">
+								<MapPin class="w-3.5 h-3.5 {isHigh ? 'text-rose-500' : 'text-muted-foreground'} shrink-0" />
 								<span class="truncate">{zone.zone_name || (t('comm_type_zone'))}</span>
 							</h3>
-							<p class="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{zoneAction(zone)}</p>
+							<p class="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{zoneAction(zone)}</p>
 						</div>
 						<div class="flex flex-col items-end gap-1 shrink-0">
 							<span class="text-[11px] font-black px-2 py-0.5 rounded-full border flex items-center gap-0.5
-								{(zone.surge_multiplier ?? 1) > 1.0 ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 text-slate-500 border-slate-200'}">
+								{(zone.surge_multiplier ?? 1) > 1.0 ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-muted text-muted-foreground border-border'}">
 								<Zap class="w-3 h-3" />{(zone.surge_multiplier ?? 1).toFixed(1)}x
 							</span>
 							<span class="text-[9px] font-bold {c.text} {c.bg} border {c.border} rounded-full px-1.5 py-0.5">
@@ -480,27 +480,27 @@
 
 					<!-- Demand bar -->
 					<div>
-						<div class="flex justify-between text-[9px] text-slate-400 mb-1">
+						<div class="flex justify-between text-[9px] text-muted-foreground mb-1">
 							<span>{t('demand')}</span>
-							<span class="font-mono font-bold text-slate-600">{Math.min(100, Math.round(zone.demand_score))}%</span>
+							<span class="font-mono font-bold text-muted-foreground">{Math.min(100, Math.round(zone.demand_score))}%</span>
 						</div>
-						<div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+						<div class="h-1.5 bg-muted rounded-full overflow-hidden">
 							<div class="h-full {c.bar} rounded-full transition-all" style="width: {demandBarWidth(zone.demand_score)}"></div>
 						</div>
 					</div>
 
 					<!-- Stats row -->
-					<div class="grid grid-cols-3 gap-1.5 text-center bg-slate-50 rounded-xl p-2 border border-slate-100">
+					<div class="grid grid-cols-3 gap-1.5 text-center bg-muted rounded-xl p-2 border border-border">
 						<div>
-							<div class="text-[9px] text-slate-400">{t('orders')}</div>
-							<div class="text-xs font-black text-slate-900 font-mono">{formatNumber(zone.active_orders)}</div>
+							<div class="text-[9px] text-muted-foreground">{t('orders')}</div>
+							<div class="text-xs font-black text-foreground font-mono">{formatNumber(zone.active_orders)}</div>
 						</div>
 						<div>
-							<div class="text-[9px] text-slate-400">{t('riders')}</div>
-							<div class="text-xs font-black text-slate-900 font-mono">{formatNumber(zone.active_drivers)}</div>
+							<div class="text-[9px] text-muted-foreground">{t('riders')}</div>
+							<div class="text-xs font-black text-foreground font-mono">{formatNumber(zone.active_drivers)}</div>
 						</div>
 						<div>
-							<div class="text-[9px] text-slate-400">
+							<div class="text-[9px] text-muted-foreground">
 								{gpsPos && zone.distance_km != null
 									? (t('dist'))
 									: (t('wait'))}
@@ -517,10 +517,10 @@
 
 					<!-- Est earnings + navigate -->
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-[10px] font-bold text-slate-500 flex items-center gap-1">
+						<span class="text-[10px] font-bold text-muted-foreground flex items-center gap-1">
 							<TrendingUp class="w-3 h-3 text-emerald-500" />
 							<span class="text-emerald-600">{estEarnings(zone)}</span>
-							<span class="text-slate-400">/{t('order')}</span>
+							<span class="text-muted-foreground">/{t('order')}</span>
 						</span>
 						<Button
 							size="sm"

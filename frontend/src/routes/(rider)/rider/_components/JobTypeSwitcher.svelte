@@ -31,8 +31,8 @@
 			type="button"
 			onclick={() => (jobTab = 'food')}
 			class="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'food'
-				? 'bg-[#5B4DFF] text-white shadow-sm'
-				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
+				? 'bg-primary text-white shadow-sm'
+				: 'bg-background text-foreground border border-border hover:bg-muted'}"
 		>
 			<UtensilsCrossed class="w-4 h-4" />
 			<span>{t('food_store_orders')} ({formatNumber(availableOrders.length + activeInProgressOrders.length)})</span>
@@ -42,7 +42,7 @@
 			onclick={() => (jobTab = 'parcel')}
 			class="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'parcel'
 				? 'bg-emerald-600 text-white shadow-sm'
-				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
+				: 'bg-background text-foreground border border-border hover:bg-muted'}"
 		>
 			<Package class="w-4 h-4" />
 			<span>{t('parcel_express_pickup')} ({formatNumber(parcelCounts.active + parcelCounts.available)})</span>
@@ -53,9 +53,9 @@
 				? 'bg-indigo-50 border border-indigo-400 text-indigo-700 shadow-xs'
 				: availableRidesCount > 0
 				? 'bg-amber-50 border border-amber-300 text-amber-800 shadow-xs'
-				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
+				: 'bg-background text-foreground border border-border hover:bg-muted'}"
 		>
-			<Car class="w-4 h-4 {activeRide ? 'text-indigo-600' : availableRidesCount > 0 ? 'text-amber-600' : 'text-slate-600'}" />
+			<Car class="w-4 h-4 {activeRide ? 'text-indigo-600' : availableRidesCount > 0 ? 'text-amber-600' : 'text-muted-foreground'}" />
 			<span>{t('ride_hailing')}</span>
 			{#if activeRide}
 				<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-indigo-600 text-white">

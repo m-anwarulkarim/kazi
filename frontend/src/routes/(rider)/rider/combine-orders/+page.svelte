@@ -135,31 +135,31 @@
 
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-5 pb-24">
   <div>
-    <h1 class="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+    <h1 class="text-xl font-black text-foreground dark:text-white flex items-center gap-2">
       <Layers class="w-5 h-5 text-emerald-500" />
       {"Multi-Stop Combine Orders"}
     </h1>
-    <p class="text-xs text-slate-500 mt-0.5">
+    <p class="text-xs text-muted-foreground mt-0.5">
       {"Snap a receipt photo at every stop to verify pickup (hot food is always the final stop)."}
     </p>
   </div>
 
   {#if loading}
-    <div class="py-12 flex justify-center text-slate-400">
+    <div class="py-12 flex justify-center text-muted-foreground">
       <Loader2 class="w-5 h-5 animate-spin" />
     </div>
   {:else if orders.length === 0}
-    <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
+    <div class="rounded-3xl bg-background border border-border p-10 text-center text-xs text-muted-foreground">
       {"No active combine orders right now."}
     </div>
   {:else}
     <div class="space-y-4">
       {#each orders as ord (ord.id)}
-        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
+        <div class="rounded-3xl bg-background border border-border p-5 space-y-4 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p class="text-sm font-black text-slate-900 dark:text-white">#{ord.order_number}</p>
-              <p class="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+              <p class="text-sm font-black text-foreground dark:text-white">#{ord.order_number}</p>
+              <p class="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                 <MapPin class="w-3.5 h-3.5 text-rose-500" /> {ord.delivery_address} · {ord.total_distance_km} km
               </p>
             </div>
@@ -193,20 +193,20 @@
           <!-- Ordered Stop Checklist -->
           <div class="space-y-2.5">
             {#each ord.stops || [] as stop (stop.id)}
-              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="rounded-2xl border border-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
                   <div class="flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-800 text-white text-[11px] font-black inline-flex items-center justify-center">
+                    <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-black inline-flex items-center justify-center">
                       {stop.stop_sequence}
                     </span>
-                    <span class="text-xs font-black text-slate-900 dark:text-white">{stop.merchant_name}</span>
+                    <span class="text-xs font-black text-foreground dark:text-white">{stop.merchant_name}</span>
                     {#if stop.is_hot_food}
                       <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-600 text-[10px] font-black">
                         <Flame class="w-3 h-3" /> Hot Food
                       </span>
                     {/if}
                   </div>
-                  <p class="text-[11px] text-slate-500">
+                  <p class="text-[11px] text-muted-foreground">
                     Est: {formatMinorPrice(stop.estimated_subtotal, ord.currency)}
                     {#if stop.actual_subtotal > 0}
                       · Actual: {formatMinorPrice(stop.actual_subtotal, ord.currency)}
@@ -226,7 +226,7 @@
                       step="0.01"
                       placeholder={"Actual total"}
                       bind:value={actualTotals[stop.id]}
-                      class="w-28 h-9 px-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      class="w-28 h-9 px-2.5 rounded-xl text-xs bg-muted border border-border"
                     />
                     <button
                       type="button"

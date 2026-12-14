@@ -87,7 +87,7 @@
 
 	let lastLat = $state(0);
 	let lastLng = $state(0);
-	let initialGpsLocked = false;
+	let initialGpsLocked = $state(false);
 	let lastGpsUpdateAt = $state(0); // epoch ms of last successful GPS push
 	let hasWorkingZone = $state(false);
 	// Set from each GPS heartbeat's response; shown as a non-blocking banner when the rider's
@@ -655,8 +655,7 @@
 		<div class="flex items-start gap-2.5 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900">
 			<MapPinOff class="w-4 h-4 shrink-0 mt-0.5" />
 			<p class="text-xs font-semibold leading-snug">
-				You're currently outside your assigned delivery zone. You can keep working, but
-				new orders may be limited until you're back inside your zone.
+				{t('rider_outside_zone_warning')}
 			</p>
 		</div>
 	{/if}
@@ -710,43 +709,43 @@
 	{/if}
 
 	<div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-		<a href="/rider/earnings" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+		<a href="/rider/earnings" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-background border border-border shadow-xs hover:bg-muted hover:border-border transition-all group">
 			<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{t('earnings')}</span>
+			<span class="text-[11px] font-bold text-foreground text-center">{t('earnings')}</span>
 		</a>
-		<a href="/rider/history" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
-			<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] group-hover:bg-violet-100 flex items-center justify-center transition-colors">
+		<a href="/rider/history" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-background border border-border shadow-xs hover:bg-muted hover:border-border transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-violet-50 text-primary group-hover:bg-violet-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{t('history')}</span>
+			<span class="text-[11px] font-bold text-foreground text-center">{t('history')}</span>
 		</a>
-		<a href="/rider/shifts" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+		<a href="/rider/shifts" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-background border border-border shadow-xs hover:bg-muted hover:border-border transition-all group">
 			<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{t('shifts')}</span>
+			<span class="text-[11px] font-bold text-foreground text-center">{t('shifts')}</span>
 		</a>
 		<a href="/rider/working-zone"
 			class="flex flex-col items-center gap-2 p-4 rounded-2xl border shadow-xs transition-all group
 				{hasWorkingZone
 					? 'bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100/60 hover:border-emerald-300'
-					: 'bg-white border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'}"
+					: 'bg-background border-border hover:bg-muted hover:border-border'}"
 		>
 			<div class="w-9 h-9 rounded-xl flex items-center justify-center transition-colors
-				{hasWorkingZone ? 'bg-emerald-100 text-emerald-600 group-hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'}">
+				{hasWorkingZone ? 'bg-emerald-100 text-emerald-600 group-hover:bg-emerald-200' : 'bg-muted text-muted-foreground group-hover:bg-slate-200'}">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-center {hasWorkingZone ? 'text-emerald-800' : 'text-slate-700'}">
-				{i18n.isBangla ? 'Working Zone' : 'Working Zone'}
+			<span class="text-[11px] font-bold text-center {hasWorkingZone ? 'text-emerald-800' : 'text-foreground'}">
+				{i18n.isBangla ? 'কর্ম এলাকা' : 'Working Zone'}
 			</span>
 		</a>
-		<a href="/rider/profile" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
-			<div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-slate-200 flex items-center justify-center transition-colors">
+		<a href="/rider/profile" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-background border border-border shadow-xs hover:bg-muted hover:border-border transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-muted text-muted-foreground group-hover:bg-slate-200 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{t('profile')}</span>
+			<span class="text-[11px] font-bold text-foreground text-center">{t('profile')}</span>
 		</a>
 	</div>
 </div>

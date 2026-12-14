@@ -62,13 +62,13 @@
     try {
       const res = await api.post('/verticals/drivers/ewa/advance', { amount_bdt: Number(ewaAmount), amount: Number(ewaAmount) });
       if (res.success) {
-        toast.success(res.message || ('EWA credited to wallet!'));
+        toast.success(res.message || t('ewa_credited_to_wallet'));
         await load();
       } else {
-        toast.error(res.error || 'EWA failed');
+        toast.error(res.error || t('ewa_failed'));
       }
     } catch (err: any) {
-      toast.error(err?.message || 'EWA request failed');
+      toast.error(err?.message || t('ewa_request_failed'));
     } finally {
       requestingEwa = false;
     }
@@ -85,67 +85,67 @@
 
 <div class="space-y-6 max-w-5xl">
   <div class="flex items-center gap-3">
-    <a href="/rider" class="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors">
+    <a href="/rider" class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors">
       <ArrowLeft class="w-3.5 h-3.5" />
       {t('back_to_dashboard')}
     </a>
   </div>
 
   <div>
-    <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+    <h1 class="text-2xl font-black text-foreground flex items-center gap-2">
       <Wallet class="w-6 h-6 text-emerald-600" />
       {t('earnings_report')}
     </h1>
-    <p class="text-xs text-slate-500 mt-1">{t('detailed_breakdown_of_your_daily_and_weekly_earnin')}</p>
+    <p class="text-xs text-muted-foreground mt-1">{t('detailed_breakdown_of_your_daily_and_weekly_earnin')}</p>
   </div>
 
   {#if loading}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       {#each [1,2,3,4] as _}
-        <div class="h-28 rounded-2xl bg-white border border-slate-200/80 animate-pulse"></div>
+        <div class="h-28 rounded-2xl bg-background border border-border animate-pulse"></div>
       {/each}
     </div>
   {:else}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-      <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+      <div class="p-5 rounded-2xl bg-background border border-border shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{"Today's Revenue"}</span>
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('todays_revenue')}</span>
           <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <Wallet class="w-3.5 h-3.5" />
           </div>
         </div>
-        <div class="text-2xl font-black text-slate-900 font-mono">{formatPrice(earnings ? earnings.today_earnings / 100 : 0, country.current.currency)}</div>
+        <div class="text-2xl font-black text-foreground font-mono">{formatPrice(earnings ? earnings.today_earnings / 100 : 0, country.current.currency)}</div>
         <div class="text-[11px] font-medium text-emerald-600 mt-1 flex items-center gap-1">
           <CheckCircle2 class="w-3 h-3" />
           <span>{formatNumber(earnings?.today_deliveries ?? 0)} {t('deliveries')}</span>
         </div>
       </div>
 
-      <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+      <div class="p-5 rounded-2xl bg-background border border-border shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{"Today's Tips"}</span>
-          <div class="w-7 h-7 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('todays_tips')}</span>
+          <div class="w-7 h-7 rounded-lg bg-violet-50 text-primary flex items-center justify-center">
             <TrendingUp class="w-3.5 h-3.5" />
           </div>
         </div>
-        <div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatPrice(earnings ? earnings.today_tips / 100 : 0, country.current.currency)}</div>
-        <div class="text-[11px] text-slate-500 mt-1">{t('100_yours_to_keep')}</div>
+        <div class="text-2xl font-black text-primary font-mono">{formatPrice(earnings ? earnings.today_tips / 100 : 0, country.current.currency)}</div>
+        <div class="text-[11px] text-muted-foreground mt-1">{t('100_yours_to_keep')}</div>
       </div>
 
-      <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+      <div class="p-5 rounded-2xl bg-background border border-border shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('this_week')}</span>
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('this_week')}</span>
           <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
             <Clock class="w-3.5 h-3.5" />
           </div>
         </div>
         <div class="text-2xl font-black text-amber-600 font-mono">{formatPrice(earnings ? earnings.week_earnings / 100 : 0, country.current.currency)}</div>
-        <div class="text-[11px] text-slate-500 mt-1">{formatNumber(earnings?.week_deliveries ?? 0)} {t('trips_141')}</div>
+        <div class="text-[11px] text-muted-foreground mt-1">{formatNumber(earnings?.week_deliveries ?? 0)} {t('trips_141')}</div>
       </div>
 
-      <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+      <div class="p-5 rounded-2xl bg-background border border-border shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('admin_col_rating')}</span>
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t('admin_col_rating')}</span>
           <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center">
             <Star class="w-3.5 h-3.5 fill-amber-400" />
           </div>
@@ -154,33 +154,33 @@
           {formatNumber(profile?.rating_avg?.toFixed(1) ?? '0.0')}
           <Star class="w-4 h-4 fill-amber-400 text-amber-400" />
         </div>
-        <div class="text-[11px] text-slate-500 mt-1">
+        <div class="text-[11px] text-muted-foreground mt-1">
           {(profile?.rating_avg ?? 0) >= 4.8 ? (t('top_performer_17')) : `${t('ord_detail_col_total')}: ${formatNumber(profile?.total_deliveries ?? 0)}`}
         </div>
       </div>
     </div>
 
     {#if ewa?.has_rider_profile}
-      <div class="rounded-3xl bg-white border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+      <div class="rounded-3xl bg-background border border-border shadow-xs p-5 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+            <h2 class="text-base font-black text-foreground flex items-center gap-2">
               <Zap class="w-4 h-4 text-emerald-600" />
-              {'Earned Wage Access (EWA)'}
+              {t('ewa_title')}
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">
-              {'Access up to 70% of your recent unlocked earnings instantly into your KAZI Wallet (1.5% fee).'}
+            <p class="text-xs text-muted-foreground mt-0.5">
+              {t('ewa_subtitle')}
             </p>
           </div>
           <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
-            <p class="text-[10px] font-bold uppercase text-emerald-700">{'Eligible Now'}</p>
+            <p class="text-[10px] font-bold uppercase text-emerald-700">{t('ewa_eligible_now')}</p>
             <p class="text-xl font-black font-mono text-emerald-700">{formatPrice(Number(ewa.eligible_bdt || 0), country.current.currency)}</p>
           </div>
         </div>
 
         <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
           <div class="w-full sm:w-56">
-            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${riderCurrencyCode} ${riderCurrencySymbol})`}</label>
+            <label for="ewa-amt" class="font-bold text-foreground block mb-1">{`${t('ewa_advance_amount')} (${riderCurrencyCode} ${riderCurrencySymbol})`}</label>
             <input
               id="ewa-amt"
               type="number"
@@ -188,7 +188,7 @@
               max={Math.max(Number(ewa.eligible_bdt || 0), minAdvance)}
               step={riderCurrencyCode === 'BDT' ? '10' : '1'}
               bind:value={ewaAmount}
-              class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold"
+              class="w-full h-10 px-3 rounded-xl border border-border bg-muted text-sm font-bold"
             />
           </div>
           <button
@@ -197,19 +197,19 @@
             class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             {#if requestingEwa}<Loader2 class="w-3.5 h-3.5 animate-spin" />{:else}<Zap class="w-3.5 h-3.5" />{/if}
-            {'Instant EWA to Wallet'}
+            {t('ewa_instant_to_wallet')}
           </button>
         </form>
 
         {#if ewa.advances?.length > 0}
-          <div class="pt-3 border-t border-slate-100 space-y-2">
-            <p class="text-[11px] font-bold text-slate-500">{'Recent EWA History'}</p>
+          <div class="pt-3 border-t border-border space-y-2">
+            <p class="text-[11px] font-bold text-muted-foreground">{t('ewa_recent_history')}</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {#each ewa.advances.slice(0, 4) as adv}
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
+                <div class="p-3 rounded-xl bg-muted border border-border flex items-center justify-between text-xs">
                   <div>
-                    <p class="font-bold text-slate-800">{formatPrice(adv.amount_bdt, country.current.currency)} <span class="text-[10px] text-slate-400">(net {formatPrice(adv.net_bdt, country.current.currency)})</span></p>
-                    <p class="text-[10px] text-slate-400">{new Date(adv.disbursed_at).toLocaleDateString(bn ? 'bn-BD' : 'en-US')}</p>
+                    <p class="font-bold text-foreground">{formatPrice(adv.amount_bdt, country.current.currency)} <span class="text-[10px] text-muted-foreground">(net {formatPrice(adv.net_bdt, country.current.currency)})</span></p>
+                    <p class="text-[10px] text-muted-foreground">{new Date(adv.disbursed_at).toLocaleDateString(bn ? 'bn-BD' : 'en-US')}</p>
                   </div>
                   <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">{adv.status}</span>
                 </div>

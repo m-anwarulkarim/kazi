@@ -70,11 +70,11 @@
 	let submittingCancellation = $state(false);
 
 	const reasonPresets = [
-		{ label: 'Sudden Illness', labelBn: '', value: 'Feeling suddenly unwell, unable to perform duty' },
-		{ label: 'Family Emergency', labelBn: '', value: 'Unable to attend due to a family emergency' },
-		{ label: 'Vehicle Issue', labelBn: '', value: 'Mechanical issue with bike or bicycle' },
-		{ label: 'Severe Weather', labelBn: '', value: 'Unable to perform duty due to severe weather' },
-		{ label: 'Other Reason', labelBn: '', value: '' }
+		{ label: 'Sudden Illness', labelBn: 'হঠাৎ অসুস্থতা', value: 'Feeling suddenly unwell, unable to perform duty' },
+		{ label: 'Family Emergency', labelBn: 'পারিবারিক জরুরি কাজ', value: 'Unable to attend due to a family emergency' },
+		{ label: 'Vehicle Issue', labelBn: 'গাড়ির সমস্যা', value: 'Mechanical issue with bike or bicycle' },
+		{ label: 'Severe Weather', labelBn: 'দুর্যোগপূর্ণ আবহাওয়া', value: 'Unable to perform duty due to severe weather' },
+		{ label: 'Other Reason', labelBn: 'অন্যান্য কারণ', value: '' }
 	];
 
 	// Default to 'today' as requested by user
@@ -223,7 +223,7 @@
 {#if requestCancelSlot}
 	<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
 		<div
-			class="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+			class="bg-background rounded-3xl shadow-2xl max-w-md w-full border border-border p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
 			role="dialog"
 			aria-modal="true"
 		>
@@ -233,10 +233,10 @@
 						<AlertTriangle class="w-5 h-5" />
 					</div>
 					<div>
-						<h2 class="text-base font-black text-slate-900">
+						<h2 class="text-base font-black text-foreground">
 							{t('request_shift_cancellation')}
 						</h2>
-						<p class="text-[11px] text-slate-500">
+						<p class="text-[11px] text-muted-foreground">
 							{t('direct_cancel_not_permitted_submit_reason_for_revi')}
 						</p>
 					</div>
@@ -245,7 +245,7 @@
 					type="button"
 					onclick={() => (requestCancelSlot = null)}
 					disabled={submittingCancellation}
-					class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+					class="text-muted-foreground hover:text-muted-foreground p-1.5 rounded-xl hover:bg-muted transition-colors cursor-pointer"
 					aria-label="Close"
 				>
 					<X class="w-4 h-4" />
@@ -253,21 +253,21 @@
 			</div>
 
 			<!-- Slot Details preview -->
-			<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
-				<div class="font-bold text-slate-800">
+			<div class="p-3.5 rounded-2xl bg-muted border border-border space-y-1.5 text-xs">
+				<div class="font-bold text-foreground">
 					{i18n.isBangla ? requestCancelSlot.title_bn : requestCancelSlot.title}
 				</div>
-				<div class="text-[11px] text-slate-500 flex items-center gap-3">
+				<div class="text-[11px] text-muted-foreground flex items-center gap-3">
 					<span class="flex items-center gap-1">
-						<Calendar class="w-3 h-3 text-slate-400" />
+						<Calendar class="w-3 h-3 text-muted-foreground" />
 						{requestCancelSlot.shift_date}
 					</span>
 					<span class="flex items-center gap-1">
-						<Clock class="w-3 h-3 text-slate-400" />
+						<Clock class="w-3 h-3 text-muted-foreground" />
 						{formatTime12h(requestCancelSlot.start_time)} – {formatTime12h(requestCancelSlot.end_time)}
 					</span>
 					<span class="flex items-center gap-1">
-						<MapPin class="w-3 h-3 text-slate-400" />
+						<MapPin class="w-3 h-3 text-muted-foreground" />
 						{requestCancelSlot.zone_name}
 					</span>
 				</div>
@@ -275,7 +275,7 @@
 
 			<!-- Quick Presets -->
 			<div class="space-y-1.5">
-				<label class="text-[11px] font-bold text-slate-700 block">
+				<label class="text-[11px] font-bold text-foreground block">
 					{t('select_quick_reason')}
 				</label>
 				<div class="flex flex-wrap gap-1.5">
@@ -285,7 +285,7 @@
 							onclick={() => selectPreset(preset)}
 							class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer {cancellationReasonPreset === preset.label
 								? 'bg-rose-50 text-rose-700 border border-rose-300 font-bold'
-								: 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
+								: 'bg-background border border-border text-muted-foreground hover:bg-muted'}"
 						>
 							{i18n.isBangla ? preset.labelBn : preset.label}
 						</button>
@@ -295,7 +295,7 @@
 
 			<!-- Detailed Textarea -->
 			<div class="space-y-1.5">
-				<label for="cancellation-reason" class="text-[11px] font-bold text-slate-700 block">
+				<label for="cancellation-reason" class="text-[11px] font-bold text-foreground block">
 					{t('explain_specific_reason_for_admin_review')}
 				</label>
 				<textarea
@@ -303,9 +303,9 @@
 					bind:value={cancellationReason}
 					rows="3"
 					placeholder={t('please_explain_why_you_cannot_attend_this_shift')}
-					class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 text-slate-800 placeholder:text-slate-400 resize-none"
+					class="w-full text-xs rounded-xl border border-border p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 text-foreground placeholder:text-muted-foreground resize-none"
 				></textarea>
-				<div class="flex items-center justify-between text-[10px] text-slate-400">
+				<div class="flex items-center justify-between text-[10px] text-muted-foreground">
 					<span>{t('minimum_5_characters_required')}</span>
 					<span>{cancellationReason.length}/250</span>
 				</div>
@@ -355,13 +355,13 @@
 	<!-- Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+			<h1 class="text-2xl font-black text-foreground flex items-center gap-2">
 				<Calendar class="w-6 h-6 text-emerald-600" />
 				<span>
 					{t('shift_booking_peakhour_calendar')}
 				</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('prebook_peakhour_shifts_across_active_delivery_zon')}
 			</p>
 		</div>
@@ -375,7 +375,7 @@
 				size="sm"
 				onclick={() => loadShifts(false)}
 				disabled={loading}
-				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
+				class="rounded-xl text-xs font-bold border-border cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
 				{t('refresh')}
@@ -392,7 +392,7 @@
 					onclick={() => (filterDay = d as 'all' | 'today' | 'tomorrow')}
 					class="px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all {filterDay === d
 						? 'bg-emerald-600 text-white shadow-xs'
-						: 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+						: 'bg-background border border-border text-muted-foreground hover:bg-muted'}"
 				>
 					{dayLabel(d as 'all' | 'today' | 'tomorrow')}
 				</button>
@@ -403,7 +403,7 @@
 			<select
 				bind:value={filterZone}
 				aria-label={t('filter_by_zone')}
-				class="h-9 px-3 rounded-xl bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+				class="h-9 px-3 rounded-xl bg-background border border-border text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
 			>
 				<option value="all">{t('all_zones')}</option>
 				{#each zoneNames as zName}
@@ -417,17 +417,17 @@
 	{#if loading}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 			{#each [1, 2, 3, 4] as _}
-				<div class="h-44 rounded-2xl bg-white border border-slate-200/80 animate-pulse p-5"></div>
+				<div class="h-44 rounded-2xl bg-background border border-border animate-pulse p-5"></div>
 			{/each}
 		</div>
 	{:else if visibleShifts.length === 0}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-3xl border-border shadow-xs">
 			<CardContent class="p-10 text-center space-y-2">
-				<Calendar class="w-9 h-9 text-slate-300 mx-auto" />
-				<p class="text-sm font-bold text-slate-800">
+				<Calendar class="w-9 h-9 text-muted-foreground/70 mx-auto" />
+				<p class="text-sm font-bold text-foreground">
 					{t('no_shift_slots_available_for_this_filter')}
 				</p>
-				<p class="text-xs text-slate-500">
+				<p class="text-xs text-muted-foreground">
 					{t('try_selecting_another_day_or_delivery_zone')}
 				</p>
 			</CardContent>
@@ -446,14 +446,14 @@
 							? 'border-amber-300 bg-amber-50/20 shadow-xs'
 							: 'border-emerald-300 bg-emerald-50/30 shadow-xs'
 						: isFull
-						? 'border-slate-200/80 bg-slate-50/60 shadow-xs opacity-75'
-						: 'border-slate-200/80 bg-white shadow-xs'}"
+						? 'border-border bg-muted/60 shadow-xs opacity-75'
+						: 'border-border bg-background shadow-xs'}"
 				>
 					<CardContent class="p-5 space-y-3">
 						<div class="flex items-start justify-between gap-2">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
-									<Badge variant="outline" class="text-[10px] font-bold border-slate-200/80">
+									<Badge variant="outline" class="text-[10px] font-bold border-border">
 										{dayLabel(shift.day_key)} · {shift.shift_date}
 									</Badge>
 									{#if shift.is_peak}
@@ -463,7 +463,7 @@
 										</Badge>
 									{/if}
 									{#if isFull}
-										<Badge class="bg-slate-100 text-slate-500 border-slate-200 text-[10px] font-bold">
+										<Badge class="bg-muted text-muted-foreground border-border text-[10px] font-bold">
 											{t('full')}
 										</Badge>
 									{/if}
@@ -486,7 +486,7 @@
 										{/if}
 									{/if}
 								</div>
-								<h3 class="text-base font-black text-slate-900 mt-1.5">
+								<h3 class="text-base font-black text-foreground mt-1.5">
 									{i18n.isBangla ? shift.title_bn : shift.title}
 								</h3>
 							</div>
@@ -497,21 +497,21 @@
 										<span class="text-rose-600">({shift.surge_multiplier.toFixed(2)}x)</span>
 									{/if}
 								</div>
-								<div class="text-[10px] text-slate-400">
+								<div class="text-[10px] text-muted-foreground">
 									{t('shift_bonus')}
 								</div>
 							</div>
 						</div>
 
-						<div class="space-y-1 text-xs text-slate-600">
+						<div class="space-y-1 text-xs text-muted-foreground">
 							<div class="flex items-center gap-1.5">
-								<Clock class="w-3.5 h-3.5 text-slate-400" />
+								<Clock class="w-3.5 h-3.5 text-muted-foreground" />
 								<span class="font-semibold">
 									{formatTime12h(shift.start_time)} – {formatTime12h(shift.end_time)}
 								</span>
 							</div>
 							<div class="flex items-center gap-1.5">
-								<MapPin class="w-3.5 h-3.5 text-slate-400" />
+								<MapPin class="w-3.5 h-3.5 text-muted-foreground" />
 								<span>{shift.zone_name}</span>
 							</div>
 						</div>
@@ -519,10 +519,10 @@
 						<!-- Capacity progress bar -->
 						<div class="space-y-1">
 							<div class="flex items-center justify-between text-[10px] font-semibold">
-								<span class="text-slate-500">
+								<span class="text-muted-foreground">
 									{t('capacity_140')}
 								</span>
-								<span class="{isFull ? 'text-rose-600' : 'text-slate-500'}">
+								<span class="{isFull ? 'text-rose-600' : 'text-muted-foreground'}">
 									{#if isFull}
 										{t('slot_full')}
 									{:else}
@@ -531,7 +531,7 @@
 								</span>
 							</div>
 							<div
-								class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+								class="h-1.5 w-full overflow-hidden rounded-full bg-muted"
 								role="progressbar"
 								aria-valuemin={0}
 								aria-valuemax={100}
@@ -548,7 +548,7 @@
 							</div>
 						</div>
 
-						<div class="flex items-center justify-between pt-2 border-t border-slate-100">
+						<div class="flex items-center justify-between pt-2 border-t border-border">
 							{#if shift.is_booked && shift.booking_status === 'cancellation_requested'}
 								<span class="text-[11px] font-medium text-amber-700 flex items-center gap-1">
 									<Clock class="w-3.5 h-3.5" />
@@ -610,40 +610,40 @@
 	{/if}
 
 	<!-- Recent Duty Sessions Log -->
-	<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+	<Card class="rounded-2xl border-border shadow-xs">
 		<CardContent class="p-5 space-y-3">
 			<div class="flex items-center justify-between">
-				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
-					<History class="w-4 h-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-foreground flex items-center gap-2">
+					<History class="w-4 h-4 text-primary" />
 					<span>{t('recent_duty_sessions')}</span>
 				</h2>
-				<span class="text-[11px] font-semibold text-slate-400">
+				<span class="text-[11px] font-semibold text-muted-foreground">
 					{formatNumber(recentSessions.length)} {t('sessions')}
 				</span>
 			</div>
 
 			{#if loading}
 				<!-- Skeleton rows while initial data loads -->
-				<div class="divide-y divide-slate-100">
+				<div class="divide-y divide-border">
 					{#each [1, 2, 3] as _}
 						<div class="py-2.5 flex items-center justify-between gap-3">
-							<div class="h-3.5 w-36 rounded-full bg-slate-100 animate-pulse"></div>
-							<div class="h-3.5 w-20 rounded-full bg-slate-100 animate-pulse"></div>
+							<div class="h-3.5 w-36 rounded-full bg-muted animate-pulse"></div>
+							<div class="h-3.5 w-20 rounded-full bg-muted animate-pulse"></div>
 						</div>
 					{/each}
 				</div>
 			{:else if recentSessions.length === 0}
-				<p class="text-xs text-slate-500 py-4 text-center">
+				<p class="text-xs text-muted-foreground py-4 text-center">
 					{t('no_duty_sessions_recorded_yet')}
 				</p>
 			{:else}
-				<div class="divide-y divide-slate-100">
+				<div class="divide-y divide-border">
 					{#each recentSessions as sess (sess.id)}
 						{@const dur = sessionDurationMins(sess)}
 						<div class="py-2.5 flex items-center justify-between gap-3 text-xs">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
-									<span class="font-bold text-slate-800">
+									<span class="font-bold text-foreground">
 										{toDate(sess.started_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
 											month: 'short',
 											day: 'numeric',
@@ -656,7 +656,7 @@
 											{t('active')}
 										</Badge>
 									{:else if dur != null}
-										<span class="text-[11px] text-slate-400 font-mono">
+										<span class="text-[11px] text-muted-foreground font-mono">
 											{formatNumber(dur)} {t('min')}
 										</span>
 									{/if}
@@ -664,7 +664,7 @@
 							</div>
 							<div class="text-right font-mono shrink-0">
 								<span class="font-bold text-emerald-600">{formatPrice(Math.round((sess.total_earned || 0) / 100))}</span>
-								<span class="text-[11px] text-slate-400 ml-2">
+								<span class="text-[11px] text-muted-foreground ml-2">
 									({formatNumber(sess.total_deliveries || 0)} {t('trips_141')})
 								</span>
 							</div>

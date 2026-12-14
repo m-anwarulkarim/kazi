@@ -9,22 +9,22 @@
 </script>
 
 <div
-	class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden"
+	class="bg-background rounded-3xl border border-border shadow-xs overflow-hidden"
 >
 	<div
-		class="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3"
+		class="p-5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-3"
 	>
 		<div class="flex items-center gap-2.5">
 			<span
-				class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0"
+				class="w-9 h-9 rounded-xl bg-muted text-muted-foreground dark:text-muted-foreground/70 flex items-center justify-center shrink-0"
 			>
 				<History class="w-4 h-4" />
 			</span>
 			<div>
-				<h2 class="text-base font-black text-slate-900 dark:text-white">
+				<h2 class="text-base font-black text-foreground dark:text-white">
 					{t('cashout_history')}
 				</h2>
-				<p class="text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="text-[11px] text-muted-foreground dark:text-muted-foreground">
 					{`${history.length} total request${history.length === 1 ? '' : 's'}`}
 				</p>
 			</div>
@@ -40,14 +40,14 @@
 						onclick={() => (statusFilter = tab.key)}
 						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {statusFilter ===
 						tab.key
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-							: 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}"
+							? 'bg-primary text-white border-primary shadow-xs'
+							: 'bg-muted dark:bg-slate-950 text-muted-foreground dark:text-muted-foreground/70 border-border hover:bg-muted'}"
 					>
 						<span>{tab.label}</span>
 						<span
 							class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {statusFilter === tab.key
-								? 'bg-white/20 text-white'
-								: 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
+								? 'bg-background/20 text-white'
+								: 'bg-slate-200/80 text-muted-foreground dark:text-muted-foreground'}"
 						>
 							{formatNumber(count)}
 						</span>
@@ -60,40 +60,40 @@
 	{#if history.length === 0}
 		<div class="py-14 px-6 text-center space-y-2.5">
 			<div
-				class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto"
+				class="w-14 h-14 rounded-2xl bg-muted text-muted-foreground dark:text-muted-foreground flex items-center justify-center mx-auto"
 			>
 				<Landmark class="w-7 h-7" />
 			</div>
-			<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+			<p class="text-sm font-bold text-foreground">
 				{t('no_cashout_requests_yet')}
 			</p>
-			<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+			<p class="text-xs text-muted-foreground dark:text-muted-foreground max-w-sm mx-auto">
 				{t('use_the_form_above_to_make_your_first_instant_cash')}
 			</p>
 		</div>
 	{:else if filteredHistory.length === 0}
 		<div class="py-12 px-6 text-center space-y-3">
-			<History class="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
-			<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+			<History class="w-10 h-10 text-muted-foreground/70 dark:text-foreground mx-auto" />
+			<p class="text-sm font-bold text-foreground">
 				{t('no_cashouts_match_this_status_filter')}
 			</p>
 			<Button
 				variant="outline"
 				size="sm"
 				onclick={() => (statusFilter = 'all')}
-				class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
+				class="rounded-xl text-xs font-bold cursor-pointer"
 			>
 				{t('show_all')}
 			</Button>
 		</div>
 	{:else}
-		<div class="divide-y divide-slate-100 dark:divide-slate-800">
+		<div class="divide-y divide-border">
 			{#each filteredHistory as req (req.id)}
 				{@const mCfg = getMethodConfig(req.method)}
 				{@const MIcon = mCfg.icon}
 				{@const st = getStatusBadge(req.status)}
 				<div
-					class="p-4 sm:p-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+					class="p-4 sm:p-5 hover:bg-muted/70/40 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-4"
 				>
 					<div class="flex items-start gap-3.5 min-w-0 flex-1">
 						<div
@@ -104,7 +104,7 @@
 
 						<div class="space-y-1.5 min-w-0 flex-1">
 							<div class="flex items-center flex-wrap gap-2">
-								<span class="text-base font-black font-mono text-slate-900 dark:text-white">
+								<span class="text-base font-black font-mono text-foreground dark:text-white">
 									{formatMoney(req.amount)}
 								</span>
 								<Badge variant="outline" class="text-[11px] font-bold {mCfg.pillCls}">
@@ -116,20 +116,20 @@
 							</div>
 
 							<div
-								class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400"
+								class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground dark:text-muted-foreground"
 							>
 								{#if req.method.toLowerCase() === 'wallet'}
-									<span class="font-semibold text-[#5B4DFF] dark:text-violet-400">
+									<span class="font-semibold text-primary dark:text-violet-400">
 										{t('kazi_wallet_instant')}
 									</span>
 								{:else}
 									{#if req.account_number}
-										<span class="font-mono font-bold text-slate-800 dark:text-slate-200">
+										<span class="font-mono font-bold text-foreground">
 											{req.account_number}
 										</span>
 									{/if}
 									{#if req.account_name}
-										<span class="text-slate-500 dark:text-slate-400">
+										<span class="text-muted-foreground dark:text-muted-foreground">
 											({req.account_name})
 										</span>
 									{/if}
@@ -137,7 +137,7 @@
 							</div>
 
 							<div
-								class="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400"
+								class="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground dark:text-muted-foreground"
 							>
 								<span class="inline-flex items-center gap-1">
 									<Clock class="w-3 h-3" />

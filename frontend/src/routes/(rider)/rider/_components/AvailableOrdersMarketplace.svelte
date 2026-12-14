@@ -113,7 +113,7 @@
 										{activeRescueHandovers.length} {t('ui_nearby')}
 									</span>
 								</div>
-								<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+								<p class="text-[11px] text-muted-foreground dark:text-muted-foreground/70 mt-0.5">
 									{t('ui_a_colleague_is_unwell_or_had_an_accident_a')}
 								</p>
 							</div>
@@ -122,7 +122,7 @@
 
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
 						{#each activeRescueHandovers as rescue}
-							<div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 shadow-xs flex flex-col justify-between gap-2.5">
+							<div class="p-3.5 rounded-2xl bg-background border border-rose-200 dark:border-rose-900/60 shadow-xs flex flex-col justify-between gap-2.5">
 								<div class="space-y-1.5">
 									<div class="flex items-center justify-between gap-2">
 										<Badge class="bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 text-[10px] font-black uppercase">
@@ -133,7 +133,7 @@
 											<span>{t('ui_lbl_20_rescue_bonus')}</span>
 										</span>
 									</div>
-									<div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+									<div class="text-xs font-bold text-foreground dark:text-white flex items-center gap-1.5">
 										<span>{rescue.from_driver_name}</span>
 										{#if rescue.from_driver_phone}
 											<a href={`tel:${rescue.from_driver_phone}`} class="text-[11px] text-indigo-600 hover:underline flex items-center gap-0.5">
@@ -141,10 +141,10 @@
 											</a>
 										{/if}
 									</div>
-									<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 min-w-0">
+									<div class="text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-1 min-w-0">
 										<MapPin class="w-3 h-3 text-rose-500 shrink-0" />
 										<span class="truncate">{rescue.merchant_name}</span>
-										<ArrowRight class="w-3 h-3 text-slate-400 shrink-0" />
+										<ArrowRight class="w-3 h-3 text-muted-foreground shrink-0" />
 										<span class="truncate">{rescue.customer_address}</span>
 									</div>
 									<div class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
@@ -199,16 +199,16 @@
 			<!-- Section Header & Filter Toolbar (seedbd Line-Table Style) -->
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div class="flex items-center gap-2">
-					<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<Package class="w-4 h-4 text-[#5B4DFF]" />
+					<h2 class="text-sm font-black text-foreground dark:text-white flex items-center gap-2">
+						<Package class="w-4 h-4 text-primary" />
 						<span>{t('nearby_delivery_opportunities')}</span>
 						{#if availableOrders.length > 0}
-							<Badge class="bg-[#5B4DFF]/10 text-[#5B4DFF] border-[#5B4DFF]/20 text-[10px] font-bold">
+							<Badge class="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
 								{formatNumber(availableOrders.length)}
 							</Badge>
 						{/if}
 					</h2>
-					<span class="text-[11px] text-slate-400">({t('within_radius', { radius: formatNumber(10) })})</span>
+					<span class="text-[11px] text-muted-foreground">({t('within_radius', { radius: formatNumber(10) })})</span>
 				</div>
 
 				<div class="flex items-center gap-2 flex-wrap">
@@ -229,25 +229,25 @@
 
 					<!-- Search Box -->
 					<div class="relative w-full sm:w-56">
-						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+						<Search class="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 						<input
 							bind:value={nearbySearchQuery}
 							placeholder={t('search_order_store_area')}
-							class="w-full h-8.5 pl-8 pr-2.5 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+							class="w-full h-8.5 pl-8 pr-2.5 text-xs rounded-xl border border-border dark:border-white/10 bg-background dark:bg-background/5 text-foreground dark:text-white placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 						/>
 					</div>
 
 					<!-- Filter Pills with Live Badges (seedbd style) -->
-					<div class="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl text-xs font-semibold">
+					<div class="flex items-center gap-1 bg-muted dark:bg-background/5 p-1 rounded-xl text-xs font-semibold">
 						<button
 							type="button"
 							onclick={() => (nearbyFilterType = 'all')}
 							class="px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 {nearbyFilterType === 'all'
-								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
-								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+								? 'bg-background dark:bg-[#071912] text-foreground dark:text-white font-bold shadow-2xs'
+								: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 						>
 							<span>{t('ref_tab_all')}</span>
-							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'all' ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
+							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'all' ? 'bg-primary/10 text-primary' : 'bg-slate-200/70 dark:bg-background/10 text-muted-foreground'}">
 								{formatNumber(availableOrders.length)}
 							</span>
 						</button>
@@ -255,11 +255,11 @@
 							type="button"
 							onclick={() => (nearbyFilterType = 'short')}
 							class="px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 {nearbyFilterType === 'short'
-								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
-								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+								? 'bg-background dark:bg-[#071912] text-foreground dark:text-white font-bold shadow-2xs'
+								: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 						>
 							<span>{formatDistanceLabel(3)}</span>
-							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'short' ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
+							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'short' ? 'bg-primary/10 text-primary' : 'bg-slate-200/70 dark:bg-background/10 text-muted-foreground'}">
 								{formatNumber(nearbyShortCount)}
 							</span>
 						</button>
@@ -267,11 +267,11 @@
 							type="button"
 							onclick={() => (nearbyFilterType = 'cod')}
 							class="px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 {nearbyFilterType === 'cod'
-								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
-								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+								? 'bg-background dark:bg-[#071912] text-foreground dark:text-white font-bold shadow-2xs'
+								: 'text-muted-foreground hover:text-foreground dark:hover:text-white'}"
 						>
 							<span>COD</span>
-							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'cod' ? 'bg-orange-500/10 text-orange-600' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
+							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'cod' ? 'bg-orange-500/10 text-orange-600' : 'bg-slate-200/70 dark:bg-background/10 text-muted-foreground'}">
 								{formatNumber(nearbyCodCount)}
 							</span>
 						</button>
@@ -280,25 +280,25 @@
 			</div>
 
 			{#if availableOrders.length === 0}
-				<div class="p-8 rounded-2xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center shadow-xs">
-					<Package class="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-					<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('no_pending_orders_nearby')}</p>
-					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">{t('new_orders_auto_show')}</p>
+				<div class="p-8 rounded-2xl bg-background dark:bg-background/5 border border-border dark:border-white/10 text-center shadow-xs">
+					<Package class="w-8 h-8 text-muted-foreground/70 dark:text-muted-foreground mx-auto mb-2" />
+					<p class="text-xs font-semibold text-muted-foreground dark:text-muted-foreground">{t('no_pending_orders_nearby')}</p>
+					<p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-1">{t('new_orders_auto_show')}</p>
 				</div>
 			{:else if filteredAvailableOrders.length === 0}
-				<div class="p-8 rounded-2xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center shadow-xs">
-					<Search class="w-6 h-6 text-slate-300 dark:text-slate-600 mx-auto mb-1.5" />
-					<p class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+				<div class="p-8 rounded-2xl bg-background dark:bg-background/5 border border-border dark:border-white/10 text-center shadow-xs">
+					<Search class="w-6 h-6 text-muted-foreground/70 dark:text-muted-foreground mx-auto mb-1.5" />
+					<p class="text-xs font-semibold text-muted-foreground dark:text-muted-foreground/70">
 						{t('no_available_orders_match_your_filter')}
 					</p>
 				</div>
 			{:else}
 				<!-- SEEDBD LINE-BY-LINE TABLE CONTAINER -->
-				<div class="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-white/5 shadow-xs overflow-hidden">
+				<div class="rounded-2xl border border-border dark:border-white/10 bg-background dark:bg-background/5 shadow-xs overflow-hidden">
 					<!-- Desktop Table View (≥ md) -->
 					<div class="hidden md:block overflow-x-auto">
 						<table class="w-full text-left border-collapse text-xs">
-							<thead class="bg-slate-50/90 dark:bg-white/5 border-b border-slate-200/70 dark:border-white/10 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+							<thead class="bg-muted/90 dark:bg-background/5 border-b border-border dark:border-white/10 text-[11px] font-bold text-muted-foreground dark:text-muted-foreground uppercase tracking-wider">
 								<tr>
 									<th class="py-3 px-3.5 whitespace-nowrap">{t('order_id')}</th>
 									<th class="py-3 px-3 whitespace-nowrap">{t('pickup_store')}</th>
@@ -309,20 +309,20 @@
 									<th class="py-3 px-3.5 text-right whitespace-nowrap">{t('admin_col_action')}</th>
 								</tr>
 							</thead>
-							<tbody class="divide-y divide-slate-100 dark:divide-white/5">
+							<tbody class="divide-y divide-border dark:divide-white/5">
 								{#each filteredAvailableOrders as job (job.id)}
 									{@const jobTotal = job.grand_total ?? job.total_amount ?? 0}
 									{@const jobFee = Math.max(job.delivery_fee ?? 0, 8000)}
 									{@const isExpanded = expandedNearbyId === job.id}
 
-									<tr class="hover:bg-slate-50/80 dark:hover:bg-white/5 transition-colors group">
+									<tr class="hover:bg-muted/80 dark:hover:bg-background/5 transition-colors group">
 										<!-- Col 1: Order # -->
-										<td class="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+										<td class="py-3 px-3.5 font-mono font-bold text-foreground dark:text-white whitespace-nowrap">
 											<div class="flex items-center gap-1.5">
 												<button
 													type="button"
 													onclick={() => (expandedNearbyId = isExpanded ? null : job.id)}
-													class="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+													class="text-muted-foreground hover:text-foreground dark:hover:text-white cursor-pointer"
 													title={isExpanded ? 'Collapse' : 'View details'}
 												>
 													{#if isExpanded}
@@ -337,15 +337,15 @@
 
 										<!-- Col 2: Pickup Store -->
 										<td class="py-3 px-3 min-w-[150px] max-w-[200px]">
-											<div class="font-bold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1">
+											<div class="font-bold text-foreground truncate flex items-center gap-1">
 												{#if getVerticalConfig(job).icon}
 													{@const JobIcon = getVerticalConfig(job).icon}
-													<JobIcon class="w-3 h-3 text-[#5B4DFF] shrink-0" />
+													<JobIcon class="w-3 h-3 text-primary shrink-0" />
 												{/if}
 												<span class="truncate">{job.merchant?.business_name || 'Store'}</span>
 											</div>
 											{#if job.merchant?.full_address || job.merchant?.address}
-												<div class="text-[11px] text-slate-400 truncate mt-0.5">
+												<div class="text-[11px] text-muted-foreground truncate mt-0.5">
 													{job.merchant.full_address || job.merchant.address}
 												</div>
 											{/if}
@@ -353,7 +353,7 @@
 
 										<!-- Col 3: Dropoff Address -->
 										<td class="py-3 px-3 min-w-[180px] max-w-[240px]">
-											<div class="text-slate-700 dark:text-slate-300 truncate flex items-center gap-1">
+											<div class="text-foreground dark:text-muted-foreground/70 truncate flex items-center gap-1">
 												<MapPin class="w-3 h-3 text-emerald-500 shrink-0" />
 												<span class="truncate">{job.delivery_address}</span>
 											</div>
@@ -362,23 +362,23 @@
 										<!-- Col 4: Distance -->
 										<td class="py-3 px-2.5 text-center whitespace-nowrap">
 											{#if jobEta(job.distance_km)}
-												<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-full">
+												<span class="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground dark:text-muted-foreground/70 bg-muted dark:bg-background/10 px-2 py-0.5 rounded-full">
 													{jobEta(job.distance_km)?.dist}
-													<span class="text-[#5B4DFF]">· {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {t('min')}</span>
+													<span class="text-primary">· {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {t('min')}</span>
 												</span>
 											{:else}
-												<span class="text-slate-400 text-[10px]">—</span>
+												<span class="text-muted-foreground text-[10px]">—</span>
 											{/if}
 										</td>
 
 										<!-- Col 5: Bill / Method -->
-										<td class="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+										<td class="py-3 px-3 font-mono text-foreground dark:text-muted-foreground/70 whitespace-nowrap">
 											<div class="font-bold">{formatPrice(Math.round(jobTotal / 100))}</div>
 											<div class="text-[10px]">
 												{#if job.payment_method === 'cod'}
 													<span class="text-orange-600 font-bold uppercase">{t('cod_tag')}</span>
 												{:else}
-													<span class="text-slate-400 uppercase">{job.payment_method || 'Online'}</span>
+													<span class="text-muted-foreground uppercase">{job.payment_method || 'Online'}</span>
 												{/if}
 											</div>
 										</td>
@@ -388,7 +388,7 @@
 											<div class="font-black text-emerald-600 dark:text-[#00EB79] text-sm">
 												{formatPrice(Math.round(jobFee / 100))}
 											</div>
-											<div class="text-[10px] text-slate-400">
+											<div class="text-[10px] text-muted-foreground">
 												{t('net_pay')}
 											</div>
 										</td>
@@ -397,7 +397,7 @@
 										<td class="py-3 px-3.5 text-right whitespace-nowrap">
 											<Button
 												size="sm"
-												class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-8 px-3 gap-1 shadow-xs shadow-[#5B4DFF]/20 cursor-pointer"
+												class="bg-primary hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-8 px-3 gap-1 shadow-xs shadow-primary/20 cursor-pointer"
 												disabled={acceptingOrderId === job.id}
 												onclick={() => acceptOrder(job.id)}
 											>
@@ -414,23 +414,23 @@
 
 									<!-- Optional Inline Details Expansion Row -->
 									{#if isExpanded}
-										<tr class="bg-slate-50/50 dark:bg-white/5 border-b border-slate-100 dark:border-white/5">
+										<tr class="bg-muted/50 dark:bg-background/5 border-b border-border dark:border-white/5">
 											<td colspan={7} class="p-3.5">
-												<div class="text-xs grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white dark:bg-[#071912] p-3 rounded-xl border border-slate-200/60 dark:border-white/10">
+												<div class="text-xs grid grid-cols-1 sm:grid-cols-2 gap-3 bg-background dark:bg-[#071912] p-3 rounded-xl border border-border/60 dark:border-white/10">
 													<div>
-														<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+														<p class="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
 															{t('pickup_details')}
 														</p>
-														<p class="font-bold text-slate-800 dark:text-white">{job.merchant?.business_name}</p>
-														<p class="text-slate-500 text-[11px] mt-0.5">{job.merchant?.full_address || job.merchant?.address}</p>
+														<p class="font-bold text-foreground dark:text-white">{job.merchant?.business_name}</p>
+														<p class="text-muted-foreground text-[11px] mt-0.5">{job.merchant?.full_address || job.merchant?.address}</p>
 													</div>
 													<div>
-														<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+														<p class="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
 															{t('dropoff_details')}
 														</p>
-														<p class="text-slate-700 dark:text-slate-200">{job.delivery_address}</p>
-														<p class="text-[10px] text-slate-400 mt-1">
-															Payment: <b class="text-slate-700 dark:text-white uppercase">{job.payment_method || 'Online'}</b> · Total Bill: {formatPrice(Math.round(jobTotal / 100))}
+														<p class="text-foreground">{job.delivery_address}</p>
+														<p class="text-[10px] text-muted-foreground mt-1">
+															Payment: <b class="text-foreground dark:text-white uppercase">{job.payment_method || 'Online'}</b> · Total Bill: {formatPrice(Math.round(jobTotal / 100))}
 														</p>
 													</div>
 												</div>
@@ -443,32 +443,32 @@
 					</div>
 
 					<!-- Mobile View (< md): High-Density Micro-Rows (seedbd style) -->
-					<div class="md:hidden divide-y divide-slate-100 dark:divide-white/5">
+					<div class="md:hidden divide-y divide-border dark:divide-white/5">
 						{#each filteredAvailableOrders as job (job.id)}
 							{@const jobTotal = job.grand_total ?? job.total_amount ?? 0}
 							{@const jobFee = Math.max(job.delivery_fee ?? 0, 8000)}
 
-							<div class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-white/5 transition-colors">
+							<div class="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/60 dark:hover:bg-background/5 transition-colors">
 								<!-- Left: Store, Dropoff & Details -->
 								<div class="min-w-0 flex-1 space-y-1">
 									<div class="flex items-center gap-2 flex-wrap">
-										<span class="font-mono text-xs font-bold text-slate-900 dark:text-white">#{job.order_number}</span>
+										<span class="font-mono text-xs font-bold text-foreground dark:text-white">#{job.order_number}</span>
 										{#if job.merchant?.business_name}
-											<span class="text-xs font-bold text-[#5B4DFF] truncate max-w-[130px]">{job.merchant.business_name}</span>
+											<span class="text-xs font-bold text-primary truncate max-w-[130px]">{job.merchant.business_name}</span>
 										{/if}
 										{#if jobEta(job.distance_km)}
-											<span class="text-[10px] font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-1.5 py-0.2 rounded-md">
+											<span class="text-[10px] font-bold text-muted-foreground dark:text-muted-foreground/70 bg-muted dark:bg-background/10 px-1.5 py-0.2 rounded-md">
 												{jobEta(job.distance_km)?.dist} · {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {t('min')}
 											</span>
 										{/if}
 									</div>
 
-									<p class="text-xs text-slate-600 dark:text-slate-300 truncate flex items-center gap-1">
+									<p class="text-xs text-muted-foreground dark:text-muted-foreground/70 truncate flex items-center gap-1">
 										<MapPin class="w-3 h-3 text-emerald-500 shrink-0" />
 										<span class="truncate">{job.delivery_address}</span>
 									</p>
 
-									<div class="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+									<div class="flex items-center gap-3 text-[11px] text-muted-foreground dark:text-muted-foreground pt-0.5">
 										<span>Bill: {formatPrice(Math.round(jobTotal / 100))} {#if job.payment_method === 'cod'}<b class="text-orange-600">({t('cod_tag')})</b>{/if}</span>
 										<span>•</span>
 										<span>Earnings: <b class="text-emerald-600 dark:text-[#00EB79] font-mono text-xs">{formatPrice(Math.round(jobFee / 100))}</b></span>
@@ -479,7 +479,7 @@
 								<div class="shrink-0">
 									<Button
 										size="sm"
-										class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-8 px-3 gap-1 shadow-xs cursor-pointer"
+										class="bg-primary hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-8 px-3 gap-1 shadow-xs cursor-pointer"
 										disabled={acceptingOrderId === job.id}
 										onclick={() => acceptOrder(job.id)}
 									>

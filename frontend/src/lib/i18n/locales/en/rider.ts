@@ -721,9 +721,26 @@ const rider = {
 	your_completed_deliveries: "Your completed deliveries",
 
 	// ---------------------------------------------------------------------------
-	// Working Zone Preferences
+	// Working Zone Preferences & EWA
 	// ---------------------------------------------------------------------------
 	your_working_zone: "your Working Zone",
+	working_zone: "Working Zone",
+	outside_assigned_zone_banner:
+		"You're currently outside your assigned delivery zone. You can keep working, but new orders may be limited until you're back inside your zone.",
+	tips: "Tips",
+	todays_revenue: "Today's Revenue",
+	todays_tips: "Today's Tips",
+	ewa_title: "Earned Wage Access (EWA)",
+	ewa_subtitle:
+		"Access up to 70% of your recent unlocked earnings instantly into your KAZI Wallet (1.5% fee).",
+	ewa_eligible_now: "Eligible Now",
+	ewa_advance_amount: "Advance Amount",
+	ewa_instant_to_wallet: "Instant EWA to Wallet",
+	ewa_recent_history: "Recent EWA History",
+	ewa_credited_to_wallet: "EWA credited to wallet!",
+	ewa_failed: "EWA request could not be completed",
+	ewa_request_failed: "EWA request failed",
+	rider_outside_zone_warning: "You're currently outside your assigned delivery zone. You can keep working, but new orders may be limited until you're back inside your zone.",
 } as const satisfies Record<string, string>;
 
 export type RiderKeys = keyof typeof rider;

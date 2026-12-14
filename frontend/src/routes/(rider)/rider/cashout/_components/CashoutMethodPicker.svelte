@@ -15,7 +15,7 @@
 <div class="space-y-2.5">
 	<p
 		id="payment-method-label"
-		class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide"
+		class="text-xs font-bold text-foreground dark:text-muted-foreground/70 uppercase tracking-wide"
 	>
 		{t('payment_method')}
 	</p>
@@ -24,20 +24,20 @@
 		<button
 			type="button"
 			onclick={() => applySavedAccount(selectedMethod, true)}
-			class="w-full flex items-center gap-3 rounded-xl border border-[#5B4DFF]/30 dark:border-violet-500/30 bg-[#5B4DFF]/5 dark:bg-violet-500/10 px-4 py-3 hover:bg-[#5B4DFF]/10 dark:hover:bg-violet-500/15 transition-colors cursor-pointer text-left"
+			class="w-full flex items-center gap-3 rounded-xl border border-primary/30 dark:border-violet-500/30 bg-primary/5 dark:bg-violet-500/10 px-4 py-3 hover:bg-primary/10 dark:hover:bg-violet-500/15 transition-colors cursor-pointer text-left"
 		>
-			<BookmarkCheck class="w-5 h-5 text-[#5B4DFF] dark:text-violet-300 shrink-0" />
+			<BookmarkCheck class="w-5 h-5 text-primary dark:text-violet-300 shrink-0" />
 			<div class="flex-1 min-w-0">
-				<p class="text-[10px] font-black uppercase tracking-wide text-[#5B4DFF] dark:text-violet-300">
+				<p class="text-[10px] font-black uppercase tracking-wide text-primary dark:text-violet-300">
 					{t('saved_account_found_tap_to_use')}
 				</p>
 				{#if savedForSelected.number}
-					<p class="text-xs font-mono font-black text-slate-700 dark:text-slate-200 mt-0.5 truncate">
+					<p class="text-xs font-mono font-black text-foreground mt-0.5 truncate">
 						{savedForSelected.number}
 					</p>
 				{/if}
 			</div>
-			<span class="shrink-0 px-3 py-1.5 rounded-xl bg-[#5B4DFF] text-white text-[11px] font-black">
+			<span class="shrink-0 px-3 py-1.5 rounded-xl bg-primary text-white text-[11px] font-black">
 				{t('use')}
 			</span>
 		</button>
@@ -58,7 +58,7 @@
 				onclick={() => selectMethod(m.value)}
 				class="relative p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 {isSelected
 					? m.activeRing
-					: 'border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'}"
+					: 'border-border/90 bg-muted/50 dark:bg-slate-950/60 hover:border-border dark:hover:border-slate-700'}"
 			>
 				<div class="flex items-center justify-between gap-2">
 					<div
@@ -73,13 +73,13 @@
 					{/if}
 				</div>
 				<div>
-					<p class="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
+					<p class="text-xs font-extrabold text-foreground dark:text-white leading-tight">
 						{getMethodLabel(m)}
 					</p>
-					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug inline-flex items-center gap-1">
+					<p class="text-[10px] font-semibold text-muted-foreground dark:text-muted-foreground mt-0.5 leading-snug inline-flex items-center gap-1">
 						<span>{getMethodBadge(m)}</span>
 						{#if m.value === 'wallet'}
-							<Zap class="w-3 h-3 text-[#5B4DFF] dark:text-violet-300 shrink-0" />
+							<Zap class="w-3 h-3 text-primary dark:text-violet-300 shrink-0" />
 						{/if}
 					</p>
 				</div>

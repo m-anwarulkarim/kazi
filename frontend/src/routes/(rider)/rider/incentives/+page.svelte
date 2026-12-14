@@ -195,15 +195,15 @@
 
 <div class="space-y-6 max-w-5xl">
   <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
     <div>
-      <h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+      <h1 class="text-2xl font-black text-foreground tracking-tight flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
           <Trophy class="w-5 h-5" />
         </div>
         <span>{t('incentives_bonuses')}</span>
       </h1>
-      <p class="text-xs text-slate-500 mt-1">
+      <p class="text-xs text-muted-foreground mt-1">
         {t('complete_delivery_targets_to_earn_and_claim_instan')}
       </p>
     </div>
@@ -213,9 +213,9 @@
       size="sm"
       onclick={() => loadIncentives(false)}
       disabled={refreshing || loading}
-      class="h-10 rounded-xl border-slate-200 text-xs font-bold gap-2 text-slate-700 bg-white hover:bg-slate-50 cursor-pointer self-start sm:self-auto"
+      class="h-10 rounded-xl border-border text-xs font-bold gap-2 text-foreground bg-background hover:bg-muted cursor-pointer self-start sm:self-auto"
     >
-      <RefreshCw class="w-4 h-4 text-slate-500 {refreshing ? 'animate-spin' : ''}" />
+      <RefreshCw class="w-4 h-4 text-muted-foreground {refreshing ? 'animate-spin' : ''}" />
       <span>{t('refresh')}</span>
     </Button>
   </div>
@@ -223,27 +223,27 @@
   {#if loading}
     <div class="flex items-center justify-center py-20">
       <div
-        class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
+        class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"
       ></div>
     </div>
   {:else}
     <!-- 4 Compact KPI Summary Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <div class="bg-background rounded-2xl border border-border p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
             {t('active_targets')}
           </span>
-          <Target class="w-4 h-4 text-[#5B4DFF]" />
+          <Target class="w-4 h-4 text-primary" />
         </div>
-        <div class="text-2xl font-black text-slate-900 font-mono">
+        <div class="text-2xl font-black text-foreground font-mono">
           {formatNumber(activeTargetCount)}
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <div class="bg-background rounded-2xl border border-border p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
             {t('completed_quests')}
           </span>
           <CheckCircle2 class="w-4 h-4 text-emerald-500" />
@@ -253,9 +253,9 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs {claimableBonus > 0 ? 'ring-2 ring-amber-200 bg-amber-50/30' : ''}">
+      <div class="bg-background rounded-2xl border border-border p-4 shadow-xs {claimableBonus > 0 ? 'ring-2 ring-amber-200 bg-amber-50/30' : ''}">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
             {t('claimable_bonus')}
           </span>
           <Sparkles class="w-4 h-4 text-amber-500" />
@@ -265,14 +265,14 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <div class="bg-background rounded-2xl border border-border p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
             {t('paid_bonus')}
           </span>
-          <Wallet class="w-4 h-4 text-[#5B4DFF]" />
+          <Wallet class="w-4 h-4 text-primary" />
         </div>
-        <div class="text-2xl font-black text-[#5B4DFF] font-mono">
+        <div class="text-2xl font-black text-primary font-mono">
           {formatMoney(paidBonus)}
         </div>
       </div>
@@ -290,14 +290,14 @@
             type="button"
             onclick={() => (selectedPeriod = tab.value)}
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {selectedPeriod === tab.value
-              ? 'bg-[#5B4DFF] text-white shadow-xs'
-              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
+              ? 'bg-primary text-white shadow-xs'
+              : 'bg-background border border-border text-muted-foreground hover:bg-muted'}"
           >
             <span>{tab.label}</span>
             <span
               class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {selectedPeriod === tab.value
-                ? 'bg-white/20 text-white'
-                : 'bg-slate-100 text-slate-500'}"
+                ? 'bg-background/20 text-white'
+                : 'bg-muted text-muted-foreground'}"
             >
               {formatNumber(count)}
             </span>
@@ -308,22 +308,22 @@
 
     {#if incentives.length === 0}
       <div
-        class="bg-white rounded-2xl border border-slate-200/80 p-10 text-center"
+        class="bg-background rounded-2xl border border-border p-10 text-center"
       >
-        <Trophy class="w-12 h-12 text-slate-300 mx-auto mb-3" />
-        <p class="text-sm font-bold text-slate-600">
+        <Trophy class="w-12 h-12 text-muted-foreground/70 mx-auto mb-3" />
+        <p class="text-sm font-bold text-muted-foreground">
           {t('no_active_incentives_right_now')}
         </p>
-        <p class="text-xs text-slate-400 mt-1">
+        <p class="text-xs text-muted-foreground mt-1">
           {t('new_bonus_targets_will_be_available_soon')}
         </p>
       </div>
     {:else if filteredIncentives.length === 0}
       <div
-        class="bg-white rounded-2xl border border-slate-200/80 p-10 text-center"
+        class="bg-background rounded-2xl border border-border p-10 text-center"
       >
-        <Target class="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
-        <p class="text-sm font-bold text-slate-600">
+        <Target class="w-10 h-10 text-muted-foreground/70 mx-auto mb-2.5" />
+        <p class="text-sm font-bold text-muted-foreground">
           {t('no_incentives_in_this_period')}
         </p>
       </div>
@@ -342,7 +342,7 @@
             inc.peak_start_hour != null && inc.peak_end_hour != null}
           {@const endDateLabel = formatEndDate(inc.ends_at)}
           <div
-            class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3.5 shadow-xs {inc.is_completed && !inc.bonus_paid
+            class="bg-background rounded-2xl border border-border p-5 space-y-3.5 shadow-xs {inc.is_completed && !inc.bonus_paid
               ? 'ring-2 ring-amber-300'
               : inc.is_completed
                 ? 'ring-2 ring-emerald-200'
@@ -353,18 +353,18 @@
                 <div
                   class="w-10 h-10 rounded-xl shrink-0 {inc.is_completed
                     ? 'bg-emerald-100'
-                    : 'bg-[#5B4DFF]/10'} flex items-center justify-center"
+                    : 'bg-primary/10'} flex items-center justify-center"
                 >
                   <Icon
                     class="w-5 h-5 {inc.is_completed
                       ? 'text-emerald-600'
-                      : 'text-[#5B4DFF]'}"
+                      : 'text-primary'}"
                   />
                 </div>
                 <div>
-                  <h3 class="text-sm font-bold text-slate-900">{inc.name}</h3>
+                  <h3 class="text-sm font-bold text-foreground">{inc.name}</h3>
                   {#if inc.description}
-                    <p class="text-xs text-slate-500 mt-0.5">{inc.description}</p>
+                    <p class="text-xs text-muted-foreground mt-0.5">{inc.description}</p>
                   {/if}
                   {#if hasPeakWindow || endDateLabel}
                     <div class="flex flex-wrap items-center gap-2 mt-2">
@@ -377,7 +377,7 @@
                         </span>
                       {/if}
                       {#if endDateLabel}
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-muted text-muted-foreground text-[11px] font-medium">
                           <Calendar class="w-3 h-3" />
                           <span>
                             {t('ui_ends', { p0: endDateLabel })}
@@ -399,7 +399,7 @@
                     : getPeriodLabel(inc.period)}
                 </Badge>
                 {#if inc.is_completed}
-                  <span class="text-[10px] font-semibold text-slate-400">
+                  <span class="text-[10px] font-semibold text-muted-foreground">
                     {getPeriodLabel(inc.period)}
                   </span>
                 {/if}
@@ -407,35 +407,35 @@
             </div>
 
             <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-500 font-medium">
+              <span class="text-muted-foreground font-medium">
                 {getTypeLabel(inc.incentive_type)}
               </span>
               <span
                 class="font-bold font-mono {inc.is_completed
                   ? 'text-emerald-600'
-                  : 'text-[#5B4DFF]'}"
+                  : 'text-primary'}"
               >
                 {formatNumber(inc.current_value)}/{formatNumber(inc.target_value)}
               </span>
             </div>
 
-            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="w-full h-2.5 bg-muted rounded-full overflow-hidden">
               <div
                 class="h-full rounded-full transition-all duration-500 {inc.is_completed
                   ? 'bg-emerald-500'
-                  : 'bg-[#5B4DFF]'}"
+                  : 'bg-primary'}"
                 style="width: {progress}%"
               ></div>
             </div>
 
             <div class="flex items-center justify-between gap-3 flex-wrap">
-              <span class="text-xs text-slate-500 font-medium">
+              <span class="text-xs text-muted-foreground font-medium">
                 {t('ui_completed_4', { p0: progress })}
               </span>
               <span
                 class="text-sm font-black font-mono {inc.is_completed
                   ? 'text-emerald-600'
-                  : 'text-slate-900'}"
+                  : 'text-foreground'}"
               >
                 {t('bonus_133')}
                 {formatMoney(inc.bonus_amount)}

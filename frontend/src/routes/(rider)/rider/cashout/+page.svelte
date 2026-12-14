@@ -484,11 +484,11 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
 			{#each [1, 2, 3, 4] as idx (idx)}
 				<div
-					class="h-32 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 animate-pulse"
+					class="h-32 rounded-2xl border border-border bg-background p-4 animate-pulse"
 				>
-					<div class="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-3"></div>
-					<div class="h-7 w-28 bg-slate-200 dark:bg-slate-800 rounded mb-3"></div>
-					<div class="h-2 w-full bg-slate-100 dark:bg-slate-800/70 rounded"></div>
+					<div class="h-3 w-24 bg-slate-200 rounded mb-3"></div>
+					<div class="h-7 w-28 bg-slate-200 rounded mb-3"></div>
+					<div class="h-2 w-full bg-muted/70 rounded"></div>
 				</div>
 			{/each}
 		</div>
@@ -514,15 +514,15 @@
 		<!-- Smart Method-Aware Cashout Form -->
 		<form
 			onsubmit={validateAndOpenReview}
-			class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-6"
+			class="bg-background rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-6"
 		>
-			<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+			<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
 				<div>
-					<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<Sparkles class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+					<h2 class="text-base font-black text-foreground dark:text-white flex items-center gap-2">
+						<Sparkles class="w-4 h-4 text-primary dark:text-violet-400" />
 						<span>{t('new_cashout_request')}</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					<p class="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
 						{t('zero_service_fee_0_fee_pick_your_preferred_payout')}
 					</p>
 				</div>
@@ -572,9 +572,9 @@
 					</div>
 				</div>
 			{:else if availableBalancePaisa < minCashoutPaisa && availableBalancePaisa > 0}
-				<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3 flex items-start gap-3">
-					<svg class="w-5 h-5 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
-					<p class="text-xs text-slate-600 dark:text-slate-400">
+				<div class="rounded-xl border border-border bg-muted px-4 py-3 flex items-start gap-3">
+					<svg class="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
+					<p class="text-xs text-muted-foreground dark:text-muted-foreground">
 						{t('ui_minimum_cashout_is_complete_more_deliverie', { p0: Math.round(minCashoutPaisa / 100) })}
 					</p>
 				</div>
@@ -582,7 +582,7 @@
 
 			<!-- Submit Review Button -->
 			<div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-				<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+				<p class="text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5">
 					<ShieldCheck class="w-4 h-4 text-emerald-500 shrink-0" />
 					<span>
 						{t('you_will_review_all_payout_details_before_final_co')}
@@ -591,7 +591,7 @@
 				<Button
 					type="submit"
 					disabled={submitting || availableBalancePaisa < minCashoutPaisa}
-					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-11 px-6 text-xs sm:text-sm font-bold shadow-sm shadow-[#5B4DFF]/25 cursor-pointer shrink-0"
+					class="bg-primary hover:bg-[#4838F5] text-white rounded-xl h-11 px-6 text-xs sm:text-sm font-bold shadow-sm shadow-primary/25 cursor-pointer shrink-0"
 				>
 					<ArrowDownToLine class="w-4 h-4 mr-2" />
 					<span>

@@ -50,7 +50,7 @@
 		aria-modal="true"
 		aria-label={t('ui_new_delivery_offer')}
 	>
-		<div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-[#00EB79] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+		<div class="w-full max-w-md rounded-3xl bg-background border-2 border-[#00EB79] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 			<!-- Countdown Header -->
 			<div class="bg-[#04110D] text-white px-5 py-4 space-y-2.5">
 				<div class="flex items-center justify-between gap-2">
@@ -68,13 +68,13 @@
 						</div>
 					</div>
 					<div class="text-right">
-						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 font-mono text-sm font-black {remainingSec <= 8 ? 'text-rose-400 animate-pulse' : 'text-[#00EB79]'}">
+						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-background/10 font-mono text-sm font-black {remainingSec <= 8 ? 'text-rose-400 animate-pulse' : 'text-[#00EB79]'}">
 							<Clock class="w-3.5 h-3.5" />
 							{formatNumber(remainingSec)}s
 						</span>
 					</div>
 				</div>
-				<div class="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+				<div class="h-1.5 w-full rounded-full bg-background/15 overflow-hidden">
 					<div
 						class="h-full transition-all duration-500 {remainingSec <= 8 ? 'bg-rose-500' : 'bg-[#00EB79]'}"
 						style="width: {progressPct}%"
@@ -85,15 +85,15 @@
 			<div class="p-5 space-y-4">
 				<!-- Metrics Row -->
 				<div class="grid grid-cols-3 gap-2 text-center">
-					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500 uppercase">{t('ui_pickup')}</p>
-						<p class="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
+					<div class="p-2.5 rounded-2xl bg-muted border border-border">
+						<p class="text-[10px] font-bold text-muted-foreground uppercase">{t('ui_pickup')}</p>
+						<p class="text-sm font-black text-foreground dark:text-white font-mono mt-0.5">
 							{formatDistanceLabel(offer.distance_km)}
 						</p>
 					</div>
-					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500 uppercase">{t('ui_prep')}</p>
-						<p class="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
+					<div class="p-2.5 rounded-2xl bg-muted border border-border">
+						<p class="text-[10px] font-bold text-muted-foreground uppercase">{t('ui_prep')}</p>
+						<p class="text-sm font-black text-foreground dark:text-white font-mono mt-0.5">
 							~{offer.estimated_prep_time || 25}m
 						</p>
 					</div>
@@ -109,24 +109,24 @@
 
 				<!-- Pickup & Dropoff -->
 				<div class="space-y-2.5 text-xs">
-					<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
-						<Store class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
+					<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-muted/70">
+						<Store class="w-4 h-4 text-primary shrink-0 mt-0.5" />
 						<div class="min-w-0">
-							<p class="font-bold text-slate-900 dark:text-white truncate">
+							<p class="font-bold text-foreground dark:text-white truncate">
 								{offer.merchant_name || (t('restaurant_pickup_135'))}
 							</p>
 							{#if offer.merchant_address}
-								<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{offer.merchant_address}</p>
+								<p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5 line-clamp-2">{offer.merchant_address}</p>
 							{/if}
 						</div>
 					</div>
-					<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+					<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-muted/70">
 						<MapPin class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
 						<div class="min-w-0">
-							<p class="font-bold text-slate-900 dark:text-white">
+							<p class="font-bold text-foreground dark:text-white">
 								{t('ui_customer_dropoff')}
 							</p>
-							<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+							<p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5 line-clamp-2">
 								{offer.delivery_address || '—'}
 							</p>
 						</div>
@@ -146,7 +146,7 @@
 									onclick={() => (declineReason = r.id)}
 									class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer {declineReason === r.id
 										? 'bg-rose-600 border-rose-600 text-white'
-										: 'bg-white dark:bg-slate-900 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'}"
+										: 'bg-background border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'}"
 								>
 									{i18n.isBangla ? r.bn : r.en}
 								</button>

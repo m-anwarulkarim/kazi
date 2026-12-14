@@ -32,7 +32,7 @@
 		<div class="flex items-center justify-between gap-2">
 			<label
 				for="cashout-amount"
-				class="text-xs font-bold text-slate-700 dark:text-slate-300"
+				class="text-xs font-bold text-foreground dark:text-muted-foreground/70"
 			>
 				Withdrawal Amount ({currencySymbol})
 				<span class="text-rose-500">*</span>
@@ -44,7 +44,7 @@
 
 		<div class="relative">
 			<span
-				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-slate-400 dark:text-slate-500 pointer-events-none"
+				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-muted-foreground dark:text-muted-foreground pointer-events-none"
 			>
 				{currencySymbol}
 			</span>
@@ -55,21 +55,21 @@
 				autocomplete="off"
 				bind:value={amountInput}
 				placeholder={`e.g. ${Math.round(minCashoutPaisa / 100)}`}
-				class="w-full h-12 pl-9 pr-10 rounded-xl border bg-slate-50 dark:bg-slate-950 text-base font-black font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 transition-colors {amountFeedback.tone ===
+				class="w-full h-12 pl-9 pr-10 rounded-xl border bg-muted dark:bg-slate-950 text-base font-black font-mono text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-colors {amountFeedback.tone ===
 				'error'
 					? 'border-rose-400 dark:border-rose-500/70 focus:ring-rose-500/20'
 					: amountFeedback.tone === 'warn'
 						? 'border-amber-400 dark:border-amber-500/70 focus:ring-amber-500/20'
 						: amountFeedback.tone === 'ok'
 							? 'border-emerald-400 dark:border-emerald-500/60 focus:ring-emerald-500/20'
-							: 'border-slate-200 dark:border-slate-700 focus:border-[#5B4DFF] focus:ring-[#5B4DFF]/20'}"
+							: 'border-border focus:border-primary focus:ring-primary/20'}"
 			/>
 			{#if amountInput}
 				<button
 					type="button"
 					onclick={() => (amountInput = '')}
 					aria-label={t('clear_amount')}
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-muted-foreground hover:text-foreground dark:hover:text-slate-200 hover:bg-slate-200/70 cursor-pointer"
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -84,7 +84,7 @@
 					? 'text-amber-600 dark:text-amber-400'
 					: amountFeedback.tone === 'ok'
 						? 'text-emerald-600 dark:text-emerald-400'
-						: 'text-slate-500 dark:text-slate-400'}"
+						: 'text-muted-foreground dark:text-muted-foreground'}"
 		>
 			{#if amountFeedback.tone === 'error' || amountFeedback.tone === 'warn'}
 				<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
@@ -117,10 +117,10 @@
 					{disabled}
 					onclick={() => setAmountFromTaka(preset)}
 					class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all {disabled
-						? 'border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/40 cursor-not-allowed'
+						? 'border-border text-muted-foreground/70 dark:text-muted-foreground bg-muted/50/40 cursor-not-allowed'
 						: isActive
-							? 'border-[#5B4DFF] bg-[#5B4DFF] text-white cursor-pointer shadow-xs'
-							: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF]/50 hover:bg-[#5B4DFF]/5 cursor-pointer'}"
+							? 'border-primary bg-primary text-white cursor-pointer shadow-xs'
+							: 'border-border bg-background dark:bg-slate-950 text-foreground hover:border-primary/50 hover:bg-primary/5 cursor-pointer'}"
 				>
 					{currencySymbol}{formatNumber(preset.toLocaleString('en-US'))}
 				</button>
@@ -133,7 +133,7 @@
 				class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all {Math.floor(
 					availableBalancePaisa * 0.5
 				) < minCashoutPaisa || dailyRemainingPaisa < minCashoutPaisa
-					? 'border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/40 cursor-not-allowed'
+					? 'border-border text-muted-foreground/70 dark:text-muted-foreground bg-muted/50/40 cursor-not-allowed'
 					: 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 cursor-pointer'}"
 			>
 				{t('50')}
@@ -145,8 +145,8 @@
 				onclick={() => setPercentageAmount(100)}
 				class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all {availableBalancePaisa <
 					minCashoutPaisa || dailyRemainingPaisa < minCashoutPaisa
-					? 'border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/40 cursor-not-allowed'
-					: 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-violet-300 hover:bg-[#5B4DFF]/15 dark:hover:bg-[#5B4DFF]/30 cursor-pointer'}"
+					? 'border-border text-muted-foreground/70 dark:text-muted-foreground bg-muted/50/40 cursor-not-allowed'
+					: 'border-primary/40 bg-primary/10 dark:bg-primary/20 text-primary dark:text-violet-300 hover:bg-primary/15 dark:hover:bg-primary/30 cursor-pointer'}"
 			>
 				{t('all_balance')}
 			</button>
@@ -155,7 +155,7 @@
 
 	<!-- Dynamic Method Details Column -->
 	<div class="lg:col-span-7 space-y-4">
-		<div class="flex items-center gap-2 text-[11px] font-bold bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-600 dark:text-slate-300">
+		<div class="flex items-center gap-2 text-[11px] font-bold bg-muted dark:bg-slate-950 border border-border rounded-xl px-3 py-2 text-muted-foreground dark:text-muted-foreground/70">
 			{#if selectedMethod === 'wallet'}
 				<Zap class="w-3.5 h-3.5 text-violet-500 shrink-0" />
 				<span>{t('processing_time')}</span>
@@ -163,7 +163,7 @@
 			{:else}
 				<Clock class="w-3.5 h-3.5 text-amber-500 shrink-0" />
 				<span>{t('processing_time')}</span>
-				<span class="font-black text-slate-700 dark:text-slate-200">{activeMethodConfig?.badgeBn || activeMethodConfig?.badgeEn || '—'}</span>
+				<span class="font-black text-foreground">{activeMethodConfig?.badgeBn || activeMethodConfig?.badgeEn || '—'}</span>
 			{/if}
 		</div>
 		{#if selectedMethod === 'wallet'}
@@ -172,34 +172,34 @@
 			>
 				<div class="flex items-start gap-3">
 					<div
-						class="w-10 h-10 rounded-xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#5B4DFF]/30"
+						class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm shadow-primary/30"
 					>
 						<Zap class="w-5 h-5" />
 					</div>
 					<div>
-						<h3 class="text-sm font-black text-slate-900 dark:text-white">
+						<h3 class="text-sm font-black text-foreground dark:text-white">
 							{t('funds_will_be_credited_to_your_kazi_wallet_instant')}
 						</h3>
-						<p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+						<p class="text-xs text-muted-foreground dark:text-muted-foreground/70 mt-1">
 							{t('no_account_number_needed_balance_is_instantly_adde')}
 						</p>
 					</div>
 				</div>
 
 				<div
-					class="rounded-xl bg-white/90 dark:bg-slate-900/80 border border-violet-200/70 dark:border-violet-500/20 p-3.5 flex items-center justify-between gap-3 flex-wrap"
+					class="rounded-xl bg-background/90/80 border border-violet-200/70 dark:border-violet-500/20 p-3.5 flex items-center justify-between gap-3 flex-wrap"
 				>
 					<div>
-						<p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+						<p class="text-[10px] font-bold uppercase text-muted-foreground dark:text-muted-foreground">
 							{t('current_wallet_balance')}
 						</p>
-						<p class="text-base font-black font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+						<p class="text-base font-black font-mono text-foreground mt-0.5">
 							{formatMoney(walletBalancePaisa)}
 						</p>
 					</div>
 
 					<div
-						class="w-8 h-8 rounded-full bg-violet-100 dark:bg-violet-500/20 text-[#5B4DFF] dark:text-violet-300 flex items-center justify-center shrink-0"
+						class="w-8 h-8 rounded-full bg-violet-100 dark:bg-violet-500/20 text-primary dark:text-violet-300 flex items-center justify-center shrink-0"
 					>
 						<ArrowRight class="w-4 h-4" />
 					</div>
@@ -219,7 +219,7 @@
 				<div class="space-y-1.5 sm:col-span-2">
 					<label
 						for="cashout-bank-name"
-						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+						class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block"
 					>
 						{t('bank_name')}
 						<span class="text-rose-500">*</span>
@@ -229,7 +229,7 @@
 						type="text"
 						bind:value={bankName}
 						placeholder={t('eg_brac_bank_dutchbangla_islami_bank')}
-						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
+						class="w-full h-11 px-3.5 rounded-xl border border-border bg-muted dark:bg-slate-950 text-xs font-semibold text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
 					/>
 					{#if bankSuggestions.length > 0}
 						<div class="flex items-center flex-wrap gap-1.5 pt-0.5">
@@ -240,7 +240,7 @@
 									class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer {bankName ===
 									bankOpt
 										? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
-										: 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
+										: 'border-border text-muted-foreground dark:text-muted-foreground hover:bg-muted'}"
 								>
 									{bankOpt}
 								</button>
@@ -252,7 +252,7 @@
 				<div class="space-y-1.5">
 					<label
 						for="cashout-bank-account"
-						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+						class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block"
 					>
 						{t('bank_account_number_125')}
 						<span class="text-rose-500">*</span>
@@ -262,14 +262,14 @@
 						type="text"
 						bind:value={accountNumber}
 						placeholder={t('enter_account_number')}
-						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
+						class="w-full h-11 px-3.5 rounded-xl border border-border bg-muted dark:bg-slate-950 text-xs font-mono font-bold text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
 					/>
 				</div>
 
 				<div class="space-y-1.5">
 					<label
 						for="cashout-bank-holder"
-						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+						class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block"
 					>
 						{t('account_holder_name_126')}
 						<span class="text-rose-500">*</span>
@@ -279,7 +279,7 @@
 						type="text"
 						bind:value={accountName}
 						placeholder={t('full_name_on_bank_account')}
-						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
+						class="w-full h-11 px-3.5 rounded-xl border border-border bg-muted dark:bg-slate-950 text-xs font-semibold text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
 					/>
 				</div>
 			</div>
@@ -289,7 +289,7 @@
 				<div class="space-y-1.5">
 					<label
 						for="cashout-mfs-number"
-						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+						class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block"
 					>
 						{t('ui_account_number_2', { p0: getMethodLabel(activeMethodConfig) })}
 						<span class="text-rose-500">*</span>
@@ -300,9 +300,9 @@
 						inputmode="numeric"
 						bind:value={accountNumber}
 						placeholder={getCountryPlaceholders(country.code, country.current).phone}
-						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
+						class="w-full h-11 px-3.5 rounded-xl border border-border bg-muted dark:bg-slate-950 text-sm font-mono font-bold text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
 					/>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400">
+					<p class="text-[11px] text-muted-foreground dark:text-muted-foreground">
 						{#if selectedMethod === 'rocket'}
 							{t('11_or_12digit_rocket_number_eg_017112233445')}
 						{:else}
@@ -314,7 +314,7 @@
 				<div class="space-y-1.5">
 					<label
 						for="cashout-mfs-name"
-						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
+						class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block"
 					>
 						{t('account_holder_name_optional')}
 					</label>
@@ -323,7 +323,7 @@
 						type="text"
 						bind:value={accountName}
 						placeholder={t('enter_account_name')}
-						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
+						class="w-full h-11 px-3.5 rounded-xl border border-border bg-muted dark:bg-slate-950 text-xs font-semibold text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
 					/>
 				</div>
 			</div>
@@ -339,9 +339,9 @@
 						id="save-payout-account"
 						type="checkbox"
 						bind:checked={saveAccount}
-						class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B4DFF] focus:ring-[#5B4DFF]"
+						class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary focus:ring-primary"
 					/>
-					<span class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+					<span class="text-xs font-semibold text-foreground dark:text-muted-foreground/70">
 						{t('save_this_payout_account_for_future_cashouts')}
 					</span>
 				</label>

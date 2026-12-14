@@ -29,7 +29,7 @@
 </script>
 
 {#if !isOnline}
-  <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+  <div class="rounded-2xl border border-border bg-background shadow-xs overflow-hidden">
     <div class="relative h-24 w-full overflow-hidden bg-slate-900">
       <img
         src={RIDER_HERO_BANNER}
@@ -38,7 +38,7 @@
       />
       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent"></div>
       <div class="absolute bottom-2.5 left-4 right-4 flex items-center justify-between gap-2">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-white text-[10px] font-bold tracking-wide">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-background/15 backdrop-blur-md text-white text-[10px] font-bold tracking-wide">
           KAZI FLEET PARTNER
         </span>
         {#if zoneLabel}
@@ -46,7 +46,7 @@
         {/if}
       </div>
     </div>
-    <div class="bg-slate-50/60 px-5 pt-4 pb-4 flex items-center gap-4 border-b border-slate-100">
+    <div class="bg-muted/60 px-5 pt-4 pb-4 flex items-center gap-4 border-b border-border">
       <img
         src={avatarSrc}
         alt={name}
@@ -54,7 +54,7 @@
       />
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-sm font-black text-slate-900 truncate">{name}</span>
+          <span class="text-sm font-black text-foreground truncate">{name}</span>
           {#if (driverProfile?.rating_avg ?? 0) >= 4.8}
             <span class="text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5">
               <Trophy class="w-2.5 h-2.5" /> {t('top_rider')}
@@ -63,21 +63,21 @@
         </div>
         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
           {#if driverProfile?.vehicle_type}
-            <span class="text-[11px] text-slate-500">{vehicleLabel(driverProfile.vehicle_type)}</span>
-            <span class="text-slate-300">·</span>
+            <span class="text-[11px] text-muted-foreground">{vehicleLabel(driverProfile.vehicle_type)}</span>
+            <span class="text-muted-foreground/70">·</span>
           {/if}
           {#if driverProfile?.rating_avg}
             <span class="text-[11px] text-amber-600 font-bold inline-flex items-center gap-0.5">
               <Star class="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
               {formatNumber(driverProfile.rating_avg.toFixed(1))}
             </span>
-            <span class="text-slate-300">·</span>
+            <span class="text-muted-foreground/70">·</span>
           {/if}
-          <span class="text-[11px] text-slate-500">
+          <span class="text-[11px] text-muted-foreground">
             {formatNumber(driverProfile?.total_deliveries ?? 0)} {t('trips_141')}
           </span>
-          <span class="text-slate-300">·</span>
-          <span class="text-[11px] text-slate-500 inline-flex items-center gap-1">
+          <span class="text-muted-foreground/70">·</span>
+          <span class="text-[11px] text-muted-foreground inline-flex items-center gap-1">
             <Globe2 class="w-2.5 h-2.5" />
             {country.current?.name ?? driverProfile?.country_code ?? '—'}{zoneLabel ? ` · ${zoneLabel}` : ''}
           </span>
@@ -88,9 +88,9 @@
       <div>
         <div class="flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-          <span class="text-xs font-bold text-slate-600">{t('offline_not_receiving_orders')}</span>
+          <span class="text-xs font-bold text-muted-foreground">{t('offline_not_receiving_orders')}</span>
         </div>
-        <p class="text-[11px] text-slate-400 mt-0.5">{t('go_online_to_receive_nearby_orders')}</p>
+        <p class="text-[11px] text-muted-foreground mt-0.5">{t('go_online_to_receive_nearby_orders')}</p>
       </div>
       <button
         type="button"
@@ -114,7 +114,7 @@
           <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white animate-pulse"></span>
         </div>
         <div class="min-w-0">
-          <div class="text-xs font-black text-slate-900 truncate">{name}</div>
+          <div class="text-xs font-black text-foreground truncate">{name}</div>
           <div class="flex items-center gap-2 text-[11px]">
             {#if locationSource === 'gps_live'}
               <span class="text-emerald-700 font-semibold inline-flex items-center gap-1">
@@ -138,14 +138,14 @@
               </span>
             {/if}
             {#if driverProfile?.rating_avg}
-              <span class="text-slate-300">·</span>
+              <span class="text-muted-foreground/70">·</span>
               <span class="text-amber-600 font-bold inline-flex items-center gap-0.5">
                 <Star class="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
                 {formatNumber(driverProfile.rating_avg.toFixed(1))}
               </span>
             {/if}
-            <span class="text-slate-300">·</span>
-            <span class="text-slate-500 font-semibold inline-flex items-center gap-1">
+            <span class="text-muted-foreground/70">·</span>
+            <span class="text-muted-foreground font-semibold inline-flex items-center gap-1">
               <Globe2 class="w-2.5 h-2.5" />
               {country.current?.name ?? driverProfile?.country_code ?? '—'}{zoneLabel ? ` · ${zoneLabel}` : ''}
             </span>
@@ -155,14 +155,14 @@
 
       <div class="flex items-center gap-3 shrink-0">
         <div class="text-right hidden sm:block">
-          <div class="text-sm font-black text-slate-900 font-mono">{formatPrice(todayEarnings)}</div>
-          <div class="text-[10px] text-slate-400">{formatNumber(todayDeliveries)} {t('trips_today')}</div>
+          <div class="text-sm font-black text-foreground font-mono">{formatPrice(todayEarnings)}</div>
+          <div class="text-[10px] text-muted-foreground">{formatNumber(todayDeliveries)} {t('trips_today')}</div>
         </div>
         <button
           type="button"
           onclick={toggleDuty}
           disabled={togglingDuty}
-          class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+          class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-background border border-border hover:bg-muted text-foreground transition-all shadow-xs cursor-pointer disabled:opacity-60"
         >
           <WifiOff class="w-3.5 h-3.5" />
           {t('go_offline')}

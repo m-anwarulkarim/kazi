@@ -50,38 +50,38 @@
   const INCIDENT_REASONS = [
     {
       id: "sudden_illness",
-      label: "Sudden Illness", labelBn: '',
-      desc: "Fever, dizziness, acute pain", descBn: '',
+      label: "Sudden Illness", labelBn: 'আকস্মিক অসুস্থতা',
+      desc: "Fever, dizziness, acute pain", descBn: 'জ্বর, মাথা ঘোরা, তীব্র ব্যথা',
       icon: HeartPulse,
       color: "text-rose-500 bg-rose-50 border-rose-200"
     },
     {
       id: "accident",
-      label: "Road Accident", labelBn: '',
-      desc: "Bike crash or road incident", descBn: '',
+      label: "Road Accident", labelBn: 'সড়ক দুর্ঘটনা',
+      desc: "Bike crash or road incident", descBn: 'বাইক দুর্ঘটনা বা সড়ক ঘটনা',
       icon: AlertTriangle,
       color: "text-amber-600 bg-amber-50 border-amber-200"
     },
     {
       id: "vehicle_breakdown",
-      label: "Vehicle Breakdown", labelBn: '',
-      desc: "Flat tire, engine or chain failure", descBn: '',
+      label: "Vehicle Breakdown", labelBn: 'গাড়ি নষ্ট',
+      desc: "Flat tire, engine or chain failure", descBn: 'টায়ার পাংচার, ইঞ্জিন বা চেইন সমস্যা',
       icon: Wrench,
       color: "text-orange-500 bg-orange-50 border-orange-200"
     },
     {
       id: "physical_injury",
-      label: "Physical Injury", labelBn: '',
-      desc: "Unable to ride, needs medical care", descBn: '',
+      label: "Physical Injury", labelBn: 'শারীরিক আঘাত',
+      desc: "Unable to ride, needs medical care", descBn: 'চালাতে অক্ষম, চিকিৎসা প্রয়োজন',
       icon: ShieldAlert,
       color: "text-red-600 bg-red-50 border-red-200"
     },
     {
       id: "other",
-      label: "Other Emergency", labelBn: '',
-      desc: "Family or critical personal matter", descBn: '',
+      label: "Other Emergency", labelBn: 'অন্যান্য জরুরি',
+      desc: "Family or critical personal matter", descBn: 'পারিবারিক বা ব্যক্তিগত জরুরি বিষয়',
       icon: HelpCircle,
-      color: "text-slate-600 bg-slate-50 border-slate-200"
+      color: "text-muted-foreground bg-muted border-border"
     }
   ];
 
@@ -316,22 +316,22 @@
   >
     <!-- Modal Container -->
     <div
-      class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+      class="bg-background rounded-3xl max-w-lg w-full shadow-2xl border border-border flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-150"
     >
       <!-- Modal Header -->
-      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-rose-50/80 via-white to-amber-50/80 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
+      <div class="p-5 border-b border-border flex items-center justify-between bg-gradient-to-r from-rose-50/80 via-white to-amber-50/80 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-2xl bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20">
             <ShieldAlert class="w-5 h-5 animate-pulse" />
           </div>
           <div>
-            <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 class="text-base font-black text-foreground dark:text-white flex items-center gap-2">
               <span>{t('ui_emergency_order_handover')}</span>
               <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
                 SOS Relay
               </span>
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p class="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
               {t('ui_transfer_to_a_nearby_colleague_without_wai')}
             </p>
           </div>
@@ -339,7 +339,7 @@
         <button
           type="button"
           onclick={onClose}
-          class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-full bg-muted text-muted-foreground hover:text-foreground dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
         </button>
@@ -348,7 +348,7 @@
       <!-- Modal Body -->
       <div class="p-5 overflow-y-auto max-h-[75vh] space-y-5">
         {#if checkingActive}
-          <div class="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+          <div class="py-12 flex flex-col items-center justify-center gap-3 text-muted-foreground">
             <Loader2 class="w-8 h-8 animate-spin text-rose-500" />
             <p class="text-xs font-semibold">{t('ui_checking_handover_status')}</p>
           </div>
@@ -363,7 +363,7 @@
 
               <!-- Big PIN Display -->
               <div class="space-y-1">
-                <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+                <p class="text-[11px] font-bold text-muted-foreground dark:text-muted-foreground uppercase tracking-widest">
                   {t('ui_lbl_4_digit_transfer_pin')}
                 </p>
                 <div class="flex items-center justify-center gap-2">
@@ -373,7 +373,7 @@
                   <button
                     type="button"
                     onclick={copyPin}
-                    class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 shadow-2xs cursor-pointer"
+                    class="p-2.5 rounded-xl bg-background border border-border text-muted-foreground dark:text-muted-foreground/70 hover:text-foreground shadow-2xs cursor-pointer"
                     title="Copy PIN"
                   >
                     {#if copied}
@@ -387,21 +387,21 @@
 
               <!-- QR Code Display -->
               <div class="flex flex-col items-center justify-center pt-2">
-                <div class="p-2 rounded-2xl bg-white shadow-md border border-slate-200/80 dark:border-slate-700">
+                <div class="p-2 rounded-2xl bg-background shadow-md border border-border">
                   <canvas bind:this={qrCanvas} class="w-[160px] h-[160px] rounded-xl"></canvas>
                 </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
+                <p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-2 font-medium">
                   {t('ui_ask_colleague_to_scan_this_qr_code_or_type')}
                 </p>
               </div>
 
               <!-- Fair Compensation Alert -->
-              <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-amber-200 dark:border-amber-800/50 text-left text-xs text-slate-700 dark:text-slate-300 space-y-1">
+              <div class="p-3 rounded-xl bg-background/80 border border-amber-200 dark:border-amber-800/50 text-left text-xs text-foreground dark:text-muted-foreground/70 space-y-1">
                 <div class="font-bold flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
                   <ShieldCheck class="w-4 h-4" />
                   <span>{t('ui_fair_split_rescue_bonus')}</span>
                 </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                <p class="text-[11px] text-muted-foreground dark:text-muted-foreground">
                   {t('ui_if_pickup_is_complete_you_retain_35_pickup')}
                 </p>
               </div>
@@ -430,7 +430,7 @@
           <div class="space-y-4">
             <!-- Step 1: Select Incident Reason -->
             <div class="space-y-2">
-              <label class="block text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              <label class="block text-xs font-bold text-foreground dark:text-white uppercase tracking-wider">
                 {t('ui_lbl_1_select_emergency_reason')}
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -438,16 +438,16 @@
                   <button
                     type="button"
                     onclick={() => (selectedReason = r.id)}
-                    class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {selectedReason === r.id ? 'border-rose-500 bg-rose-500/5 ring-2 ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'}"
+                    class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {selectedReason === r.id ? 'border-rose-500 bg-rose-500/5 ring-2 ring-rose-500/20' : 'border-border hover:border-border'}"
                   >
                     <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 {r.color}">
                       <r.icon class="w-4 h-4" />
                     </div>
                     <div>
-                      <p class="text-xs font-bold text-slate-900 dark:text-white">
+                      <p class="text-xs font-bold text-foreground dark:text-white">
                         {i18n.isBangla ? r.labelBn : r.label}
                       </p>
-                      <p class="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                      <p class="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
                         {i18n.isBangla ? r.descBn : r.desc}
                       </p>
                     </div>
@@ -458,23 +458,23 @@
 
             <!-- Step 2: Handover Mode -->
             <div class="space-y-2 pt-2">
-              <label class="block text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              <label class="block text-xs font-bold text-foreground dark:text-white uppercase tracking-wider">
                 {t('ui_lbl_2_handover_method')}
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onclick={() => (handoverType = "spot")}
-                  class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {handoverType === 'spot' ? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-2 ring-[#5B4DFF]/20' : 'border-slate-200 dark:border-slate-800'}"
+                  class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {handoverType === 'spot' ? 'border-primary bg-primary/5 ring-2 ring-primary/20' : 'border-border'}"
                 >
                   <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                     <QrCode class="w-4 h-4" />
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-slate-900 dark:text-white">
+                    <p class="text-xs font-bold text-foreground dark:text-white">
                       {t('ui_spot_handover_nearby')}
                     </p>
-                    <p class="text-[10px] text-slate-400 mt-0.5">
+                    <p class="text-[10px] text-muted-foreground mt-0.5">
                       {t('ui_show_qr_or_4_digit_pin_directly_to_colleag')}
                     </p>
                   </div>
@@ -483,16 +483,16 @@
                 <button
                   type="button"
                   onclick={() => (handoverType = "broadcast")}
-                  class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {handoverType === 'broadcast' ? 'border-amber-500 bg-amber-500/5 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-800'}"
+                  class="p-3 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer {handoverType === 'broadcast' ? 'border-amber-500 bg-amber-500/5 ring-2 ring-amber-500/20' : 'border-border'}"
                 >
                   <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                     <Radio class="w-4 h-4 animate-pulse" />
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-slate-900 dark:text-white">
+                    <p class="text-xs font-bold text-foreground dark:text-white">
                       {t('ui_rescue_broadcast')}
                     </p>
-                    <p class="text-[10px] text-slate-400 mt-0.5">
+                    <p class="text-[10px] text-muted-foreground mt-0.5">
                       {t('ui_alert_all_online_riders_within_10km')}
                     </p>
                   </div>
@@ -502,7 +502,7 @@
 
             <!-- Optional Note -->
             <div class="space-y-1.5 pt-1">
-              <label for="handover-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label for="handover-notes" class="block text-xs font-bold text-foreground dark:text-muted-foreground/70">
                 {t('ui_additional_notes_optional')}
               </label>
               <input
@@ -510,18 +510,18 @@
                 type="text"
                 bind:value={notes}
                 placeholder={t('ui_e_g_standing_near_the_pharmacy_corner')}
-                class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+                class="w-full h-10 px-3.5 rounded-xl border border-border bg-muted text-xs text-foreground dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
             </div>
 
             <!-- Auto Offline Toggle -->
-            <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <label class="flex items-center gap-3 p-3 rounded-2xl bg-muted/50 border border-border cursor-pointer">
               <input
                 type="checkbox"
                 bind:checked={goOffline}
                 class="w-4 h-4 text-rose-600 rounded focus:ring-rose-500"
               />
-              <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span class="text-xs font-medium text-foreground dark:text-muted-foreground/70">
                 {t('ui_set_me_offline_after_handover_for_rest_tre')}
               </span>
             </label>
@@ -545,7 +545,7 @@
       </div>
 
       <!-- Emergency Lifeline Footer -->
-      <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+      <div class="p-3.5 bg-muted/60 border-t border-border flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2">
           <a
             href="tel:999"
@@ -556,7 +556,7 @@
           </a>
           <a
             href="tel:16555"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-700 hover:bg-slate-100 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-600 transition-colors"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-background dark:bg-slate-700 hover:bg-muted text-foreground dark:text-white text-xs font-bold border border-border dark:border-slate-600 transition-colors"
           >
             <Phone class="w-3 h-3 text-emerald-500" />
             <span>{t('ui_kazi_support')}</span>
@@ -567,7 +567,7 @@
           <button
             type="button"
             onclick={copyLiveLocation}
-            class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
+            class="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-white transition-colors cursor-pointer"
           >
             <MapPin class="w-3 h-3 text-rose-500" />
             <span>{t('ui_share_gps_link')}</span>

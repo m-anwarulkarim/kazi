@@ -339,7 +339,7 @@
 			case 'cancelled':
 				return { label: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
 			default:
-				return { label: status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { label: status, cls: 'bg-muted text-muted-foreground border-border' };
 		}
 	}
 
@@ -593,16 +593,16 @@
 
 <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
 	<!-- Top Captain Header & Duty Switch -->
-	<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+	<div class="bg-background rounded-3xl border border-border p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
 		<div class="flex items-center gap-3.5">
 			<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md">
 				<Car class="w-6 h-6" />
 			</div>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+				<h1 class="text-xl sm:text-2xl font-black text-foreground dark:text-white tracking-tight">
 					{t('captain_ride_console')}
 				</h1>
-				<p class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+				<p class="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
 					<span>
 						{t('accept_passenger_ride_requests_verify_pin_and_comp')}
 					</span>
@@ -648,20 +648,20 @@
 					<CheckCircle2 class="w-4 h-4" />
 					{t('ui_trip_completed_fare', { p0: formatBDT(completedToRate.total_fare) })}
 				</p>
-				<p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+				<p class="text-sm font-bold text-foreground dark:text-white mt-0.5">
 					{`Rate passenger ${completedToRate.rider?.full_name || ''}`}
 				</p>
 			</div>
 			<div class="flex items-center gap-2">
 				{#each [1, 2, 3, 4, 5] as star}
 					<button type="button" onclick={() => (passengerRating = star)} class="p-1 cursor-pointer">
-						<Star class="w-5 h-5 {star <= passengerRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}" />
+						<Star class="w-5 h-5 {star <= passengerRating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/70'}" />
 					</button>
 				{/each}
 				<Button size="sm" onclick={ratePassenger} disabled={submittingRating} class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
 					{t('submit')}
 				</Button>
-				<button type="button" onclick={() => (completedToRate = null)} class="text-xs text-slate-400 cursor-pointer ml-1">
+				<button type="button" onclick={() => (completedToRate = null)} class="text-xs text-muted-foreground cursor-pointer ml-1">
 					{t('skip')}
 				</button>
 			</div>
@@ -669,9 +669,9 @@
 	{/if}
 
 	{#if loading}
-		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-14 text-center">
+		<div class="bg-background rounded-3xl border border-border p-14 text-center">
 			<Loader2 class="w-8 h-8 animate-spin text-emerald-500 mx-auto" />
-			<p class="text-xs text-slate-500 mt-3 font-semibold">
+			<p class="text-xs text-muted-foreground mt-3 font-semibold">
 				{t('loading_ride_console')}
 			</p>
 		</div>
@@ -679,9 +679,9 @@
 		<!-- ACTIVE TRIP EXECUTION CONSOLE -->
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 			<!-- Map -->
-			<div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3">
+			<div class="lg:col-span-7 bg-background rounded-3xl border border-border p-4 shadow-xs space-y-3">
 				<div class="flex items-center justify-between">
-					<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+					<span class="text-xs font-black text-foreground dark:text-white flex items-center gap-1.5">
 						<Navigation class="w-4 h-4 text-emerald-600" />
 						{t('live_trip_route')}
 					</span>
@@ -700,18 +700,18 @@
 			</div>
 
 			<!-- Trip Controls -->
-			<div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
+			<div class="lg:col-span-5 bg-background rounded-3xl border border-border p-5 shadow-xs space-y-4">
 				<!-- Passenger Card -->
-				<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-3">
+				<div class="p-4 rounded-2xl bg-muted/70 border border-border flex items-center justify-between gap-3">
 					<div class="flex items-center gap-3 min-w-0">
 						<div class="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 font-black flex items-center justify-center">
 							<User class="w-5 h-5" />
 						</div>
 						<div class="min-w-0">
-							<p class="text-sm font-black text-slate-900 dark:text-white truncate">
+							<p class="text-sm font-black text-foreground dark:text-white truncate">
 								{activeRide.rider?.full_name || (t('kazi_passenger'))}
 							</p>
-							<p class="text-xs text-slate-500 font-mono">
+							<p class="text-xs text-muted-foreground font-mono">
 								{activeRide.rider?.phone || (t('no_phone_number'))}
 							</p>
 						</div>
@@ -741,7 +741,7 @@
 						{#if activeRide.rider?.phone}
 							<a
 								href="tel:{activeRide.rider.phone}"
-								class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+								class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-bold"
 							>
 								<Phone class="w-3 h-3" />
 								SIM
@@ -753,14 +753,14 @@
 				<!-- Fare & Payment -->
 				<div class="grid grid-cols-2 gap-2.5">
 					<div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800">
-						<p class="text-[10px] font-bold text-slate-500">{t('trip_fare')}</p>
+						<p class="text-[10px] font-bold text-muted-foreground">{t('trip_fare')}</p>
 						<p class="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
 							{formatBDT(activeRide.total_fare)}
 						</p>
 					</div>
-					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500">{t('payment_vehicle')}</p>
-						<p class="text-xs font-black text-slate-900 dark:text-white uppercase mt-1 flex items-center gap-1">
+					<div class="p-3 rounded-2xl bg-muted/70 border border-border">
+						<p class="text-[10px] font-bold text-muted-foreground">{t('payment_vehicle')}</p>
+						<p class="text-xs font-black text-foreground dark:text-white uppercase mt-1 flex items-center gap-1">
 							<Banknote class="w-3.5 h-3.5 text-emerald-600" />
 							{activeRide.payment_method || 'cash'} · {vehicleLabel(activeRide.vehicle_type)}
 						</p>
@@ -768,12 +768,12 @@
 				</div>
 
 				<!-- Route -->
-				<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 space-y-2.5 text-xs">
+				<div class="p-3.5 rounded-2xl bg-muted/70 border border-border space-y-2.5 text-xs">
 					<div class="flex items-start gap-2">
 						<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0"></span>
 						<div>
-							<p class="text-[10px] font-bold text-slate-500">{t('otype_pickup')}</p>
-							<p class="font-bold text-slate-900 dark:text-white">
+							<p class="text-[10px] font-bold text-muted-foreground">{t('otype_pickup')}</p>
+							<p class="font-bold text-foreground dark:text-white">
 								{activeRide.pickup_address || (t('pickup_point'))}
 							</p>
 						</div>
@@ -781,8 +781,8 @@
 					<div class="flex items-start gap-2">
 						<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
 						<div>
-							<p class="text-[10px] font-bold text-slate-500">{t('destination_dropoff')}</p>
-							<p class="font-bold text-slate-900 dark:text-white">
+							<p class="text-[10px] font-bold text-muted-foreground">{t('destination_dropoff')}</p>
+							<p class="font-bold text-foreground dark:text-white">
 								{activeRide.dropoff_address || (t('destination'))}
 							</p>
 						</div>
@@ -815,7 +815,7 @@
 									maxlength="4"
 									inputmode="numeric"
 									placeholder={t('eg_4829')}
-									class="flex-1 h-10 px-3 rounded-xl border border-amber-300 bg-white dark:bg-slate-900 text-center font-mono font-black tracking-[0.3em] text-sm"
+									class="flex-1 h-10 px-3 rounded-xl border border-amber-300 bg-background text-center font-mono font-black tracking-[0.3em] text-sm"
 								/>
 								<Button
 									onclick={() => updateRideStatus('in_progress')}
@@ -894,7 +894,7 @@
 				onclick={() => (activeTab = 'queue')}
 				class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer transition-all {activeTab === 'queue'
 					? 'bg-emerald-600 text-white shadow-sm'
-					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}"
+					: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border'}"
 			>
 				{t('incoming_ride_requests')} ({formatNumber(availableRides.length)})
 			</button>
@@ -903,7 +903,7 @@
 				onclick={() => (activeTab = 'history')}
 				class="px-4 py-2 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-1.5 {activeTab === 'history'
 					? 'bg-emerald-600 text-white shadow-sm'
-					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}"
+					: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border'}"
 			>
 				<History class="w-3.5 h-3.5" />
 				<span>{t('ride_history')} ({formatNumber(rideHistory.length)})</span>
@@ -914,10 +914,10 @@
 			{#if !isOnline}
 				<div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-3xl p-6 text-center space-y-3">
 					<Power class="w-8 h-8 text-amber-600 mx-auto" />
-					<h3 class="text-base font-black text-slate-900 dark:text-white">
+					<h3 class="text-base font-black text-foreground dark:text-white">
 						{t('you_are_currently_offline')}
 					</h3>
-					<p class="text-xs text-slate-600 dark:text-slate-300">
+					<p class="text-xs text-muted-foreground dark:text-muted-foreground/70">
 						{t('click_the_go_online_button_above_to_accept_ride_re')}
 					</p>
 				</div>
@@ -935,11 +935,11 @@
 						onclick={() => (vehicleFilter = vf.value)}
 						class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 {vehicleFilter === vf.value
 							? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs'
-							: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+							: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border hover:bg-muted'}"
 					>
 						<span>{vf.label}</span>
 						{#if count > 0}
-							<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {vehicleFilter === vf.value ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+							<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {vehicleFilter === vf.value ? 'bg-background/20 text-white' : 'bg-muted text-muted-foreground'}">
 								{formatNumber(count)}
 							</span>
 						{/if}
@@ -948,22 +948,22 @@
 			</div>
 
 			{#if availableRides.length === 0}
-				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-2">
-					<Car class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
-					<h3 class="text-base font-bold text-slate-800 dark:text-white">
+				<div class="bg-background rounded-3xl border border-border p-12 text-center space-y-2">
+					<Car class="w-10 h-10 text-muted-foreground/70 dark:text-muted-foreground mx-auto" />
+					<h3 class="text-base font-bold text-foreground dark:text-white">
 						{t('no_new_ride_requests_right_now')}
 					</h3>
-					<p class="text-xs leading-relaxed text-slate-500">
+					<p class="text-xs leading-relaxed text-muted-foreground">
 						{t('no_worries_new_requests_will_appear_here_automatic')}
 					</p>
 				</div>
 			{:else if filteredAvailableRides.length === 0}
-				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
-					<Car class="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
-					<h3 class="text-sm font-bold text-slate-800 dark:text-white">
+				<div class="bg-background rounded-3xl border border-border p-10 text-center space-y-2">
+					<Car class="w-9 h-9 text-muted-foreground/70 dark:text-muted-foreground mx-auto" />
+					<h3 class="text-sm font-bold text-foreground dark:text-white">
 						{t('no_ride_requests_for_this_vehicle_type')}
 					</h3>
-					<p class="text-xs text-slate-500">
+					<p class="text-xs text-muted-foreground">
 						{t('try_selecting_another_filter_or_the_all_tab')}
 					</p>
 				</div>
@@ -971,7 +971,7 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each filteredAvailableRides as ride (ride.id)}
 						{@const vehicleMatches = isVehicleMatch(ride.vehicle_type, driverProfile?.vehicle_type)}
-						<div class="bg-white dark:bg-slate-900 rounded-3xl border {vehicleMatches ? 'border-emerald-300 dark:border-emerald-700' : 'border-slate-200 dark:border-slate-800'} hover:border-emerald-400 p-5 shadow-xs transition-all space-y-4">
+						<div class="bg-background rounded-3xl border {vehicleMatches ? 'border-emerald-300 dark:border-emerald-700' : 'border-border'} hover:border-emerald-400 p-5 shadow-xs transition-all space-y-4">
 							<div class="flex items-start justify-between gap-3">
 								<div>
 									<div class="flex items-center gap-1.5 flex-wrap">
@@ -987,7 +987,7 @@
 											</Badge>
 										{/if}
 									</div>
-									<p class="text-xs font-bold text-slate-700 dark:text-slate-200 mt-2 flex items-center gap-1.5">
+									<p class="text-xs font-bold text-foreground mt-2 flex items-center gap-1.5">
 										<User class="w-3.5 h-3.5 text-emerald-600" />
 										<span>{ride.rider?.full_name || (t('kazi_passenger'))}</span>
 									</p>
@@ -996,7 +996,7 @@
 									<div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
 										{formatBDT(ride.total_fare)}
 									</div>
-									<p class="text-[10px] text-slate-500 flex items-center justify-end gap-1">
+									<p class="text-[10px] text-muted-foreground flex items-center justify-end gap-1">
 										<Clock class="w-3 h-3" />
 										{#if ride.distance_meters}
 											{formatDistanceLabel(ride.distance_meters / 1000)}
@@ -1008,10 +1008,10 @@
 								</div>
 							</div>
 
-							<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-2 text-xs">
+							<div class="p-3 rounded-2xl bg-muted/70 space-y-2 text-xs">
 								<div class="flex items-start gap-2">
 									<span class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
-									<span class="font-semibold text-slate-900 dark:text-white">
+									<span class="font-semibold text-foreground dark:text-white">
 										{ride.pickup_address || (t('pickup_location'))}
 									</span>
 								</div>
@@ -1024,7 +1024,7 @@
 								{/if}
 								<div class="flex items-start gap-2">
 									<span class="w-2 h-2 rounded-full bg-rose-500 mt-1.5 shrink-0"></span>
-									<span class="font-semibold text-slate-700 dark:text-slate-300">
+									<span class="font-semibold text-foreground dark:text-muted-foreground/70">
 										{ride.dropoff_address || (t('destination'))}
 									</span>
 								</div>
@@ -1037,7 +1037,7 @@
 								</div>
 								<Button
 									disabled={true}
-									class="w-full h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed"
+									class="w-full h-11 rounded-2xl bg-slate-200 text-muted-foreground text-xs font-bold cursor-not-allowed"
 								>
 									{t('ui_vehicle_mismatch')}
 								</Button>
@@ -1068,7 +1068,7 @@
 					onclick={() => (historyFilter = 'all')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'all'
 						? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs'
-						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+						: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border hover:bg-muted'}"
 				>
 					{t('ref_tab_all')} ({formatNumber(rideHistory.length)})
 				</button>
@@ -1077,7 +1077,7 @@
 					onclick={() => (historyFilter = 'completed')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'completed'
 						? 'bg-emerald-600 text-white shadow-2xs'
-						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+						: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border hover:bg-muted'}"
 				>
 					{t('ref_tab_completed')} ({formatNumber(completedCount)})
 				</button>
@@ -1086,38 +1086,38 @@
 					onclick={() => (historyFilter = 'cancelled')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'cancelled'
 						? 'bg-rose-600 text-white shadow-2xs'
-						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+						: 'bg-background text-muted-foreground dark:text-muted-foreground/70 border border-border hover:bg-muted'}"
 				>
 					{t('cancelled')} ({formatNumber(cancelledCount)})
 				</button>
 			</div>
 
 			{#if rideHistory.length === 0}
-				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
+				<div class="bg-background rounded-3xl border border-border p-10 text-center text-xs text-muted-foreground">
 					{t('no_ride_history_yet')}
 				</div>
 			{:else if filteredRideHistory.length === 0}
-				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
+				<div class="bg-background rounded-3xl border border-border p-10 text-center text-xs text-muted-foreground">
 					{t('no_rides_found_for_this_status')}
 				</div>
 			{:else}
 				<div class="space-y-3">
 					{#each filteredRideHistory as trip (trip.id)}
-						<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-4">
+						<div class="bg-background rounded-2xl border border-border p-4 flex items-center justify-between gap-4">
 							<div class="min-w-0 space-y-1">
 								<div class="flex items-center gap-2">
 									<Badge class="text-[10px] font-bold {statusInfo(trip.status).cls}">{statusInfo(trip.status).label}</Badge>
-									<span class="text-[11px] font-bold text-slate-500">{vehicleLabel(trip.vehicle_type)}</span>
+									<span class="text-[11px] font-bold text-muted-foreground">{vehicleLabel(trip.vehicle_type)}</span>
 								</div>
-								<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
+								<p class="text-xs font-bold text-foreground dark:text-white truncate">
 									{trip.pickup_address || (t('otype_pickup'))} → {trip.dropoff_address || (t('destination'))}
 								</p>
-								<p class="text-[11px] text-slate-500">
+								<p class="text-[11px] text-muted-foreground">
 									{t('passenger')}: {trip.rider?.full_name || 'N/A'} · {new Date(trip.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 								</p>
 							</div>
 							<div class="text-right shrink-0 flex flex-col items-end gap-1">
-								<div class="text-base font-black {trip.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-emerald-600'} font-mono">
+								<div class="text-base font-black {trip.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-emerald-600'} font-mono">
 									{formatBDT(trip.total_fare)}
 								</div>
 								{#if trip.rating_by_rider}
@@ -1158,7 +1158,7 @@
 			<button
 				type="button"
 				onclick={closeQrScanner}
-				class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+				class="w-9 h-9 rounded-full bg-background/10 hover:bg-background/20 text-white flex items-center justify-center cursor-pointer transition-colors"
 			>
 				<X class="w-5 h-5" />
 			</button>

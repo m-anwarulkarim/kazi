@@ -87,7 +87,7 @@
 				{t('ui_claim_market_orders_weigh_items_live_and_s')}
 			</p>
 		</div>
-		<Button variant="outline" size="sm" class="border-white/20 bg-white/10 text-white hover:bg-white/20" onclick={loadOrders}>
+		<Button variant="outline" size="sm" class="border-white/20 bg-background/10 text-white hover:bg-background/20" onclick={loadOrders}>
 			<RefreshCw class="mr-1.5 h-3.5 w-3.5" /> {t('refresh')}
 		</Button>
 	</div>
@@ -95,35 +95,35 @@
 	{#if loading}
 		<div class="h-40 animate-pulse rounded-2xl bg-slate-200"></div>
 	{:else if orders.length === 0}
-		<div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+		<div class="rounded-2xl border border-border bg-background p-10 text-center text-sm text-muted-foreground">
 			{t('ui_no_wet_market_orders_available_right_now')}
 		</div>
 	{:else}
 		<div class="space-y-4">
 			{#each orders as ord (ord.id)}
-				<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+				<div class="rounded-2xl border border-border bg-background p-5 shadow-xs">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<h2 class="text-base font-extrabold text-slate-900">{ord.market_name}</h2>
-							<p class="text-xs text-slate-500">{ord.customer_name} • Slot: {ord.delivery_slot}</p>
+							<h2 class="text-base font-extrabold text-foreground">{ord.market_name}</h2>
+							<p class="text-xs text-muted-foreground">{ord.customer_name} • Slot: {ord.delivery_slot}</p>
 						</div>
 						<Badge class={ord.status === 'pending' ? 'bg-amber-100 text-amber-800' : ord.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}>
 							{ord.status.toUpperCase()}
 						</Badge>
 					</div>
 
-					<div class="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
+					<div class="mt-3 space-y-1.5 rounded-xl bg-muted p-3 text-xs">
 						{#each ord.items || [] as item}
 							<div class="flex justify-between">
-								<span class="font-semibold text-slate-700">{item.name} ({item.est_weight})</span>
-								<span class="font-bold text-slate-900">{formatPrice(item.est_price_bdt || 0)}</span>
+								<span class="font-semibold text-foreground">{item.name} ({item.est_weight})</span>
+								<span class="font-bold text-foreground">{formatPrice(item.est_price_bdt || 0)}</span>
 							</div>
 						{/each}
 					</div>
 
 					<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
 						<div class="text-xs">
-							<span class="text-slate-500">{t('ui_est')}: </span>
+							<span class="text-muted-foreground">{t('ui_est')}: </span>
 							<b>{formatPrice(Math.round((ord.estimated_total || 0) / 100))}</b>
 							{#if ord.actual_total > 0}
 								<span class="ml-3 text-emerald-700">{t('ui_actual_3')}: <b>{formatPrice(Math.round((ord.actual_total || 0) / 100))}</b></span>
@@ -156,19 +156,19 @@
 							<p class="text-xs font-bold text-amber-900">{t('ui_enter_actual_weight_total_vendor_voice_upd')}</p>
 							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 								<div>
-									<label class="mb-1 block text-[11px] font-semibold text-slate-700" for="adj-total">{t('ui_actual_total_bdt')}</label>
-									<Input id="adj-total" type="number" bind:value={actualTotalBdt} class="bg-white" />
+									<label class="mb-1 block text-[11px] font-semibold text-foreground" for="adj-total">{t('ui_actual_total_bdt')}</label>
+									<Input id="adj-total" type="number" bind:value={actualTotalBdt} class="bg-background" />
 								</div>
 								<div>
-									<label class="mb-1 block text-[11px] font-semibold text-slate-700" for="adj-note">{t('ui_shopper_notes')}</label>
-									<Input id="adj-note" bind:value={shopperNotes} placeholder="Rui fish weighed 1.6kg" class="bg-white" />
+									<label class="mb-1 block text-[11px] font-semibold text-foreground" for="adj-note">{t('ui_shopper_notes')}</label>
+									<Input id="adj-note" bind:value={shopperNotes} placeholder="Rui fish weighed 1.6kg" class="bg-background" />
 								</div>
 							</div>
 							<div>
-								<label class="mb-1 block text-[11px] font-semibold text-slate-700" for="adj-voice">
+								<label class="mb-1 block text-[11px] font-semibold text-foreground" for="adj-voice">
 									<Mic class="mr-1 inline h-3 w-3" /> {t('ui_voice_note_transcript_stock_update')}
 								</label>
-								<Input id="adj-voice" bind:value={voiceTranscript} placeholder={t('ui_fresh_rui_1_6kg_selected_from_arot_4')} class="bg-white" />
+								<Input id="adj-voice" bind:value={voiceTranscript} placeholder={t('ui_fresh_rui_1_6kg_selected_from_arot_4')} class="bg-background" />
 							</div>
 							<div class="flex gap-2">
 								<Button size="sm" class="bg-emerald-600 text-white" onclick={submitWeightAdjust}>{t('ui_send_for_review')}</Button>

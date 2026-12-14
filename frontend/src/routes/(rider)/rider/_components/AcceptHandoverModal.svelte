@@ -199,22 +199,22 @@
   >
     <!-- Modal Card -->
     <div
-      class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+      class="bg-background rounded-3xl max-w-md w-full shadow-2xl border border-border flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-150"
     >
       <!-- Header -->
-      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-emerald-50/80 via-white to-indigo-50/80 dark:from-emerald-950/30 dark:via-slate-900 dark:to-indigo-950/20">
+      <div class="p-5 border-b border-border flex items-center justify-between bg-gradient-to-r from-emerald-50/80 via-white to-indigo-50/80 dark:from-emerald-950/30 dark:via-slate-900 dark:to-indigo-950/20">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
             <Handshake class="w-5 h-5" />
           </div>
           <div>
-            <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 class="text-base font-black text-foreground dark:text-white flex items-center gap-2">
               <span>{t('ui_accept_emergency_handover')}</span>
               <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                 +৳20 Bonus
               </span>
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p class="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
               {t('ui_enter_4_digit_pin_or_scan_qr_code_to_adopt')}
             </p>
           </div>
@@ -225,7 +225,7 @@
             stopCamera();
             onClose();
           }}
-          class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-full bg-muted text-muted-foreground hover:text-foreground dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
         </button>
@@ -247,7 +247,7 @@
               <!-- Target overlay -->
               <div class="absolute inset-8 border-2 border-dashed border-emerald-400 rounded-2xl pointer-events-none animate-pulse"></div>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
+            <p class="text-xs text-muted-foreground dark:text-muted-foreground">
               {t('ui_point_camera_at_colleague_s_handover_qr_co')}
             </p>
             <Button
@@ -263,7 +263,7 @@
           <!-- PIN Input View -->
           <div class="space-y-4">
             <div class="text-center space-y-2">
-              <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <p class="text-xs font-bold text-foreground dark:text-muted-foreground/70">
                 {t('ui_enter_colleague_s_4_digit_handover_pin')}
               </p>
               <!-- 4 Box Input -->
@@ -278,7 +278,7 @@
                     value={pinDigits[idx]}
                     oninput={(e) => handleDigitInput(idx, e)}
                     onkeydown={(e) => handleKeyDown(idx, e)}
-                    class="w-14 h-16 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center font-mono text-2xl font-black text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 transition-all shadow-xs"
+                    class="w-14 h-16 rounded-2xl border-2 border-border bg-muted text-center font-mono text-2xl font-black text-foreground dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-background dark:focus:bg-slate-900 transition-all shadow-xs"
                   />
                 {/each}
               </div>
@@ -287,9 +287,9 @@
             <!-- Divider or QR Button -->
             <div class="relative flex items-center justify-center py-1">
               <div class="absolute inset-0 flex items-center">
-                <div class="w-full border-t border-slate-100 dark:border-slate-800"></div>
+                <div class="w-full border-t border-border"></div>
               </div>
-              <span class="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 uppercase">
+              <span class="relative px-3 bg-background text-[11px] font-bold text-muted-foreground uppercase">
                 {t('ui_or')}
               </span>
             </div>
@@ -297,7 +297,7 @@
             <Button
               type="button"
               variant="outline"
-              class="w-full h-11 rounded-2xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-2 cursor-pointer"
+              class="w-full h-11 rounded-2xl border-border text-xs font-bold gap-2 cursor-pointer"
               onclick={startCamera}
             >
               <Camera class="w-4 h-4 text-emerald-600" />
@@ -320,12 +320,12 @@
         {/if}
 
         <!-- Rescue Incentive Note -->
-        <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 to-teal-50/80 dark:from-emerald-950/30 dark:to-teal-950/30 border border-emerald-200/80 dark:border-emerald-800/40 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 to-teal-50/80 dark:from-emerald-950/30 dark:to-teal-950/30 border border-emerald-200/80 dark:border-emerald-800/40 text-xs text-foreground dark:text-muted-foreground/70 space-y-1.5">
           <div class="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
             <Sparkles class="w-4 h-4 text-emerald-600" />
             <span>{t('ui_rescue_reward_policy')}</span>
           </div>
-          <ul class="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 list-disc pl-4">
+          <ul class="text-[11px] text-muted-foreground dark:text-muted-foreground space-y-1 list-disc pl-4">
             <li>
               {t('ui_for_assisting_a_colleague_in_emergency_you')}
             </li>

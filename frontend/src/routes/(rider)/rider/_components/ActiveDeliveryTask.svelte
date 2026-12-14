@@ -160,12 +160,12 @@
   let showEmergencyHandoverModal = $state(false);
 
   const reasonChips = [
-    { label: "Heavy Traffic", labelBn: '' },
-    { label: "Rain / Bad Weather", labelBn: '' },
-    { label: "Restaurant Delay", labelBn: '' },
-    { label: "Vehicle Issue", labelBn: '' },
-    { label: "Finding Address", labelBn: '' },
-    { label: "Other Reason", labelBn: '' },
+    { label: "Heavy Traffic", labelBn: 'ভারী ট্রাফিক' },
+    { label: "Rain / Bad Weather", labelBn: 'বৃষ্টি / খারাপ আবহাওয়া' },
+    { label: "Restaurant Delay", labelBn: 'রেস্তোরাঁয় দেরি' },
+    { label: "Vehicle Issue", labelBn: 'গাড়ির সমস্যা' },
+    { label: "Finding Address", labelBn: 'ঠিকানা খুঁজছি' },
+    { label: "Other Reason", labelBn: 'অন্যান্য কারণ' },
   ];
 
   async function handleExtendSubmit() {
@@ -377,12 +377,12 @@
 <!-- ═══════════════════════════════════════════════════════════════ -->
 {#if loading}
   <div
-    class="py-16 text-center bg-white rounded-2xl border border-slate-200/80"
+    class="py-16 text-center bg-background rounded-2xl border border-border"
   >
     <div
-      class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
+      class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
     ></div>
-    <p class="text-xs font-semibold text-slate-500">{t("loading")}</p>
+    <p class="text-xs font-semibold text-muted-foreground">{t("loading")}</p>
   </div>
 {:else if activeOrder}
   {@const isPickedUp =
@@ -398,7 +398,7 @@
     activeOrder.delivery_landmark || activeOrder.dropoff_landmark || ""}
   {#if activeInProgressOrders.length > 1}
     <div class="flex items-center gap-2 flex-wrap">
-      <span class="text-[11px] font-bold text-slate-500">
+      <span class="text-[11px] font-bold text-muted-foreground">
         {t("active_orders_144")}
       </span>
       {#each activeInProgressOrders as ao}
@@ -407,8 +407,8 @@
           onclick={() => (selectedActiveOrderId = ao.id)}
           class="px-3 py-1 rounded-full text-xs font-mono font-bold transition-all cursor-pointer {activeOrder.id ===
           ao.id
-            ? 'bg-[#5B4DFF] text-white shadow-xs'
-            : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+            ? 'bg-primary text-white shadow-xs'
+            : 'bg-background border border-border text-muted-foreground hover:bg-muted'}"
         >
           #{ao.order_number}
         </button>
@@ -433,12 +433,12 @@
             : 'bg-amber-500'} animate-ping shrink-0"
         ></span>
         <div>
-          <h2 class="font-extrabold text-sm text-slate-900">
+          <h2 class="font-extrabold text-sm text-foreground">
             {isPickedUp
               ? t("delivery_phase_customer")
               : activeVertical.pickupLabel}
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <p class="text-xs text-muted-foreground mt-0.5">
             {isPickedUp
               ? t("confirm_with_customer_otp")
               : t("confirm_with_kitchen_pin")}
@@ -491,7 +491,7 @@
           {t("navigate")}
         </a>
         <Badge
-          class="font-mono text-xs font-bold bg-white text-slate-800 border-slate-200 px-3 py-1.5 shadow-2xs"
+          class="font-mono text-xs font-bold bg-background text-foreground border-border px-3 py-1.5 shadow-2xs"
         >
           # {activeOrder.order_number}
         </Badge>
@@ -502,12 +502,12 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Pickup info -->
       <div
-        class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3"
+        class="p-5 rounded-2xl bg-background border border-border shadow-2xs space-y-3"
       >
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 text-xs font-bold text-slate-900">
+          <div class="flex items-center gap-2 text-xs font-bold text-foreground">
             <div
-              class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"
+              class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center"
             >
               {#if activeVertical.icon}
                 {@const VerticalIcon = activeVertical.icon}
@@ -532,10 +532,10 @@
         </div>
         {#if activeOrder.merchant?.business_name}
           <div class="flex items-start justify-between gap-2">
-            <div class="text-xs font-bold text-slate-800">
+            <div class="text-xs font-bold text-foreground">
               {activeOrder.merchant.business_name}
               {#if activeOrder.merchant.full_address || activeOrder.merchant.address}
-                <p class="text-[11px] font-normal text-slate-500 mt-0.5">
+                <p class="text-[11px] font-normal text-muted-foreground mt-0.5">
                   {activeOrder.merchant.full_address ||
                     activeOrder.merchant.address}
                 </p>
@@ -544,7 +544,7 @@
                 <div
                   class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200/80 text-[11px] font-bold text-indigo-800"
                 >
-                  <MapPin class="w-3 h-3 shrink-0 text-[#5B4DFF]" />
+                  <MapPin class="w-3 h-3 shrink-0 text-primary" />
                   <span>Pickup Landmark: {pickupLandmark}</span>
                 </div>
               {/if}
@@ -573,7 +573,7 @@
               {#if activeOrder.merchant.phone}
                 <a
                   href="tel:{activeOrder.merchant.phone}"
-                  class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
+                  class="px-2 py-1 rounded-lg bg-muted hover:bg-slate-200 text-foreground text-[11px] font-bold inline-flex items-center gap-1"
                 >
                   <Phone class="w-3 h-3" />
                   SIM
@@ -583,17 +583,17 @@
           </div>
         {/if}
         {#if activeOrder.items?.length}
-          <div class="pt-3 border-t border-slate-100 space-y-1.5">
+          <div class="pt-3 border-t border-border space-y-1.5">
             <span
-              class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block"
+              class="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block"
               >{t("items_list")}</span
             >
             {#each activeOrder.items as itm}
               <div
-                class="flex items-center justify-between text-xs font-medium text-slate-700"
+                class="flex items-center justify-between text-xs font-medium text-foreground"
               >
                 <span>• {itm.product_name || itm.item_name || t("item")}</span>
-                <span class="font-mono font-bold text-slate-500"
+                <span class="font-mono font-bold text-muted-foreground"
                   >× {formatNumber(itm.quantity)}</span
                 >
               </div>
@@ -604,10 +604,10 @@
 
       <!-- Delivery address -->
       <div
-        class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3"
+        class="p-5 rounded-2xl bg-background border border-border shadow-2xs space-y-3"
       >
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 text-xs font-bold text-slate-900">
+          <div class="flex items-center gap-2 text-xs font-bold text-foreground">
             <div
               class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"
             >
@@ -616,7 +616,7 @@
             {t("customer_address")}
           </div>
           <span
-            class="text-xs font-mono font-bold text-slate-900 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-200/60"
+            class="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded-lg border border-border/60"
           >
             {formatPrice(Math.round(orderTotal / 100))} ({activeOrder.payment_method ===
             "cod"
@@ -624,7 +624,7 @@
               : t("paid")})
           </span>
         </div>
-        <p class="text-xs font-bold text-slate-800 leading-snug">
+        <p class="text-xs font-bold text-foreground leading-snug">
           {activeOrder.delivery_address}
         </p>
         {#if dropoffLandmark}
@@ -664,7 +664,7 @@
           </span>
         </div>
         {#if activeOrder.dropoff_mode}
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-muted text-foreground border border-border'}">
             {#if activeOrder.dropoff_mode === 'leave_at_door'}
               <Package class="w-3.5 h-3.5 shrink-0" />
               <span>{t('ui_leave_at_door_photo_proof_no_otp')}</span>
@@ -691,20 +691,20 @@
     <!-- Step 1.5: On the way to customer -->
     {#if isPickedUp && !isEnRoute}
       <div
-        class="p-5 rounded-2xl bg-white border border-[#5B4DFF]/30 shadow-xs space-y-3"
+        class="p-5 rounded-2xl bg-background border border-primary/30 shadow-xs space-y-3"
       >
-        <div class="flex items-center gap-2 text-xs font-bold text-[#5B4DFF]">
-          <Bike class="w-4 h-4 text-[#5B4DFF]" />
+        <div class="flex items-center gap-2 text-xs font-bold text-primary">
+          <Bike class="w-4 h-4 text-primary" />
           {t("head_to_the_customer")}
         </div>
-        <p class="text-xs text-slate-600 leading-relaxed">
+        <p class="text-xs text-muted-foreground leading-relaxed">
           {t("youve_collected_the_order_let_the_customer_know_yo")}
         </p>
         <div
           class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1"
         >
           <Button
-            class="h-12 px-6 rounded-xl bg-[#5B4DFF] hover:bg-[#4a3dE0] text-white font-black text-xs shadow-sm shadow-[#5B4DFF]/20 shrink-0"
+            class="h-12 px-6 rounded-xl bg-primary hover:bg-[#4a3dE0] text-white font-black text-xs shadow-sm shadow-primary/20 shrink-0"
             onclick={() => submitOnTheWay(activeOrder!.id)}
             disabled={settingOnTheWay}
           >
@@ -718,17 +718,17 @@
     <!-- Step 1: Arrived at Restaurant + Handover PIN -->
     {#if !isPickedUp}
       <div
-        class="p-4 rounded-2xl bg-white border border-indigo-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        class="p-4 rounded-2xl bg-background border border-indigo-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl {activeOrder.metadata?.arrived_at_restaurant_at ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'} flex items-center justify-center shrink-0">
             <Store class="w-4 h-4" />
           </div>
           <div>
-            <h3 class="text-xs font-bold text-slate-900">
+            <h3 class="text-xs font-bold text-foreground">
               {activeVertical.hasPrepTime ? t('ui_restaurant_arrival_200m_gps_check') : t('ui_pickup_point_200m_gps_check')}
             </h3>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-muted-foreground">
               {#if activeOrder.metadata?.arrived_at_restaurant_at}
                 {activeVertical.hasPrepTime ? t('ui_arrived_at_restaurant_enter_handover_pin_w') : t('ui_arrived_enter_handover_pin')}
               {:else}
@@ -756,13 +756,13 @@
       </div>
 
       <div
-        class="p-5 rounded-2xl bg-white border border-amber-200/90 shadow-xs space-y-3"
+        class="p-5 rounded-2xl bg-background border border-amber-200/90 shadow-xs space-y-3"
       >
         <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
           <KeyRound class="w-4 h-4 text-amber-600" />
           {t("step_1_handover_pin")}
         </div>
-        <p class="text-xs text-slate-600 leading-relaxed">
+        <p class="text-xs text-muted-foreground leading-relaxed">
           {t("enter_handover_pin_desc")}
         </p>
         <div
@@ -773,7 +773,7 @@
             placeholder="••••••"
             inputmode="numeric"
             maxlength={6}
-            class="h-12 max-w-xs rounded-xl bg-slate-50 border-amber-200 font-mono text-center text-xl tracking-widest font-black text-amber-900 placeholder:text-slate-400 focus-visible:ring-amber-500"
+            class="h-12 max-w-xs rounded-xl bg-muted border-amber-200 font-mono text-center text-xl tracking-widest font-black text-amber-900 placeholder:text-muted-foreground focus-visible:ring-amber-500"
           />
           <Button
             class="h-12 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-sm shadow-amber-500/20 shrink-0"
@@ -789,7 +789,7 @@
     <!-- Customer Proximity Alert Panel (When Rider is on the way or picked up) -->
     {#if isPickedUp}
       <div
-        class="p-4 rounded-2xl bg-white border border-teal-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        class="p-4 rounded-2xl bg-background border border-teal-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div class="flex items-center gap-3">
           <div
@@ -801,7 +801,7 @@
           </div>
           <div>
             <h3
-              class="text-xs font-bold text-slate-900 flex items-center gap-2"
+              class="text-xs font-bold text-foreground flex items-center gap-2"
             >
               <span>{t("customer_arrival_alert")}</span>
               {#if activeOrder.arrival_alert_sent_at}
@@ -812,7 +812,7 @@
                 </span>
               {/if}
             </h3>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-muted-foreground">
               {#if activeOrder.arrival_alert_sent_at}
                 {t("customer_notified_to_be_ready_for_arrival")}
               {:else}
@@ -825,14 +825,14 @@
         <div class="flex items-center gap-2 shrink-0 flex-wrap">
           <!-- Toggle minutes preference (3m or 5m) -->
           <div
-            class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold"
+            class="flex items-center bg-muted p-0.5 rounded-lg border border-border text-[11px] font-bold"
           >
             <button
               type="button"
               class="px-2 py-1 rounded-md transition-all cursor-pointer {(activeOrder.arrival_alert_minutes ||
                 5) === 3
-                ? 'bg-white shadow-2xs text-teal-700 font-black'
-                : 'text-slate-500 hover:text-slate-900'}"
+                ? 'bg-background shadow-2xs text-teal-700 font-black'
+                : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => handleSetArrivalMinutes(3)}
             >
               {t("3m")}
@@ -841,8 +841,8 @@
               type="button"
               class="px-2 py-1 rounded-md transition-all cursor-pointer {(activeOrder.arrival_alert_minutes ||
                 5) === 5
-                ? 'bg-white shadow-2xs text-teal-700 font-black'
-                : 'text-slate-500 hover:text-slate-900'}"
+                ? 'bg-background shadow-2xs text-teal-700 font-black'
+                : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => handleSetArrivalMinutes(5)}
             >
               {t("5m")}
@@ -871,13 +871,13 @@
     {#if isPickedUp}
       {#if activeOrder.dropoff_mode === "leave_at_door"}
         <div
-          class="p-5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3"
+          class="p-5 rounded-2xl bg-background border border-emerald-200/90 shadow-xs space-y-3"
         >
           <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
             <Camera class="w-4 h-4 text-emerald-600" />
             {t('ui_step_2_leave_at_door_photo_proof_no_otp')}
           </div>
-          <p class="text-xs text-slate-600 leading-relaxed">
+          <p class="text-xs text-muted-foreground leading-relaxed">
             {t('ui_place_the_order_safely_at_the_customer_s_d')}
           </p>
 
@@ -929,13 +929,13 @@
         </div>
       {:else}
         <div
-          class="p-5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3"
+          class="p-5 rounded-2xl bg-background border border-emerald-200/90 shadow-xs space-y-3"
         >
           <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
             <ShieldCheck class="w-4 h-4 text-emerald-600" />
             {t("step_2_delivery_otp")}
           </div>
-          <p class="text-xs text-slate-600 leading-relaxed">
+          <p class="text-xs text-muted-foreground leading-relaxed">
             {t("enter_delivery_otp_desc")}
           </p>
           <div
@@ -946,7 +946,7 @@
               placeholder="••••"
               inputmode="numeric"
               maxlength={4}
-              class="h-12 max-w-xs rounded-xl bg-slate-50 border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-slate-400 focus-visible:ring-emerald-500"
+              class="h-12 max-w-xs rounded-xl bg-muted border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-muted-foreground focus-visible:ring-emerald-500"
             />
             <Button
               type="button"
@@ -972,15 +972,15 @@
 {:else}
   <!-- No active order placeholder -->
   <div
-    class="p-10 rounded-3xl bg-white border border-slate-200/80 text-center space-y-3 shadow-xs"
+    class="p-10 rounded-3xl bg-background border border-border text-center space-y-3 shadow-xs"
   >
     <div
-      class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto"
+      class="w-14 h-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto"
     >
       <Bike class="w-7 h-7" />
     </div>
-    <h3 class="text-sm font-bold text-slate-900">{t("no_active_delivery")}</h3>
-    <p class="text-xs text-slate-500 max-w-md mx-auto">
+    <h3 class="text-sm font-bold text-foreground">{t("no_active_delivery")}</h3>
+    <p class="text-xs text-muted-foreground max-w-md mx-auto">
       {isOnline ? t("no_active_delivery_desc") : t("go_online_prompt")}
     </p>
   </div>
@@ -992,12 +992,12 @@
     class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
   >
     <div
-      class="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+      class="bg-background rounded-3xl shadow-2xl max-w-md w-full border border-border p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
       role="dialog"
       aria-modal="true"
     >
       <div
-        class="flex items-center justify-between border-b border-slate-100 pb-3"
+        class="flex items-center justify-between border-b border-border pb-3"
       >
         <div class="flex items-center gap-2.5">
           <div
@@ -1006,10 +1006,10 @@
             <Clock class="w-5 h-5" />
           </div>
           <div>
-            <h3 class="font-black text-sm text-slate-900">
+            <h3 class="font-black text-sm text-foreground">
               {t("request_extra_delivery_time")}
             </h3>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-muted-foreground">
               {t("instantly_updates_customer_tracking_countdown")}
             </p>
           </div>
@@ -1017,7 +1017,7 @@
         <button
           type="button"
           onclick={() => (showExtendModal = false)}
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+          class="w-8 h-8 rounded-full bg-muted hover:bg-slate-200 text-muted-foreground flex items-center justify-center cursor-pointer"
         >
           <X class="w-4 h-4" />
         </button>
@@ -1025,7 +1025,7 @@
 
       <!-- Extra minutes chips -->
       <div class="space-y-2">
-        <span class="block text-xs font-bold text-slate-700">
+        <span class="block text-xs font-bold text-foreground">
           {t("how_many_extra_minutes_do_you_need")}
         </span>
         <div class="grid grid-cols-5 gap-2">
@@ -1035,7 +1035,7 @@
               class="py-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer {extraMinutes ===
               mins
                 ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
+                : 'bg-muted text-foreground border-border hover:bg-muted'}"
               onclick={() => (extraMinutes = mins)}
             >
               +{mins}
@@ -1047,7 +1047,7 @@
 
       <!-- Preset reasons chips -->
       <div class="space-y-2">
-        <span class="block text-xs font-bold text-slate-700">
+        <span class="block text-xs font-bold text-foreground">
           {t("reason_for_extra_time_select_one")}
         </span>
         <div class="flex flex-wrap gap-1.5">
@@ -1057,7 +1057,7 @@
               class="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer {extensionReason ===
               rc.label
                 ? 'bg-amber-100 border-amber-300 text-amber-900 font-bold'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'}"
+                : 'bg-muted border-border text-muted-foreground hover:bg-muted'}"
               onclick={() => (extensionReason = rc.label)}
             >
               {i18n.isBangla ? rc.labelBn : rc.label}
@@ -1070,7 +1070,7 @@
       <div class="space-y-1.5">
         <label
           for="extension-reason-input"
-          class="block text-xs font-bold text-slate-700"
+          class="block text-xs font-bold text-foreground"
         >
           {t("detailed_reason_min_5_chars")}
         </label>
@@ -1079,7 +1079,7 @@
           rows="2"
           bind:value={extensionReason}
           placeholder={t("eg_heavy_traffic_jam_on_main_road_delayed_arrival")}
-          class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all"
+          class="w-full text-xs rounded-xl border border-border bg-muted p-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-background transition-all"
         ></textarea>
       </div>
 
@@ -1093,7 +1093,7 @@
       </div>
 
       <div
-        class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100"
+        class="flex items-center justify-end gap-2 pt-2 border-t border-border"
       >
         <Button
           variant="ghost"
@@ -1138,7 +1138,7 @@
         <button
           type="button"
           onclick={closeQrScanner}
-          class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          class="p-2 rounded-xl text-muted-foreground hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close scanner"
         >
           <X class="w-5 h-5" />
@@ -1185,13 +1185,13 @@
       <!-- Offscreen canvas for frame capture -->
       <canvas bind:this={scanCanvas} class="hidden"></canvas>
 
-      <p class="text-xs text-center text-slate-400">
+      <p class="text-xs text-center text-muted-foreground">
         {t('ui_hold_the_customer_s_qr_code_in_front_of_th')}
       </p>
 
       <Button
         variant="outline"
-        class="w-full rounded-xl border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white"
+        class="w-full rounded-xl border-slate-700 text-muted-foreground/70 hover:bg-slate-800 hover:text-white"
         onclick={closeQrScanner}
       >
         {t("cancel")}

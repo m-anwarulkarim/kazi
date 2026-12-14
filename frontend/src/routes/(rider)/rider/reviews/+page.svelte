@@ -47,8 +47,8 @@
 <div class="space-y-5 max-w-3xl mx-auto">
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-lg font-black text-slate-900">{t('ui_customer_reviews')}</h1>
-			<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
+			<h1 class="text-lg font-black text-foreground">{t('ui_customer_reviews')}</h1>
+			<p class="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 flex-wrap">
 				<span>{t('ui_total_reviews', { p0: total })}</span>
 				{#if reviews.length > 0}
 					<span class="inline-flex items-center gap-0.5">
@@ -62,7 +62,7 @@
 			type="button"
 			onclick={load}
 			disabled={loading}
-			class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+			class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
 			{t('refresh')}
@@ -70,31 +70,31 @@
 	</div>
 
 	{#if loading}
-		<div class="py-20 text-center text-slate-400">
+		<div class="py-20 text-center text-muted-foreground">
 			<RefreshCw class="w-7 h-7 animate-spin mx-auto mb-2" />
 			{t('loading')}
 		</div>
 	{:else if reviews.length === 0}
-		<div class="py-20 text-center text-slate-400">
+		<div class="py-20 text-center text-muted-foreground">
 			<MessageSquare class="w-10 h-10 mx-auto mb-2 opacity-40" />
 			{t('ui_no_reviews_yet_2')}
 		</div>
 	{:else}
 		<div class="space-y-3">
 			{#each reviews as rv (rv.id)}
-				<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+				<Card class="rounded-2xl border-border shadow-xs">
 					<CardContent class="p-4 space-y-1.5">
 						<div class="flex items-center justify-between gap-3">
-							<span class="text-sm font-bold text-slate-900">{rv.customer_name}</span>
+							<span class="text-sm font-bold text-foreground">{rv.customer_name}</span>
 							<div class="flex items-center gap-0.5">
 								{#each [1, 2, 3, 4, 5] as star}
-									<Star class="w-3.5 h-3.5 {star <= rv.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}" />
+									<Star class="w-3.5 h-3.5 {star <= rv.rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/70'}" />
 								{/each}
 							</div>
 						</div>
-						<div class="text-[11px] text-slate-400">{new Date(rv.created_at).toLocaleDateString()}</div>
+						<div class="text-[11px] text-muted-foreground">{new Date(rv.created_at).toLocaleDateString()}</div>
 						{#if rv.comment}
-							<p class="text-xs text-slate-700 bg-slate-50 rounded-xl p-2.5 mt-1">{rv.comment}</p>
+							<p class="text-xs text-foreground bg-muted rounded-xl p-2.5 mt-1">{rv.comment}</p>
 						{/if}
 					</CardContent>
 				</Card>

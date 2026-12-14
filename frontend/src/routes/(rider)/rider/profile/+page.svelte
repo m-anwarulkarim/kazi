@@ -122,7 +122,7 @@
 		{
 			value: 'wallet',
 			label: t('ref_method_wallet'),
-			color: 'bg-[#5B4DFF]',
+			color: 'bg-primary',
 			icon: Wallet
 		}
 	]);
@@ -475,14 +475,14 @@
 
 <div class="space-y-6 max-w-5xl">
 	<div
-		class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800"
+		class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border"
 	>
 		<div>
 			<h1
-				class="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5"
+				class="text-2xl font-black text-foreground tracking-tight flex items-center gap-2.5"
 			>
 				<div
-					class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-[#8A7FFF] flex items-center justify-center"
+					class="w-10 h-10 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary dark:text-[#8A7FFF] flex items-center justify-center"
 				>
 					<User class="w-5 h-5" />
 				</div>
@@ -490,13 +490,13 @@
 					{t('rider_profile_documents')}
 				</span>
 			</h1>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+			<p class="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
 				{t('personal_identity_driving_license_nid_emergency_co')}
 			</p>
 		</div>
 
 		<Button
-			class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
+			class="bg-primary hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm shadow-primary/25 cursor-pointer"
 			onclick={saveProfile}
 			disabled={saving || loading || !driver}
 		>
@@ -514,19 +514,19 @@
 	{#if loading}
 		<div class="py-24 text-center">
 			<div
-				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
+				class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+			<p class="text-xs font-semibold text-muted-foreground dark:text-muted-foreground">
 				{t('loading_profile')}
 			</p>
 		</div>
 	{:else if driver}
 		<!-- Profile Header Card -->
 		<div
-			class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center sm:items-start gap-5"
+			class="p-6 rounded-2xl bg-background border border-border shadow-xs flex flex-col sm:flex-row items-center sm:items-start gap-5"
 		>
 			<label
-				class="relative w-20 h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md shadow-[#5B4DFF]/30 shrink-0 cursor-pointer group"
+				class="relative w-20 h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-primary to-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md shadow-primary/30 shrink-0 cursor-pointer group"
 				title={t('change_profile_photo')}
 			>
 				<input
@@ -561,7 +561,7 @@
 
 			<div class="flex-1 text-center sm:text-left space-y-2">
 				<div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-					<h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">
+					<h2 class="text-lg font-bold text-foreground">
 						{driver.user?.full_name || auth.user?.full_name || (t('ord_rider_assigned_label'))}
 					</h2>
 					{#if driver.is_verified}
@@ -590,26 +590,26 @@
 					{/if}
 				</div>
 
-				<p class="text-xs text-slate-500 dark:text-slate-400">
+				<p class="text-xs text-muted-foreground dark:text-muted-foreground">
 					{t('joined')}
 					{new Date(driver.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')} •
 					{t('ui_total_deliveries', { p0: driver.total_deliveries })}
 				</p>
 
 				<div class="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1">
-					<div class="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
+					<div class="flex items-center gap-1.5 text-xs text-foreground dark:text-muted-foreground/70 font-semibold">
 						<Star class="w-4 h-4 fill-amber-400 text-amber-400" />
 						<span>
 							{formatNumber((driver.rating_avg ?? 0).toFixed(1))}
 							{`Rating (${driver.rating_count ?? 0} reviews)`}
 						</span>
 					</div>
-					<div class="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
-						<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#8A7FFF]" />
+					<div class="flex items-center gap-1.5 text-xs text-foreground dark:text-muted-foreground/70 font-semibold">
+						<Bike class="w-4 h-4 text-primary dark:text-[#8A7FFF]" />
 						<span>{vehicleLabel(driver.vehicle_type)}</span>
 					</div>
 					{#if driver.city?.name || driver.zone?.name}
-						<div class="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
+						<div class="flex items-center gap-1.5 text-xs text-foreground dark:text-muted-foreground/70 font-semibold">
 							<MapPin class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 							<span>
 								{[driver.zone?.name, driver.city?.name].filter(Boolean).join(', ')}
@@ -624,11 +624,11 @@
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 			<!-- Personal & Emergency Contact -->
 			<div
-				class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
+				class="p-6 rounded-2xl bg-background border border-border shadow-xs space-y-4"
 			>
-				<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-					<h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-						<Phone class="w-4 h-4 text-[#5B4DFF] dark:text-[#8A7FFF]" />
+				<div class="flex items-center justify-between border-b border-border pb-3">
+					<h3 class="text-sm font-bold text-foreground flex items-center gap-2">
+						<Phone class="w-4 h-4 text-primary dark:text-[#8A7FFF]" />
 						<span>{t('personal_emergency_contact')}</span>
 					</h3>
 					<a
@@ -641,31 +641,31 @@
 				</div>
 
 				<div>
-					<label for="rider-fullname" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-fullname" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('full_name')}
 					</label>
 					<Input
 						id="rider-fullname"
 						bind:value={fullName}
 						placeholder={t('your_full_name')}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 					/>
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div>
-						<label for="rider-phone" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-phone" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							{t('registered_phone_number')}
 						</label>
 						<Input
 							id="rider-phone"
 							bind:value={phone}
 							placeholder={getCountryPlaceholders(country.code, country.current).phone}
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs font-mono font-bold text-foreground focus:bg-background"
 						/>
 					</div>
 					<div>
-						<label for="rider-email" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-email" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							Email Address
 						</label>
 						<Input
@@ -673,34 +673,34 @@
 							type="email"
 							bind:value={email}
 							placeholder="rider@example.com"
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label for="rider-sos-name" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-sos-name" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('emergency_contact_name')}
 					</label>
 					<Input
 						id="rider-sos-name"
 						bind:value={emergencyName}
 						placeholder={t('contact_person_name')}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 					/>
 				</div>
 
 				<div>
-					<label for="rider-sos-phone" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-sos-phone" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('emergency_contact_phone')}
 					</label>
 					<Input
 						id="rider-sos-phone"
 						bind:value={emergencyPhone}
 						placeholder={getCountryPlaceholders(country.code, country.current).phone}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						class="h-10 rounded-xl bg-muted border-border text-xs font-mono text-foreground focus:bg-background"
 					/>
-					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+					<p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-1">
 						{t('notified_by_our_safety_response_team_whenever_an_s')}
 					</p>
 				</div>
@@ -708,16 +708,16 @@
 
 			<!-- Vehicle & License Credentials -->
 			<div
-				class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
+				class="p-6 rounded-2xl bg-background border border-border shadow-xs space-y-4"
 			>
-				<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-					<h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+				<div class="flex items-center justify-between border-b border-border pb-3">
+					<h3 class="text-sm font-bold text-foreground flex items-center gap-2">
 						<Bike class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 						<span>{t('vehicle_license_credentials')}</span>
 					</h3>
 					<a
 						href="/rider/onboarding"
-						class="text-[11px] font-bold text-[#5B4DFF] dark:text-[#8A7FFF] hover:underline inline-flex items-center gap-1"
+						class="text-[11px] font-bold text-primary dark:text-[#8A7FFF] hover:underline inline-flex items-center gap-1"
 					>
 						<FileCheck class="w-3.5 h-3.5" />
 						{t('kyc_docs')}
@@ -725,13 +725,13 @@
 				</div>
 
 				<div>
-					<label for="rider-veh-type" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-veh-type" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('vehicle_type')}
 					</label>
 					<select
 						id="rider-veh-type"
 						bind:value={vehicleType}
-						class="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
+						class="w-full h-10 px-3 rounded-xl bg-muted border border-border text-xs font-semibold text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/25"
 					>
 						{#each VEHICLE_OPTIONS as opt}
 							<option value={opt.value}>{opt.label}</option>
@@ -740,87 +740,87 @@
 				</div>
 
 				<div>
-					<label for="rider-veh-reg" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-veh-reg" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('vehicle_registration_number')}
 					</label>
 					<Input
 						id="rider-veh-reg"
 						bind:value={vehicleNumber}
 						placeholder={getCountryPlaceholders(country.code, country.current).vehicleExample}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						class="h-10 rounded-xl bg-muted border-border text-xs font-medium text-foreground focus:bg-background"
 					/>
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 					<div>
-						<label for="rider-veh-brand" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-veh-brand" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							Vehicle Brand
 						</label>
 						<Input
 							id="rider-veh-brand"
 							bind:value={vehicleBrand}
 							placeholder="Honda, Yamaha..."
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 						/>
 					</div>
 					<div>
-						<label for="rider-veh-model" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-veh-model" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							Vehicle Model
 						</label>
 						<Input
 							id="rider-veh-model"
 							bind:value={vehicleModel}
 							placeholder="CB150, Activa..."
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 						/>
 					</div>
 					<div>
-						<label for="rider-veh-color" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-veh-color" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							Color
 						</label>
 						<Input
 							id="rider-veh-color"
 							bind:value={vehicleColor}
 							placeholder="Black, Red..."
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 						/>
 					</div>
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div>
-						<label for="rider-license" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-license" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							{t('driving_license_number')}
 						</label>
 						<Input
 							id="rider-license"
 							bind:value={licenseNumber}
 							placeholder="DL-XXXXXXXX"
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs font-mono text-foreground focus:bg-background"
 						/>
 					</div>
 					<div>
-						<label for="rider-license-exp" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+						<label for="rider-license-exp" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 							{t('license_expiry')}
 						</label>
 						<Input
 							id="rider-license-exp"
 							type="date"
 							bind:value={licenseExpiry}
-							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+							class="h-10 rounded-xl bg-muted border-border text-xs font-mono text-foreground focus:bg-background"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label for="rider-nid" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+					<label for="rider-nid" class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1">
 						{t('national_id_nid_number')}
 					</label>
 					<Input
 						id="rider-nid"
 						bind:value={nidNumber}
 						placeholder={t('10_or_17_digit_nid')}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						class="h-10 rounded-xl bg-muted border-border text-xs font-mono text-foreground focus:bg-background"
 					/>
 				</div>
 			</div>
@@ -828,19 +828,19 @@
 
 		<!-- Address & Working Location Card -->
 		<section
-			class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
+			class="p-6 rounded-2xl bg-background border border-border shadow-xs space-y-4"
 		>
-			<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-				<h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+			<div class="flex items-center justify-between border-b border-border pb-3">
+				<h3 class="text-sm font-bold text-foreground flex items-center gap-2">
 					<MapPin class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 					<span>Address & Working Location</span>
 				</h3>
 				<div class="flex items-center gap-2">
-					<span class="text-[11px] font-semibold text-slate-500">Working Radius (m):</span>
+					<span class="text-[11px] font-semibold text-muted-foreground">Working Radius (m):</span>
 					<Input
 						type="number"
 						bind:value={baseRadiusM}
-						class="w-24 h-8 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-800"
+						class="w-24 h-8 text-xs font-mono rounded-lg bg-muted"
 					/>
 				</div>
 			</div>
@@ -853,7 +853,7 @@
 				countryCode={driver.country_code || country.code}
 			/>
 			<div>
-				<label for="rider-landmark" class="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-bold mb-1">
+				<label for="rider-landmark" class="inline-flex items-center gap-1.5 text-xs text-foreground dark:text-muted-foreground/70 font-bold mb-1">
 					<MapPin class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
 					<span>Landmark</span>
 				</label>
@@ -862,7 +862,7 @@
 					bind:value={landmark}
 					maxlength={255}
 					placeholder="e.g. Opposite City Bank / Next to Tube Station"
-					class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+					class="h-10 rounded-xl bg-muted border-border text-xs text-foreground focus:bg-background"
 				/>
 			</div>
 		</section>
@@ -870,10 +870,10 @@
 		<!-- Payout & Bank Accounts Settings Card -->
 		<section
 			id="payout-accounts"
-			class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-6"
+			class="scroll-mt-24 p-6 rounded-2xl bg-background border border-border shadow-xs space-y-6"
 		>
 			<div
-				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800"
+				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border"
 			>
 				<div class="flex items-start gap-3">
 					<div
@@ -882,10 +882,10 @@
 						<Wallet class="w-5 h-5" />
 					</div>
 					<div>
-						<h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+						<h3 class="text-base font-bold text-foreground">
 							{t('payout_bank_accounts')}
 						</h3>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						<p class="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
 							{t('configure_your_default_mfs_or_bank_account_for_ins')}
 						</p>
 					</div>
@@ -895,7 +895,7 @@
 					<Button
 						variant="outline"
 						size="sm"
-						class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold h-9 px-3.5 gap-1.5 cursor-pointer"
+						class="rounded-xl border-border bg-background text-foreground hover:bg-muted dark:hover:bg-slate-700 text-xs font-bold h-9 px-3.5 gap-1.5 cursor-pointer"
 					>
 						<span>{t('go_to_cashout')}</span>
 						<ArrowUpRight class="w-3.5 h-3.5" />
@@ -905,7 +905,7 @@
 
 			<!-- Default Payout Method Selector -->
 			<div class="space-y-2.5">
-				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+				<span class="text-xs font-bold text-foreground dark:text-muted-foreground/70 block">
 					{t('select_default_payout_method')}
 				</span>
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
@@ -916,8 +916,8 @@
 							type="button"
 							onclick={() => (defaultMethod = method.value)}
 							class="p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 cursor-pointer {selected
-								? 'border-[#5B4DFF] bg-[#5B4DFF]/5 dark:bg-[#5B4DFF]/15 shadow-xs'
-								: 'border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600'}"
+								? 'border-primary bg-primary/5 dark:bg-primary/15 shadow-xs'
+								: 'border-border/80 bg-muted/50/40 hover:border-border dark:hover:border-slate-600'}"
 						>
 							<div
 								class="w-8 h-8 rounded-lg {method.color} text-white flex items-center justify-center shrink-0"
@@ -925,11 +925,11 @@
 								<MethodIcon class="w-4 h-4" />
 							</div>
 							<div class="min-w-0 flex-1">
-								<div class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+								<div class="text-xs font-bold text-foreground truncate">
 									{method.label}
 								</div>
 								{#if selected}
-									<div class="text-[10px] font-bold text-[#5B4DFF] dark:text-[#8A7FFF]">
+									<div class="text-[10px] font-bold text-primary dark:text-[#8A7FFF]">
 										{t('default')}
 									</div>
 								{/if}
@@ -941,10 +941,10 @@
 
 			<!-- Mobile Financial Services (MFS) Numbers -->
 			<div
-				class="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200/70 dark:border-slate-800 space-y-3"
+				class="p-4 rounded-xl bg-muted/70 dark:bg-slate-950/40 border border-border space-y-3"
 			>
-				<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-					<Smartphone class="w-4 h-4 text-[#5B4DFF] dark:text-[#8A7FFF]" />
+				<div class="flex items-center gap-2 text-xs font-bold text-foreground">
+					<Smartphone class="w-4 h-4 text-primary dark:text-[#8A7FFF]" />
 					<span>{t('mobile_banking_mfs_numbers')}</span>
 				</div>
 
@@ -952,7 +952,7 @@
 					<div>
 						<label
 							for="payout-bkash"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('bkash_number')}
 						</label>
@@ -961,14 +961,14 @@
 							type="tel"
 							bind:value={bkashNumber}
 							placeholder={getCountryPlaceholders(country.code, country.current).phone}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs font-mono text-foreground"
 						/>
 					</div>
 
 					<div>
 						<label
 							for="payout-nagad"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('nagad_number')}
 						</label>
@@ -977,14 +977,14 @@
 							type="tel"
 							bind:value={nagadNumber}
 							placeholder="018XXXXXXXX"
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs font-mono text-foreground"
 						/>
 					</div>
 
 					<div>
 						<label
 							for="payout-rocket"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('rocket_number')}
 						</label>
@@ -993,7 +993,7 @@
 							type="tel"
 							bind:value={rocketNumber}
 							placeholder="019XXXXXXXXX"
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs font-mono text-foreground"
 						/>
 					</div>
 				</div>
@@ -1001,9 +1001,9 @@
 
 			<!-- Bank Account Details Subgroup -->
 			<div
-				class="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200/70 dark:border-slate-800 space-y-3"
+				class="p-4 rounded-xl bg-muted/70 dark:bg-slate-950/40 border border-border space-y-3"
 			>
-				<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+				<div class="flex items-center gap-2 text-xs font-bold text-foreground">
 					<Landmark class="w-4 h-4 text-blue-600 dark:text-blue-400" />
 					<span>{t('bank_account_details')}</span>
 				</div>
@@ -1012,7 +1012,7 @@
 					<div>
 						<label
 							for="payout-bank-name"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('bank_name')}
 						</label>
@@ -1020,14 +1020,14 @@
 							id="payout-bank-name"
 							bind:value={bankName}
 							placeholder={t('eg_dutchbangla_bank_brac_bank')}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground"
 						/>
 					</div>
 
 					<div>
 						<label
 							for="payout-bank-branch"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('branch_name')}
 						</label>
@@ -1035,14 +1035,14 @@
 							id="payout-bank-branch"
 							bind:value={bankBranch}
 							placeholder={`e.g. ${getCountryPlaceholders(country.code, country.current).area} Branch`}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground"
 						/>
 					</div>
 
 					<div>
 						<label
 							for="payout-bank-acc"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('paymentMethods.accountNumber')}
 						</label>
@@ -1050,14 +1050,14 @@
 							id="payout-bank-acc"
 							bind:value={bankAccountNumber}
 							placeholder="XXXXXXXXXXXXX"
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs font-mono text-foreground"
 						/>
 					</div>
 
 					<div>
 						<label
 							for="payout-bank-holder"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('account_holder_name_126')}
 						</label>
@@ -1065,14 +1065,14 @@
 							id="payout-bank-holder"
 							bind:value={bankAccountName}
 							placeholder={t('full_name_as_on_bank_account')}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs text-foreground"
 						/>
 					</div>
 
 					<div class="md:col-span-2 lg:col-span-1">
 						<label
 							for="payout-bank-routing"
-							class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1"
+							class="text-xs text-foreground dark:text-muted-foreground/70 font-bold block mb-1"
 						>
 							{t('routing_number')}
 						</label>
@@ -1080,7 +1080,7 @@
 							id="payout-bank-routing"
 							bind:value={routingNumber}
 							placeholder={t('9digit_routing_number_optional')}
-							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100"
+							class="h-10 rounded-xl bg-background border-border text-xs font-mono text-foreground"
 						/>
 					</div>
 				</div>
@@ -1088,7 +1088,7 @@
 
 			<!-- Save Payout Accounts Action Bar -->
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-				<p class="text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="text-[11px] text-muted-foreground dark:text-muted-foreground">
 					{t('your_saved_account_will_automatically_appear_on_th')}
 				</p>
 
@@ -1112,19 +1112,19 @@
 		</section>
 	{:else}
 		<div
-			class="p-16 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-3 shadow-xs"
+			class="p-16 rounded-2xl border border-border bg-background text-center space-y-3 shadow-xs"
 		>
-			<User class="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto" />
-			<p class="text-base font-bold text-slate-800 dark:text-slate-200">
+			<User class="w-12 h-12 text-muted-foreground/70 dark:text-foreground mx-auto" />
+			<p class="text-base font-bold text-foreground">
 				{t('rider_profile_not_found')}
 			</p>
-			<p class="text-xs text-slate-500 dark:text-slate-400">
+			<p class="text-xs text-muted-foreground dark:text-muted-foreground">
 				{t('complete_your_rider_onboarding_application_to_acti')}
 			</p>
 			<div class="pt-1">
 				<a href="/rider/onboarding">
 					<Button
-						class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold cursor-pointer"
+						class="bg-primary hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold cursor-pointer"
 					>
 						{t('start_onboarding')}
 					</Button>

@@ -54,7 +54,7 @@
 	}
 
 	function getSeverityColor(severity: string): string {
-		return severityLevels.find(s => s.value === severity)?.color ?? 'text-slate-600 bg-slate-50';
+		return severityLevels.find(s => s.value === severity)?.color ?? 'text-muted-foreground bg-muted';
 	}
 
 	async function loadIncidents() {
@@ -134,10 +134,10 @@
 <div class="space-y-5 max-w-3xl">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-lg font-black text-slate-900 tracking-tight">
+			<h1 class="text-lg font-black text-foreground tracking-tight">
 				{'Delivery Incidents'}
 			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
+			<p class="text-xs text-muted-foreground mt-0.5">
 				{'Report issues and track your reports'}
 			</p>
 		</div>
@@ -152,18 +152,18 @@
 	</div>
 
 	{#if showForm}
-		<div class="p-5 rounded-2xl bg-white border border-rose-200 shadow-sm space-y-4">
-			<h2 class="text-sm font-bold text-slate-800">{'New Incident Report'}</h2>
+		<div class="p-5 rounded-2xl bg-background border border-rose-200 shadow-sm space-y-4">
+			<h2 class="text-sm font-bold text-foreground">{'New Incident Report'}</h2>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label for="inc-type" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="inc-type" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Type'}
 					</label>
 					<select
 						id="inc-type"
 						bind:value={formType}
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
 					>
 						{#each incidentTypes as iType}
 							<option value={iType.value}>{bn ? iType.label.bn : iType.label.en}</option>
@@ -171,13 +171,13 @@
 					</select>
 				</div>
 				<div>
-					<label for="inc-severity" class="block text-xs font-semibold text-slate-600 mb-1">
+					<label for="inc-severity" class="block text-xs font-semibold text-muted-foreground mb-1">
 						{'Severity'}
 					</label>
 					<select
 						id="inc-severity"
 						bind:value={formSeverity}
-						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
+						class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
 					>
 						{#each severityLevels as sev}
 							<option value={sev.value}>{bn ? sev.label.bn : sev.label.en}</option>
@@ -187,7 +187,7 @@
 			</div>
 
 			<div>
-				<label for="inc-order" class="block text-xs font-semibold text-slate-600 mb-1">
+				<label for="inc-order" class="block text-xs font-semibold text-muted-foreground mb-1">
 					{'Order ID (optional)'}
 				</label>
 				<input
@@ -195,12 +195,12 @@
 					type="text"
 					bind:value={formOrderId}
 					placeholder={'Enter order ID'}
-					class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
+					class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400"
 				/>
 			</div>
 
 			<div>
-				<label for="inc-desc" class="block text-xs font-semibold text-slate-600 mb-1">
+				<label for="inc-desc" class="block text-xs font-semibold text-muted-foreground mb-1">
 					{'Description'} *
 				</label>
 				<textarea
@@ -208,7 +208,7 @@
 					bind:value={formDescription}
 					rows="3"
 					placeholder={'Describe what happened...'}
-					class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400 resize-none"
+					class="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-rose-400 resize-none"
 				></textarea>
 			</div>
 
@@ -225,7 +225,7 @@
 				<button
 					type="button"
 					onclick={() => (showForm = false)}
-					class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+					class="px-4 py-2.5 rounded-xl bg-muted hover:bg-slate-200 text-foreground text-xs font-bold transition-colors"
 				>
 					{'Cancel'}
 				</button>
@@ -242,8 +242,8 @@
 			<div class="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mb-3">
 				<CheckCircle2 class="w-6 h-6 text-emerald-500" />
 			</div>
-			<p class="text-sm font-bold text-slate-700">{'No incidents'}</p>
-			<p class="text-xs text-slate-500 mt-1 max-w-xs">
+			<p class="text-sm font-bold text-foreground">{'No incidents'}</p>
+			<p class="text-xs text-muted-foreground mt-1 max-w-xs">
 				{'You have no incident reports — keep up the good work!'}
 			</p>
 		</div>
@@ -251,7 +251,7 @@
 		<div class="space-y-2.5">
 			{#each incidents as incident (incident.id)}
 				{@const StatusIcon = getStatusIcon(incident.status)}
-				<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+				<div class="p-4 rounded-2xl bg-background border border-border shadow-xs">
 					<div class="flex items-start gap-3">
 						<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {getStatusColor(incident.status)}">
 							<StatusIcon class="w-[18px] h-[18px]" />
@@ -259,7 +259,7 @@
 
 						<div class="flex-1 min-w-0">
 							<div class="flex items-center gap-2 flex-wrap">
-								<p class="text-sm font-bold text-slate-800">
+								<p class="text-sm font-bold text-foreground">
 									{#each incidentTypes.filter(t => t.value === incident.type) as matchedType}
 										{bn ? matchedType.label.bn : matchedType.label.en}
 									{:else}
@@ -279,10 +279,10 @@
 							</div>
 
 							{#if incident.description}
-								<p class="text-xs text-slate-600 mt-1 line-clamp-2">{incident.description}</p>
+								<p class="text-xs text-muted-foreground mt-1 line-clamp-2">{incident.description}</p>
 							{/if}
 
-							<div class="flex items-center gap-3 mt-2 text-[11px] text-slate-400">
+							<div class="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground">
 								<span>{formatDate(incident.created_at)}</span>
 								{#if incident.order_id}
 									<span>#{incident.order_id.slice(0, 8)}</span>

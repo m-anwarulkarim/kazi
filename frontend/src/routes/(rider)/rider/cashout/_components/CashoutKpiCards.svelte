@@ -125,12 +125,12 @@
 					{t('ref_method_wallet')}
 				</span>
 				<span
-					class="w-7 h-7 rounded-lg bg-[#5B4DFF]/15 dark:bg-violet-500/20 text-[#5B4DFF] dark:text-violet-300 flex items-center justify-center"
+					class="w-7 h-7 rounded-lg bg-primary/15 dark:bg-violet-500/20 text-primary dark:text-violet-300 flex items-center justify-center"
 				>
 					<Zap class="w-4 h-4" />
 				</span>
 			</div>
-			<p class="text-2xl font-black text-[#5B4DFF] dark:text-violet-300 mt-1.5 tracking-tight font-mono">
+			<p class="text-2xl font-black text-primary dark:text-violet-300 mt-1.5 tracking-tight font-mono">
 				{formatMoney(walletBalancePaisa)}
 			</p>
 		</div>
@@ -138,7 +138,7 @@
 		<div class="flex items-center justify-between gap-2">
 			<Badge
 				variant="outline"
-				class="text-[10px] font-bold bg-violet-100/90 text-[#5B4DFF] border-violet-300/80 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-500/30 gap-1"
+				class="text-[10px] font-bold bg-violet-100/90 text-primary border-violet-300/80 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-500/30 gap-1"
 			>
 				<Zap class="w-3 h-3" />
 				<span>{t('instant_transfer')}</span>

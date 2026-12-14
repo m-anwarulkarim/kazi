@@ -48,11 +48,11 @@
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+			<h1 class="text-xl sm:text-2xl font-extrabold text-foreground dark:text-white flex items-center gap-2">
 				<RotateCcw class="w-6 h-6 text-[#00EB79]" />
 				{t('ui_reverse_logistics_return_pickups')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{t('ui_collect_return_parcels_from_customers_and_')}
 			</p>
 		</div>
@@ -64,16 +64,16 @@
 
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 		{#if returns.length === 0 && !loading}
-			<Card class="md:col-span-2 rounded-3xl p-10 text-center text-xs text-slate-500">
+			<Card class="md:col-span-2 rounded-3xl p-10 text-center text-xs text-muted-foreground">
 				{t('ui_no_active_reverse_pickup_tasks_right_now')}
 			</Card>
 		{:else}
 			{#each returns as rt (rt.id)}
-				<Card class="rounded-3xl border-slate-200 dark:border-slate-800">
-					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+				<Card class="rounded-3xl border-border">
+					<CardHeader class="pb-3 border-b border-border flex flex-row items-center justify-between">
 						<div>
 							<CardTitle class="text-sm font-extrabold font-mono text-indigo-600">{rt.tracking_code}</CardTitle>
-							<p class="text-xs text-slate-500">#{rt.order_number} · {rt.pickup_slot || 'ASAP'}</p>
+							<p class="text-xs text-muted-foreground">#{rt.order_number} · {rt.pickup_slot || 'ASAP'}</p>
 						</div>
 						<Badge class="uppercase text-[10px] font-bold">{rt.status}</Badge>
 					</CardHeader>
@@ -82,18 +82,18 @@
 							<MapPin class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
 							<div>
 								<p class="font-bold">Pickup: {rt.customer_name} ({rt.customer_phone})</p>
-								<p class="text-slate-500">{rt.pickup_address || 'Address on order'}</p>
+								<p class="text-muted-foreground">{rt.pickup_address || 'Address on order'}</p>
 							</div>
 						</div>
 						<div class="flex items-start gap-2">
 							<Store class="w-4 h-4 text-[#00EB79] shrink-0 mt-0.5" />
 							<div>
 								<p class="font-bold">Return To: {rt.merchant_name}</p>
-								<p class="text-slate-500">{rt.merchant_address || 'Merchant store'}</p>
+								<p class="text-muted-foreground">{rt.merchant_address || 'Merchant store'}</p>
 							</div>
 						</div>
 
-						<div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+						<div class="flex flex-wrap gap-2 pt-2 border-t border-border">
 							{#if rt.status === 'requested'}
 								<Button size="sm" disabled={updatingId === rt.id} onclick={() => advanceReturn(rt.id, 'accept_pickup')} class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-xs cursor-pointer">
 									{t('ui_accept_return_pickup')}

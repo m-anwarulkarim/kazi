@@ -436,11 +436,11 @@
 	<!-- Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+			<h1 class="text-2xl font-black text-foreground flex items-center gap-2">
 				<Navigation class="w-6 h-6 text-emerald-600" />
 				<span>{t('live_navigation_route_guide')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('realtime_pickup_to_dropoff_routing_live_traffic_et')}
 			</p>
 		</div>
@@ -457,7 +457,7 @@
 					size="sm"
 					onclick={fetchAIRouteAdvice}
 					disabled={loadingAdvice}
-					class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
+					class="rounded-xl text-xs font-bold border-border cursor-pointer"
 				>
 					{#if loadingAdvice}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin text-violet-600" />
@@ -472,7 +472,7 @@
 				size="sm"
 				onclick={loadNavigation}
 				disabled={loading}
-				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
+				class="rounded-xl text-xs font-bold border-border cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
 				{t('refresh')}
@@ -483,7 +483,7 @@
 	<!-- Multi-job switcher if rider has >1 active order/parcel -->
 	{#if jobs.length > 1}
 		<div class="flex items-center gap-2 flex-wrap">
-			<span class="text-xs font-bold text-slate-500">
+			<span class="text-xs font-bold text-muted-foreground">
 				{t('select_active_delivery')}
 			</span>
 			{#each jobs as job}
@@ -493,8 +493,8 @@
 					type="button"
 					onclick={() => selectJob(job)}
 					class="px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer {selected
-						? 'bg-[#5B4DFF] text-white shadow-xs'
-						: 'bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50'}"
+						? 'bg-primary text-white shadow-xs'
+						: 'bg-background border border-border text-foreground hover:bg-muted'}"
 				>
 					{#if job.kind === 'parcel'}
 						<Package class="w-3.5 h-3.5" />
@@ -508,40 +508,40 @@
 	{/if}
 
 	{#if loading}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border shadow-xs bg-background">
 			<CardContent class="py-16 text-center space-y-2">
-				<Loader2 class="w-7 h-7 animate-spin text-[#5B4DFF] mx-auto" />
-				<p class="text-xs font-semibold text-slate-500">
+				<Loader2 class="w-7 h-7 animate-spin text-primary mx-auto" />
+				<p class="text-xs font-semibold text-muted-foreground">
 					{t('loading_active_route')}
 				</p>
 			</CardContent>
 		</Card>
 	{:else if !activeJob}
 		<!-- Honest Empty State (Zero Demo Route) -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-3xl border-border shadow-xs bg-background">
 			<CardContent class="p-8 text-center space-y-4">
-				<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+				<div class="w-14 h-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
 					<Bike class="w-7 h-7" />
 				</div>
 				<div class="space-y-1">
-					<h2 class="text-base font-black text-slate-900">
+					<h2 class="text-base font-black text-foreground">
 						{t('no_active_delivery_to_navigate')}
 					</h2>
-					<p class="text-xs text-slate-500 max-w-md mx-auto">
+					<p class="text-xs text-muted-foreground max-w-md mx-auto">
 						{t('accept_a_food_or_parcel_delivery_from_active_runs')}
 					</p>
 				</div>
 				<div class="flex items-center justify-center gap-2.5 pt-1 flex-wrap">
 					<a
 						href="/rider"
-						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold shadow-xs transition-colors"
+						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-[#4838F5] text-white text-xs font-bold shadow-xs transition-colors"
 					>
 						<Bike class="w-3.5 h-3.5" />
 						{t('go_to_active_runs')}
 					</a>
 					<a
 						href="/rider/heatmap"
-						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
+						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-background border border-border hover:bg-muted text-foreground text-xs font-bold transition-colors"
 					>
 						<Flame class="w-3.5 h-3.5 text-rose-500" />
 						{t('view_demand_heatmap')}
@@ -551,7 +551,7 @@
 		</Card>
 
 		{#if gpsPos}
-			<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs bg-white">
+			<Card class="rounded-3xl border-border overflow-hidden shadow-xs bg-background">
 				<CardContent class="p-3">
 					<LeafletMap center={gpsPos} zoom={14} {markers} live={true} height="h-[340px]" fitBounds={false} />
 				</CardContent>
@@ -569,23 +569,23 @@
 						</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80 bg-white">
+				<Card class="rounded-2xl border-border bg-background">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{t('route_distance_136')}</p>
-						<p class="text-xl font-black text-slate-900 font-mono">
+						<p class="text-[11px] text-muted-foreground font-semibold">{t('route_distance_136')}</p>
+						<p class="text-xl font-black text-foreground font-mono">
 							{liveEta ? liveEta.distanceText : formatDistanceLabel(eta.road_distance_km ?? 0)}
 						</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80 bg-white">
+				<Card class="rounded-2xl border-border bg-background">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{t('traffic_status')}</p>
+						<p class="text-[11px] text-muted-foreground font-semibold">{t('traffic_status')}</p>
 						<p class="text-sm font-black text-amber-600 mt-1">{trafficText(eta)}</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80 bg-white">
+				<Card class="rounded-2xl border-border bg-background">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{t('arrival_time')}</p>
+						<p class="text-[11px] text-muted-foreground font-semibold">{t('arrival_time')}</p>
 						<p class="text-lg font-black text-violet-700 font-mono">{liveEta?.arrival ?? eta.arrival_time}</p>
 					</CardContent>
 				</Card>
@@ -619,7 +619,7 @@
 		{/if}
 
 		<!-- Live Route Map -->
-		<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs bg-white">
+		<Card class="rounded-3xl border-border overflow-hidden shadow-xs bg-background">
 			<CardContent class="p-3">
 				<LeafletMap
 					center={mapCenter}
@@ -634,7 +634,7 @@
 		</Card>
 
 		<!-- Active Stop Details & Actions -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
+		<Card class="rounded-2xl border-border shadow-xs bg-background">
 			<CardContent class="p-5 space-y-4">
 				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 					<div class="space-y-1.5">
@@ -657,13 +657,13 @@
 						</div>
 
 						<div class="space-y-1 pt-1">
-							<p class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-								<UtensilsCrossed class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+							<p class="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+								<UtensilsCrossed class="w-3.5 h-3.5 text-primary shrink-0" />
 								<span>
 									<b>{t('pickup')}</b> {activeJob.pickupLabel}{activeJob.pickupAddress ? ` — ${activeJob.pickupAddress}` : ''}
 								</span>
 							</p>
-							<p class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+							<p class="text-sm font-bold text-foreground flex items-center gap-1.5">
 								<MapPin class="w-4 h-4 text-emerald-600 shrink-0" />
 								<span>
 									{activeJob.dropAddress || (t('address_not_specified'))}
@@ -672,7 +672,7 @@
 						</div>
 
 						{#if eta && routeHintText(eta)}
-							<p class="text-xs text-slate-500">{routeHintText(eta)}</p>
+							<p class="text-xs text-muted-foreground">{routeHintText(eta)}</p>
 						{/if}
 					</div>
 
@@ -690,7 +690,7 @@
 								size="sm"
 								disabled={uploadingPhoto}
 								onclick={() => fileInputEl?.click()}
-								class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
+								class="rounded-xl text-xs font-bold border-border cursor-pointer"
 							>
 								<Camera class="w-3.5 h-3.5 mr-1.5" />
 								{uploadingPhoto
@@ -721,19 +721,19 @@
 				</div>
 
 				{#if activeJob.deliveryPhotoUrl}
-					<div class="pt-3 border-t border-slate-100 flex items-center gap-3">
+					<div class="pt-3 border-t border-border flex items-center gap-3">
 						<img
 							src={activeJob.deliveryPhotoUrl}
 							alt={t('delivery_proof')}
-							class="w-16 h-16 rounded-xl object-cover border border-slate-200/80"
+							class="w-16 h-16 rounded-xl object-cover border border-border"
 						/>
 						<div class="text-xs">
-							<p class="font-bold text-slate-800">{t('saved_delivery_proof_photo')}</p>
+							<p class="font-bold text-foreground">{t('saved_delivery_proof_photo')}</p>
 							<a
 								href={activeJob.deliveryPhotoUrl}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="text-[11px] font-semibold text-[#5B4DFF] hover:underline"
+								class="text-[11px] font-semibold text-primary hover:underline"
 							>
 								{t('view_full_image')}
 							</a>

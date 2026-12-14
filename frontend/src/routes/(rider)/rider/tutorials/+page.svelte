@@ -135,7 +135,7 @@
 	<div class="relative bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-3xl p-6 md:p-8 overflow-hidden shadow-lg">
 		<div class="relative z-10 space-y-2 max-w-xl">
 			<div class="flex items-center gap-2">
-				<Badge class="bg-white/20 text-white border-0 text-xs font-semibold backdrop-blur-xs">
+				<Badge class="bg-background/20 text-white border-0 text-xs font-semibold backdrop-blur-xs">
 					{t('rider_academy')}
 				</Badge>
 				<span class="text-xs text-white/80 flex items-center gap-1">

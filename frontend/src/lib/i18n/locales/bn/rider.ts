@@ -710,7 +710,20 @@ const rider: Partial<Record<RiderKeys, string>> = {
 	// ---------------------------------------------------------------------------
 	// Working Zone Preferences
 	// ---------------------------------------------------------------------------
-	your_working_zone: "সেভ করা Working Zone",
+	your_working_zone: "সেভ করা ওয়ার্কিং জোন",
+	rider_outside_zone_warning: "আপনি বর্তমানে আপনার নির্ধারিত ডেলিভারি জোনের বাইরে আছেন। আপনি কাজ চালিয়ে যেতে পারবেন, তবে আপনি জোনে ফিরে না আসা পর্যন্ত নতুন অর্ডার সীমিত হতে পারে।",
+	ewa_title: "আর্নড ওয়েজ অ্যাক্সেস (EWA)",
+	ewa_subtitle: "আপনার সাম্প্রতিক আনলক করা আয়ের ৭০% পর্যন্ত তাৎক্ষণিকভাবে KAZI ওয়ালেটে নিন (১.৫% ফি)।",
+	ewa_eligible_now: "এখনই যোগ্য",
+	ewa_advance_amount: "অগ্রিম পরিমাণ",
+	ewa_instant_to_wallet: "তাৎক্ষণিক EWA ওয়ালেটে",
+	ewa_recent_history: "সাম্প্রতিক EWA ইতিহাস",
+	ewa_credited_to_wallet: "EWA ওয়ালেটে জমা হয়েছে!",
+	ewa_failed: "EWA অনুরোধ সম্পন্ন করা যায়নি",
+	ewa_request_failed: "EWA অনুরোধ ব্যর্থ হয়েছে",
+	todays_revenue: "আজকের আয়",
+	todays_tips: "আজকের টিপস",
+	tips: "টিপস",
 };
 
 export default rider;

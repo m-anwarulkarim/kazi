@@ -611,18 +611,18 @@
 	<title>{t('rider_onboarding')} | KAZI Rider</title>
 </svelte:head>
 
-<div class="min-h-screen bg-slate-50/50">
+<div class="min-h-screen bg-muted/50">
 <div class="max-w-2xl mx-auto px-4 py-8 space-y-6">
 
 	<!-- Page Header -->
 	<div class="text-center space-y-1">
-		<div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-500 shadow-lg shadow-[#5B4DFF]/25 mb-3">
+		<div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-indigo-500 shadow-lg shadow-primary/25 mb-3">
 			<Bike class="w-7 h-7 text-white" />
 		</div>
-		<h1 class="text-2xl font-black text-slate-900 tracking-tight">
+		<h1 class="text-2xl font-black text-foreground tracking-tight">
 			{t('rider_onboarding')}
 		</h1>
-		<p class="text-sm text-slate-500">
+		<p class="text-sm text-muted-foreground">
 			{t('complete_your_application_in_3_easy_steps')}
 		</p>
 	</div>
@@ -643,8 +643,8 @@
 	{#if loading}
 		<!-- Loading -->
 		<div class="flex flex-col items-center justify-center py-24 gap-4" role="status" aria-label="Loading">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
-			<p class="text-sm text-slate-500 font-medium">{t('loading')}</p>
+			<div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+			<p class="text-sm text-muted-foreground font-medium">{t('loading')}</p>
 		</div>
 
 	{:else if application && !showReapplyForm}
@@ -653,18 +653,18 @@
 		{@const StatusIcon = cfg.icon}
 
 		<!-- Status Hero Card -->
-		<div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+		<div class="bg-background rounded-3xl border border-border shadow-sm overflow-hidden">
 			<div class="h-1.5 w-full {application.status === 'approved' ? 'bg-gradient-to-r from-emerald-400 to-teal-400' : application.status === 'rejected' ? 'bg-gradient-to-r from-rose-400 to-pink-400' : application.status === 'under_review' ? 'bg-gradient-to-r from-indigo-400 to-violet-400' : 'bg-gradient-to-r from-amber-400 to-orange-400'}"></div>
 			<div class="p-6">
 				<div class="flex flex-wrap items-start justify-between gap-3 mb-6">
 					<div class="flex items-center gap-3.5">
-						<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-500 text-white shadow-md shadow-[#5B4DFF]/20">
+						<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-500 text-white shadow-md shadow-primary/20">
 							<Bike class="h-5 w-5" />
 						</span>
 						<div>
-							<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('rider_application')}</p>
-							<h2 class="text-lg font-black text-slate-900">{vehicleLabel(application.vehicle_type)}{application.vehicle_number ? ` · ${application.vehicle_number}` : ''}</h2>
-							<p class="text-[11px] text-slate-400">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+							<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('rider_application')}</p>
+							<h2 class="text-lg font-black text-foreground">{vehicleLabel(application.vehicle_type)}{application.vehicle_number ? ` · ${application.vehicle_number}` : ''}</h2>
+							<p class="text-[11px] text-muted-foreground">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
 						</div>
 					</div>
 					<div class="flex items-center gap-2 flex-wrap">
@@ -673,7 +673,7 @@
 							{cfg.label}
 						</span>
 						{#if application.status !== 'approved'}
-							<Button variant="outline" size="sm" onclick={() => startReapplyAtStep(1)} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
+							<Button variant="outline" size="sm" onclick={() => startReapplyAtStep(1)} class="h-8 px-3 rounded-xl text-xs font-bold border-border hover:border-primary/40 hover:text-primary gap-1.5 cursor-pointer">
 								<Pencil class="w-3.5 h-3.5" />
 								<span>{t('ui_edit_details')}</span>
 							</Button>
@@ -705,7 +705,7 @@
 
 		<!-- Changes Requested Banner -->
 		{#if application.status === 'changes_requested'}
-			<div class="bg-white rounded-2xl border border-amber-300 overflow-hidden shadow-sm">
+			<div class="bg-background rounded-2xl border border-amber-300 overflow-hidden shadow-sm">
 				<div class="p-5 border-b border-amber-200 bg-amber-50/70">
 					<div class="flex items-start gap-3">
 						<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100">
@@ -716,7 +716,7 @@
 								{t('ui_action_needed_please_update_your_applicati')}
 							</h3>
 							{#if application.correction_note}
-								<p class="text-xs text-amber-800 mt-1 leading-relaxed bg-white/80 p-2 rounded-lg border border-amber-200">
+								<p class="text-xs text-amber-800 mt-1 leading-relaxed bg-background/80 p-2 rounded-lg border border-amber-200">
 									{application.correction_note}
 								</p>
 							{/if}
@@ -727,7 +727,7 @@
 					<Button onclick={() => startReapplyAtStep(1)} class="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold h-10 cursor-pointer">
 						{t('fix_vehicle_info')}
 					</Button>
-					<Button onclick={() => startReapplyAtStep(2)} variant="outline" class="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200 cursor-pointer">
+					<Button onclick={() => startReapplyAtStep(2)} variant="outline" class="flex-1 rounded-xl text-xs font-bold h-10 border-border cursor-pointer">
 						{t('fix_identity_info')}
 					</Button>
 				</div>
@@ -736,7 +736,7 @@
 
 		<!-- Rejection Box -->
 		{#if application.status === 'rejected'}
-			<div class="bg-white rounded-2xl border border-rose-200 overflow-hidden shadow-sm">
+			<div class="bg-background rounded-2xl border border-rose-200 overflow-hidden shadow-sm">
 				<div class="p-5 border-b border-rose-100 bg-rose-50/50">
 					<div class="flex items-start gap-3">
 						<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100">
@@ -754,10 +754,10 @@
 					</div>
 				</div>
 				<div class="p-4 flex flex-col sm:flex-row gap-2.5">
-					<Button onclick={() => startReapplyAtStep(1)} class="flex-1 bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 cursor-pointer">
+					<Button onclick={() => startReapplyAtStep(1)} class="flex-1 bg-primary hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 cursor-pointer">
 						{t('fix_vehicle_info')}
 					</Button>
-					<Button onclick={() => startReapplyAtStep(2)} variant="outline" class="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200 cursor-pointer">
+					<Button onclick={() => startReapplyAtStep(2)} variant="outline" class="flex-1 rounded-xl text-xs font-bold h-10 border-border cursor-pointer">
 						{t('fix_identity_info')}
 					</Button>
 				</div>
@@ -775,24 +775,24 @@
 		/>
 
 		<!-- Documents Grid -->
-		<div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6">
+		<div class="bg-background rounded-3xl border border-border shadow-sm p-5 sm:p-6">
 			<div class="flex items-center justify-between mb-4">
 				<div>
-					<h3 class="flex items-center gap-2 text-base font-black text-slate-900">
-						<Upload class="h-4 w-4 text-[#5B4DFF]" />
+					<h3 class="flex items-center gap-2 text-base font-black text-foreground">
+						<Upload class="h-4 w-4 text-primary" />
 						{t('verification_documents')}
 					</h3>
-					<p class="mt-0.5 text-xs text-slate-500">{t('all_five_are_required_use_clear_welllit_photos')}</p>
+					<p class="mt-0.5 text-xs text-muted-foreground">{t('all_five_are_required_use_clear_welllit_photos')}</p>
 				</div>
-				<div class="flex items-center gap-1 px-3 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-600">
-					<span class="text-[#5B4DFF]">{uploadedDocCount}</span>/<span>{DOC_TYPES.length}</span>
+				<div class="flex items-center gap-1 px-3 py-1 rounded-full bg-muted text-xs font-bold text-muted-foreground">
+					<span class="text-primary">{uploadedDocCount}</span>/<span>{DOC_TYPES.length}</span>
 				</div>
 			</div>
 
 			<!-- Progress bar -->
-			<div class="h-1.5 bg-slate-100 rounded-full mb-5 overflow-hidden">
+			<div class="h-1.5 bg-muted rounded-full mb-5 overflow-hidden">
 				<div
-					class="h-full bg-gradient-to-r from-[#5B4DFF] to-indigo-400 rounded-full transition-all duration-500"
+					class="h-full bg-gradient-to-r from-primary to-indigo-400 rounded-full transition-all duration-500"
 					style="width: {(uploadedDocCount / DOC_TYPES.length) * 100}%"
 				></div>
 			</div>
@@ -818,8 +818,8 @@
 		</div>
 
 		<!-- Application Details -->
-		<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-			<h3 class="text-sm font-black text-slate-800 mb-3">{t('application_details')}</h3>
+		<div class="bg-background rounded-2xl border border-border shadow-sm p-5">
+			<h3 class="text-sm font-black text-foreground mb-3">{t('application_details')}</h3>
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
 				{#each [
 					{ label: t('vehicle_type'), value: vehicleLabel(application.vehicle_type) },
@@ -829,9 +829,9 @@
 					{ label: t('applied_on'), value: new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US') },
 					{ label: t('reviewed_on_33'), value: application.reviewed_at ? new Date(application.reviewed_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US') : t('ref_tab_pending') }
 				].filter(Boolean) as item}
-					<div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-						<p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">{item!.label}</p>
-						<p class="text-xs font-bold text-slate-900">{item!.value}</p>
+					<div class="p-3 rounded-xl bg-muted border border-border">
+						<p class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-0.5">{item!.label}</p>
+						<p class="text-xs font-bold text-foreground">{item!.value}</p>
 					</div>
 				{/each}
 			</div>
@@ -839,7 +839,7 @@
 
 		<!-- Refresh -->
 		<div class="text-center">
-			<Button variant="ghost" size="sm" onclick={() => loadStatus(false)} disabled={loading} class="text-xs text-slate-500 cursor-pointer">
+			<Button variant="ghost" size="sm" onclick={() => loadStatus(false)} disabled={loading} class="text-xs text-muted-foreground cursor-pointer">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
 				{t('refresh_status')}
 			</Button>
@@ -854,23 +854,23 @@
 
 	{:else if existingDriver && !showReapplyForm}
 		<!-- ═══ EXISTING DRIVER ═══ -->
-		<div class="bg-white rounded-3xl border border-emerald-200 p-8 text-center space-y-4 shadow-sm">
+		<div class="bg-background rounded-3xl border border-emerald-200 p-8 text-center space-y-4 shadow-sm">
 			<div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-100">
 				<CheckCircle2 class="w-8 h-8 text-emerald-600" />
 			</div>
 			<div>
-				<h2 class="text-xl font-black text-slate-900">{t('you_are_already_a_registered_rider')}</h2>
-				<p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+				<h2 class="text-xl font-black text-foreground">{t('you_are_already_a_registered_rider')}</h2>
+				<p class="text-sm text-muted-foreground mt-1 max-w-sm mx-auto leading-relaxed">
 					{t('your_rider_account_is_active_update_your_vehicle_l')}
 				</p>
 			</div>
 			<div class="flex items-center justify-center gap-2.5 flex-wrap">
-				<Button onclick={goToRiderDashboard} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-sm font-bold cursor-pointer">
+				<Button onclick={goToRiderDashboard} class="bg-primary hover:bg-[#4838F5] text-white rounded-xl text-sm font-bold cursor-pointer">
 					{t('go_to_rider_portal')}
 					<ArrowRight class="w-4 h-4 ml-1.5" />
 				</Button>
 				<a href="/rider/profile">
-					<Button variant="outline" class="rounded-xl text-sm font-bold border-slate-200/80 cursor-pointer">
+					<Button variant="outline" class="rounded-xl text-sm font-bold border-border cursor-pointer">
 						{t('manage_rider_profile')}
 					</Button>
 				</a>
@@ -892,24 +892,24 @@
 				</div>
 				<a
 					href="/rider/register"
-					class="px-3.5 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-300 text-amber-900 font-bold shrink-0 text-center transition-colors"
+					class="px-3.5 py-2 rounded-xl bg-background border border-amber-200 hover:border-amber-300 text-amber-900 font-bold shrink-0 text-center transition-colors"
 				>
 					{t('ui_use_a_separate_phone')}
 				</a>
 			</div>
 		{:else}
-			<div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600">
+			<div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-muted/80 border border-border text-xs text-muted-foreground">
 				<span>
 					{t('ui_prefer_applying_with_a_separate_phone_numb')}
 				</span>
-				<a href="/rider/register" class="font-bold text-[#5B4DFF] hover:underline shrink-0">
+				<a href="/rider/register" class="font-bold text-primary hover:underline shrink-0">
 					{t('ui_register_another_number')}
 				</a>
 			</div>
 		{/if}
 
 		<!-- Wizard Step Indicator -->
-		<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+		<div class="bg-background rounded-2xl border border-border shadow-sm p-5">
 			<div class="flex items-center">
 				{#each [
 					{ n: 1, label: t('vehicle_49') },
@@ -917,17 +917,17 @@
 					{ n: 3, label: t('review') }
 				] as s, i}
 					{#if i > 0}
-						<div class="flex-1 h-0.5 mx-1 {wizardStep > i ? 'bg-[#5B4DFF]' : 'bg-slate-200'} transition-colors duration-300"></div>
+						<div class="flex-1 h-0.5 mx-1 {wizardStep > i ? 'bg-primary' : 'bg-slate-200'} transition-colors duration-300"></div>
 					{/if}
 					<div class="flex flex-col items-center gap-1 shrink-0">
-						<div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-black transition-all duration-300 {wizardStep === s.n ? 'bg-[#5B4DFF] text-white shadow-lg shadow-[#5B4DFF]/30 ring-4 ring-[#5B4DFF]/15' : wizardStep > s.n ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400'}">
+						<div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-black transition-all duration-300 {wizardStep === s.n ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-4 ring-primary/15' : wizardStep > s.n ? 'bg-emerald-500 text-white' : 'bg-muted text-muted-foreground'}">
 							{#if wizardStep > s.n}
 								<CheckCircle2 class="w-4 h-4" />
 							{:else}
 								{s.n}
 							{/if}
 						</div>
-						<span class="text-[10px] font-bold {wizardStep === s.n ? 'text-[#5B4DFF]' : wizardStep > s.n ? 'text-emerald-600' : 'text-slate-400'}">{s.label}</span>
+						<span class="text-[10px] font-bold {wizardStep === s.n ? 'text-primary' : wizardStep > s.n ? 'text-emerald-600' : 'text-muted-foreground'}">{s.label}</span>
 					</div>
 				{/each}
 			</div>
@@ -941,21 +941,21 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<CountrySwitcher class="scale-95 origin-left" />
 						<div class="relative flex-1 min-w-[180px]">
-							<span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 select-none pointer-events-none">
+							<span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground select-none pointer-events-none">
 								{country.current.config.phone_prefix ?? '+880'}
 							</span>
 							<input
 								type="tel"
 								bind:value={fixPhoneInput}
 								placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
-								class="w-full pl-12 pr-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#5B4DFF]"
+								class="w-full pl-12 pr-3 py-1.5 rounded-lg bg-background border border-rose-200 text-xs font-medium text-foreground focus:outline-none focus:border-primary"
 							/>
 						</div>
 						<Button
 							size="sm"
 							onclick={savePhoneAndRetry}
 							disabled={savingPhone || submitting}
-							class="h-8 px-3 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+							class="h-8 px-3 rounded-lg bg-primary hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 						>
 							{savingPhone ? (t('ui_saving')) : (t('ui_save_retry'))}
 						</Button>
@@ -970,30 +970,30 @@
 
 		<!-- ─── Step 1: Vehicle Info ─── -->
 		{#if wizardStep === 1}
-			<div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+			<div class="bg-background rounded-3xl border border-border shadow-sm p-6 space-y-6">
 				<div>
-					<h2 class="text-lg font-black text-slate-900">{t('vehicle_information')}</h2>
-					<p class="text-xs text-slate-500 mt-0.5">{t('what_type_of_vehicle_will_you_be_using')}</p>
+					<h2 class="text-lg font-black text-foreground">{t('vehicle_information')}</h2>
+					<p class="text-xs text-muted-foreground mt-0.5">{t('what_type_of_vehicle_will_you_be_using')}</p>
 				</div>
 
 				<!-- Vehicle Type Cards -->
 				<div class="space-y-2">
-					<span class="text-xs font-bold text-slate-700">{t('vehicle_type')} <span class="text-rose-500">*</span></span>
+					<span class="text-xs font-bold text-foreground">{t('vehicle_type')} <span class="text-rose-500">*</span></span>
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 						{#each VEHICLE_TYPES as vt}
 							{@const VtIcon = vt.icon}
 							<button
 								type="button"
 								onclick={() => { vehicleType = vt.value; fieldErrors = { ...fieldErrors, vehicleType: undefined }; }}
-								class="group relative p-4 rounded-2xl border-2 text-center transition-all duration-200 cursor-pointer {vehicleType === vt.value ? 'bg-[#5B4DFF]/8 border-[#5B4DFF] shadow-sm shadow-[#5B4DFF]/10' : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-white'}"
+								class="group relative p-4 rounded-2xl border-2 text-center transition-all duration-200 cursor-pointer {vehicleType === vt.value ? 'bg-primary/8 border-primary shadow-sm shadow-primary/10' : 'bg-muted border-border hover:border-border hover:bg-background'}"
 							>
 								{#if vehicleType === vt.value}
-									<div class="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#5B4DFF] flex items-center justify-center">
+									<div class="absolute top-2 right-2 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
 										<svg class="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
 									</div>
 								{/if}
-								<VtIcon class="w-6 h-6 mx-auto mb-1.5 {vehicleType === vt.value ? 'text-[#5B4DFF]' : 'text-slate-400 group-hover:text-slate-600'}" />
-								<span class="text-xs font-bold {vehicleType === vt.value ? 'text-[#5B4DFF]' : 'text-slate-600'}">{vt.label}</span>
+								<VtIcon class="w-6 h-6 mx-auto mb-1.5 {vehicleType === vt.value ? 'text-primary' : 'text-muted-foreground group-hover:text-muted-foreground'}" />
+								<span class="text-xs font-bold {vehicleType === vt.value ? 'text-primary' : 'text-muted-foreground'}">{vt.label}</span>
 							</button>
 						{/each}
 					</div>
@@ -1009,20 +1009,20 @@
 					<!-- City -->
 					{#if cities.length > 0}
 						<div class="space-y-1.5">
-							<label for="onboarding-city" class="text-xs font-bold text-slate-700">
+							<label for="onboarding-city" class="text-xs font-bold text-foreground">
 								{t('operating_city')} <span class="text-rose-500">*</span>
 							</label>
 							<div class="relative">
 								<select
 									id="onboarding-city"
 									bind:value={cityId}
-									class="w-full h-11 pl-3 pr-9 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] appearance-none transition-colors {fieldErrors.city ? 'border-rose-400 bg-rose-50/30' : ''}"
+									class="w-full h-11 pl-3 pr-9 rounded-xl bg-muted border border-border text-sm font-semibold text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary appearance-none transition-colors {fieldErrors.city ? 'border-rose-400 bg-rose-50/30' : ''}"
 								>
 									{#each cities as c}
 										<option value={c.id}>{c.name}</option>
 									{/each}
 								</select>
-								<svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+								<svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
 							</div>
 							{#if fieldErrors.city}
 								<p class="text-[11px] font-semibold text-rose-600" role="alert">{fieldErrors.city}</p>
@@ -1032,7 +1032,7 @@
 
 					<!-- Vehicle Number -->
 					<div class="space-y-1.5">
-						<label for="vehicle_number" class="text-xs font-bold text-slate-700">
+						<label for="vehicle_number" class="text-xs font-bold text-foreground">
 							{t('vehicle_registration_number')}
 							{#if vehicleType !== 'bicycle'}<span class="text-rose-500">*</span>{/if}
 						</label>
@@ -1041,11 +1041,11 @@
 							bind:value={vehicleNumber}
 							aria-invalid={fieldErrors.vehicleNumber ? 'true' : undefined}
 							placeholder={getCountryPlaceholders(country.code, country.current).vehicleExample}
-							class="h-11 rounded-xl text-sm {fieldErrors.vehicleNumber ? 'border-rose-400' : 'border-slate-200'}"
+							class="h-11 rounded-xl text-sm {fieldErrors.vehicleNumber ? 'border-rose-400' : 'border-border'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, vehicleNumber: undefined }; }}
 						/>
 						{#if vehicleType === 'bicycle'}
-							<p class="text-[11px] text-slate-400">{t('optional_for_bicycles')}</p>
+							<p class="text-[11px] text-muted-foreground">{t('optional_for_bicycles')}</p>
 						{/if}
 						{#if fieldErrors.vehicleNumber}
 							<p class="text-[11px] font-semibold text-rose-600 flex items-center gap-1" role="alert">
@@ -1056,7 +1056,7 @@
 					</div>
 				</div>
 
-				<Button onclick={goNextStep} class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2">
+				<Button onclick={goNextStep} class="w-full bg-primary hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2">
 					{t('next_step')}
 					<ArrowRight class="w-4 h-4" />
 				</Button>
@@ -1065,21 +1065,21 @@
 
 		<!-- ─── Step 2: Identity & License ─── -->
 		{#if wizardStep === 2}
-			<div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">
+			<div class="bg-background rounded-3xl border border-border shadow-sm p-6 space-y-6">
 				<div>
-					<h2 class="text-lg font-black text-slate-900">{t('identity_license')}</h2>
-					<p class="text-xs text-slate-500 mt-0.5">{t('enter_your_national_id_and_driving_license_details')}</p>
+					<h2 class="text-lg font-black text-foreground">{t('identity_license')}</h2>
+					<p class="text-xs text-muted-foreground mt-0.5">{t('enter_your_national_id_and_driving_license_details')}</p>
 				</div>
 
 				<div class="space-y-4">
 					<!-- NID Number -->
 					<div class="space-y-1.5">
-						<label for="nid_number" class="text-xs font-bold text-slate-700 flex items-center gap-2">
-							<CreditCard class="w-3.5 h-3.5 text-slate-400" />
+						<label for="nid_number" class="text-xs font-bold text-foreground flex items-center gap-2">
+							<CreditCard class="w-3.5 h-3.5 text-muted-foreground" />
 							{country.isBd ? t('national_id_nid_number') : 'Passport / Driving Licence / National ID'}
 							{#if checkingNid}
-								<span class="inline-flex items-center gap-1 text-[10px] text-[#5B4DFF] font-semibold">
-									<span class="w-3 h-3 border-2 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></span>
+								<span class="inline-flex items-center gap-1 text-[10px] text-primary font-semibold">
+									<span class="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin"></span>
 									{t('checking')}
 								</span>
 							{/if}
@@ -1090,10 +1090,10 @@
 							inputmode={country.isBd ? 'numeric' : 'text'}
 							aria-invalid={fieldErrors.nid ? 'true' : undefined}
 							placeholder={country.isUk ? 'e.g. UK-DL-998877 / Passport No.' : country.isUs ? 'e.g. DL-12345678 / SSN Last 4' : t('10_13_or_17_digit_nid_number')}
-							class="h-11 rounded-xl text-sm font-mono {fieldErrors.nid ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'}"
+							class="h-11 rounded-xl text-sm font-mono {fieldErrors.nid ? 'border-rose-400 bg-rose-50/30' : 'border-border'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, nid: undefined }; checkNidLive(); }}
 						/>
-						<p class="text-[11px] text-slate-400">{t('used_for_identity_verification_only_kept_secure')}</p>
+						<p class="text-[11px] text-muted-foreground">{t('used_for_identity_verification_only_kept_secure')}</p>
 						{#if fieldErrors.nid}
 							<p class="text-[11px] font-semibold text-rose-600 flex items-center gap-1" role="alert">
 								<svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
@@ -1104,22 +1104,22 @@
 
 					<!-- License Number -->
 					<div class="space-y-1.5">
-						<label for="license_number" class="text-xs font-bold text-slate-700 flex items-center gap-2">
-							<FileCheck class="w-3.5 h-3.5 text-slate-400" />
+						<label for="license_number" class="text-xs font-bold text-foreground flex items-center gap-2">
+							<FileCheck class="w-3.5 h-3.5 text-muted-foreground" />
 							{t('driving_license_number')}
 						</label>
 						<Input
 							id="license_number"
 							bind:value={licenseNumber}
 							placeholder="e.g. DL-1234567890"
-							class="h-11 rounded-xl text-sm font-mono border-slate-200"
+							class="h-11 rounded-xl text-sm font-mono border-border"
 						/>
 					</div>
 
 					<!-- License Expiry -->
 					<div class="space-y-1.5">
-						<label for="license_expiry" class="text-xs font-bold text-slate-700 flex items-center gap-2">
-							<Clock class="w-3.5 h-3.5 text-slate-400" />
+						<label for="license_expiry" class="text-xs font-bold text-foreground flex items-center gap-2">
+							<Clock class="w-3.5 h-3.5 text-muted-foreground" />
 							{t('license_expiry_date')}
 						</label>
 						<Input
@@ -1128,7 +1128,7 @@
 							bind:value={licenseExpiry}
 							min={localIsoDate()}
 							aria-invalid={fieldErrors.licenseExpiry ? 'true' : undefined}
-							class="h-11 rounded-xl text-sm font-mono {fieldErrors.licenseExpiry ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'}"
+							class="h-11 rounded-xl text-sm font-mono {fieldErrors.licenseExpiry ? 'border-rose-400 bg-rose-50/30' : 'border-border'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, licenseExpiry: undefined }; }}
 						/>
 						{#if fieldErrors.licenseExpiry}
@@ -1141,10 +1141,10 @@
 				</div>
 
 				<div class="flex gap-3 pt-2">
-					<Button type="button" variant="outline" onclick={() => { wizardStep = 1; fieldErrors = {}; }} class="flex-1 h-12 rounded-xl text-sm font-bold border-slate-200 cursor-pointer">
+					<Button type="button" variant="outline" onclick={() => { wizardStep = 1; fieldErrors = {}; }} class="flex-1 h-12 rounded-xl text-sm font-bold border-border cursor-pointer">
 						{t('back')}
 					</Button>
-					<Button onclick={goNextStep} class="flex-1 bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2">
+					<Button onclick={goNextStep} class="flex-1 bg-primary hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2">
 						{t('next_step')}
 						<ArrowRight class="w-4 h-4" />
 					</Button>
@@ -1156,55 +1156,55 @@
 		{#if wizardStep === 3}
 			<div class="space-y-4">
 				<!-- Summary review card -->
-				<div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+				<div class="bg-background rounded-3xl border border-border shadow-sm p-6 space-y-4">
 					<div>
-						<h2 class="text-lg font-black text-slate-900">{t('review_your_information')}</h2>
-						<p class="text-xs text-slate-500 mt-0.5">{t('check_everything_before_submitting')}</p>
+						<h2 class="text-lg font-black text-foreground">{t('review_your_information')}</h2>
+						<p class="text-xs text-muted-foreground mt-0.5">{t('check_everything_before_submitting')}</p>
 					</div>
 
-					<div class="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
-						<div class="flex items-center justify-between px-4 py-3 bg-slate-50/50">
-							<span class="text-xs text-slate-500 font-semibold">{t('vehicle_type')}</span>
-							<span class="text-xs font-bold text-slate-900">{vehicleLabel(vehicleType)}</span>
+					<div class="divide-y divide-border rounded-xl border border-border overflow-hidden">
+						<div class="flex items-center justify-between px-4 py-3 bg-muted/50">
+							<span class="text-xs text-muted-foreground font-semibold">{t('vehicle_type')}</span>
+							<span class="text-xs font-bold text-foreground">{vehicleLabel(vehicleType)}</span>
 						</div>
 						{#if cities.length > 0 && cityId}
 							<div class="flex items-center justify-between px-4 py-3">
-								<span class="text-xs text-slate-500 font-semibold">{t('city_32')}</span>
-								<span class="text-xs font-bold text-slate-900">{cities.find(c => c.id === cityId)?.name || cityId}</span>
+								<span class="text-xs text-muted-foreground font-semibold">{t('city_32')}</span>
+								<span class="text-xs font-bold text-foreground">{cities.find(c => c.id === cityId)?.name || cityId}</span>
 							</div>
 						{/if}
 						{#if vehicleNumber}
-							<div class="flex items-center justify-between px-4 py-3 bg-slate-50/50">
-								<span class="text-xs text-slate-500 font-semibold">{t('vehicle_number')}</span>
-								<span class="text-xs font-bold text-slate-900 font-mono">{vehicleNumber}</span>
+							<div class="flex items-center justify-between px-4 py-3 bg-muted/50">
+								<span class="text-xs text-muted-foreground font-semibold">{t('vehicle_number')}</span>
+								<span class="text-xs font-bold text-foreground font-mono">{vehicleNumber}</span>
 							</div>
 						{/if}
 						{#if licenseNumber}
 							<div class="flex items-center justify-between px-4 py-3">
-								<span class="text-xs text-slate-500 font-semibold">{t('license_number')}</span>
-								<span class="text-xs font-bold text-slate-900 font-mono">{licenseNumber}</span>
+								<span class="text-xs text-muted-foreground font-semibold">{t('license_number')}</span>
+								<span class="text-xs font-bold text-foreground font-mono">{licenseNumber}</span>
 							</div>
 						{/if}
 						{#if licenseExpiry}
-							<div class="flex items-center justify-between px-4 py-3 bg-slate-50/50">
-								<span class="text-xs text-slate-500 font-semibold">{t('license_expiry')}</span>
-								<span class="text-xs font-bold text-slate-900">{new Date(licenseExpiry).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+							<div class="flex items-center justify-between px-4 py-3 bg-muted/50">
+								<span class="text-xs text-muted-foreground font-semibold">{t('license_expiry')}</span>
+								<span class="text-xs font-bold text-foreground">{new Date(licenseExpiry).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
 							</div>
 						{/if}
 						{#if nidNumber}
 							<div class="flex items-center justify-between px-4 py-3">
-								<span class="text-xs text-slate-500 font-semibold">{t('nid_number')}</span>
-								<span class="text-xs font-bold text-slate-900 font-mono">{'*'.repeat(Math.max(0, toAsciiDigits(nidNumber).replace(/[\s-]/g, '').length - 4)) + toAsciiDigits(nidNumber).replace(/[\s-]/g, '').slice(-4)}</span>
+								<span class="text-xs text-muted-foreground font-semibold">{t('nid_number')}</span>
+								<span class="text-xs font-bold text-foreground font-mono">{'*'.repeat(Math.max(0, toAsciiDigits(nidNumber).replace(/[\s-]/g, '').length - 4)) + toAsciiDigits(nidNumber).replace(/[\s-]/g, '').slice(-4)}</span>
 							</div>
 						{/if}
 					</div>
 
 					<div class="flex gap-3">
-						<button onclick={() => { wizardStep = 1; fieldErrors = {}; }} class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer">
+						<button onclick={() => { wizardStep = 1; fieldErrors = {}; }} class="text-[11px] font-bold text-primary hover:underline cursor-pointer">
 							{t('edit_vehicle')}
 						</button>
 						<span class="text-slate-200 select-none">|</span>
-						<button onclick={() => { wizardStep = 2; fieldErrors = {}; }} class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer">
+						<button onclick={() => { wizardStep = 2; fieldErrors = {}; }} class="text-[11px] font-bold text-primary hover:underline cursor-pointer">
 							{t('edit_identity')}
 						</button>
 					</div>
@@ -1219,13 +1219,13 @@
 				</div>
 
 				<div class="flex gap-3">
-					<Button type="button" variant="outline" onclick={() => { wizardStep = 2; fieldErrors = {}; }} class="flex-none h-12 px-5 rounded-xl text-sm font-bold border-slate-200 cursor-pointer">
+					<Button type="button" variant="outline" onclick={() => { wizardStep = 2; fieldErrors = {}; }} class="flex-none h-12 px-5 rounded-xl text-sm font-bold border-border cursor-pointer">
 						{t('back')}
 					</Button>
 					<Button
 						onclick={() => (showApplyConfirm = true)}
 						disabled={submitting}
-						class="flex-1 bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+						class="flex-1 bg-primary hover:bg-[#4838F5] text-white h-12 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
 					>
 						{t('submit_application')}
 					</Button>
@@ -1233,7 +1233,7 @@
 
 				{#if showReapplyForm}
 					<div class="text-center">
-						<button onclick={() => (showReapplyForm = false)} class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">
+						<button onclick={() => (showReapplyForm = false)} class="text-xs text-muted-foreground hover:text-muted-foreground cursor-pointer">
 							{t('cancel')}
 						</button>
 					</div>

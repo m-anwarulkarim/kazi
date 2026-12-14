@@ -75,7 +75,7 @@
 			value: 'other',
 			label: t('other'),
 			icon: HelpCircle,
-			color: 'bg-slate-500'
+			color: 'bg-muted0'
 		}
 	]);
 
@@ -141,9 +141,9 @@
 			case 'resolved':
 				return { text: t('resolved'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'false_alarm':
-				return { text: t('false_alarm'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: t('false_alarm'), cls: 'bg-muted text-muted-foreground border-border' };
 			default:
-				return { text: status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: status, cls: 'bg-muted text-muted-foreground border-border' };
 		}
 	}
 
@@ -307,11 +307,11 @@
 	<!-- Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+			<h1 class="text-2xl font-black text-foreground flex items-center gap-2">
 				<ShieldAlert class="w-6 h-6 text-rose-600" />
 				<span>{t('sos_emergency_assistance')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
+			<p class="text-xs text-muted-foreground mt-1">
 				{t('broadcast_an_instant_sos_alert_with_your_live_gps')}
 			</p>
 		</div>
@@ -336,13 +336,13 @@
 					<Package class="w-5 h-5" />
 				</div>
 				<div>
-					<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+					<h3 class="text-xs sm:text-sm font-black text-foreground dark:text-white flex items-center gap-2">
 						<span>{t('ui_you_have_an_active_delivery_order')}</span>
 						<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
 							Action Needed
 						</span>
 					</h3>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+					<p class="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5">
 						{t('ui_if_unable_to_complete_delivery_due_to_inci')}
 					</p>
 				</div>
@@ -379,7 +379,7 @@
 				</p>
 
 				<div class="flex flex-wrap items-center justify-center gap-3 text-xs text-rose-700 font-semibold pt-1">
-					<span class="px-2.5 py-1 rounded-full bg-white border border-rose-200">
+					<span class="px-2.5 py-1 rounded-full bg-background border border-rose-200">
 						{sosTypeLabel(activeSOS.sos_type)}
 					</span>
 					<span class="inline-flex items-center gap-1 font-mono font-bold">
@@ -388,7 +388,7 @@
 					</span>
 				</div>
 				{#if activeSOS.description}
-					<p class="text-xs text-rose-800 bg-white/80 rounded-xl px-3 py-2 border border-rose-200/80 max-w-md mx-auto">
+					<p class="text-xs text-rose-800 bg-background/80 rounded-xl px-3 py-2 border border-rose-200/80 max-w-md mx-auto">
 						"{activeSOS.description}"
 					</p>
 				{/if}
@@ -413,7 +413,7 @@
 				</a>
 				{#if safetyProfile?.sos_contact_phone}
 					<a href="tel:{safetyProfile.sos_contact_phone}" class="w-full sm:w-auto">
-						<Button variant="outline" class="border-rose-200 bg-white hover:bg-rose-100 text-rose-800 w-full sm:w-auto px-5 h-11 rounded-xl text-xs font-bold cursor-pointer">
+						<Button variant="outline" class="border-rose-200 bg-background hover:bg-rose-100 text-rose-800 w-full sm:w-auto px-5 h-11 rounded-xl text-xs font-bold cursor-pointer">
 							<Phone class="w-4 h-4 mr-2" />
 							{safetyProfile.sos_contact_name || (t('emergency_contact'))}
 						</Button>
@@ -421,7 +421,7 @@
 				{/if}
 				<Button
 					variant="outline"
-					class="border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-800 w-full sm:w-auto px-5 h-11 rounded-xl text-xs font-bold cursor-pointer"
+					class="border-emerald-300 bg-background hover:bg-emerald-50 text-emerald-800 w-full sm:w-auto px-5 h-11 rounded-xl text-xs font-bold cursor-pointer"
 					onclick={() => resolveSOS('resolved')}
 					disabled={resolving}
 				>
@@ -444,8 +444,8 @@
 	{:else}
 		<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 			<!-- SOS Trigger Form -->
-			<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5 shadow-xs">
-				<h2 class="text-base font-bold text-slate-900">
+			<div class="lg:col-span-2 bg-background rounded-2xl border border-border p-6 space-y-5 shadow-xs">
+				<h2 class="text-base font-bold text-foreground">
 					{t('select_emergency_type')}
 				</h2>
 
@@ -456,7 +456,7 @@
 							type="button"
 							class="p-4 rounded-xl border text-center transition-all cursor-pointer {selectedType === sos.value
 								? 'border-rose-400 bg-rose-50 ring-2 ring-rose-200/60'
-								: 'border-slate-200/80 bg-white hover:border-slate-300'}"
+								: 'border-border bg-background hover:border-border'}"
 							onclick={() => {
 								selectedType = sos.value;
 								confirmingTrigger = false;
@@ -465,19 +465,19 @@
 							<div class="w-10 h-10 rounded-full {sos.color} mx-auto flex items-center justify-center mb-2">
 								<SosIcon class="w-5 h-5 text-white" />
 							</div>
-							<span class="text-xs font-bold text-slate-800">{sos.label}</span>
+							<span class="text-xs font-bold text-foreground">{sos.label}</span>
 						</button>
 					{/each}
 				</div>
 
 				<div class="space-y-1.5">
-					<label for="sos_desc" class="text-xs font-bold text-slate-700">
+					<label for="sos_desc" class="text-xs font-bold text-foreground">
 						{t('details_optional')}
 					</label>
 					<textarea
 						id="sos_desc"
 						bind:value={description}
-						class="w-full px-3 py-2 rounded-xl border border-slate-200/80 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-rose-300"
+						class="w-full px-3 py-2 rounded-xl border border-border text-xs resize-none focus:outline-none focus:ring-2 focus:ring-rose-300"
 						rows="3"
 						placeholder={t('briefly_describe_what_happened')}
 					></textarea>
@@ -505,7 +505,7 @@
 								variant="outline"
 								onclick={() => (confirmingTrigger = false)}
 								disabled={triggering}
-								class="h-11 rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer"
+								class="h-11 rounded-xl border-border text-xs font-bold cursor-pointer"
 							>
 								{t('cancel')}
 							</Button>
@@ -533,35 +533,35 @@
 
 			<!-- Right Column: Saved Emergency Contact + Hotlines -->
 			<div class="space-y-4">
-				<div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
+				<div class="bg-background rounded-2xl border border-border p-5 space-y-3 shadow-xs">
 					<div class="flex items-center justify-between">
-						<h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-							<UserCheck class="w-4 h-4 text-[#5B4DFF]" />
+						<h3 class="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+							<UserCheck class="w-4 h-4 text-primary" />
 							<span>{t('personal_emergency_contact_142')}</span>
 						</h3>
-						<a href="/rider/profile" class="text-[11px] font-bold text-[#5B4DFF] hover:underline">
+						<a href="/rider/profile" class="text-[11px] font-bold text-primary hover:underline">
 							{t('edit')}
 						</a>
 					</div>
 					{#if safetyProfile?.sos_contact_phone}
-						<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-							<p class="text-sm font-bold text-slate-900">
+						<div class="p-3 rounded-xl bg-muted border border-border space-y-1">
+							<p class="text-sm font-bold text-foreground">
 								{safetyProfile.sos_contact_name || (t('emergency_contact'))}
 							</p>
-							<p class="text-xs font-mono text-slate-600">{safetyProfile.sos_contact_phone}</p>
+							<p class="text-xs font-mono text-muted-foreground">{safetyProfile.sos_contact_phone}</p>
 						</div>
 						<a href="tel:{safetyProfile.sos_contact_phone}" class="block">
-							<Button variant="outline" size="sm" class="w-full rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer">
+							<Button variant="outline" size="sm" class="w-full rounded-xl border-border text-xs font-bold cursor-pointer">
 								<Phone class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
 								{t('call_emergency_contact')}
 							</Button>
 						</a>
 					{:else}
-						<p class="text-xs text-slate-500">
+						<p class="text-xs text-muted-foreground">
 							{t('no_emergency_contact_saved_yet_add_a_trusted_conta')}
 						</p>
 						<a href="/rider/profile" class="block">
-							<Button variant="outline" size="sm" class="w-full rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer">
+							<Button variant="outline" size="sm" class="w-full rounded-xl border-border text-xs font-bold cursor-pointer">
 								{t('add_emergency_contact')}
 							</Button>
 						</a>
@@ -601,39 +601,39 @@
 	{/if}
 
 	<!-- SOS Safety History (Real `driver_sos_events` DB table) -->
-	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
+	<div class="bg-background rounded-2xl border border-border p-5 space-y-3 shadow-xs">
 		<div class="flex items-center justify-between">
-			<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+			<h2 class="text-sm font-black text-foreground flex items-center gap-2">
 				<History class="w-4 h-4 text-rose-500" />
 				<span>{t('safety_incident_history')}</span>
 			</h2>
-			<span class="text-[11px] font-semibold text-slate-400">
+			<span class="text-[11px] font-semibold text-muted-foreground">
 				{formatNumber(sosHistory.length)} {t('records')}
 			</span>
 		</div>
 
 		{#if sosHistory.length === 0}
-			<p class="text-xs text-slate-500 py-4 text-center">
+			<p class="text-xs text-muted-foreground py-4 text-center">
 				{t('no_past_sos_incidents_recorded_ride_safe')}
 			</p>
 		{:else}
-			<div class="divide-y divide-slate-100">
+			<div class="divide-y divide-border">
 				{#each sosHistory as ev (ev.id)}
 					{@const st = sosStatusBadge(ev.status)}
 					<div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
 						<div class="space-y-0.5 min-w-0">
 							<div class="flex items-center gap-2 flex-wrap">
-								<span class="font-bold text-slate-900">{sosTypeLabel(ev.sos_type)}</span>
+								<span class="font-bold text-foreground">{sosTypeLabel(ev.sos_type)}</span>
 								<Badge class="text-[10px] font-bold {st.cls}">{st.text}</Badge>
-								<span class="text-[11px] text-slate-400 font-mono">
+								<span class="text-[11px] text-muted-foreground font-mono">
 									{new Date(ev.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 								</span>
 							</div>
 							{#if ev.description}
-								<p class="text-slate-600 truncate">{ev.description}</p>
+								<p class="text-muted-foreground truncate">{ev.description}</p>
 							{/if}
 						</div>
-						<span class="text-[11px] font-mono text-slate-500 shrink-0 inline-flex items-center gap-1">
+						<span class="text-[11px] font-mono text-muted-foreground shrink-0 inline-flex items-center gap-1">
 							<MapPin class="w-3 h-3 text-rose-500" />
 							{ev.latitude.toFixed(4)}, {ev.longitude.toFixed(4)}
 						</span>

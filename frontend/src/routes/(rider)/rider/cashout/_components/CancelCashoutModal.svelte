@@ -19,16 +19,16 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="cancel-cashout-title"
-			class="relative z-10 w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+			class="relative z-10 w-full max-w-sm rounded-3xl border border-border bg-background shadow-2xl overflow-hidden"
 		>
 			<div
-				class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
+				class="px-5 py-4 border-b border-border flex items-center justify-between gap-2"
 			>
 				<div class="flex items-center gap-2">
 					<AlertTriangle class="w-5 h-5 text-rose-500" />
 					<h2
 						id="cancel-cashout-title"
-						class="text-base font-black text-slate-900 dark:text-white"
+						class="text-base font-black text-foreground dark:text-white"
 					>
 						{t('cancel_cashout_request')}
 					</h2>
@@ -37,7 +37,7 @@
 					type="button"
 					onclick={closeModals}
 					aria-label={t('close')}
-					class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+					class="p-1.5 rounded-xl text-muted-foreground hover:text-foreground dark:hover:text-slate-200 hover:bg-muted cursor-pointer"
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -56,7 +56,7 @@
 					</p>
 				</div>
 
-				<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+				<p class="text-xs text-muted-foreground dark:text-muted-foreground/70 leading-relaxed">
 					{t('cancelling_this_pending_request_will_immediately_r')}
 				</p>
 
@@ -66,7 +66,7 @@
 						variant="outline"
 						onclick={closeModals}
 						disabled={cancelling}
-						class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
+						class="rounded-xl text-xs font-bold cursor-pointer"
 					>
 						{t('keep_request')}
 					</Button>
