@@ -107,9 +107,10 @@
   let selectedCategory = $state<string>("ALL");
   let selectedStatus = $state<"ALL" | "AVAILABLE" | "UNAVAILABLE">("ALL");
 
-  // Assign Stores Modal
+  // Assign / Unassign Stores Modal
   let assignTarget = $state<ProductItem | null>(null);
   let assignMerchantIds = $state<string[]>([]);
+  let unassignMerchantIds = $state<string[]>([]);
   let assignSearch = $state("");
   let assignSubmitting = $state(false);
 
@@ -297,31 +298,69 @@
   function openAssignModal(prod: ProductItem) {
     assignTarget = prod;
     assignMerchantIds = [];
+    unassignMerchantIds = [];
     assignSearch = "";
   }
 
   async function submitAssignStores() {
-    if (!assignTarget || assignMerchantIds.length === 0 || assignSubmitting) return;
+    if (!assignTarget || (assignMerchantIds.length === 0 && unassignMerchantIds.length === 0) || assignSubmitting) return;
     assignSubmitting = true;
     try {
-      const endpoint = assignTarget.is_template
-        ? `/admin/catalog/master-products/${assignTarget.id}/assign`
-        : `/admin/catalog/products/${assignTarget.id}/assign`;
-      const res = await api.post<{ assigned?: number; assigned_count?: number; skipped?: number; skipped_count?: number }>(
-        endpoint,
-        { merchant_ids: assignMerchantIds }
-      );
-      if (res.success) {
-        const assigned = res.data?.assigned ?? res.data?.assigned_count ?? assignMerchantIds.length;
-        const skipped = res.data?.skipped ?? res.data?.skipped_count ?? 0;
-        toast.success(`Assigned to ${assigned} store(s)${skipped ? ` (${skipped} already had it)` : ""}`);
+      let assignedCount = 0;
+      let skippedCount = 0;
+      let unassignedCount = 0;
+      let hadError = false;
+
+      if (assignMerchantIds.length > 0) {
+        const endpoint = assignTarget.is_template
+          ? `/admin/catalog/master-products/${assignTarget.id}/assign`
+          : `/admin/catalog/products/${assignTarget.id}/assign`;
+        const res = await api.post<{ assigned?: number; assigned_count?: number; skipped?: number; skipped_count?: number }>(
+          endpoint,
+          { merchant_ids: assignMerchantIds }
+        );
+        if (res.success) {
+          assignedCount = res.data?.assigned ?? res.data?.assigned_count ?? assignMerchantIds.length;
+          skippedCount = res.data?.skipped ?? res.data?.skipped_count ?? 0;
+        } else {
+          hadError = true;
+          toast.error(res.message || res.error || "Could not assign stores");
+        }
+      }
+
+      if (unassignMerchantIds.length > 0) {
+        for (const mId of unassignMerchantIds) {
+          const endpoint = assignTarget.is_template
+            ? `/admin/catalog/master-products/${assignTarget.id}/stores/${mId}`
+            : assignTarget.master_product_id
+              ? `/admin/catalog/master-products/${assignTarget.master_product_id}/stores/${mId}`
+              : `/admin/catalog/products/${assignTarget.id}/stores/${mId}`;
+          const res = await api.delete(endpoint);
+          if (res.success) {
+            unassignedCount += 1;
+          } else {
+            hadError = true;
+            toast.error(res.message || res.error || "Could not unassign from store");
+          }
+        }
+      }
+
+      if (assignedCount > 0 || unassignedCount > 0) {
+        const parts: string[] = [];
+        if (assignedCount > 0) {
+          parts.push(`Assigned to ${assignedCount} store(s)${skippedCount ? ` (${skippedCount} already had it)` : ""}`);
+        }
+        if (unassignedCount > 0) {
+          parts.push(`Unassigned from ${unassignedCount} store(s)`);
+        }
+        toast.success(parts.join(" · "));
         assignTarget = null;
         await loadCatalog();
-      } else {
-        toast.error(res.message || res.error || "Could not assign stores");
+      } else if (!hadError) {
+        assignTarget = null;
       }
     } catch {
-      toast.error("Could not assign stores");
+      toast.error("Could not update store assignments");
     } finally {
       assignSubmitting = false;
     }
@@ -889,19 +928,20 @@
   </Card>
 
   {#if assignTarget}
+    {@const totalPendingChanges = assignMerchantIds.length + unassignMerchantIds.length}
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
+      <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 class="text-sm font-black text-slate-900">Assign "{assignTarget.name}" to Stores</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">
-              Select one or more merchants to clone this product cleanly to their menus.
+            <h3 class="text-sm font-black text-slate-900 dark:text-slate-100">Manage Stores for "{assignTarget.name}"</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Check stores to assign this product, or uncheck assigned stores to remove it from their menu.
             </p>
           </div>
           <button
             type="button"
             onclick={() => (assignTarget = null)}
-            class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
           >
             ✕
           </button>
@@ -913,27 +953,41 @@
           class="h-9 text-xs"
         />
 
-        <div class="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2">
+        <div class="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 p-2">
           {#each stores.filter((s) => !assignSearch.trim() || s.business_name.toLowerCase().includes(assignSearch.trim().toLowerCase())) as st (st.id)}
             {@const alreadyAssigned = Boolean(assignTarget?.merchant_id === st.id || assignTarget?.assigned_merchant_ids?.includes(st.id))}
-            {@const checked = alreadyAssigned || assignMerchantIds.includes(st.id)}
-            <label class="flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-xs {alreadyAssigned ? 'cursor-not-allowed bg-slate-100/80 text-slate-400' : checked ? 'cursor-pointer bg-indigo-50 font-semibold text-indigo-800' : 'cursor-pointer hover:bg-white text-slate-700'}">
+            {@const markedUnassign = alreadyAssigned && unassignMerchantIds.includes(st.id)}
+            {@const markedAssign = !alreadyAssigned && assignMerchantIds.includes(st.id)}
+            {@const checked = (alreadyAssigned && !markedUnassign) || markedAssign}
+            <label class="flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-xs cursor-pointer transition-colors {markedUnassign ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold' : markedAssign ? 'bg-indigo-50 dark:bg-indigo-950/40 font-semibold text-indigo-800 dark:text-indigo-200' : alreadyAssigned ? 'bg-emerald-50/60 dark:bg-emerald-950/25 text-slate-800 dark:text-slate-100 font-medium hover:bg-emerald-50 dark:hover:bg-emerald-950/40' : 'hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'}">
               <span class="flex items-center gap-2.5 min-w-0">
                 <input
                   type="checkbox"
                   {checked}
-                  disabled={alreadyAssigned}
                   onchange={() => {
-                    if (alreadyAssigned) return;
-                    assignMerchantIds = assignMerchantIds.includes(st.id)
-                      ? assignMerchantIds.filter((id) => id !== st.id)
-                      : [...assignMerchantIds, st.id];
+                    if (alreadyAssigned) {
+                      unassignMerchantIds = unassignMerchantIds.includes(st.id)
+                        ? unassignMerchantIds.filter((id) => id !== st.id)
+                        : [...unassignMerchantIds, st.id];
+                    } else {
+                      assignMerchantIds = assignMerchantIds.includes(st.id)
+                        ? assignMerchantIds.filter((id) => id !== st.id)
+                        : [...assignMerchantIds, st.id];
+                    }
                   }}
                   class="h-4 w-4 rounded accent-[#5B4DFF]"
                 />
                 <span class="truncate">{st.business_name}</span>
               </span>
-              {#if alreadyAssigned}
+              {#if markedUnassign}
+                <Badge variant="outline" class="text-[10px] bg-rose-100 text-rose-700 border-rose-200 shrink-0">
+                  Will Unassign
+                </Badge>
+              {:else if markedAssign}
+                <Badge variant="outline" class="text-[10px] bg-indigo-100 text-indigo-700 border-indigo-200 shrink-0">
+                  Will Assign
+                </Badge>
+              {:else if alreadyAssigned}
                 <Badge variant="outline" class="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">
                   Assigned
                 </Badge>
@@ -942,15 +996,23 @@
           {/each}
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <Button variant="outline" size="sm" onclick={() => (assignTarget = null)}>Cancel</Button>
           <Button
             size="sm"
-            disabled={assignMerchantIds.length === 0 || assignSubmitting}
+            disabled={totalPendingChanges === 0 || assignSubmitting}
             onclick={submitAssignStores}
-            class="bg-[#5B4DFF] text-white hover:bg-[#493CE8]"
+            class="{unassignMerchantIds.length > 0 && assignMerchantIds.length === 0 ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#5B4DFF] hover:bg-[#493CE8]'} text-white"
           >
-            {assignSubmitting ? "Assigning..." : `Assign to ${assignMerchantIds.length} Store(s)`}
+            {#if assignSubmitting}
+              Saving...
+            {:else if assignMerchantIds.length > 0 && unassignMerchantIds.length > 0}
+              Save (+{assignMerchantIds.length} / -{unassignMerchantIds.length})
+            {:else if unassignMerchantIds.length > 0}
+              Unassign from {unassignMerchantIds.length} Store(s)
+            {:else}
+              Assign to {assignMerchantIds.length} Store(s)
+            {/if}
           </Button>
         </div>
       </div>

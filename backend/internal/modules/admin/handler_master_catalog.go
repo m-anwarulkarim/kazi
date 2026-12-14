@@ -614,6 +614,66 @@ func (h *AdminHandler) UnassignMasterProductFromStore(w http.ResponseWriter, r *
 	})
 }
 
+// UnassignProductFromStore removes/archives a store's copy of a product from the Admin Products page.
+// Works for both master-linked products (via master_product_id) and standalone store products.
+func (h *AdminHandler) UnassignProductFromStore(w http.ResponseWriter, r *http.Request) {
+	productID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	var src struct {
+		ID              uuid.UUID  `gorm:"column:id"`
+		MerchantID      uuid.UUID  `gorm:"column:merchant_id"`
+		MasterProductID *uuid.UUID `gorm:"column:master_product_id"`
+	}
+	if err := db.Table("products").
+		Select("id, merchant_id, master_product_id").
+		Where("id = ? AND deleted_at IS NULL", productID).
+		First(&src).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Product not found")
+		return
+	}
+
+	now := time.Now().UTC()
+	updates := map[string]any{
+		"master_product_id": nil,
+		"is_available":      false,
+		"status":            "archived",
+		"archived_at":       now,
+		"updated_at":        now,
+	}
+
+	var res *gorm.DB
+	if src.MasterProductID != nil && *src.MasterProductID != uuid.Nil {
+		res = db.Table("products").
+			Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL AND archived_at IS NULL", merchantID, *src.MasterProductID).
+			Updates(updates)
+	} else {
+		res = db.Table("products").
+			Where("id = ? AND merchant_id = ? AND deleted_at IS NULL AND archived_at IS NULL", productID, merchantID).
+			Updates(updates)
+	}
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("unassign", res.Error, "Could not unassign product from store."))
+		return
+	}
+
+	h.invalidateStoreMenuCaches(r.Context(), []uuid.UUID{merchantID})
+	response.Success(w, http.StatusOK, "Product unassigned from store", map[string]any{
+		"product_id":  productID,
+		"merchant_id": merchantID,
+		"affected":    res.RowsAffected,
+	})
+}
+
 func (h *AdminHandler) BulkAssignMasterProductsToStores(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		MasterProductIDs []uuid.UUID `json:"master_product_ids"`
