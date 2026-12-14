@@ -39,7 +39,23 @@
   let open = $state(false);
   let query = $state("");
   let containerEl = $state<HTMLDivElement | null>(null);
+  let triggerEl = $state<HTMLButtonElement | null>(null);
+  let menuEl = $state<HTMLDivElement | null>(null);
   let searchEl = $state<HTMLInputElement | null>(null);
+  let menuPos = $state({ top: 0, left: 0, minWidth: 240 });
+
+  function updateMenuPosition() {
+    if (!triggerEl || typeof window === "undefined") return;
+    const rect = triggerEl.getBoundingClientRect();
+    const desiredWidth = Math.max(rect.width, 260);
+    const maxLeft = Math.max(12, window.innerWidth - desiredWidth - 16);
+    const left = Math.min(Math.max(12, rect.left), maxLeft);
+    menuPos = {
+      top: rect.bottom + 6,
+      left,
+      minWidth: Math.round(rect.width),
+    };
+  }
 
   const selectedOption = $derived(
     value === "ALL" ? null : (options.find((o) => o.value === value) ?? null),
@@ -72,6 +88,7 @@
     open = !open;
     if (open) {
       query = "";
+      updateMenuPosition();
       if (searchable) {
         queueMicrotask(() => searchEl?.focus());
       }
@@ -80,9 +97,14 @@
 
   function handleWindowClick(e: MouseEvent) {
     if (!open || !containerEl) return;
-    if (!containerEl.contains(e.target as Node)) {
+    const target = e.target as Node;
+    if (!containerEl.contains(target) && (!menuEl || !menuEl.contains(target))) {
       open = false;
     }
+  }
+
+  function handleViewportChange() {
+    if (open) updateMenuPosition();
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -107,10 +129,16 @@
   }
 </script>
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleKeydown} />
+<svelte:window
+  onclick={handleWindowClick}
+  onkeydown={handleKeydown}
+  onresize={handleViewportChange}
+  onscroll={handleViewportChange}
+/>
 
 <div bind:this={containerEl} class="relative {widthClass}">
   <button
+    bind:this={triggerEl}
     type="button"
     onclick={toggleOpen}
     aria-haspopup="listbox"
@@ -187,8 +215,10 @@
 
   {#if open}
     <div
+      bind:this={menuEl}
       role="listbox"
-      class="absolute right-0 sm:left-0 top-[calc(100%+6px)] z-50 {menuWidthClass} max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl shadow-slate-900/10"
+      style="top: {menuPos.top}px; left: {menuPos.left}px; min-width: {menuPos.minWidth}px;"
+      class="fixed z-[120] {menuWidthClass} max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/15"
     >
       {#if searchable && options.length > 5}
         <div class="border-b border-slate-100 dark:border-slate-800 p-2">

@@ -17,7 +17,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
-  import FilterDropdown, { type FilterOption } from "./_components/FilterDropdown.svelte";
+  import FilterDropdown, { type FilterOption } from "$lib/components/admin/FilterDropdown.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import { toast } from "svelte-sonner";
   import {
