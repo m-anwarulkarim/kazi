@@ -275,7 +275,7 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		></div>
 
 		<!-- Centered Minimal Brand & CTA Lockup -->
-		<div class="relative z-10 max-w-3xl mx-auto px-5 text-center flex flex-col items-center">
+		<div class="relative z-10 w-full min-w-0 max-w-3xl mx-auto px-4 sm:px-5 text-center flex flex-col items-center">
 			<!-- Eyebrow -->
 			<p class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.28em] text-white/80 mb-3 sm:mb-4 drop-shadow">
 				{t('the_everything_app')}
@@ -334,7 +334,7 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 			</div>
 
 			<!-- Compact Quick-Switch Pills (Single Line on Desktop, Swipeable on Mobile) -->
-			<div class="mt-7 flex items-center sm:justify-center flex-nowrap overflow-x-auto no-scrollbar scrollbar-none max-w-full gap-1.5 sm:gap-2 px-1">
+			<div class="mt-7 flex items-center sm:justify-center flex-nowrap overflow-x-auto no-scrollbar scrollbar-none w-full max-w-full gap-1.5 sm:gap-2 px-1">
 				<a href="/rides" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Car class="w-3.5 h-3.5" />
 					{t('rides_17')}
