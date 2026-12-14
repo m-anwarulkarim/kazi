@@ -313,16 +313,12 @@
   async function loadMenu() {
     try {
       loading = true;
-      const lat = userLocation.lat;
-      const lng = userLocation.lng;
-      const [menuRes, nearbyRes] = await Promise.all([
+      const [menuRes, restRes] = await Promise.all([
         api
           .get<CategoryWithItems[]>(`/restaurants/${restId}/menu`)
           .catch(() => null),
         api
-          .get<
-            (RestaurantInfo & { id: string; slug?: string })[]
-          >(`/restaurants/nearby?lat=${lat}&lng=${lng}`)
+          .get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`)
           .catch(() => null),
       ]);
 
@@ -340,18 +336,8 @@
         });
       }
 
-      if (nearbyRes?.success && nearbyRes.data) {
-        const found = nearbyRes.data.find(
-          (r) => r.id === restId || r.slug === restId,
-        );
-        if (found) restaurant = found;
-      }
-      // fallback: load restaurant directly if not found in nearby
-      if (!restaurant) {
-        const restRes = await api
-          .get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`)
-          .catch(() => null);
-        if (restRes?.success && restRes.data) restaurant = restRes.data;
+      if (restRes?.success && restRes.data) {
+        restaurant = restRes.data;
       }
       if (restaurant) {
         if (

@@ -59,14 +59,7 @@ func (h *RestaurantHandler) CollectionProducts(w http.ResponseWriter, r *http.Re
 	lng, errLng := strconv.ParseFloat(q.Get("lng"), 64)
 	hasPos := errLat == nil && errLng == nil && (lat != 0 || lng != 0)
 
-	// Radius that counts as "local" delivery (admin configurable, default 15 km).
-	radiusKm := 15.0
-	var rawRadius string
-	if err := db.WithContext(r.Context()).Raw(`SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'`).Scan(&rawRadius).Error; err == nil && rawRadius != "" {
-		if v, err := strconv.ParseFloat(strings.Trim(rawRadius, `" `), 64); err == nil && v > 0 {
-			radiusKm = v
-		}
-	}
+	radiusKm := deliveryRadiusKm(db)
 
 	distExpr := "NULL::float8"
 	args := []interface{}{}

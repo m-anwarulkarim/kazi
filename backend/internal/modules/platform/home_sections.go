@@ -216,6 +216,7 @@ func (h *Handler) HomePublicSections(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, s)
 	}
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=120")
 	response.Success(w, http.StatusOK, "Home sections", out)
 }
 

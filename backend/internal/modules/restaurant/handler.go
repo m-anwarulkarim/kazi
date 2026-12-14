@@ -280,6 +280,7 @@ func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 	response.Success(w, http.StatusOK, "Restaurants retrieved", restoFixPublicList(list))
 }
 
@@ -316,17 +317,7 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
 	if radiusKm <= 0 {
-		// Read admin-configured max delivery radius; fall back to 15 km.
-		radiusKm = 15.0
-		var raw string
-		if err := h.service.GetDB().WithContext(r.Context()).Raw(
-			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
-		).Scan(&raw).Error; err == nil && raw != "" {
-			var v float64
-			if json.Unmarshal([]byte(raw), &v) == nil && v > 0 {
-				radiusKm = v
-			}
-		}
+		radiusKm = deliveryRadiusKm(h.service.GetDB())
 	}
 
 	var businessType *string
@@ -347,6 +338,7 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		normalizeMerchantPause(&nearby[i].Merchant)
 		nearby[i].EtaExtraMinutes = restoFixEtaExtra(nearby[i].IsBusy)
 	}
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 	response.Success(w, http.StatusOK, "Nearby restaurants retrieved", nearby)
 }
 
@@ -358,6 +350,7 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 			response.Error(w, http.StatusNotFound, "Restaurant not found")
 			return
 		}
+		w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 		return
 	}
@@ -380,6 +373,7 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 	if id, err := uuid.Parse(param); err == nil {
 		rest, err := h.service.GetRestaurantByID(r.Context(), id)
 		if err == nil && rest != nil {
+			w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 			response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 			return
 		}
@@ -387,6 +381,7 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 
 	rest, err := h.service.GetRestaurantBySlug(r.Context(), param)
 	if err == nil && rest != nil {
+		w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 		return
 	}
@@ -443,6 +438,7 @@ func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 	response.Success(w, http.StatusOK, "Menu retrieved", menu)
 }
 
@@ -943,6 +939,7 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "SearchMerchants", err, http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("Cache-Control", "public, max-age=15, stale-while-revalidate=30")
 	response.Success(w, http.StatusOK, "Search results", result)
 }
 
@@ -971,6 +968,7 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 		restoFixFail(w, "SearchProducts", err, http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("Cache-Control", "public, max-age=15, stale-while-revalidate=30")
 	response.Success(w, http.StatusOK, "Product search results", result)
 }
 

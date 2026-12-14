@@ -11,7 +11,6 @@ import (
 	"math/rand"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -89,18 +88,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 		lng = coords[1]
 	}
 
-	// Read admin-configured delivery radius for location filtering
-	var radiusKm float64 = 15.0
-	{
-		var raw string
-		if err := s.db.WithContext(ctx).Raw(
-			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
-		).Scan(&raw).Error; err == nil && raw != "" {
-			if v, e := strconv.ParseFloat(strings.Trim(raw, "\""), 64); e == nil && v > 0 {
-				radiusKm = v
-			}
-		}
-	}
+	radiusKm := deliveryRadiusKm(s.db)
 
 	type merchantSearchCandidate struct {
 		NearbyMerchant
@@ -243,18 +231,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
 			AND (?::uuid IS NULL OR m.country_id = ?)
 	`
-	// Read admin-configured delivery radius for location filtering
-	var radiusKm float64 = 15.0
-	{
-		var raw string
-		if err := s.db.WithContext(ctx).Raw(
-			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
-		).Scan(&raw).Error; err == nil && raw != "" {
-			if v, e := strconv.ParseFloat(strings.Trim(raw, "\""), 64); e == nil && v > 0 {
-				radiusKm = v
-			}
-		}
-	}
+	radiusKm := deliveryRadiusKm(s.db)
 	sqlQuery += " AND m.location IS NOT NULL AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)"
 	args := []interface{}{lng, lat, fallbackCurrency, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm}
 	if merchantID != nil {
