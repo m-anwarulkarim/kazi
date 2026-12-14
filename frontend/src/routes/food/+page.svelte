@@ -527,20 +527,41 @@
   let cuisines = $derived.by(() => {
     const isEn = i18n.locale === "en";
     if (apiCuisines.length > 0) {
-      const items = [
+      const items: Array<{
+        id: string;
+        slug?: string;
+        name: string;
+        name_bn?: string;
+        filter: string;
+        icon: typeof UtensilsCrossed;
+        icon_url?: string;
+        color_hex?: string;
+        merchant_count?: number;
+        children_count?: number;
+      }> = [
         {
           id: "ALL",
-          name: "All Foods",
+          slug: "ALL",
+          name: isEn ? "All Foods" : "সব খাবার",
+          name_bn: "সব খাবার",
           filter: "",
           icon: UtensilsCrossed,
+          icon_url: "/images/services/food.jpg",
+          color_hex: "#00EB79",
         },
       ];
       apiCuisines.forEach((c) => {
         items.push({
           id: c.slug,
+          slug: c.slug,
           name: isEn ? c.name || c.name_bn : c.name_bn || c.name,
+          name_bn: c.name_bn,
           filter: c.name_bn || c.name,
           icon: UtensilsCrossed,
+          icon_url: c.icon_url,
+          color_hex: c.color_hex,
+          merchant_count: c.merchant_count,
+          children_count: (c as any).children_count,
         });
       });
       return items;

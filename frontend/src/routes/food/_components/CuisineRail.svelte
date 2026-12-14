@@ -128,7 +128,13 @@
           style="background: linear-gradient(135deg, {(c.color_hex || '#10b981')}22, {(c.color_hex || '#10b981')}08);"
         >
           {#if c.icon_url}
-            <img src={c.icon_url} alt={c.name} loading="lazy" class="w-full h-full object-cover" />
+            <img
+              src={c.icon_url}
+              alt={c.name}
+              loading="lazy"
+              class="w-full h-full object-cover"
+              onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
+            />
           {:else if IconComp}
             <IconComp class="w-6 h-6 {isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'}" />
           {:else}
