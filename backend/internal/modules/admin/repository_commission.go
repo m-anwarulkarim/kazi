@@ -124,14 +124,15 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 
 	if err := r.db.WithContext(ctx).Raw(`
 		SELECT
-			id,
-			name,
-			COALESCE(name_bn, '') AS name_bn,
-			COALESCE(icon_url, '') AS icon_url,
-			COALESCE(vertical_slug, '') AS vertical_slug
-		FROM merchant_categories
-		WHERE is_active = true
-		ORDER BY sort_order ASC, name ASC
+			mc.id,
+			mc.name,
+			COALESCE(mc.name_bn, '') AS name_bn,
+			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(v.slug, '') AS vertical_slug
+		FROM merchant_categories mc
+		LEFT JOIN verticals v ON v.id = mc.vertical_id
+		WHERE mc.is_active = true
+		ORDER BY mc.sort_order ASC, mc.name ASC
 	`).Scan(&resp.Categories).Error; err != nil {
 		return nil, err
 	}

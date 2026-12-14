@@ -28,7 +28,9 @@ func ConnectPostgres(cfg *config.Config) (*gorm.DB, error) {
 		PreferSimpleProtocol: false,
 	}), &gorm.Config{
 		Logger: logger.Default.LogMode(logLevel),
-		PrepareStmt: true,
+		// pgx v5 natively caches prepared statements when PreferSimpleProtocol is false;
+		// enabling GORM's PrepareStmt on top causes SQLSTATE 08P01 collisions.
+		PrepareStmt: false,
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
 		},
