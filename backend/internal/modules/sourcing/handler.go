@@ -526,7 +526,7 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 
 	approvalStatus := "pending_review"
 	isAvailable := false
-	prodStatus := "pending"
+	prodStatus := "draft"
 	if settings.MerchantImportApprovalMode == "auto_approve" {
 		approvalStatus = "approved"
 		isAvailable = true

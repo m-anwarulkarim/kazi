@@ -1560,7 +1560,7 @@ func (h *AdminHandler) RejectMerchantSourcingImport(w http.ResponseWriter, r *ht
 		    sourcing_reviewed_by = ?,
 		    sourcing_reviewed_at = now(),
 		    is_available = false,
-		    status = 'rejected',
+		    status = 'archived',
 		    updated_at = now()
 		WHERE id = ?
 	`, reason, reviewer, id).Error; err != nil {

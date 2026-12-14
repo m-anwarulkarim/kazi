@@ -25,6 +25,7 @@
   const menuId = `theme-menu-${uid}`;
 
   let open = $state(false);
+  let openedByHover = $state(false);
   let root = $state<HTMLElement>();
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,10 +36,18 @@
     clearTimeout(closeTimer);
     open = true;
   }
+  function closeMenu() {
+    clearTimeout(closeTimer);
+    open = false;
+    openedByHover = false;
+  }
   /** Short grace period so a slight mouse drift between trigger and popover does not close it. */
   function hideSoon() {
     clearTimeout(closeTimer);
-    closeTimer = setTimeout(() => (open = false), 160);
+    closeTimer = setTimeout(() => {
+      open = false;
+      openedByHover = false;
+    }, 160);
   }
   function itemButtons(): HTMLButtonElement[] {
     return root ? Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')) : [];
@@ -48,18 +57,34 @@
     if (list.length) list[(i + list.length) % list.length].focus();
   }
   function choose(id: string) {
-    open = false;
+    closeMenu();
     if (id !== current) onSelect(id);
     root?.querySelector<HTMLButtonElement>("[data-theme-trigger]")?.focus();
   }
 
-  // Hover only for real mice: on touch devices the synthetic mouse events would open the menu and
-  // the follow-up click would immediately toggle it shut. Touch / keyboard use the button.
+  // Hover only for real mice: track openedByHover so clicking right after hover pins it open
+  // instead of immediately toggling it shut.
   function onPointerEnter(e: PointerEvent) {
-    if (e.pointerType === "mouse") show();
+    if (e.pointerType === "mouse") {
+      if (!open) openedByHover = true;
+      show();
+    }
   }
   function onPointerLeave(e: PointerEvent) {
     if (e.pointerType === "mouse") hideSoon();
+  }
+  function onTriggerClick() {
+    if (open && openedByHover) {
+      openedByHover = false;
+      clearTimeout(closeTimer);
+      return;
+    }
+    if (open) {
+      closeMenu();
+    } else {
+      openedByHover = false;
+      show();
+    }
   }
   function onTriggerKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -79,16 +104,16 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && open) {
       e.stopPropagation();
-      open = false;
+      closeMenu();
       root?.querySelector<HTMLButtonElement>("[data-theme-trigger]")?.focus();
     }
   }
   function onFocusOut(e: FocusEvent) {
-    if (!root?.contains(e.relatedTarget as Node | null)) open = false;
+    if (!root?.contains(e.relatedTarget as Node | null)) closeMenu();
   }
 </script>
 
-<svelte:window onpointerdown={(e) => { if (open && root && !root.contains(e.target as Node)) open = false; }} />
+<svelte:window onpointerdown={(e) => { if (open && root && !root.contains(e.target as Node)) closeMenu(); }} />
 
 <div
   bind:this={root}
@@ -108,7 +133,7 @@
     aria-controls={open ? menuId : undefined}
     aria-label="{t('theme_switch')}: {active?.label}"
     title="{t('theme_switch')}: {active?.label}"
-    onclick={() => (open ? (open = false) : show())}
+    onclick={onTriggerClick}
     onkeydown={onTriggerKey}
   >
     {#if Icon}<Icon class="h-4 w-4" />{/if}
