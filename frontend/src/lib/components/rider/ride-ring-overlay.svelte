@@ -171,7 +171,7 @@
 				</div>
 				<div class="info-stats">
 					<div class="stat">
-						<span class="stat-value">৳{Math.round((parseInt(rideData.total_fare ?? '0') || 0) / 100)}</span>
+						<span class="stat-value">{country.currencySymbol}{Math.round((parseInt(rideData.total_fare ?? '0') || 0) / 100)}</span>
 						<span class="stat-label">Fare</span>
 					</div>
 					<div class="stat">

@@ -209,7 +209,7 @@
 				note: t('p4_1_click_full_deposit_confirmation')
 			});
 			if (res.success) {
-				toast.success(t('p4_p0_deposit_confirmed', { p0: (d.amount / 100).toLocaleString() }));
+				toast.success(t('p4_p0_deposit_confirmed', { p0: (d.amount / 100).toLocaleString(), currency: country.currencySymbol }));
 				await refreshAll();
 			} else {
 				toast.error(res.error || res.message || (t('p4_approval_failed')));
@@ -982,7 +982,7 @@
 						onclick={() => (confirmModal!.receivedTaka = (confirmModal!.deposit.amount / 100).toFixed(0))}
 						class="text-[11px] text-emerald-600 hover:underline font-semibold cursor-pointer"
 					>
-						{t('p4_full_amount_p0', { p0: (confirmModal.deposit.amount / 100).toLocaleString() })}
+						{t('p4_full_amount_p0', { p0: (confirmModal.deposit.amount / 100).toLocaleString(), currency: country.currencySymbol })}
 					</button>
 				</div>
 			</div>

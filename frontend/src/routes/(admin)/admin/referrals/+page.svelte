@@ -130,7 +130,7 @@
 		if (r.reward_type === 'wallet_cash') {
 			return formatCurrency(r.reward_amount, country.current, { isMinorUnits: true });
 		}
-		return t('p4_p0_manual', { p0: (r.reward_amount / 100).toFixed(0) });
+		return t('p4_p0_manual', { p0: (r.reward_amount / 100).toFixed(0), currency: country.currencySymbol });
 	}
 
 	function roleLabel(role?: string | null): string {

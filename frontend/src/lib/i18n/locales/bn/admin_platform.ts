@@ -683,7 +683,7 @@ const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 	p4_no_referral_codes_have_been_created: "এখনও কোনো রেফারেল লিংক তৈরি করা হয়নি",
 	p4_no_referrals_found: "কোনো রেফারেল পাওয়া যায়নি",
 	p4_no_reward_rules_found: "কোনো রুল পাওয়া যায়নি",
-	p4_p0_manual: "৳{p0} (ম্যানুয়াল)",
+	p4_p0_manual: "{currency}{p0} (ম্যানুয়াল)",
 	p4_p0_points: "{p0} পয়েন্ট",
 	p4_paid: "পরিশোধিত (Paid)",
 	p4_paid_2: "পরিশোধিত",

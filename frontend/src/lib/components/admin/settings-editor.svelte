@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import type { SettingGroupSchema } from '$lib/config/settings-schemas';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -326,14 +327,14 @@
 						<span>{new Date().toLocaleDateString('en-GB')}</span>
 					</div>
 					<div class="border-y border-dashed border-slate-300 py-1.5 space-y-1">
-						<div class="flex justify-between"><span>1x Special Kacchi</span><span>৳380.00</span></div>
-						<div class="flex justify-between"><span>Delivery Fee</span><span>৳40.00</span></div>
+						<div class="flex justify-between"><span>1x Special Kacchi</span><span>{country.currencySymbol}380.00</span></div>
+						<div class="flex justify-between"><span>Delivery Fee</span><span>{country.currencySymbol}40.00</span></div>
 						{#if values.show_vat_breakdown}
-							<div class="flex justify-between text-slate-500"><span>VAT (5%)</span><span>৳19.00</span></div>
+							<div class="flex justify-between text-slate-500"><span>VAT (5%)</span><span>{country.currencySymbol}19.00</span></div>
 						{/if}
 					</div>
 					<div class="flex justify-between font-black text-xs">
-						<span>TOTAL</span><span>৳439.00</span>
+						<span>TOTAL</span><span>{country.currencySymbol}439.00</span>
 					</div>
 					{#if values.show_qr_code}
 						<div class="text-center pt-1 text-[9px] text-slate-400">[ ■ QR: Track Order ]</div>

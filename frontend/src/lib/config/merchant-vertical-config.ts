@@ -72,8 +72,8 @@ export interface MerchantVerticalOrderLabels {
 	prepTimeColumnLabel: LocalizedText;
 	/** Analytics dispatch speed label */
 	dispatchSpeedLabel: LocalizedText;
-	/** Fallback icon key for menu items ('utensils' | 'package' | 'pill') */
-	fallbackItemIcon: string;
+	/** Fallback icon key for menu items */
+	fallbackItemIcon: 'utensils' | 'pill' | 'package' | 'bag';
 	/** KDS empty state heading (e.g. "No kitchen tickets here" / "No dispatch tickets here") */
 	emptyStateTitle: LocalizedText;
 	/** KDS syncing label (e.g. "Syncing kitchen tickets…" / "Syncing order tickets…") */

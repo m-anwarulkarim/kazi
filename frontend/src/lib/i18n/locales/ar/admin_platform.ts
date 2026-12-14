@@ -683,7 +683,7 @@ const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 	p4_no_referral_codes_have_been_created: "لم يتم إنشاء رموز إحالة بعد",
 	p4_no_referrals_found: "لم يتم العثور على إحالات",
 	p4_no_reward_rules_found: "لم يتم العثور على قواعد مكافآت",
-	p4_p0_manual: "৳{p0} (يدوي)",
+	p4_p0_manual: "{currency}{p0} (يدوي)",
 	p4_p0_points: "{p0} نقطة",
 	p4_paid: "مدفوع",
 	p4_paid_2: "مدفوع",

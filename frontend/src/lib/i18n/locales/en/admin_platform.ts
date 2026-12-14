@@ -681,7 +681,7 @@ const adminPlatform = {
 	p4_no_referral_codes_have_been_created: "No referral codes have been created yet",
 	p4_no_referrals_found: "No referrals found",
 	p4_no_reward_rules_found: "No reward rules found",
-	p4_p0_manual: "৳{p0} (Manual)",
+	p4_p0_manual: "{currency}{p0} (Manual)",
 	p4_p0_points: "{p0} points",
 	p4_paid: "Paid",
 	p4_paid_2: "Paid",

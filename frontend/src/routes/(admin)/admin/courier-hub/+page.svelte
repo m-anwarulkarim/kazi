@@ -894,8 +894,8 @@
 								bind:value={bookZone}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
 							>
-								<option value="inside_dhaka">{t('p4_inside_dhaka_p0', { p0: summary.dhaka_charge || 60 })}</option>
-								<option value="outside_dhaka">{t('p4_outside_dhaka_p0', { p0: summary.outside_dhaka_charge || 120 })}</option>
+								<option value="inside_dhaka">{t('p4_inside_dhaka_p0', { p0: summary.dhaka_charge || 60, currency: country.currencySymbol })}</option>
+								<option value="outside_dhaka">{t('p4_outside_dhaka_p0', { p0: summary.outside_dhaka_charge || 120, currency: country.currencySymbol })}</option>
 							</select>
 						</div>
 					</div>
