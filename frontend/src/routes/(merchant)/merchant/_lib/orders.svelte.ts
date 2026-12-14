@@ -21,6 +21,7 @@ import { Poller } from './poller.svelte';
 import { sound } from './sound.svelte';
 import { errorCode, errorText, toNum, tr } from './format';
 import { merchantStore } from './merchant.svelte';
+import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 import { generateKOT } from '$lib/components/print/kot-template';
 import { generateReceipt } from '$lib/components/print/receipt-template';
 import { silentAutoPrint } from '$lib/utils/print';
@@ -142,11 +143,15 @@ export function normalizeOrderType(v: unknown): OrderType {
 
 /** Human label for a status in the active language (never shows raw codes). */
 export function statusLabel(s: OrderStatus | string): string {
+	const preparingText = pickVerticalText(
+		merchantStore.verticalConfig.orderLabels.preparingStatusLabel,
+		i18n.isBangla
+	);
 	const m: Record<string, string> = {
 		PLACED: 'New order',
 		NEGOTIATING: 'Negotiating Deal',
 		ACCEPTED_BY_RESTAURANT: 'Accepted',
-		PREPARING: 'Preparing',
+		PREPARING: preparingText,
 		READY_FOR_PICKUP: 'Ready',
 		PICKED_UP: 'Picked up',
 		ON_THE_WAY: 'On the way',
@@ -321,7 +326,7 @@ export class MerchantOrderStore {
 				if (format === 'kot' || format === 'both') {
 					const kotHtml = generateKOT(order, i18n.isBangla ? 'bn' : 'en');
 					silentAutoPrint(kotHtml, {
-						title: `KOT #${order.order_number}`,
+						title: `${merchantStore.verticalConfig.orderLabels.printTicketPrefix} #${order.order_number}`,
 						copies
 					});
 				}
@@ -598,12 +603,13 @@ export class OrderActions {
 
 	/** confirmed -> preparing (also allowed directly from pending: pass `fromPending`). */
 	startCooking(order: MerchantOrder, fromPending = false) {
+		const ol = merchantStore.verticalConfig.orderLabels;
 		return this.setStatus(
 			order,
 			'preparing',
 			fromPending
-				? `Order #${order.order_number} accepted — cooking started`
-				: `Cooking started for #${order.order_number}`
+				? ol.acceptedAndStartedToast(order.order_number)
+				: ol.startedToast(order.order_number)
 		);
 	}
 

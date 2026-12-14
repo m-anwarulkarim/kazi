@@ -13,6 +13,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import {
 		AlertTriangle,
 		Loader2,
@@ -517,10 +518,10 @@
 					/>
 				</div>
 
-				<select
+				<NativeSelect
 					bind:value={statusFilter}
 					onchange={() => loadAll()}
-					class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500"
+					class="text-xs font-semibold"
 				>
 					<option value="all">{t('admin_filter_all_status')}</option>
 					<option value="active">{t('active')}</option>
@@ -528,7 +529,7 @@
 					<option value="draft">{t('mads_status_draft')}</option>
 					<option value="pending_review">Pending Review</option>
 					<option value="rejected">Rejected</option>
-				</select>
+				</NativeSelect>
 
 				<button
 					type="button"

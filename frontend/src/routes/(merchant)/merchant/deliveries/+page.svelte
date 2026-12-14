@@ -842,9 +842,9 @@
         errorMessage={poller.errorMessage}
         onretry={() => poller.refresh(true)}
       />
-      <Button variant="outline" size="sm" onclick={() => poller.refresh(true)} disabled={poller.refreshing} class="gap-1.5" aria-label={t('common.refresh')}>
+      <Button variant="outline" size="sm" onclick={() => poller.refresh(true)} disabled={poller.refreshing} class="gap-1.5" aria-label={t('refresh')}>
         <RefreshCw class="h-4 w-4 {poller.refreshing ? 'animate-spin' : ''}" />
-        <span class="hidden sm:inline">{t('common.refresh')}</span>
+        <span class="hidden sm:inline">{t('refresh')}</span>
       </Button>
     </div>
   </div>
@@ -885,7 +885,7 @@
           {#if counts.active > 0}<Badge class="ml-1 h-5 px-1.5">{formatNumber(counts.active)}</Badge>{/if}
         </Tabs.Trigger>
         <Tabs.Trigger value="bulk" class="gap-1.5"><Layers class="h-4 w-4" />{t('md_bulk_send')}</Tabs.Trigger>
-        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{t('common.history')}</Tabs.Trigger>
+        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{t('history')}</Tabs.Trigger>
       </Tabs.List>
     </Tabs.Root>
 
@@ -1227,7 +1227,7 @@
             <CardContent class="space-y-3 p-5" aria-live="polite">
               <p class="flex items-center gap-2 text-sm font-black"><Navigation class="h-4 w-4 text-primary" aria-hidden="true" />{t('md_delivery_summary')}</p>
               <dl class="space-y-2 text-xs">
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('common.to')}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('to')}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted-foreground">{t('md_drop_off')}</dt><dd class="line-clamp-2 text-right font-semibold">{addressText.trim() || "—"}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('md_parcel')}</dt><dd class="text-right font-semibold">{category ? categoryLabel(category) : "—"}{#if toNum(weightKg, 0) > 0} · {toNum(weightKg, 0)} {t('kg')}{/if}{#if isFragile} · {t('fragile')}{/if}{#if vehicle} · {vehicleLabelOf(vehicle)}{/if}</dd></div>
                 {#if scheduledLabel}<div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('md_pickup')}</dt><dd class="flex items-center gap-1 text-right font-semibold"><CalendarClock class="h-3.5 w-3.5 text-primary" />{scheduledLabel}</dd></div>{/if}

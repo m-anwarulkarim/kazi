@@ -8,13 +8,18 @@
 	import ProposeSubstituteModal from './ProposeSubstituteModal.svelte';
 	import OrderTypeChip from './OrderTypeChip.svelte';
 	import type { OrderActions } from '../_lib/orders.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { formatMoney, tr } from '../_lib/format';
-	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let { actions }: { actions: OrderActions } = $props();
 
 	const a = $derived(actions.acceptTarget);
 	const r = $derived(actions.rejectTarget);
+	const startImmediateLabel = $derived(
+		pickVerticalText(merchantStore.verticalConfig.orderLabels.startActionImmediate, i18n.isBangla)
+	);
 </script>
 
 <ConfirmDialog
@@ -38,7 +43,7 @@
 		</ul>
 		<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer min-h-10">
 			<input type="checkbox" data-autofocus bind:checked={actions.startCookingOnAccept} class="w-5 h-5 accent-primary" />
-			{t('start_cooking_right_away')}
+			{startImmediateLabel}
 		</label>
 	{/if}
 </ConfirmDialog>

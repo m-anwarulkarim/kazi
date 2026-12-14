@@ -18,10 +18,14 @@
 		X,
 		BookOpen,
 		ChefHat,
+		PackageCheck,
+		Pill,
+		Store,
 		Wallet,
 		ShieldCheck,
 		ArrowRight
 	} from 'lucide-svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 
 	interface Tutorial {
 		id: string;
@@ -85,8 +89,10 @@
 
 	function getCategoryIcon(cat: string) {
 		switch (cat.toLowerCase()) {
-			case 'operations':
-				return ChefHat;
+			case 'operations': {
+				const k = merchantStore.verticalConfig.orderLabels.actionIconKey;
+				return k === 'cooking-pot' ? ChefHat : k === 'pill' ? Pill : k === 'store' ? Store : PackageCheck;
+			}
 			case 'finance':
 				return Wallet;
 			case 'safety':

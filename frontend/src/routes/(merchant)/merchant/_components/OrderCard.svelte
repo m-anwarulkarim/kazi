@@ -10,6 +10,8 @@
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { getRiderEta } from '$lib/utils/rider-eta';
 	import { clock } from '../_lib/clock.svelte';
 	import {
@@ -43,8 +45,13 @@
 		waiting >= 15 ? 'text-rose-600 bg-rose-50 border-rose-200' : waiting >= 8 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-muted-foreground bg-muted border-border'
 	);
 
+	const printLabel = $derived(
+		pickVerticalText(merchantStore.verticalConfig.orderLabels.printTicketLabel, i18n.isBangla)
+	);
+	const printPrefix = $derived(merchantStore.verticalConfig.orderLabels.printTicketPrefix);
+
 	function printKot() {
-		printContent(generateKOT(order, i18n.isBangla ? 'bn' : 'en'), `KOT #${order.order_number}`);
+		printContent(generateKOT(order, i18n.isBangla ? 'bn' : 'en'), `${printPrefix} #${order.order_number}`);
 	}
 </script>
 
@@ -67,8 +74,8 @@
 				type="button"
 				onclick={printKot}
 				class="w-10 h-10 shrink-0 rounded-xl border border-border/80 bg-background hover:bg-amber-50 hover:border-amber-200 text-muted-foreground hover:text-amber-700 transition-colors cursor-pointer flex items-center justify-center"
-				aria-label={`Print kitchen ticket for order ${order.order_number}`}
-				title={t('ord_detail_btn_kot')}
+				aria-label={`${printLabel} #${order.order_number}`}
+				title={printLabel}
 			>
 				<Printer class="w-4 h-4" />
 			</button>

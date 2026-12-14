@@ -5,6 +5,8 @@
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { merchantStore } from '../../../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
 	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -333,7 +335,7 @@
 							/>
 							<datalist id="merchant-edit-cta-presets">
 								<option value="Order Now">{t('order_now')}</option>
-								<option value="View Menu">{t('view_menu')}</option>
+								<option value={pickVerticalText(merchantStore.verticalConfig.catalogLabels.viewCatalogCta, i18n.isBangla)}>{pickVerticalText(merchantStore.verticalConfig.catalogLabels.viewCatalogCta, i18n.isBangla)}</option>
 								<option value="Get Offer">{t('get_offer')}</option>
 								<option value="Learn More">{t('learn_more')}</option>
 							</datalist>

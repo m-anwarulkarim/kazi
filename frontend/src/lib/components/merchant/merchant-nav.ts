@@ -26,38 +26,28 @@ import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { merchantStore, type Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 import { getBusinessTypeConfig, pathToFeatureKey } from '$lib/config/business-types';
 import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
-import { FOOD_SERVICE_SLUGS, PHARMACY_SERVICE_SLUGS } from '$lib/config/vertical-form-schemas';
+import {
+	pickVerticalText,
+	resolveMultiServicePaths,
+	resolveSlugToVertical
+} from '$lib/config/merchant-vertical-config';
 
-/** Routes that only make sense for a food/restaurant-style service. Some BusinessTypeConfig
- * entries (pharmacy, grocery_mart, cloud_kitchen) already list these in their own
- * hiddenMenuPaths; this universal check is the safety net for every OTHER non-food business
- * type (fashion, electronics, retail, dark_store, and anything added later) that falls back to
- * the restaurant config (and its empty hiddenMenuPaths) simply because no dedicated config
- * exists for it yet. */
-export const FOOD_ONLY_PATHS = ['/merchant/kds', '/merchant/reservations', '/merchant/floor-live', '/merchant/floor-plan'];
+/** Routes that only make sense for a food/restaurant-style service. */
+export const FOOD_ONLY_PATHS = ['/merchant/reservations', '/merchant/floor-live', '/merchant/floor-plan', '/merchant/subscriptions'];
 export const PHARMACY_ONLY_PATHS = ['/merchant/prescription-vault'];
 
-/** merchant_services use the vertical seed's service slugs (e.g. `grocery`, `supermarket`),
- * which don't always match a BusinessTypeConfig id (e.g. `grocery_mart`). Only the known
- * mismatches need mapping here; every other slug (including any admin-defined dynamic business
- * type, whose own slug already matches) is passed to getBusinessTypeConfig as-is. */
-const SERVICE_SLUG_TO_BUSINESS_TYPE_ID: Record<string, string> = {
-	grocery: 'grocery_mart',
-	supermarket: 'grocery_mart',
-	pound_store: 'grocery_mart',
-	fashion: 'grocery_mart',
-	electronics: 'grocery_mart'
-};
-
 function configForServiceSlug(slug: string) {
-	return getBusinessTypeConfig(SERVICE_SLUG_TO_BUSINESS_TYPE_ID[slug] ?? slug);
+	const vertical = resolveSlugToVertical(slug);
+	const mappedId = vertical === 'food' ? (slug === 'cloud_kitchen' ? 'cloud_kitchen' : 'restaurant') : vertical;
+	return getBusinessTypeConfig(mappedId);
 }
 
 /**
  * Pure URL route guard for the Merchant Panel layout.
- * Blocks direct navigation to vertical-only routes (e.g. `/merchant/kds` or `/merchant/floor-plan`
- * for a Grocery/Pharmacy merchant, or `/merchant/prescription-vault` for a non-Pharmacy store)
- * unless an admin explicitly force-enabled that feature for this merchant.
+ * Blocks direct navigation to vertical-only routes (e.g. `/merchant/floor-plan` or
+ * `/merchant/reservations` for a Grocery/Pharmacy/Retail merchant, or
+ * `/merchant/prescription-vault` for a non-Pharmacy store) unless an admin explicitly
+ * force-enabled that feature for this merchant.
  */
 export function isMerchantPathAllowedForServices(
 	pathname: string,
@@ -73,25 +63,24 @@ export function isMerchantPathAllowedForServices(
 	if (fk && enabledFeatures.includes(fk)) return true;
 	if (fk && disabledFeatures.includes(fk)) return false;
 
-	const slugs = serviceSlugs.length > 0 ? serviceSlugs : ['restaurant'];
+	const slugs = serviceSlugs.length > 0 ? serviceSlugs : ['retail'];
+	const resolved = resolveMultiServicePaths(slugs[0], slugs);
 
-	// Stay 100% consistent with getMerchantMainNavItems(): if Admin's DB `default_menus`
-	// explicitly includes this feature for any of the store's services (e.g. Pharmacy's
-	// "Order Board" -> /merchant/kds), allow the route so visible sidebar items never 403-redirect.
-	if (fk) {
-		for (const slug of slugs) {
-			const mapped = SERVICE_SLUG_TO_BUSINESS_TYPE_ID[slug] ?? slug;
-			const menus =
-				businessTypeRegistry.getDefaultMenus(slug) ?? businessTypeRegistry.getDefaultMenus(mapped);
-			if (menus && menus.includes(fk)) return true;
+	if (FOOD_ONLY_PATHS.includes(basePath) && !resolved.hasFood) return false;
+	if (PHARMACY_ONLY_PATHS.includes(basePath) && !resolved.hasPharmacy) return false;
+	if (resolved.hiddenPaths.has(basePath)) {
+		// Allow if Admin DB default_menus explicitly enabled it (e.g. Pharmacy Order Board -> /merchant/kds)
+		if (fk) {
+			for (const slug of slugs) {
+				const vertical = resolveSlugToVertical(slug);
+				const mapped = vertical === 'food' ? 'restaurant' : vertical;
+				const menus =
+					businessTypeRegistry.getDefaultMenus(slug) ?? businessTypeRegistry.getDefaultMenus(mapped);
+				if (menus && menus.includes(fk)) return true;
+			}
 		}
+		return false;
 	}
-
-	const hasFood = slugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
-	const hasPharmacy = slugs.some((s) => PHARMACY_SERVICE_SLUGS.has(s));
-
-	if (FOOD_ONLY_PATHS.includes(basePath) && !hasFood) return false;
-	if (PHARMACY_ONLY_PATHS.includes(basePath) && !hasPharmacy) return false;
 	return true;
 }
 
@@ -339,7 +328,7 @@ export function getMerchantMainNavItems(
 		}
 	];
 
-	const resolvedType = businessType ?? merchantStore.merchant?.business_type ?? 'restaurant';
+	const resolvedType = businessType ?? merchantStore.merchant?.business_type ?? 'retail';
 	const config = configForServiceSlug(resolvedType);
 	const enabledByAdmin = new Set(merchantStore.merchant?.enabled_features ?? []);
 	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
@@ -349,13 +338,17 @@ export function getMerchantMainNavItems(
 		: merchantStore.serviceSlugs.length
 			? merchantStore.serviceSlugs
 			: [resolvedType];
-	const isFoodType = effectiveSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
+
+	const multi = resolveMultiServicePaths(resolvedType, effectiveSlugs);
+	const primaryVerticalConfig = multi.primaryConfig;
+	const isFoodType = multi.hasFood;
 
 	// Union DB default_menus across ALL of this store's services (so a multi-service Superstore
 	// keeps features enabled by ANY of its services, not just the primary businessType).
 	let defaultMenuSet: Set<string> | null = null;
 	for (const slug of effectiveSlugs) {
-		const mapped = SERVICE_SLUG_TO_BUSINESS_TYPE_ID[slug] ?? slug;
+		const vertical = resolveSlugToVertical(slug);
+		const mapped = vertical === 'food' ? 'restaurant' : vertical;
 		const menus = businessTypeRegistry.getDefaultMenus(slug) ?? businessTypeRegistry.getDefaultMenus(mapped);
 		if (menus) {
 			if (!defaultMenuSet) defaultMenuSet = new Set<string>();
@@ -363,35 +356,35 @@ export function getMerchantMainNavItems(
 		}
 	}
 
-	// Every service this store offers gets its own config; a multi-service Superstore's menu is
-	// the UNION of what each of its services needs visible, not just the primary type's.
 	const serviceConfigs = effectiveSlugs.map(configForServiceSlug);
 	const dedupedConfigs = serviceConfigs.length > 0 ? serviceConfigs : [config];
-	// A path hides only if EVERY one of the store's services wants it hidden -- if any one
-	// service still needs it (e.g. a Restaurant+Grocery store still needs KDS/floor-plan for its
-	// restaurant side), it stays visible.
-	const hiddenEverywhere = dedupedConfigs.reduce<Set<string>>((acc, c, i) => {
-		if (i === 0) return new Set(c.hiddenMenuPaths);
-		const cPaths = new Set(c.hiddenMenuPaths);
-		return new Set([...acc].filter((p) => cPaths.has(p)));
-	}, new Set());
 
-	let filtered = items.filter(item => {
+	let filtered = items.filter((item) => {
 		const fk = pathToFeatureKey(item.href);
 		if (fk && enabledByAdmin.has(fk)) return true;
-		if (defaultMenuSet && fk) return defaultMenuSet.has(fk);
+		if (fk && disabledByAdmin.has(fk)) return false;
+		// Never leak food-only routes (Dine-in, Floor Plan, Boxes & Allergens) to non-food stores
 		if (!isFoodType && FOOD_ONLY_PATHS.includes(item.href)) return false;
-		return !hiddenEverywhere.has(item.href);
+		if (multi.hiddenPaths.has(item.href)) return false;
+		if (defaultMenuSet && fk) return defaultMenuSet.has(fk);
+		return true;
 	});
 
-	filtered = filtered.map(item => {
-		const override = config.menuOverrides[item.href];
-		if (!override) return item;
+	filtered = filtered.map((item) => {
+		const vOverride = primaryVerticalConfig.navOverrides[item.href];
+		const legacyOverride = config.menuOverrides[item.href];
+		const title = vOverride
+			? pickVerticalText(vOverride.title, isBn)
+			: legacyOverride
+				? (isBn ? (legacyOverride.titleBn || legacyOverride.title || item.title) : (legacyOverride.title || item.title))
+				: item.title;
+		const nextBadge = vOverride?.badge ?? legacyOverride?.badge;
+		const nextBadgeType = vOverride?.badgeType ?? legacyOverride?.badgeType;
 		return {
 			...item,
-			title: isBn ? (override.titleBn ?? item.title) : (override.title ?? item.title),
-			...(override.badge ? { badge: override.badge } : {}),
-			...(override.badgeType ? { badgeType: override.badgeType } : {})
+			title,
+			...(nextBadge && !badge(merchantOrders) ? { badge: nextBadge } : {}),
+			...(nextBadgeType && !badge(merchantOrders) ? { badgeType: nextBadgeType } : {})
 		};
 	});
 

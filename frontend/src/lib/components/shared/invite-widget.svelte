@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Share2, Copy, Loader2, Gift, Sparkles } from 'lucide-svelte';
@@ -45,7 +45,7 @@
 		},
 		rider: {
 			bn: '',
-			en: 'Get ৳300 bonus once your friend joins as a rider'
+			en: `Get ${formatPrice(300)} bonus once your friend joins as a rider`
 		},
 		merchant: {
 			bn: '',

@@ -9,6 +9,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import {
 		ArrowLeft,
 		Target,
@@ -349,15 +350,14 @@
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
 								{t('ui_user_segment')}
 							</label>
-							<select
+							<NativeSelect
 								bind:value={form.user_segment}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 							>
 								<option value="all">All Users</option>
 								<option value="new_users">New Users Only</option>
 								<option value="returning">Returning Customers</option>
 								<option value="vip">VIP / High Order Value</option>
-							</select>
+							</NativeSelect>
 						</div>
 					</div>
 
@@ -552,15 +552,14 @@
 					</div>
 					<div>
 						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('admin_col_status')}</label>
-						<select
+						<NativeSelect
 							bind:value={form.status}
-							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 						>
 							<option value="active">{t('active')}</option>
 							<option value="paused">{t('mads_status_paused')}</option>
 							<option value="completed">{t('ref_tab_completed')}</option>
 							<option value="archived">{t('archived')}</option>
-						</select>
+						</NativeSelect>
 					</div>
 				</div>
 			</Card>

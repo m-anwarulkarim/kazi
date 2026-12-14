@@ -22,6 +22,8 @@
 		Flame
 	} from 'lucide-svelte';
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 
 	interface MerchantProfile {
 		id: string;
@@ -102,10 +104,12 @@
 	let replyResult = $state<ReviewReplyResult | null>(null);
 	let replyLoading = $state(false);
 
+	let vc = $derived(merchantStore.verticalConfig);
+
 	let quickPrompts = $derived([
 		'What 3 actions should I take to boost my 7-day sales?',
-		'How can I bundle lunch combos to increase average order value?',
-		'Give kitchen prep tips to reduce rider waiting time during peak hours'
+		vc.catalogLabels.aiOptimizePrompt,
+		vc.catalogLabels.aiPrepTipPrompt
 	]);
 
 	let displayStoreName = $derived(
@@ -690,7 +694,7 @@
 			<CardHeader class="border-b border-border pb-3">
 				<CardTitle class="text-sm font-black flex items-center gap-2 text-foreground">
 					<Wand2 class="w-4 h-4 text-emerald-600" />
-					{t('mcop_menu_title')}
+					{pickVerticalText(vc.catalogLabels.aiGeneratorTitle, i18n.isBangla)}
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="p-5">
@@ -698,14 +702,14 @@
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 						<div class="sm:col-span-2">
 							<label for="menu-dish-name" class="text-xs font-bold text-foreground block mb-1">
-								{t('mcop_menu_dish_ph')}
+								{pickVerticalText(vc.catalogLabels.aiItemNameLabel, i18n.isBangla)}
 							</label>
 							<input
 								id="menu-dish-name"
 								type="text"
 								required
 								bind:value={menuItemName}
-								placeholder={t('mcop_menu_dish_ph')}
+								placeholder={pickVerticalText(vc.catalogLabels.aiItemNameLabel, i18n.isBangla)}
 								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
 							/>
 						</div>

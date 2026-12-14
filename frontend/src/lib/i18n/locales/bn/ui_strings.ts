@@ -151,6 +151,7 @@ const uiStrings = {
 	ui_your_store: "আপনার স্টোর",
 	ui_pc_desktop: "পিসি",
 	ui_search: "সার্চ কার্ড",
+	ui_search_reviews: "রিভিউ সার্চ করুন...",
 	ui_real_preview: "লাইভ প্রিভিউ",
 	ui_your_ad_headline_will_appear_here: "শিরোনাম লিখলে এখানে দেখাবে",
 	ui_enter_your_promotional_description: "অফারের বিবরণ লিখুন...",

@@ -151,6 +151,7 @@ const uiStrings = {
 	ui_your_store: "Your Store",
 	ui_pc_desktop: "PC / Desktop",
 	ui_search: "Search",
+	ui_search_reviews: "Search reviews...",
 	ui_real_preview: "Real Preview",
 	ui_your_ad_headline_will_appear_here: "Your ad headline will appear here",
 	ui_enter_your_promotional_description: "Enter your promotional description...",

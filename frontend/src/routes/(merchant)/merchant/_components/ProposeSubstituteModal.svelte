@@ -13,6 +13,8 @@
 	import { formatMoney, tr } from '../_lib/format';
 	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 
 	let {
 		actions
@@ -192,7 +194,7 @@
 				<div>
 					<div class="flex items-center justify-between mb-1.5">
 						<label class="text-xs font-bold text-foreground uppercase tracking-wider">
-							2. {t('select_substitute_product_from_menu')}
+							2. {pickVerticalText(merchantStore.verticalConfig.catalogLabels.substitutePromptTitle, i18n.isBangla)}
 						</label>
 						{#if menuItems.length > 5}
 							<input

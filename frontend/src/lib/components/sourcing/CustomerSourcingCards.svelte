@@ -2,6 +2,7 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus } from 'lucide-svelte';
 
@@ -49,9 +50,7 @@
 	let reqSeq = 0;
 
 	function fmtMoney(minor: number, cur?: string): string {
-		const code = (cur || country.current?.currency_code || 'BDT').toUpperCase();
-		const sym = code === 'GBP' ? '£' : code === 'USD' ? '$' : code === 'EUR' ? '€' : '৳';
-		return `${sym}${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+		return formatPrice(minor / 100, cur || country.current?.currency_code || 'BDT');
 	}
 
 	function sourcingQty(candidateKey: string): number {

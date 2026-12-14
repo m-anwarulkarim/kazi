@@ -3,6 +3,7 @@
   import { businessTypeRegistry } from "$lib/config/business-types-registry.svelte";
   import { pathToFeatureKey } from "$lib/config/business-types";
   import { merchantStore, featureForPath, type Feature } from "./merchant/_lib/merchant.svelte";
+  import { pickVerticalText } from "$lib/config/merchant-vertical-config";
   import { sound } from "./merchant/_lib/sound.svelte";
   import { errorText } from "./merchant/_lib/format";
   import { page, navigating } from "$app/state";
@@ -384,6 +385,13 @@
   let activeHeaderMeta = $derived.by(() => {
     const p = page.url.pathname;
     const term = merchantStore.terminology;
+    const vc = merchantStore.verticalConfig;
+    if (p.startsWith("/merchant/kds")) {
+      return {
+        title: pickVerticalText(vc.orderLabels.boardTitle, isBn),
+        subtitle: pickVerticalText(vc.orderLabels.boardSubtitle, isBn),
+      };
+    }
     if (p.startsWith("/merchant/menu/master-catalog")) {
       return { title: "Master Catalog", subtitle: "Browse & add pre-built products to your store" };
     }
@@ -1204,7 +1212,7 @@
               <VerticalIcon key={merchantStore.terminology.iconKey} class="w-5 h-5" />
             {/if}
             <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
-              >{merchantStore.isFoodStore ? t('live_kds') : merchantStore.isPharmacy ? 'Counter' : 'Live'}</span
+              >{pickVerticalText(merchantStore.verticalConfig.orderLabels.mobileLiveNavLabel, isBn)}</span
             >
           </a>
 

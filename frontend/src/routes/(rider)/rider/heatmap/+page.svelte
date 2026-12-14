@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import LeafletMap, {
 		type MapCircle,
@@ -131,7 +131,7 @@
 	function estEarnings(z: HeatmapPoint): string {
 		const base = 40;
 		const surge = z.surge_multiplier ?? 1;
-		return `৳${Math.round(base * surge)}–${Math.round(base * surge * 1.6)}`;
+		return `${formatPrice(Math.round(base * surge))}–${formatPrice(Math.round(base * surge * 1.6))}`;
 	}
 
 	let circles = $derived<MapCircle[]>(

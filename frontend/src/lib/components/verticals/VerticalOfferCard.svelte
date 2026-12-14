@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { VerticalConfig, VerticalOffer } from '$lib/config/verticals-catalog';
 	import { mediaUrl } from '$lib/utils/media-url';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -112,7 +112,7 @@
 						</div>
 					{:else}
 						<div class="text-xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
-							৳{offer.price_bdt.toLocaleString()}
+							{formatPrice(offer.price_bdt)}
 						</div>
 					{/if}
 					{#if offer.rating_count > 0}
@@ -164,9 +164,9 @@
 					<div class="flex items-center justify-between text-[11px] font-bold">
 						<span class="text-emerald-700 dark:text-[#00EB79] inline-flex items-center gap-1">
 							<HeartHandshake class="w-3.5 h-3.5" />
-							{t('ui_raised')}: ৳{charityRaisedBdt.toLocaleString()}
+							{t('ui_raised')}: {formatPrice(charityRaisedBdt)}
 						</span>
-						<span class="text-slate-500">{t('ui_goal')}: ৳{charityGoalBdt.toLocaleString()}</span>
+						<span class="text-slate-500">{t('ui_goal')}: {formatPrice(charityGoalBdt)}</span>
 					</div>
 					<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
 						<div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#00EB79]" style={`width: ${charityPct}%`}></div>

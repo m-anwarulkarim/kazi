@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -372,7 +372,7 @@
 	function fmtMoney(taka: number) {
 		// dinein_preorders / dinein_group_members / dinein_qr_rounds store subtotal as
 		// NUMERIC(12,2) taka directly — unlike order-module amounts, these are not paisa.
-		return `৳${(taka ?? 0).toFixed(0)}`;
+		return formatPrice((taka ?? 0).toFixed(0));
 	}
 
 	function starCount(rating: number) {

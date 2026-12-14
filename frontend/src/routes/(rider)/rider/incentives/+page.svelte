@@ -2,7 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, formatPrice } from "$lib/i18n/index.svelte.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "svelte-sonner";
@@ -94,9 +94,7 @@
   }
 
   function formatMoney(paisa: number): string {
-    return (
-      "৳" + Math.round(paisa / 100).toLocaleString(i18n.isBangla ? "bn-BD" : "en-US")
-    );
+    return formatPrice(Math.round(paisa / 100));
   }
 
   function formatHour(hour: number): string {

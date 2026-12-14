@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t } from '$lib/i18n/index.svelte.js';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -525,7 +526,7 @@
 				<p class="text-base font-bold text-foreground">No categories created yet</p>
 				<p class="text-xs text-muted-foreground max-w-md mx-auto">
 					{#if policy.can_create_root}
-						Create your first root category to start organizing your menu. You can then add subcategories under any root category.
+						{pickVerticalText(merchantStore.verticalConfig.catalogLabels.emptyCategoryHint, i18n.isBangla)}
 					{:else}
 						Root categories for this store are managed by the admin. Once added, you can create subcategories under them.
 					{/if}

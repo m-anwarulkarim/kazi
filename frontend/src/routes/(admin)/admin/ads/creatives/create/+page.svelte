@@ -10,6 +10,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import {
 		ArrowLeft,
 		Layers,
@@ -203,24 +204,22 @@
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
 							{t('campaign')}
 						</label>
-						<select
+						<NativeSelect
 							bind:value={form.campaign_id}
 							onchange={handleCampaignChange}
-							class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
 						>
 							{#each campaigns as c}
 								<option value={c.id}>{c.name}</option>
 							{/each}
-						</select>
+						</NativeSelect>
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
 							{t('ad_set')}
 						</label>
-						<select
+						<NativeSelect
 							bind:value={form.ad_set_id}
-							class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
 						>
 							{#if filteredSets.length === 0}
 								<option value="">{t('no_ad_sets_in_this_campaign')}</option>
@@ -229,7 +228,7 @@
 									<option value={s.id}>{s.name}</option>
 								{/each}
 							{/if}
-						</select>
+						</NativeSelect>
 					</div>
 				</div>
 

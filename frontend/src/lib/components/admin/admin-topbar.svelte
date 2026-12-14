@@ -28,6 +28,7 @@
   import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import { auth } from "$lib/stores/auth.svelte";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
 
   interface Props {
@@ -58,6 +59,14 @@
 
   let profileMenuOpen = $state(false);
   let uploadingAvatar = $state(false);
+  let avatarFailed = $state(false);
+  const avatarSrc = $derived(mediaUrl(auth.user?.avatar_url));
+  const brandLogoSrc = $derived(mediaUrl(adminBranding.logoUrl));
+
+  $effect(() => {
+    void avatarSrc;
+    avatarFailed = false;
+  });
   let avatarInputEl = $state<HTMLInputElement | null>(null);
 
   async function handleAdminAvatarUpload(event: Event) {
@@ -124,8 +133,8 @@
       <div
         class="w-8 h-8 rounded-xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
       >
-        {#if adminBranding.logoUrl}
-          <img src={adminBranding.logoUrl} alt={adminBranding.brandName} class="w-full h-full object-cover" />
+        {#if brandLogoSrc}
+          <img src={brandLogoSrc} alt={adminBranding.brandName} class="w-full h-full object-cover" />
         {:else}
           <Flame class="w-4 h-4" />
         {/if}
@@ -165,8 +174,8 @@
       title={auth.user?.full_name || t("admin_nav_my_activity")}
       class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
     >
-      {#if auth.user?.avatar_url}
-        <img src={auth.user.avatar_url} alt={auth.user.full_name || "Admin"} class="w-full h-full object-cover" />
+      {#if avatarSrc && !avatarFailed}
+        <img src={avatarSrc} alt={auth.user?.full_name || "Admin"} onerror={() => (avatarFailed = true)} class="w-full h-full object-cover" />
       {:else}
         {userInitials}
       {/if}
@@ -252,8 +261,8 @@
         <div
           class="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-[11px] shrink-0"
         >
-          {#if auth.user?.avatar_url}
-            <img src={auth.user.avatar_url} alt={auth.user.full_name || "Admin"} class="w-full h-full object-cover" />
+          {#if avatarSrc && !avatarFailed}
+            <img src={avatarSrc} alt={auth.user?.full_name || "Admin"} onerror={() => (avatarFailed = true)} class="w-full h-full object-cover" />
           {:else}
             {userInitials}
           {/if}
@@ -273,8 +282,8 @@
         <div class="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 p-3 space-y-2.5">
           <div class="flex items-center gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div class="w-11 h-11 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-sm shrink-0">
-              {#if auth.user?.avatar_url}
-                <img src={auth.user.avatar_url} alt="Avatar" class="w-full h-full object-cover" />
+              {#if avatarSrc && !avatarFailed}
+                <img src={avatarSrc} alt={auth.user?.full_name || "Admin"} onerror={() => (avatarFailed = true)} class="w-full h-full object-cover" />
               {:else}
                 {userInitials}
               {/if}

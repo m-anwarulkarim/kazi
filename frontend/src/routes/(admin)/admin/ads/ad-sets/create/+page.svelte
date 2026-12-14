@@ -10,6 +10,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import {
 		ArrowLeft,
 		Target,
@@ -226,15 +227,14 @@
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
 						{t('parent_campaign')}
 					</label>
-					<select
+					<NativeSelect
 						bind:value={form.campaign_id}
-						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 					>
 						<option value="">{t('select_campaign')}</option>
 						{#each campaigns as c}
 							<option value={c.id}>{c.name} ({c.merchant_name})</option>
 						{/each}
-					</select>
+					</NativeSelect>
 				</div>
 
 				<!-- Ad Set Name -->
@@ -420,15 +420,14 @@
 								<Users class="w-4 h-4 text-indigo-600" />
 								<span>{t('user_behavior_segment')}</span>
 							</div>
-							<select
+							<NativeSelect
 								bind:value={form.user_segment}
-								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
 							>
 								<option value="all">{t('all_active_users')}</option>
 								<option value="active_7d">{t('ordered_in_last_7_days')}</option>
 								<option value="cart_abandoners">{t('cart_abandoners')}</option>
 								<option value="high_value">{t('high_value_10_orders')}</option>
-							</select>
+							</NativeSelect>
 						{:else if form.audience_type === 'retargeting'}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<Clock class="w-4 h-4 text-indigo-600" />

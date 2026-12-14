@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -52,9 +52,7 @@
 	let categoryDrafts = $state<Record<string, string>>({});
 
 	function fmtMinor(minor: number, cur?: string): string {
-		const code = (cur || currencyCode || country.current?.currency_code || 'BDT').toUpperCase();
-		const sym = code === 'GBP' ? '£' : code === 'USD' ? '$' : code === 'EUR' ? '€' : '৳';
-		return `${sym}${(minor / 100).toFixed(2)}`;
+		return formatPrice(minor / 100, cur || currencyCode || country.current?.currency_code || 'BDT');
 	}
 
 	function calcMarkupPct(srcMinor: number, sellMajor: number): number {

@@ -6,6 +6,8 @@
 	import { toast } from 'svelte-sonner';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import {
 		BarChart3,
 		TrendingUp,
@@ -157,7 +159,7 @@
 		rows.push(['Cancellation Rate (%)', Number(summary.cancellation_rate || 0).toFixed(1)]);
 		rows.push(['Active Orders', String(summary.active_orders)]);
 		rows.push(['Total Cancelled Orders', String(summary.cancelled_orders)]);
-		rows.push(['Avg Prep Time (min)', Number(summary.avg_prep_time || 0).toFixed(1)]);
+		rows.push([pickVerticalText(merchantStore.verticalConfig.orderLabels.prepTimeMetric, i18n.isBangla), Number(summary.avg_prep_time || 0).toFixed(1)]);
 		rows.push(['Repeat Customer (%)', Number(summary.repeat_customer_pct || 0).toFixed(1)]);
 		rows.push(['Repeat / Unique Customers', `${summary.repeat_customers} / ${summary.unique_customers}`]);
 
@@ -391,13 +393,13 @@
 			<div class="bg-background rounded-2xl border border-border/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-muted-foreground">
-						{t('admin_col_prep_time')}
+						{pickVerticalText(merchantStore.verticalConfig.orderLabels.prepTimeMetric, i18n.isBangla)}
 					</p>
 					<p class="text-xl font-black text-foreground font-mono mt-0.5">
 						{formatNumber(Number(summary.avg_prep_time || 0).toFixed(1))} {t('mins_98')}
 					</p>
 					<p class="text-[11px] text-muted-foreground mt-0.5">
-						{t('kitchen_dispatch_speed')}
+						{pickVerticalText(merchantStore.verticalConfig.orderLabels.dispatchSpeedLabel, i18n.isBangla)}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">

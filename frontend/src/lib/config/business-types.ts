@@ -24,6 +24,7 @@ import {
 } from 'lucide-svelte';
 import type { ComponentType } from 'svelte';
 import { businessTypeRegistry, type DynamicBusinessType } from './business-types-registry.svelte';
+import { MERCHANT_VERTICAL_CONFIG, resolveSlugToVertical } from './merchant-vertical-config';
 
 // ─── Field definition for dynamic registration forms ───
 
@@ -252,9 +253,19 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 			}
 		],
 		menuOverrides: {
-			'/merchant': { title: 'Live Orders', titleBn: '' },
-			'/merchant/kds': { title: 'Order Board', titleBn: '', badge: 'QUEUE' },
-			'/merchant/menu': { title: 'Medicines & Stock', titleBn: '' }
+			'/merchant': {
+				title: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant'].title.bn
+			},
+			'/merchant/kds': {
+				title: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant/kds'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant/kds'].title.bn,
+				badge: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant/kds'].badge
+			},
+			'/merchant/menu': {
+				title: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant/menu'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.pharmacy.navOverrides['/merchant/menu'].title.bn
+			}
 		}
 	},
 	{
@@ -306,9 +317,58 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 		],
 		extraMenuItems: [],
 		menuOverrides: {
-			'/merchant': { title: 'Live Orders', titleBn: '' },
-			'/merchant/kds': { title: 'Packing Queue', titleBn: '', badge: 'EXPRESS' },
-			'/merchant/menu': { title: 'Products & Stock', titleBn: '' }
+			'/merchant': {
+				title: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant'].title.bn
+			},
+			'/merchant/kds': {
+				title: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant/kds'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant/kds'].title.bn,
+				badge: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant/kds'].badge
+			},
+			'/merchant/menu': {
+				title: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant/menu'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.grocery_mart.navOverrides['/merchant/menu'].title.bn
+			}
+		}
+	},
+	{
+		id: 'retail',
+		labelEn: 'Retail & Convenience',
+		labelBn: 'রিটেইল ও স্টোর',
+		icon: Store,
+		descEn: 'Retail, convenience & general goods',
+		descBn: 'রিটেইল ও জেনারেল স্টোর',
+		registrationFields: [
+			{
+				key: 'trade_license',
+				type: 'text',
+				labelEn: 'Trade License Number',
+				labelBn: 'ট্রেড লাইসেন্স নম্বর',
+				required: false
+			}
+		],
+		hiddenMenuPaths: [
+			'/merchant/reservations',
+			'/merchant/floor-live',
+			'/merchant/floor-plan',
+			'/merchant/subscriptions'
+		],
+		extraMenuItems: [],
+		menuOverrides: {
+			'/merchant': {
+				title: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant'].title.bn
+			},
+			'/merchant/kds': {
+				title: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant/kds'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant/kds'].title.bn,
+				badge: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant/kds'].badge
+			},
+			'/merchant/menu': {
+				title: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant/menu'].title.en,
+				titleBn: MERCHANT_VERTICAL_CONFIG.retail.navOverrides['/merchant/menu'].title.bn
+			}
 		}
 	},
 	{
@@ -384,7 +444,9 @@ const CONFIG_MAP = new Map(BUSINESS_TYPES.map((c) => [c.id, c]));
 
 /** Combine an admin-managed type with the built-in preset named by its base_type. */
 function fromDynamic(d: DynamicBusinessType): BusinessTypeConfig {
-	const preset = CONFIG_MAP.get(d.base_type) ?? CONFIG_MAP.get('restaurant')!;
+	const fallbackKey = resolveSlugToVertical(d.base_type || d.slug);
+	const fallbackId = fallbackKey === 'food' ? 'restaurant' : fallbackKey;
+	const preset = CONFIG_MAP.get(d.base_type) ?? CONFIG_MAP.get(fallbackId) ?? CONFIG_MAP.get('retail')!;
 	return {
 		...preset,
 		id: d.slug,
@@ -399,7 +461,11 @@ function fromDynamic(d: DynamicBusinessType): BusinessTypeConfig {
 export function getBusinessTypeConfig(id: string): BusinessTypeConfig {
 	const dyn = businessTypeRegistry.items.find((d) => d.slug === id);
 	if (dyn) return fromDynamic(dyn);
-	return CONFIG_MAP.get(id) ?? CONFIG_MAP.get('restaurant')!;
+	const exact = CONFIG_MAP.get(id);
+	if (exact) return exact;
+	const vertical = resolveSlugToVertical(id);
+	const mappedId = vertical === 'food' ? 'restaurant' : vertical;
+	return CONFIG_MAP.get(mappedId) ?? CONFIG_MAP.get('retail')!;
 }
 
 /** Admin-managed list once loaded; built-in presets while offline / before the first load. */

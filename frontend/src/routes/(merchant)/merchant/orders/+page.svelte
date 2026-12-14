@@ -90,7 +90,7 @@
 	const summary = (o: MerchantOrder) => o.items.map((it) => `${it.quantity}x ${it.item_name}`).join(', ');
 
 	function printKot(o: MerchantOrder) {
-		printContent(generateKOT(o, i18n.isBangla ? 'bn' : 'en'), `KOT #${o.order_number}`);
+		printContent(generateKOT(o, i18n.isBangla ? 'bn' : 'en'), `${merchantStore.verticalConfig.orderLabels.printTicketPrefix} #${o.order_number}`);
 	}
 	function printReceipt(o: MerchantOrder) {
 		const m = merchantStore.profile;

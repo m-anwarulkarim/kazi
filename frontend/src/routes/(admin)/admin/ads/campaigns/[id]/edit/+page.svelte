@@ -9,6 +9,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import {
 		ArrowLeft,
 		Megaphone,
@@ -273,23 +274,21 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
 						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('ui_buying_type')}</label>
-						<select
+						<NativeSelect
 							bind:value={form.buying_type}
-							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 						>
 							<option value="auction">Auction (Dynamic Bid)</option>
 							<option value="fixed">Fixed / Reservation</option>
-						</select>
+						</NativeSelect>
 					</div>
 					<div>
 						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('ui_budget_level')}</label>
-						<select
+						<NativeSelect
 							bind:value={form.budget_type}
-							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 						>
 							<option value="adset">Ad Set Budget (ABO)</option>
 							<option value="campaign">Campaign Budget (CBO)</option>
-						</select>
+						</NativeSelect>
 					</div>
 				</div>
 
@@ -337,15 +336,14 @@
 					</div>
 					<div>
 						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('admin_col_status')}</label>
-						<select
+						<NativeSelect
 							bind:value={form.status}
-							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 						>
 							<option value="active">{t('active')}</option>
 							<option value="paused">{t('mads_status_paused')}</option>
 							<option value="completed">{t('ref_tab_completed')}</option>
 							<option value="archived">{t('archived')}</option>
-						</select>
+						</NativeSelect>
 					</div>
 				</div>
 			</Card>

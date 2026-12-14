@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
@@ -489,7 +489,7 @@
 											{isBn && product.name_bn ? product.name_bn : product.name}
 										</p>
 										<p class="text-xs text-muted-foreground">
-											৳{(product.price / 100).toLocaleString()}
+											{formatPrice(product.price / 100)}
 											{#if product.shipping_category}
 												<span class="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-muted/10 text-[10px] font-semibold text-muted-foreground">
 													{product.shipping_category}

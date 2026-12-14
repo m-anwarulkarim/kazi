@@ -280,9 +280,9 @@
 			return ['Find pharmacy stores near me', 'How do I upload a prescription?', 'Show my vouchers'];
 		}
 		if (p.includes('/orders')) {
-			return ['Track my active order', 'Show my available vouchers', 'Find food deals near me'];
+			return ['Track my active order', 'Show my available vouchers', 'Find nearby deals'];
 		}
-		return ['Track my active order', 'Show my available vouchers', 'Find biryani near me'];
+		return ['Track my active order', 'Show my available vouchers', 'Find stores near me'];
 	});
 
 	type MessageSegment =

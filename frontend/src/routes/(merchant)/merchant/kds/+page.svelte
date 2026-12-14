@@ -15,8 +15,10 @@
 		Kanban,
 		LayoutGrid,
 		PackageCheck,
+		Pill,
 		RefreshCw,
 		Search,
+		Store,
 		Sun,
 		ArrowUpDown,
 		Volume2,
@@ -25,6 +27,7 @@
 	} from 'lucide-svelte';
 	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { clock } from '../_lib/clock.svelte';
@@ -44,8 +47,20 @@
 
 	const board = new KdsBoard();
 	const poller = board.poller;
-	const isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
 	const isBn = $derived(i18n.isBangla);
+	const vc = $derived(merchantStore.verticalConfig);
+	const BoardIcon = $derived(
+		vc.orderLabels.actionIconKey === 'cooking-pot'
+			? CookingPot
+			: vc.orderLabels.actionIconKey === 'pill'
+				? Pill
+				: vc.orderLabels.actionIconKey === 'store'
+					? Store
+					: PackageCheck
+	);
+	const inProgressLabel = $derived(pickVerticalText(vc.orderLabels.inProgressTab, isBn));
+	const boardTitle = $derived(pickVerticalText(vc.orderLabels.boardTitle, isBn));
+	const boardSubtitle = $derived(pickVerticalText(vc.orderLabels.boardSubtitle, isBn));
 
 	let view = $state<View>('grid');
 	let tab = $state<Tab>('new');
@@ -77,8 +92,8 @@
 	const overdueCount = $derived(board.tickets.filter(isOverdue).length);
 
 	const tabs = $derived([
-		{ key: 'new' as Tab, label: t('new_3'), count: newT.length, icon: CookingPot },
-		{ key: 'cooking' as Tab, label: isPharmacy ? (t('ui_packing')) : t('cooking'), count: cookingT.length, icon: Flame },
+		{ key: 'new' as Tab, label: t('new_3'), count: newT.length, icon: BoardIcon },
+		{ key: 'cooking' as Tab, label: inProgressLabel, count: cookingT.length, icon: Flame },
 		{ key: 'ready' as Tab, label: t('ready'), count: readyT.length, icon: CheckCircle2 },
 		{ key: 'transit' as Tab, label: t('on_the_way_3'), count: transitT.length, icon: Bike },
 		{ key: 'scheduled' as Tab, label: t('scheduled'), count: scheduledT.length, icon: CalendarClock },
@@ -111,7 +126,7 @@
 
 	const columns = $derived([
 		{ key: 'new', title: t('new_orders_2'), tone: 'border-amber-300/80 bg-amber-50/50', list: refine(newT) },
-		{ key: 'cooking', title: isPharmacy ? (t('ui_packing')) : t('cooking'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
+		{ key: 'cooking', title: inProgressLabel, tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
 		{ key: 'ready', title: t('ready'), tone: 'border-emerald-300/80 bg-emerald-50/50', list: refine(readyT) },
 		{ key: 'transit', title: t('on_the_way_3'), tone: 'border-cyan-300/80 bg-cyan-50/50', list: refine(transitT) }
 	]);
@@ -256,7 +271,7 @@
 </script>
 
 <svelte:head>
-	<title>{t('kitchen_display_kds_kazi_merchant')}</title>
+	<title>{boardTitle} | KAZI Merchant</title>
 </svelte:head>
 
 <OrderDialogs actions={board.actions} />
@@ -265,12 +280,12 @@
 	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
 		<div class="flex items-center gap-3">
 			<div class="w-12 h-12 rounded-2xl bg-linear-to-tr from-primary to-violet-500 text-white flex items-center justify-center shadow-md shadow-primary/20">
-				<CookingPot class="w-6 h-6" />
+				<BoardIcon class="w-6 h-6" />
 			</div>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-foreground">{isPharmacy ? (t('ui_pharmacy_order_board')) : t('kitchen_display_19')}</h1>
+				<h1 class="text-xl sm:text-2xl font-black text-foreground">{boardTitle}</h1>
 				<p class="text-xs text-muted-foreground mt-0.5">
-					{isPharmacy ? (t('ui_live_prescription_medicine_queue_packing_a')) : t('live_tickets_prep_timers_and_rider_handover')}
+					{boardSubtitle}
 				</p>
 			</div>
 		</div>
@@ -352,7 +367,7 @@
 			<div class="text-3xl font-black text-amber-950 mt-0.5">{formatNumber(newT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-violet-50/70 border border-violet-200">
-			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{isPharmacy ? (t('ui_packing')) : t('cooking')}</div>
+			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{inProgressLabel}</div>
 			<div class="text-3xl font-black text-violet-950 mt-0.5">{formatNumber(cookingT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">

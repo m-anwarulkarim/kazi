@@ -4,7 +4,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { safeHref } from '$lib/utils/safe-href';
 	import type { VerticalConfig, VerticalOffer } from '$lib/config/verticals-catalog';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -338,7 +338,7 @@
 									{/if}
 								</div>
 								<p class="text-[11px] text-slate-500 dark:text-slate-400">
-									{b.provider_name || ''} • ৳{((b.amount_paisa || 0) / 100).toLocaleString()} ({b.payment_method} / {b.payment_status})
+									{b.provider_name || ''} • {formatPrice((b.amount_paisa || 0) / 100)} ({b.payment_method} / {b.payment_status})
 								</p>
 							</div>
 
@@ -453,7 +453,7 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 pt-1">
 				{cancelTarget?.payment_method === 'wallet' && cancelTarget?.payment_status === 'paid'
-					? (`Cancelling #${cancelTarget?.booking_number} will automatically refund ৳${((cancelTarget?.amount_paisa || 0) / 100).toLocaleString()} to your KAZI Wallet.`)
+					? (`Cancelling #${cancelTarget?.booking_number} will automatically refund ${formatPrice((cancelTarget?.amount_paisa || 0) / 100)} to your KAZI Wallet.`)
 					: (`Are you sure you want to cancel booking #${cancelTarget?.booking_number}?`)}
 			</Dialog.Description>
 		</Dialog.Header>

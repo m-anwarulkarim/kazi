@@ -19,6 +19,14 @@ import {
 	getVerticalTerminology,
 	type VerticalTerminology
 } from '$lib/config/vertical-form-schemas';
+import {
+	getMerchantVerticalConfig,
+	resolveMerchantVertical,
+	isFoodVerticalSlug,
+	isPharmacyVerticalSlug,
+	type MerchantVerticalConfig,
+	type MerchantVerticalKey
+} from '$lib/config/merchant-vertical-config';
 
 export type StaffRole =
 	| 'owner'
@@ -245,15 +253,23 @@ class MerchantStore {
 	}
 
 	get isFoodStore(): boolean {
-		return this.serviceSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
+		return this.serviceSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s) || isFoodVerticalSlug(s));
 	}
 
 	get isPharmacy(): boolean {
-		return this.serviceSlugs.some((s) => PHARMACY_SERVICE_SLUGS.has(s));
+		return this.serviceSlugs.some((s) => PHARMACY_SERVICE_SLUGS.has(s) || isPharmacyVerticalSlug(s));
 	}
 
 	get isRetailOrGrocery(): boolean {
-		return this.serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s));
+		return this.serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s)) || this.verticalKey === 'grocery_mart' || this.verticalKey === 'retail';
+	}
+
+	get verticalKey(): MerchantVerticalKey {
+		return resolveMerchantVertical(this.profile?.business_type, this.serviceSlugs);
+	}
+
+	get verticalConfig(): MerchantVerticalConfig {
+		return getMerchantVerticalConfig(this.profile?.business_type, this.serviceSlugs);
 	}
 
 	/** Union of enabled Merchant Settings modules from backend (with safe slug defaults fallback). */

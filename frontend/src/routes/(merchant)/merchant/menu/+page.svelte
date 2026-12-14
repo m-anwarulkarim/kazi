@@ -38,6 +38,7 @@
 	} from 'lucide-svelte';
 	import MenuTabs from '../_components/MenuTabs.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import {
 		fetchMenu,
 		fetchMerchantId,
@@ -48,6 +49,9 @@
 
 	type AvailabilityFilter = 'all' | 'in_stock' | 'out_of_stock';
 	type SortKey = 'none' | 'name' | 'price' | 'stock';
+
+	const vc = $derived(merchantStore.verticalConfig);
+	const isBn = $derived(i18n.isBangla);
 
 	let categories = $state<MenuCategory[]>([]);
 	let items = $state<MenuItem[]>([]);
@@ -521,7 +525,7 @@
 						<th class={th}>{t('p4_category')}</th>
 						<th class={th}>{@render sortBtn('price', t('p4_price'))}</th>
 						<th class={th}>{@render sortBtn('stock', t('p4_stock'))}</th>
-						<th class={th}>{merchantStore.isFoodStore ? t('p4_prep_time') : 'Packaging Time'}</th>
+						<th class={th}>{pickVerticalText(vc.orderLabels.prepTimeColumnLabel, isBn)}</th>
 						<th class="{th} text-center min-w-[140px]">{t('p4_live_status')}</th>
 						<th class="{th} text-right">{t('p4_action')}</th>
 					</tr>
@@ -545,7 +549,7 @@
 										src={item.image_url || ''}
 										alt={item.name}
 										mode="smart"
-										fallbackIcon={merchantStore.isFoodStore ? 'utensils' : 'package'}
+										fallbackIcon={vc.orderLabels.fallbackItemIcon}
 										class="w-full h-full"
 									/>
 									{#if uploadingItemId === item.id}
@@ -562,7 +566,7 @@
 								{#if item.name_bn && item.name_bn !== item.name}
 									<p class="text-xs text-muted-foreground mt-0.5">{item.name_bn}</p>
 								{/if}
-								{#if merchantStore.isFoodStore}
+								{#if vc.key === 'food'}
 									<div class="flex items-center gap-1.5 mt-1.5">
 										{#if item.food_type === 'VEG'}
 											<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">VEG</Badge>

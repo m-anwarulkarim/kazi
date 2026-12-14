@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	/**
 	 * All lifecycle buttons for ONE order, driven by `orderFlags(order)` and the shared `OrderActions`.
 	 * Used by `OrderCard` (size "lg": big touch targets) and the orders table/rows (size "sm").
 	 * Accept/Reject open dialogs hosted by `OrderDialogs` - render that component once on the page.
 	 */
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { CookingPot, CheckCircle2, XCircle, Bike, PackageCheck, Sparkles, Phone } from 'lucide-svelte';
+	import { CookingPot, CheckCircle2, XCircle, Bike, PackageCheck, Sparkles, Phone, Pill, Store } from 'lucide-svelte';
 	import { hasRider, orderFlags, type MerchantOrder, type OrderActions } from '../_lib/orders.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { tr } from '../_lib/format';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
@@ -27,6 +28,18 @@
 	const iconSize = $derived(size === 'xl' ? 'w-5 h-5' : 'w-4 h-4');
 	const grow = $derived(size === 'xl' || size === 'lg' ? 'flex-1' : '');
 	const n = $derived(order.order_number);
+	const isBn = $derived(i18n.isBangla);
+	const vc = $derived(merchantStore.verticalConfig);
+	const ActionIcon = $derived(
+		vc.orderLabels.actionIconKey === 'cooking-pot'
+			? CookingPot
+			: vc.orderLabels.actionIconKey === 'pill'
+				? Pill
+				: vc.orderLabels.actionIconKey === 'store'
+					? Store
+					: PackageCheck
+	);
+	const startActionLabel = $derived(pickVerticalText(vc.orderLabels.startAction, isBn));
 
 	const counterSub = $derived(
 		(order.substitutions || []).find((s: any) => s.status === 'customer_countered')
@@ -53,7 +66,7 @@
 				aria-label={`Accept order ${n}`}
 				onclick={() => actions.askAccept(order)}
 			>
-				<CookingPot class={iconSize} />
+				<ActionIcon class={iconSize} />
 				{t('accept_job')}
 			</Button>
 
@@ -86,11 +99,11 @@
 			<Button
 				class="{grow} {h} bg-purple-600 hover:bg-purple-700 text-white font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
-				aria-label={`Start cooking order ${n}`}
+				aria-label={`${startActionLabel} order ${n}`}
 				onclick={() => actions.startCooking(order)}
 			>
-				<CookingPot class={iconSize} />
-				{busy ? t('please_wait_1') : t('start_cooking')}
+				<ActionIcon class={iconSize} />
+				{busy ? t('please_wait_1') : startActionLabel}
 			</Button>
 		{:else if f.canMarkReady}
 			<Button

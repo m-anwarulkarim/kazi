@@ -2,7 +2,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { safeHref } from '$lib/utils/safe-href';
 	import QRCode from 'qrcode';
 	import { QrCode, Stethoscope, Video, Printer, ExternalLink, Pill, Calendar, CheckCircle2, Ticket } from 'lucide-svelte';
@@ -96,7 +96,7 @@
 						<div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
 							<p class="text-slate-500 text-[11px]">{t('ui_amount')}</p>
 							<p class="font-black text-emerald-600 dark:text-[#00EB79] mt-0.5">
-								৳{((booking.amount_paisa || 0) / 100).toLocaleString()} ({booking.payment_status})
+								{formatPrice((booking.amount_paisa || 0) / 100)} ({booking.payment_status})
 							</p>
 						</div>
 

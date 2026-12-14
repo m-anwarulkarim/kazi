@@ -6,6 +6,7 @@
 	import { searchPlaces } from '../_lib/places';
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { country } from '$lib/stores/country.svelte';
 	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -61,6 +62,9 @@
 		PAYOUT_METHODS,
 		WEEK_DAYS
 	} from './_lib/constants';
+
+	const vc = $derived(merchantStore.verticalConfig);
+	const isBn = $derived(i18n.isBangla);
 
 	let merchantId = $state<string | null>(null);
 	let restaurant = $state<RestaurantDetails | null>(null);
@@ -1578,7 +1582,7 @@
 					/>
 					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-muted-foreground'}">
 						{formErrors.prep ??
-							merchantStore.isFoodStore
+							vc.key === 'food'
 								? 'Internal kitchen time used to decide when to dispatch a delivery rider.'
 								: 'Internal packing time used to decide when to dispatch a delivery rider.'}
 					</p>
@@ -1746,8 +1750,8 @@
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
 											: 'bg-background text-foreground border-border hover:border-border'}"
 									>
-										<div class="font-bold">{merchantStore.isFoodStore ? 'KOT' : 'Packing Slip'}</div>
-										<div class="text-[10px] opacity-80">{merchantStore.isFoodStore ? t('kitchen_ticket') : 'Order pick list'}</div>
+										<div class="font-bold">{pickVerticalText(vc.orderLabels.printTicketShort, isBn)}</div>
+										<div class="text-[10px] opacity-80">{pickVerticalText(vc.orderLabels.printTicketShortDesc, isBn)}</div>
 									</button>
 									<button
 										type="button"

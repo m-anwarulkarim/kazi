@@ -11,6 +11,7 @@
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { toast } from 'svelte-sonner';
 	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import {
 		CookingPot,
 		Clock,
@@ -30,7 +31,9 @@
 		Zap,
 		Flame,
 		WifiOff,
-		ClipboardCheck
+		ClipboardCheck,
+		Pill,
+		PackageCheck
 	} from 'lucide-svelte';
 	import { MerchantOrderStore, OrderActions, TodaySummaryStore } from './_lib/orders.svelte';
 	import { merchantStore } from './_lib/merchant.svelte';
@@ -64,7 +67,18 @@
 	const poller = store.poller;
 
 	let restaurant = $derived(merchantStore.profile);
-	let isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
+	const vc = $derived(merchantStore.verticalConfig);
+	const isBn = $derived(i18n.isBangla);
+	let isPharmacy = $derived(vc.key === 'pharmacy');
+	const DashboardIcon = $derived(
+		vc.orderLabels.actionIconKey === 'cooking-pot'
+			? CookingPot
+			: vc.orderLabels.actionIconKey === 'pill'
+				? Pill
+				: vc.orderLabels.actionIconKey === 'store'
+					? Store
+					: PackageCheck
+	);
 	let menuCategories = $state<MenuCategory[]>([]);
 	let menuLoading = $state(false);
 	let togglingOpen = $state(false);
@@ -354,7 +368,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-					{merchantStore.isPharmacy ? 'VERIFYING & PACKING' : merchantStore.isFoodStore ? t('in_the_kitchen') : 'PACKING & PREPARING'}
+					{pickVerticalText(merchantStore.verticalConfig.orderLabels.inProgressCardTitle, i18n.isBangla)}
 				</span>
 				<div class="flex items-center gap-1.5">
 					<PresenceAvatars users={presence.othersOnTab('/merchant', 'COOKING')} size="xs" max={2} />
@@ -365,7 +379,7 @@
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
 			<span class="text-[11px] text-muted-foreground mt-1 block">
-				{merchantStore.isPharmacy ? 'Accepted & packing medicines' : merchantStore.isFoodStore ? t('accepted_and_cooking') : 'Accepted & packing items'}
+				{pickVerticalText(merchantStore.verticalConfig.orderLabels.inProgressSubtitle, i18n.isBangla)}
 			</span>
 		</button>
 
@@ -422,7 +436,7 @@
 					<div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 				<div class="text-3xl font-black text-cyan-700 font-mono">{formatNumber(store.onTheWay.length)}</div>
-				<span class="text-[11px] text-muted-foreground mt-1 block">{isPharmacy ? 'Rider has the medicines' : t('rider_has_the_food')}</span>
+				<span class="text-[11px] text-muted-foreground mt-1 block">{pickVerticalText(vc.orderLabels.riderHasItemsLabel, isBn)}</span>
 			</div>
 		{/if}
 	</div>
@@ -431,8 +445,8 @@
 	<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
 		<div class="flex items-center gap-3 flex-wrap">
 			<h2 class="text-base font-black text-foreground flex items-center gap-2">
-				<CookingPot class="w-5 h-5 text-primary" />
-				{isPharmacy ? 'Pharmacy Order Queue' : t('kitchen_display')}
+				<DashboardIcon class="w-5 h-5 text-primary" />
+				{pickVerticalText(vc.orderLabels.dashboardLiveHeading, isBn)}
 			</h2>
 			<Badge variant="outline" class="border-border/80 text-muted-foreground text-xs font-mono">
 				{`${filtered.length} shown`}
@@ -480,7 +494,7 @@
 		</div>
 	{:else if filtered.length === 0}
 		<div class="p-14 rounded-2xl border border-border/80 bg-background text-center space-y-2 shadow-xs">
-			<CookingPot class="w-10 h-10 text-muted-foreground mx-auto" />
+			<DashboardIcon class="w-10 h-10 text-muted-foreground mx-auto" />
 			<p class="text-sm font-bold text-foreground">{t('no_orders_here_right_now')}</p>
 			<p class="text-xs text-muted-foreground">{t('new_orders_appear_here_automatically')}</p>
 			{#if activeTab !== 'ALL' && store.actionable.length > 0}
@@ -533,7 +547,7 @@
 				<div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
 				<div class="text-left">
 					<div class="text-sm font-black text-foreground flex items-center gap-2">
-						<span>{isPharmacy ? 'Medicine Stock & Availability' : t('menu_item_availability_5')}</span>
+						<span>{pickVerticalText(vc.orderLabels.stockToggleHeading, isBn)}</span>
 						{#if unavailableCount > 0}
 							<Badge class="bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">
 								{`${unavailableCount} off`}
@@ -541,9 +555,7 @@
 						{/if}
 					</div>
 					<div class="text-[11px] text-muted-foreground">
-						{isPharmacy
-							? `Switch medicines on/off quickly (${allMenuItems.length} items)`
-							: `Switch items on/off quickly (${allMenuItems.length} items)`}
+						{`${pickVerticalText(vc.orderLabels.stockToggleSubtitle, isBn)} (${allMenuItems.length} items)`}
 					</div>
 				</div>
 			</div>
@@ -555,7 +567,7 @@
 				{#if menuLoading}
 					<p class="text-xs text-muted-foreground text-center py-4">{t('loading_1')}</p>
 				{:else if menuCategories.length === 0}
-					<p class="text-xs text-muted-foreground text-center py-4">{isPharmacy ? 'No medicines added yet' : t('no_menu_items_added_yet')}</p>
+					<p class="text-xs text-muted-foreground text-center py-4">{pickVerticalText(vc.orderLabels.emptyStockPlaceholder, isBn)}</p>
 				{:else}
 					{#each menuCategories as cat (cat.category_id)}
 						<div class="space-y-2">

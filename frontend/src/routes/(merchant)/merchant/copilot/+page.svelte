@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -39,13 +40,15 @@
 		timestamp: string;
 	}
 
-	const QUICK_PROMPTS = [
+	const vc = $derived(merchantStore.verticalConfig);
+
+	const QUICK_PROMPTS = $derived([
 		'How were my sales over the last 7 days?',
 		'What offers should I run to boost sales?',
-		'Which menu items are the most popular?',
-		'Give me menu optimization recommendations',
+		vc.catalogLabels.aiPopularItemsPrompt,
+		vc.catalogLabels.aiOptimizePrompt,
 		'How can I raise my customer rating to 4.8+?'
-	];
+	]);
 
 	let merchantId = $state<string>('');
 	let metrics = $state<MerchantMetrics | null>(null);
@@ -53,9 +56,13 @@
 		{
 			id: 'welcome',
 			role: 'assistant',
-			content:
-				'Welcome! I am **KAZI Merchant AI Copilot**. Ask me anything about your store\'s live orders, sales, popular menu items, or promotion strategy.',
-			suggestions: QUICK_PROMPTS.slice(0, 4),
+			content: merchantStore.verticalConfig.catalogLabels.aiWelcomeMessage,
+			suggestions: [
+				'How were my sales over the last 7 days?',
+				'What offers should I run to boost sales?',
+				merchantStore.verticalConfig.catalogLabels.aiPopularItemsPrompt,
+				merchantStore.verticalConfig.catalogLabels.aiOptimizePrompt
+			],
 			timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 		}
 	]);
@@ -282,7 +289,7 @@
 						<Loader2 class="w-4 h-4 animate-spin" />
 					</div>
 					<div class="px-4 py-2.5 rounded-2xl bg-background border border-border text-xs font-semibold text-muted-foreground">
-						Analyzing your restaurant data...
+						Analyzing your store data...
 					</div>
 				</div>
 			{/if}
@@ -294,7 +301,7 @@
 				type="text"
 				bind:value={inputMsg}
 				onkeydown={handleKeydown}
-				placeholder="Ask a question about your business, sales, or menu..."
+				placeholder={vc.catalogLabels.aiInputPlaceholder}
 				class="flex-1 h-11 px-4 rounded-xl bg-muted border border-border text-sm text-foreground outline-none focus:border-primary focus:bg-background transition-all"
 			/>
 			<Button

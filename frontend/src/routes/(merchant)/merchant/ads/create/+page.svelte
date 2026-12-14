@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { merchantStore } from '../../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
 	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -54,12 +56,15 @@
 		ends_at: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10)
 	});
 
-	const PLACEMENT_OPTIONS = [
-		{ id: 'sponsored_search', label: 'Sponsored Search (Top of Results)', desc: 'Shows your dishes at the very top when customers search in the app.' },
+	const vc = $derived(merchantStore.verticalConfig);
+	const viewCatalogCta = $derived(pickVerticalText(vc.catalogLabels.viewCatalogCta, isBn));
+
+	const PLACEMENT_OPTIONS = $derived([
+		{ id: 'sponsored_search', label: 'Sponsored Search (Top of Results)', desc: pickVerticalText(vc.catalogLabels.sponsoredSearchDesc, isBn) },
 		{ id: 'banner', label: 'Home Banner', desc: 'Displays as a large featured banner in the top slider on the app home screen.' },
-		{ id: 'featured', label: 'Featured Store', desc: 'Highlights your store at the top of the restaurant list with a special badge.' },
+		{ id: 'featured', label: 'Featured Store', desc: 'Highlights your store at the top of the store list with a special badge.' },
 		{ id: 'checkout', label: 'Checkout Cross-sell', desc: 'Appears as a suggested add-on item while customers are checking out.' }
-	];
+	]);
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
@@ -237,7 +242,7 @@
 							/>
 							<datalist id="merchant-cta-presets">
 								<option value="Order Now"></option>
-								<option value="View Menu"></option>
+								<option value={viewCatalogCta}></option>
 								<option value="Claim Offer"></option>
 							</datalist>
 						</div>

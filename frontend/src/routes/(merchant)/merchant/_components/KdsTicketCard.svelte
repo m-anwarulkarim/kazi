@@ -25,6 +25,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import { getRiderEta } from '$lib/utils/rider-eta';
 	import { clock } from '../_lib/clock.svelte';
 	import { formatDhakaDateTime, formatMmSs, formatMoney, secondsUntil, tr, waitingMinutes } from '../_lib/format';
@@ -95,8 +97,11 @@
 		return `Starts in ${h}h ${rem}m`;
 	});
 
+	const ol = $derived(merchantStore.verticalConfig.orderLabels);
+	const printLabel = $derived(pickVerticalText(ol.printTicketLabel, i18n.isBangla));
+
 	function printKot() {
-		printContent(generateKOT(ticket, i18n.isBangla ? 'bn' : 'en'), `KOT #${n}`);
+		printContent(generateKOT(ticket, i18n.isBangla ? 'bn' : 'en'), `${ol.printTicketPrefix} #${n}`);
 	}
 </script>
 
@@ -106,7 +111,7 @@
 		: isPlaced
 			? 'border-amber-300 ring-2 ring-amber-100'
 			: 'border-border'}"
-	aria-label={`Kitchen ticket ${n}`}
+	aria-label={`${ol.ticketCardAriaPrefix} ${n}`}
 >
 	<div class="p-4 sm:p-5 space-y-3.5">
 		<div class="flex items-start justify-between gap-2">
@@ -119,8 +124,8 @@
 				type="button"
 				onclick={printKot}
 				class="w-11 h-11 shrink-0 rounded-xl border border-border text-muted-foreground hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 flex items-center justify-center cursor-pointer"
-				aria-label={`Print kitchen ticket for order ${n}`}
-				title={t('ord_detail_btn_kot')}
+				aria-label={`${printLabel} #${n}`}
+				title={printLabel}
 			>
 				<Printer class="w-5 h-5" />
 			</button>
@@ -187,7 +192,7 @@
 				<div class="flex items-center justify-between text-xs font-bold {overdue ? 'text-rose-700' : progressPercent > 80 ? 'text-amber-700' : 'text-foreground'}">
 					<span class="flex items-center gap-1.5">
 						<Flame class="w-3.5 h-3.5 {overdue ? 'text-rose-500 animate-pulse' : progressPercent > 80 ? 'text-amber-500' : 'text-primary'}" aria-hidden="true" />
-						{`Cooking ${cookingMinutes} / ${ticket.prep_time_min} min`}
+						{`${pickVerticalText(ol.inProgressTab, i18n.isBangla)} ${cookingMinutes} / ${ticket.prep_time_min} min`}
 					</span>
 					<span class="font-mono">{formatNumber(progressPercent)}%</span>
 				</div>

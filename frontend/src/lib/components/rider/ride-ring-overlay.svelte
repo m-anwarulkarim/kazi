@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { Car, MapPin, Flag, Check, X } from 'lucide-svelte';
 
 	const browser = typeof window !== 'undefined';
