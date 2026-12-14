@@ -74,6 +74,10 @@ export interface MerchantVerticalOrderLabels {
 	dispatchSpeedLabel: LocalizedText;
 	/** Fallback icon key for menu items ('utensils' | 'package' | 'pill') */
 	fallbackItemIcon: string;
+	/** KDS empty state heading (e.g. "No kitchen tickets here" / "No dispatch tickets here") */
+	emptyStateTitle: LocalizedText;
+	/** KDS syncing label (e.g. "Syncing kitchen tickets…" / "Syncing order tickets…") */
+	syncingLabel: LocalizedText;
 }
 
 export interface MerchantVerticalCatalogLabels {
@@ -262,7 +266,9 @@ export const MERCHANT_VERTICAL_CONFIG: Record<MerchantVerticalKey, MerchantVerti
 			printTicketShortDesc: { en: 'Kitchen ticket', bn: 'কিচেন টিকেট' },
 			prepTimeColumnLabel: { en: 'Prep Time', bn: 'প্রস্তুতির সময়' },
 			dispatchSpeedLabel: { en: 'Kitchen Dispatch Speed', bn: 'কিচেন ডিসপ্যাচ স্পিড' },
-			fallbackItemIcon: 'utensils'
+			fallbackItemIcon: 'utensils',
+			emptyStateTitle: { en: 'No kitchen tickets here', bn: 'এখানে কোনো কিচেন টিকেট নেই' },
+			syncingLabel: { en: 'Syncing kitchen tickets…', bn: 'কিচেন টিকেট সিঙ্ক হচ্ছে…' }
 		},
 		catalogLabels: {
 			catalogTitle: { en: 'Menu & Stock', bn: 'মেনু ও স্টক' },
@@ -333,7 +339,9 @@ export const MERCHANT_VERTICAL_CONFIG: Record<MerchantVerticalKey, MerchantVerti
 			printTicketShortDesc: { en: 'Order pick list', bn: 'অর্ডার পিক লিস্ট' },
 			prepTimeColumnLabel: { en: 'Packaging Time', bn: 'প্যাকেজিং সময়' },
 			dispatchSpeedLabel: { en: 'Order Packing Speed', bn: 'অর্ডার প্যাকিং স্পিড' },
-			fallbackItemIcon: 'package'
+			fallbackItemIcon: 'package',
+			emptyStateTitle: { en: 'No packing tickets here', bn: 'এখানে কোনো প্যাকিং টিকেট নেই' },
+			syncingLabel: { en: 'Syncing order tickets…', bn: 'অর্ডার টিকেট সিঙ্ক হচ্ছে…' }
 		},
 		catalogLabels: {
 			catalogTitle: { en: 'Products & Stock', bn: 'পণ্য ও স্টক' },
@@ -405,7 +413,9 @@ export const MERCHANT_VERTICAL_CONFIG: Record<MerchantVerticalKey, MerchantVerti
 			printTicketShortDesc: { en: 'Pharmacy dispense slip', bn: 'ফার্মেসি ডিসপেন্স স্লিপ' },
 			prepTimeColumnLabel: { en: 'Dispense Time', bn: 'ডিসপেন্স সময়' },
 			dispatchSpeedLabel: { en: 'Dispense Speed', bn: 'ডিসপেন্স স্পিড' },
-			fallbackItemIcon: 'pill'
+			fallbackItemIcon: 'pill',
+			emptyStateTitle: { en: 'No prescription tickets here', bn: 'এখানে কোনো প্রেসক্রিপশন টিকেট নেই' },
+			syncingLabel: { en: 'Syncing Rx tickets…', bn: 'Rx টিকেট সিঙ্ক হচ্ছে…' }
 		},
 		catalogLabels: {
 			catalogTitle: { en: 'Medicines & Stock', bn: 'ওষুধ ও স্টক' },
@@ -475,7 +485,9 @@ export const MERCHANT_VERTICAL_CONFIG: Record<MerchantVerticalKey, MerchantVerti
 			printTicketShortDesc: { en: 'Order pick list', bn: 'অর্ডার পিক লিস্ট' },
 			prepTimeColumnLabel: { en: 'Packaging Time', bn: 'প্যাকেজিং সময়' },
 			dispatchSpeedLabel: { en: 'Order Dispatch Speed', bn: 'অর্ডার ডিসপ্যাচ স্পিড' },
-			fallbackItemIcon: 'package'
+			fallbackItemIcon: 'package',
+			emptyStateTitle: { en: 'No dispatch tickets here', bn: 'এখানে কোনো ডিসপ্যাচ টিকেট নেই' },
+			syncingLabel: { en: 'Syncing order tickets…', bn: 'অর্ডার টিকেট সিঙ্ক হচ্ছে…' }
 		},
 		catalogLabels: {
 			catalogTitle: { en: 'Products & Stock', bn: 'পণ্য ও স্টক' },

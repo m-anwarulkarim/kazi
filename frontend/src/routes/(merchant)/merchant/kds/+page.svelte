@@ -61,6 +61,8 @@
 	const inProgressLabel = $derived(pickVerticalText(vc.orderLabels.inProgressTab, isBn));
 	const boardTitle = $derived(pickVerticalText(vc.orderLabels.boardTitle, isBn));
 	const boardSubtitle = $derived(pickVerticalText(vc.orderLabels.boardSubtitle, isBn));
+	const emptyStateTitle = $derived(pickVerticalText(vc.orderLabels.emptyStateTitle, isBn));
+	const syncingLabel = $derived(pickVerticalText(vc.orderLabels.syncingLabel, isBn));
 
 	let view = $state<View>('grid');
 	let tab = $state<Tab>('new');
@@ -432,7 +434,7 @@
 	{#if poller.loading}
 		<div class="py-24 text-center bg-background rounded-3xl border border-border" role="status">
 			<div class="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-bold text-muted-foreground">{t('syncing_kitchen_tickets')}</p>
+			<p class="text-xs font-bold text-muted-foreground">{syncingLabel}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
 		<div class="py-20 text-center bg-background rounded-3xl border border-rose-200 space-y-3" role="alert">
@@ -470,8 +472,8 @@
 				aria-labelledby={`kds-tab-${tab}`}
 				class="py-20 text-center bg-background rounded-3xl border border-border space-y-2"
 			>
-				<CookingPot class="w-10 h-10 text-muted-foreground mx-auto" />
-				<h3 class="font-bold text-foreground text-sm">{t('no_kitchen_tickets_here')}</h3>
+				<BoardIcon class="w-10 h-10 text-muted-foreground mx-auto" />
+				<h3 class="font-bold text-foreground text-sm">{emptyStateTitle}</h3>
 				<p class="text-xs text-muted-foreground max-w-sm mx-auto">
 					{query
 						? `No tickets match "${query}"`
