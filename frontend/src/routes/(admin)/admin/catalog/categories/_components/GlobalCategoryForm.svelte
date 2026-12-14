@@ -168,7 +168,6 @@
 	let keywordInput = $state('');
 	let filterAttributes = $state<string[]>([]);
 	let attrInput = $state('');
-	let seoOpen = $state(false);
 	let scope = $state<'global' | 'country'>('global');
 	let countryId = $state('');
 	let uploadingIcon = $state(false);
@@ -216,7 +215,6 @@
 			metaDescription = initial.meta_description || '';
 			metaKeywords = Array.isArray(initial.meta_keywords) ? [...initial.meta_keywords] : [];
 			filterAttributes = Array.isArray(initial.filter_attributes) ? [...initial.filter_attributes] : [];
-			seoOpen = Boolean(metaTitle || metaDescription || metaKeywords.length > 0 || filterAttributes.length > 0);
 			if (initial.country_id) {
 				scope = 'country';
 				countryId = initial.country_id;
@@ -816,96 +814,70 @@
 			</div>
 		</section>
 
-		<!-- Collapsible SEO Meta & Filter Attributes -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
-			<button
-				type="button"
-				onclick={() => (seoOpen = !seoOpen)}
-				class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-slate-50/70 transition-colors cursor-pointer"
-			>
-				<div class="flex items-center gap-2.5">
-					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-						<Search class="h-4 w-4" />
-					</div>
-					<div>
-						<h2 class="text-sm font-black text-slate-900">SEO Meta &amp; Filter Attributes</h2>
-						<p class="text-xs text-slate-500">Optional search metadata and storefront filter chips (Size, Color, Brand, Weight)</p>
-					</div>
-				</div>
-				{#if seoOpen}
-					<ChevronUp class="h-4 w-4 text-slate-400 shrink-0" />
-				{:else}
-					<ChevronDown class="h-4 w-4 text-slate-400 shrink-0" />
-				{/if}
-			</button>
+		<!-- SEO Meta & Storefront Filter Attributes -->
+		<SeoMetadataSection
+			bind:slug
+			bind:metaTitle
+			bind:metaDescription
+			bind:metaKeywords
+			sourceName={name}
+			sourceDescription={description}
+			showSlug={false}
+			urlPrefix="/category/"
+		/>
 
-			{#if seoOpen}
-				<div class="border-t border-slate-100 p-5 space-y-4">
-					<SeoMetadataSection
-						bind:slug
-						bind:metaTitle
-						bind:metaDescription
-						bind:metaKeywords
-						sourceName={name}
-						sourceDescription={description}
-						showSlug={false}
-						urlPrefix="https://kazi.com.bd/categories/"
-						defaultOpen={true}
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3">
+			<div>
+				<label for="gc-filter-attr" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+					Storefront Filter Attributes
+				</label>
+				<div class="flex gap-2">
+					<Input
+						id="gc-filter-attr"
+						bind:value={attrInput}
+						onkeydown={(e: KeyboardEvent) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addFilterAttr();
+							}
+						}}
+						placeholder="e.g. Size, Color, Weight, Pack Size, Dietary"
+						class="h-9 flex-1 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs"
 					/>
-
-					<div>
-						<label for="gc-filter-attr" class="mb-1.5 block text-xs font-bold text-slate-700">
-							Storefront Filter Attributes
-						</label>
-						<div class="flex gap-2">
-							<Input
-								id="gc-filter-attr"
-								bind:value={attrInput}
-								onkeydown={(e: KeyboardEvent) => {
-									if (e.key === 'Enter') {
-										e.preventDefault();
-										addFilterAttr();
-									}
-								}}
-								placeholder="e.g. Size, Color, Weight, Pack Size, Dietary"
-								class="h-9 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
-							/>
+					<button
+						type="button"
+						onclick={() => addFilterAttr()}
+						class="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+					>
+						<Plus class="h-3.5 w-3.5" /> Add
+					</button>
+				</div>
+				<div class="mt-2 flex flex-wrap items-center gap-1.5">
+					{#each ['Size', 'Color', 'Brand', 'Weight', 'Pack Size', 'Material'] as preset}
+						{#if !filterAttributes.some((a) => a.toLowerCase() === preset.toLowerCase())}
 							<button
 								type="button"
-								onclick={() => addFilterAttr()}
-								class="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+								onclick={() => addFilterAttr(preset)}
+								class="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:border-[#5B4DFF] hover:text-[#5B4DFF] cursor-pointer"
 							>
-								<Plus class="h-3.5 w-3.5" /> Add
+								+ {preset}
 							</button>
-						</div>
-						<div class="mt-2 flex flex-wrap items-center gap-1.5">
-							{#each ['Size', 'Color', 'Brand', 'Weight', 'Pack Size', 'Material'] as preset}
-								{#if !filterAttributes.some((a) => a.toLowerCase() === preset.toLowerCase())}
-									<button
-										type="button"
-										onclick={() => addFilterAttr(preset)}
-										class="rounded-lg border border-dashed border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:border-[#5B4DFF] hover:text-[#5B4DFF] cursor-pointer"
-									>
-										+ {preset}
-									</button>
-								{/if}
-							{/each}
-						</div>
-						{#if filterAttributes.length > 0}
-							<div class="mt-2 flex flex-wrap gap-1.5">
-								{#each filterAttributes as attr (attr)}
-									<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-[#5B4DFF]">
-										{attr}
-										<button type="button" onclick={() => removeFilterAttr(attr)} class="text-indigo-400 hover:text-rose-600 cursor-pointer" aria-label="Remove {attr}">
-											<X class="h-3 w-3" />
-										</button>
-									</span>
-								{/each}
-							</div>
 						{/if}
-					</div>
+					{/each}
 				</div>
-			{/if}
+				{#if filterAttributes.length > 0}
+					<div class="mt-2 flex flex-wrap gap-1.5">
+						{#each filterAttributes as attr (attr)}
+							<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 text-[11px] font-bold text-[#5B4DFF] dark:text-indigo-300">
+								{attr}
+								<button type="button" onclick={() => removeFilterAttr(attr)} class="text-indigo-400 hover:text-rose-600 cursor-pointer" aria-label="Remove {attr}">
+									<X class="h-3 w-3" />
+								</button>
+							</span>
+						{/each}
+					</div>
+				{/if}
+			</div>
 		</section>
 	{/snippet}
 

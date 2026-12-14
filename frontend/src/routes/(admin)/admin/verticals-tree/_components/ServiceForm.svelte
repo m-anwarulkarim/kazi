@@ -466,7 +466,7 @@
 				bind:metaKeywords
 				sourceName={name}
 				showSlug={false}
-				urlPrefix="https://kaziai.tech/service/"
+				urlPrefix="/service/"
 			/>
 
 			<div class="flex items-center justify-end gap-2.5 pt-2">

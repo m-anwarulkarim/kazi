@@ -59,6 +59,12 @@
 				is_active: fromTree.is_active ?? true,
 				created_by_role: fromTree.created_by_role,
 				is_locked_by_admin: fromTree.is_locked_by_admin ?? false,
+				meta_title: fromTree.meta_title || fromMenu?.meta_title || '',
+				meta_description: fromTree.meta_description || fromMenu?.meta_description || '',
+				meta_keywords:
+					(Array.isArray(fromTree.meta_keywords) && fromTree.meta_keywords.length > 0
+						? [...fromTree.meta_keywords]
+						: fromMenu?.meta_keywords) ?? [],
 				items: fromMenu?.items ?? []
 			};
 		} else if (fromMenu) {
@@ -77,6 +83,10 @@
 		parent_id?: string | null;
 		icon_url?: string;
 		is_active: boolean;
+		slug?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 	}) {
 		saving = true;
 		try {
@@ -86,7 +96,11 @@
 				sort_order: payload.sort_order,
 				parent_id: payload.parent_id ? payload.parent_id : NIL_UUID,
 				icon_url: payload.icon_url ?? '',
-				is_active: payload.is_active
+				is_active: payload.is_active,
+				slug: payload.slug ?? '',
+				meta_title: payload.meta_title ?? '',
+				meta_description: payload.meta_description ?? '',
+				meta_keywords: payload.meta_keywords ?? []
 			});
 			if (res.success) {
 				toast.success(t('p4_toast_a08e3f73'));
@@ -167,7 +181,11 @@
 				sort_order: category.sort_order,
 				parent_id: category.parent_id || '',
 				icon_url: category.icon_url || '',
-				is_active: category.is_active ?? true
+				is_active: category.is_active ?? true,
+				slug: category.slug || '',
+				meta_title: category.meta_title || '',
+				meta_description: category.meta_description || '',
+				meta_keywords: category.meta_keywords ?? []
 			}}
 			submitLabel="Update"
 			{saving}

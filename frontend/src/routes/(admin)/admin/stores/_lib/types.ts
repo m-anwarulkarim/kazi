@@ -59,6 +59,9 @@ export interface AdminStoreItem {
   drug_license_number?: string;
   logo_url?: string;
   cover_image_url?: string;
+  meta_title?: string | null;
+  meta_description?: string | null;
+  meta_keywords?: string[];
 }
 
 export interface ServiceOption {

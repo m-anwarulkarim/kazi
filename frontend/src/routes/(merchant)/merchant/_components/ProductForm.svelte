@@ -1571,7 +1571,7 @@
 			bind:metaKeywords={form.meta_keywords}
 			sourceName={form.name}
 			sourceDescription={form.description}
-			urlPrefix="https://kazi.com.bd/products/"
+			urlPrefix="/products/"
 		/>
 	</div>
 

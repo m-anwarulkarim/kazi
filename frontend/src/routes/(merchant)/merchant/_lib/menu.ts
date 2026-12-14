@@ -146,6 +146,9 @@ interface RawCategory {
 	is_locked_by_admin?: boolean;
 	master_category_id?: string | null;
 	allow_merchant_subcategories?: boolean;
+	meta_title?: string;
+	meta_description?: string;
+	meta_keywords?: string[];
 	products?: RawProduct[];
 	items?: RawProduct[];
 }
@@ -206,6 +209,9 @@ export interface MenuCategory {
 	is_locked_by_admin?: boolean;
 	master_category_id?: string | null;
 	allow_merchant_subcategories?: boolean;
+	meta_title?: string;
+	meta_description?: string;
+	meta_keywords?: string[];
 	children?: MenuCategory[];
 	items: MenuItem[];
 }
@@ -224,6 +230,9 @@ export interface CategoryTreeItem {
 	is_locked_by_admin?: boolean;
 	master_category_id?: string | null;
 	allow_merchant_subcategories?: boolean;
+	meta_title?: string;
+	meta_description?: string;
+	meta_keywords?: string[];
 	children?: CategoryTreeItem[];
 }
 
@@ -735,6 +744,9 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 				is_active: cat.is_active ?? true,
 				created_by_role: cat.created_by_role,
 				is_locked_by_admin: cat.is_locked_by_admin ?? false,
+				meta_title: cat.meta_title || '',
+				meta_description: cat.meta_description || '',
+				meta_keywords: Array.isArray(cat.meta_keywords) ? [...cat.meta_keywords] : [],
 				items: rawProducts.map((p): MenuItem => {
 					const tags = Array.isArray(p.dietary_tags) ? p.dietary_tags.map((t) => String(t)) : [];
 					const foodType = detectDietaryType(tags);

@@ -100,6 +100,12 @@ type UpdateRestaurantRequest struct {
 	Landmark       *string   `json:"landmark,omitempty"`
 	CODEnabled     *bool     `json:"cod_enabled,omitempty"`
 	CODStatus      *string   `json:"cod_status,omitempty"`
+
+	// Universal Store SEO Metadata (000217)
+	Slug            *string   `json:"slug,omitempty"`
+	MetaTitle       *string   `json:"meta_title,omitempty"`
+	MetaDescription *string   `json:"meta_description,omitempty"`
+	MetaKeywords    *[]string `json:"meta_keywords,omitempty"`
 }
 
 type CODRequestInput struct {
@@ -108,14 +114,17 @@ type CODRequestInput struct {
 }
 
 type CreateCategoryRequest struct {
-	MerchantID   uuid.UUID       `json:"merchant_id,omitempty"`
-	ParentID     *uuid.UUID      `json:"parent_id,omitempty"`
-	Name         string          `json:"name" validate:"required,min=2"`
-	NameBn       string          `json:"name_bn,omitempty"`
-	Translations json.RawMessage `json:"translations,omitempty"`
-	Slug         string          `json:"slug,omitempty"`
-	IconURL      string          `json:"icon_url,omitempty"`
-	SortOrder    int             `json:"sort_order,omitempty"`
+	MerchantID      uuid.UUID       `json:"merchant_id,omitempty"`
+	ParentID        *uuid.UUID      `json:"parent_id,omitempty"`
+	Name            string          `json:"name" validate:"required,min=2"`
+	NameBn          string          `json:"name_bn,omitempty"`
+	Translations    json.RawMessage `json:"translations,omitempty"`
+	Slug            string          `json:"slug,omitempty"`
+	IconURL         string          `json:"icon_url,omitempty"`
+	SortOrder       int             `json:"sort_order,omitempty"`
+	MetaTitle       string          `json:"meta_title,omitempty"`
+	MetaDescription string          `json:"meta_description,omitempty"`
+	MetaKeywords    []string        `json:"meta_keywords,omitempty"`
 }
 
 type ProductVariantOptionInput struct {

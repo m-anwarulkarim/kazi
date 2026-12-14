@@ -91,6 +91,11 @@ type Merchant struct {
 	DrugLicenseNumber *string `gorm:"size:100" json:"drug_license_number,omitempty"`
 	IsInstantPharmacy bool    `gorm:"default:false" json:"is_instant_pharmacy"`
 
+	// Universal SEO metadata (000217)
+	MetaTitle       *string   `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription *string   `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords    StringArr `gorm:"type:text[];column:meta_keywords" json:"meta_keywords,omitempty"`
+
 	CreatedAt time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt *time.Time `gorm:"index" json:"-"`
@@ -151,6 +156,7 @@ type MerchantCategory struct {
 	IsLockedByAdmin            bool       `gorm:"not null;default:true;column:is_locked_by_admin" json:"is_locked_by_admin"`
 	MetaTitle                  *string    `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
 	MetaDescription            *string    `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords               StringArr  `gorm:"type:text[];column:meta_keywords" json:"meta_keywords,omitempty"`
 	FilterAttributes           JSON       `gorm:"type:jsonb;default:'[]';column:filter_attributes" json:"filter_attributes,omitempty"`
 	Translations               JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 

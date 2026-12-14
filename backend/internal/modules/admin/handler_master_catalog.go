@@ -197,7 +197,12 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		DefaultModifierGroups: marshalMasterJSONSlice(req.ModifierGroups),
 		DefaultAddons:         marshalMasterJSONSlice(req.Addons),
 		DefaultSKUVariants:    marshalMasterJSONSlice(req.SKUVariants),
-		Slug:                  trimStrPtrVal(req.Slug),
+		Slug: func() *string {
+			if sl := slugifyBrand(strings.TrimSpace(req.Slug)); sl != "" {
+				return &sl
+			}
+			return nil
+		}(),
 		MetaTitle:             trimStrPtrVal(req.MetaTitle),
 		MetaDescription:       trimStrPtrVal(req.MetaDescription),
 		MetaKeywords:          models.StringArr(normalizeSEOKeywords(req.MetaKeywords)),
@@ -276,7 +281,11 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	if req.Addons != nil {
 		mp.DefaultAddons = marshalMasterJSONSlice(req.Addons)
 	}
-	mp.Slug = trimStrPtrVal(req.Slug)
+	if sl := slugifyBrand(strings.TrimSpace(req.Slug)); sl != "" {
+		mp.Slug = &sl
+	} else {
+		mp.Slug = nil
+	}
 	mp.MetaTitle = trimStrPtrVal(req.MetaTitle)
 	mp.MetaDescription = trimStrPtrVal(req.MetaDescription)
 	if req.MetaKeywords != nil {

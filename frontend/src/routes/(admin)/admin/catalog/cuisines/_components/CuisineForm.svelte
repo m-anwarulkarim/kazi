@@ -563,7 +563,7 @@
 			sourceName={name}
 			sourceDescription={description}
 			showSlug={false}
-			urlPrefix="https://kazi.com.bd/cuisines/"
+			urlPrefix="/cuisines/"
 		/>
 	{/snippet}
 

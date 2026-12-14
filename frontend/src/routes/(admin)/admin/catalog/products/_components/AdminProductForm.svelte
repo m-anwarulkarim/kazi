@@ -846,9 +846,9 @@
 					dosage_strength: dosageStrength.trim() || undefined,
 					storage_type: storageType.trim() || undefined,
 					warranty_text: warrantyText.trim() || undefined,
-					slug: seoSlug.trim() || undefined,
-					meta_title: metaTitle.trim() || undefined,
-					meta_description: metaDescription.trim() || undefined,
+					slug: seoSlug.trim(),
+					meta_title: metaTitle.trim(),
+					meta_description: metaDescription.trim(),
 					meta_keywords: metaKeywords,
 					images: imageUrls,
 					image_url: imageUrls[0] || '',
@@ -1807,7 +1807,7 @@
 					bind:metaKeywords
 					sourceName={name}
 					sourceDescription={description}
-					urlPrefix="https://kazi.com.bd/products/"
+					urlPrefix="/products/"
 				/>
 			</div>
 

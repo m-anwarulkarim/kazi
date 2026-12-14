@@ -229,7 +229,7 @@
 			bind:metaKeywords
 			sourceName={name}
 			showSlug={false}
-			urlPrefix="https://kaziai.tech/vertical/"
+			urlPrefix="/vertical/"
 		/>
 
 		<!-- Action Footer -->

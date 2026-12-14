@@ -521,6 +521,35 @@ func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchant
 	if !isRoot {
 		cat.ParentID = req.ParentID
 	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		if len(mt) > 160 {
+			mt = mt[:160]
+		}
+		cat.MetaTitle = &mt
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		cat.MetaDescription = &md
+	}
+	if len(req.MetaKeywords) > 0 {
+		cleanKw := make([]string, 0, len(req.MetaKeywords))
+		seenKw := make(map[string]struct{}, len(req.MetaKeywords))
+		for _, kw := range req.MetaKeywords {
+			trimmed := strings.TrimSpace(kw)
+			if trimmed == "" {
+				continue
+			}
+			key := strings.ToLower(trimmed)
+			if _, ok := seenKw[key]; ok {
+				continue
+			}
+			seenKw[key] = struct{}{}
+			cleanKw = append(cleanKw, trimmed)
+			if len(cleanKw) >= 20 {
+				break
+			}
+		}
+		cat.MetaKeywords = models.StringArr(cleanKw)
+	}
 	if err := s.repo.CreateCategory(ctx, cat); err != nil {
 		return nil, err
 	}
@@ -595,6 +624,45 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 	}
 	if req.IsActive != nil {
 		updates["is_active"] = *req.IsActive
+	}
+	if req.MetaTitle != nil {
+		mt := strings.TrimSpace(*req.MetaTitle)
+		if mt == "" {
+			updates["meta_title"] = nil
+		} else {
+			if len(mt) > 160 {
+				mt = mt[:160]
+			}
+			updates["meta_title"] = mt
+		}
+	}
+	if req.MetaDescription != nil {
+		md := strings.TrimSpace(*req.MetaDescription)
+		if md == "" {
+			updates["meta_description"] = nil
+		} else {
+			updates["meta_description"] = md
+		}
+	}
+	if req.MetaKeywords != nil {
+		cleanKw := make([]string, 0, len(*req.MetaKeywords))
+		seenKw := make(map[string]struct{}, len(*req.MetaKeywords))
+		for _, kw := range *req.MetaKeywords {
+			trimmed := strings.TrimSpace(kw)
+			if trimmed == "" {
+				continue
+			}
+			key := strings.ToLower(trimmed)
+			if _, ok := seenKw[key]; ok {
+				continue
+			}
+			seenKw[key] = struct{}{}
+			cleanKw = append(cleanKw, trimmed)
+			if len(cleanKw) >= 20 {
+				break
+			}
+		}
+		updates["meta_keywords"] = models.StringArr(cleanKw)
 	}
 	if len(updates) == 0 {
 		return nil

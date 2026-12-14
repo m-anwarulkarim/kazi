@@ -7,6 +7,7 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { country } from '$lib/stores/country.svelte';
@@ -21,6 +22,10 @@
 		parent_id: string;
 		icon_url?: string;
 		is_active?: boolean;
+		slug?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 	}
 
 	interface Props {
@@ -38,6 +43,10 @@
 			parent_id?: string | null;
 			icon_url?: string;
 			is_active: boolean;
+			slug?: string;
+			meta_title?: string;
+			meta_description?: string;
+			meta_keywords?: string[];
 		}) => void;
 		oncancel: () => void;
 	}
@@ -61,7 +70,11 @@
 			sort_order: initial.sort_order ?? 0,
 			parent_id: initial.parent_id || '',
 			icon_url: initial.icon_url || '',
-			is_active: initial.is_active ?? true
+			is_active: initial.is_active ?? true,
+			slug: initial.slug || '',
+			meta_title: initial.meta_title || '',
+			meta_description: initial.meta_description || '',
+			meta_keywords: Array.isArray(initial.meta_keywords) ? [...initial.meta_keywords] : []
 		}))
 	);
 
@@ -119,7 +132,11 @@
 			sort_order: form.sort_order === '' || !Number.isFinite(sort) ? 0 : Math.max(0, Math.round(sort)),
 			parent_id: form.parent_id ? form.parent_id : null,
 			icon_url: form.icon_url.trim(),
-			is_active: Boolean(form.is_active)
+			is_active: Boolean(form.is_active),
+			slug: form.slug.trim(),
+			meta_title: form.meta_title.trim(),
+			meta_description: form.meta_description.trim(),
+			meta_keywords: form.meta_keywords
 		});
 	}
 </script>
@@ -250,6 +267,15 @@
 				</div>
 			{/if}
 		</section>
+
+		<SeoMetadataSection
+			bind:slug={form.slug}
+			bind:metaTitle={form.meta_title}
+			bind:metaDescription={form.meta_description}
+			bind:metaKeywords={form.meta_keywords}
+			sourceName={form.name}
+			urlPrefix="/category/"
+		/>
 	</div>
 
 	<!-- RIGHT COLUMN: Visibility, Ordering & Live Preview (4 cols) -->

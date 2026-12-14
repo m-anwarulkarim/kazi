@@ -825,10 +825,14 @@ type AdminStoreItem struct {
 	DineInEnabled     bool     `json:"dine_in_enabled"`
 	DeliveryEnabled   bool     `json:"delivery_enabled"`
 	PickupEnabled     bool     `json:"pickup_enabled"`
+	MetaTitle         *string  `json:"meta_title,omitempty"`
+	MetaDescription   *string  `json:"meta_description,omitempty"`
+	MetaKeywords      []string `json:"meta_keywords"`
 }
 
 type AdminStoreFormInput struct {
 	BusinessName         string                 `json:"business_name" validate:"required,min=2,max=200"`
+	Slug                 string                 `json:"slug,omitempty"`
 	BusinessType         string                 `json:"business_type" validate:"required,min=2,max=64"`
 	CountryID         *uuid.UUID  `json:"country_id,omitempty"`
 	Description       string      `json:"description"`
@@ -874,6 +878,9 @@ type AdminStoreFormInput struct {
 	ExtraPerMileCharge   *int64                 `json:"extra_per_mile_charge,omitempty"`
 	MaxDeliveryRadius    *float64               `json:"max_delivery_radius,omitempty"`
 	BankAccount          map[string]interface{} `json:"bank_account,omitempty"`
+	MetaTitle            string                 `json:"meta_title,omitempty"`
+	MetaDescription      string                 `json:"meta_description,omitempty"`
+	MetaKeywords         []string               `json:"meta_keywords,omitempty"`
 }
 
 type AdminStoreZoneInput struct {

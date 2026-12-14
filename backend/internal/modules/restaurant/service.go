@@ -643,6 +643,37 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		}
 		u["landmark"] = restoFixNullable(*lm)
 	}
+	if req.MetaTitle != nil {
+		mt := strings.TrimSpace(*req.MetaTitle)
+		if len(mt) > 160 {
+			mt = mt[:160]
+		}
+		u["meta_title"] = restoFixNullable(mt)
+	}
+	if req.MetaDescription != nil {
+		md := strings.TrimSpace(*req.MetaDescription)
+		u["meta_description"] = restoFixNullable(md)
+	}
+	if req.MetaKeywords != nil {
+		cleanKw := make([]string, 0, len(*req.MetaKeywords))
+		seenKw := make(map[string]struct{}, len(*req.MetaKeywords))
+		for _, kw := range *req.MetaKeywords {
+			trimmed := strings.TrimSpace(kw)
+			if trimmed == "" {
+				continue
+			}
+			key := strings.ToLower(trimmed)
+			if _, ok := seenKw[key]; ok {
+				continue
+			}
+			seenKw[key] = struct{}{}
+			cleanKw = append(cleanKw, trimmed)
+			if len(cleanKw) >= 20 {
+				break
+			}
+		}
+		u["meta_keywords"] = models.StringArr(cleanKw)
+	}
 	if allowFeatured {
 		if req.CODStatus != nil {
 			st := strings.ToLower(strings.TrimSpace(*req.CODStatus))
@@ -732,6 +763,23 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 	updates, err := restoFixBuildUpdates(req, allowFeatured)
 	if err != nil {
 		return nil, err
+	}
+	if req.Slug != nil {
+		rawSlug := slugifyMerchantBrand(strings.TrimSpace(*req.Slug))
+		if rawSlug != "" {
+			candidate := rawSlug
+			for suffix := 2; suffix <= 50; suffix++ {
+				var count int64
+				_ = s.db.WithContext(ctx).Table("merchants").
+					Where("slug = ? AND id <> ?", candidate, id).
+					Count(&count).Error
+				if count == 0 {
+					break
+				}
+				candidate = fmt.Sprintf("%s-%d", rawSlug, suffix)
+			}
+			updates["slug"] = candidate
+		}
 	}
 	if req.Latitude != nil && req.Longitude != nil && geozone.IsValidCoord(*req.Latitude, *req.Longitude) {
 		var existingCountry struct {

@@ -454,7 +454,7 @@
 				bind:metaDescription
 				bind:metaKeywords
 				sourceName={name}
-				urlPrefix="https://kazi.com.bd/categories/"
+				urlPrefix="/category/"
 			/>
 		</div>
 

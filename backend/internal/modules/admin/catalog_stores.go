@@ -776,6 +776,9 @@ type adminStoreScanRow struct {
 	Landmark          *string          `gorm:"column:landmark"`
 	CODEnabled        bool             `gorm:"column:cod_enabled"`
 	CODStatus         string           `gorm:"column:cod_status"`
+	MetaTitle         *string          `gorm:"column:meta_title"`
+	MetaDescription   *string          `gorm:"column:meta_description"`
+	MetaKeywords      models.StringArr `gorm:"column:meta_keywords"`
 	CreatedAt         time.Time        `gorm:"column:created_at"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at"`
 	ZoneName          string     `gorm:"column:zone_name"`
@@ -974,6 +977,14 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			Landmark:          row.Landmark,
 			CODEnabled:        row.CODEnabled,
 			CODStatus:         codSt,
+			MetaTitle:         row.MetaTitle,
+			MetaDescription:   row.MetaDescription,
+			MetaKeywords: func() []string {
+				if len(row.MetaKeywords) == 0 {
+					return []string{}
+				}
+				return []string(row.MetaKeywords)
+			}(),
 			DineInEnabled: func() bool {
 				cr := capByMerchant[row.ID]
 				bt := cr.BusinessType
@@ -1120,6 +1131,9 @@ const adminStoreSelectSQL = `
 		m.landmark,
 		COALESCE(m.cod_enabled, false) AS cod_enabled,
 		COALESCE(m.cod_status, 'disabled') AS cod_status,
+		m.meta_title,
+		m.meta_description,
+		COALESCE(m.meta_keywords, '{}'::text[]) AS meta_keywords,
 		m.created_at,
 		m.updated_at,
 		COALESCE(z.name, '') AS zone_name,
@@ -1257,7 +1271,12 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	businessType := strings.ToLower(strings.TrimSpace(req.BusinessType))
 
 	newID := uuid.New()
-	slug := r.ensureUniqueSlug(ctx, "merchants", req.BusinessName, nil)
+	slugSource := strings.TrimSpace(req.Slug)
+	if slugSource == "" {
+		slugSource = req.BusinessName
+	}
+	slug := r.ensureUniqueSlug(ctx, "merchants", slugSource, nil)
+	storeMetaKeywords := models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 
 	bizModels, err := sanitizeBusinessModels(req.BusinessModels)
 	if err != nil {
@@ -1380,6 +1399,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				is_verified, is_featured, is_busy,
 				status, prep_time_avg, drug_license_number,
 				business_models, landmark, cod_enabled, cod_status,
+				meta_title, meta_description, meta_keywords,
 				created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?, ?, ?, ?,
@@ -1390,6 +1410,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				?, ?, ?,
 				?, ?, ?,
 				?, ?, ?, ?,
+				?, ?, ?,
 				now(), now()
 			)
 		`,
@@ -1429,6 +1450,9 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			nullIfEmptyString(req.Landmark),
 			codEnabled,
 			codStatus,
+			nullIfEmptyString(strings.TrimSpace(req.MetaTitle)),
+			nullIfEmptyString(strings.TrimSpace(req.MetaDescription)),
+			storeMetaKeywords,
 		).Error
 		if err != nil {
 			return err
@@ -1507,7 +1531,15 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"logo_url":            nullIfEmptyString(req.LogoURL),
 		"cover_image_url":     nullIfEmptyString(req.CoverImageURL),
 		"drug_license_number": nullIfEmptyString(req.DrugLicenseNumber),
+		"meta_title":          nullIfEmptyString(strings.TrimSpace(req.MetaTitle)),
+		"meta_description":    nullIfEmptyString(strings.TrimSpace(req.MetaDescription)),
 		"updated_at":          time.Now(),
+	}
+	if strings.TrimSpace(req.Slug) != "" {
+		updates["slug"] = r.ensureUniqueSlug(ctx, "merchants", req.Slug, &id)
+	}
+	if req.MetaKeywords != nil {
+		updates["meta_keywords"] = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 	}
 	if req.CountryID != nil && *req.CountryID != uuid.Nil {
 		updates["country_id"] = *req.CountryID

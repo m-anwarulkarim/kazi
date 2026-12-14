@@ -51,6 +51,10 @@
 		parent_id?: string | null;
 		icon_url?: string;
 		is_active: boolean;
+		slug?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 	}) {
 		saving = true;
 		try {
@@ -59,7 +63,11 @@
 				name_bn: payload.name_bn,
 				sort_order: payload.sort_order,
 				parent_id: payload.parent_id || undefined,
-				icon_url: payload.icon_url || undefined
+				icon_url: payload.icon_url || undefined,
+				slug: payload.slug || undefined,
+				meta_title: payload.meta_title || undefined,
+				meta_description: payload.meta_description || undefined,
+				meta_keywords: payload.meta_keywords ?? []
 			});
 			if (res.success) {
 				if (!payload.is_active && res.data?.id) {

@@ -421,7 +421,7 @@
 				bind:metaDescription
 				bind:metaKeywords
 				sourceName={name}
-				urlPrefix="https://kazi.com.bd/brands/"
+				urlPrefix="/brand/"
 			/>
 
 			<div class="flex items-center justify-end gap-2">
