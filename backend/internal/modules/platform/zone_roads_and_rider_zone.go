@@ -421,16 +421,32 @@ func (h *Handler) AdminListLiveRidersWithRoutes(w http.ResponseWriter, r *http.R
 			d.zone_id,
 			COALESCE(z.name, '') AS zone_name,
 			COALESCE(
-				CASE WHEN d.current_location IS NOT NULL THEN ST_Y(d.current_location::geometry) END,
+				CASE
+					WHEN d.current_location IS NOT NULL
+					 AND d.status IN ('online', 'busy')
+					 AND d.last_location_update IS NOT NULL
+					 AND d.last_location_update > NOW() - INTERVAL '30 minutes'
+					 AND (d.assigned_at IS NULL OR d.last_location_update > d.assigned_at)
+					THEN ST_Y(d.current_location::geometry)
+				END,
 				d.assigned_lat,
+				CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) END,
 				d.base_lat,
-				CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) END
+				CASE WHEN d.current_location IS NOT NULL AND d.zone_id IS NULL THEN ST_Y(d.current_location::geometry) END
 			) AS lat,
 			COALESCE(
-				CASE WHEN d.current_location IS NOT NULL THEN ST_X(d.current_location::geometry) END,
+				CASE
+					WHEN d.current_location IS NOT NULL
+					 AND d.status IN ('online', 'busy')
+					 AND d.last_location_update IS NOT NULL
+					 AND d.last_location_update > NOW() - INTERVAL '30 minutes'
+					 AND (d.assigned_at IS NULL OR d.last_location_update > d.assigned_at)
+					THEN ST_X(d.current_location::geometry)
+				END,
 				d.assigned_lng,
+				CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) END,
 				d.base_lng,
-				CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) END
+				CASE WHEN d.current_location IS NOT NULL AND d.zone_id IS NULL THEN ST_X(d.current_location::geometry) END
 			) AS lng,
 			d.assigned_lat,
 			d.assigned_lng,
@@ -577,22 +593,34 @@ func (h *Handler) AdminReassignDriverZone(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var zoneName string
+	var zoneInfo struct {
+		Name string   `gorm:"column:name"`
+		Lat  *float64 `gorm:"column:lat"`
+		Lng  *float64 `gorm:"column:lng"`
+	}
 	if req.ZoneID != nil && *req.ZoneID != uuid.Nil {
-		if err := h.db.WithContext(r.Context()).Raw("SELECT name FROM zones WHERE id = ? LIMIT 1", *req.ZoneID).Scan(&zoneName).Error; err != nil || zoneName == "" {
+		if err := h.db.WithContext(r.Context()).Raw(`
+			SELECT
+				name,
+				CASE WHEN boundary IS NOT NULL THEN ST_Y(ST_Centroid(boundary::geometry)) END AS lat,
+				CASE WHEN boundary IS NOT NULL THEN ST_X(ST_Centroid(boundary::geometry)) END AS lng
+			FROM zones WHERE id = ? LIMIT 1
+		`, *req.ZoneID).Scan(&zoneInfo).Error; err != nil || zoneInfo.Name == "" {
 			response.Error(w, http.StatusNotFound, "Target zone not found")
 			return
 		}
 	}
+	zoneName := zoneInfo.Name
 
+	now := time.Now().UTC()
 	updates := map[string]any{
 		"zone_id":    req.ZoneID,
-		"updated_at": time.Now().UTC(),
+		"updated_at": now,
 	}
 	if req.Lat != nil && req.Lng != nil {
 		updates["assigned_lat"] = *req.Lat
 		updates["assigned_lng"] = *req.Lng
-		updates["assigned_at"] = time.Now().UTC()
+		updates["assigned_at"] = now
 		lbl := strings.TrimSpace(req.Label)
 		if lbl == "" {
 			if zoneName != "" {
@@ -602,6 +630,22 @@ func (h *Handler) AdminReassignDriverZone(w http.ResponseWriter, r *http.Request
 			}
 		}
 		updates["assigned_label"] = lbl
+		updates["base_lat"] = *req.Lat
+		updates["base_lng"] = *req.Lng
+		updates["base_zone_name"] = lbl
+		updates["base_zone_set_at"] = now
+	} else {
+		// Clear any old cross-city/out-of-zone custom pin so rider stations cleanly inside the newly assigned zone
+		updates["assigned_lat"] = nil
+		updates["assigned_lng"] = nil
+		updates["assigned_label"] = ""
+		updates["assigned_at"] = now
+		if zoneInfo.Lat != nil && zoneInfo.Lng != nil {
+			updates["base_lat"] = *zoneInfo.Lat
+			updates["base_lng"] = *zoneInfo.Lng
+			updates["base_zone_name"] = zoneName
+			updates["base_zone_set_at"] = now
+		}
 	}
 
 	res := h.db.WithContext(r.Context()).Table("drivers").
@@ -718,19 +762,16 @@ func (h *Handler) AdminPinpointDriverPosition(w http.ResponseWriter, r *http.Req
 
 	now := time.Now().UTC()
 	updates := map[string]any{
-		"zone_id":        resolvedZoneID,
-		"assigned_lat":   req.Lat,
-		"assigned_lng":   req.Lng,
-		"assigned_label": label,
-		"assigned_at":    now,
-		"updated_at":     now,
-	}
-	// If rider has no live GPS yet, also update base_lat/base_lng so map fallback stays synced
-	if !drvInfo.HasLiveGPS {
-		updates["base_lat"] = req.Lat
-		updates["base_lng"] = req.Lng
-		updates["base_zone_name"] = label
-		updates["base_zone_set_at"] = now
+		"zone_id":          resolvedZoneID,
+		"assigned_lat":     req.Lat,
+		"assigned_lng":     req.Lng,
+		"assigned_label":   label,
+		"assigned_at":      now,
+		"base_lat":         req.Lat,
+		"base_lng":         req.Lng,
+		"base_zone_name":   label,
+		"base_zone_set_at": now,
+		"updated_at":       now,
 	}
 	if err := h.db.WithContext(r.Context()).Table("drivers").Where("id = ?", driverID).Updates(updates).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update rider position")

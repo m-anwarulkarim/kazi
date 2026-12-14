@@ -468,8 +468,8 @@
 				if (nearZone) {
 					const idx = centroidOverlapCount.get(nearZone.id) ?? 0;
 					centroidOverlapCount.set(nearZone.id, idx + 1);
-					const spreadX = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 38;
-					const shifted = map.containerPointToLatLng([nearZone.pt.x + spreadX, nearZone.pt.y + 34]);
+					const spreadX = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 42;
+					const shifted = map.containerPointToLatLng([nearZone.pt.x + spreadX, nearZone.pt.y + 42]);
 					displayLat = shifted.lat;
 					displayLng = shifted.lng;
 				}

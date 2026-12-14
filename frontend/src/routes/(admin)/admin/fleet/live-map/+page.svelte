@@ -95,9 +95,13 @@
 		total_deliveries: number;
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
+		zone_id?: string | null;
 		assigned_lat?: number | null;
 		assigned_lng?: number | null;
 		assigned_label?: string | null;
+		assigned_at?: string | null;
+		base_lat?: number | null;
+		base_lng?: number | null;
 		max_capacity?: number;
 		max_concurrent_orders?: number;
 		active_total?: number;
@@ -247,10 +251,66 @@
 		}
 	}
 
+	function resolveDriverMapCoords(d: DriverItem): { lat: number; lng: number } | null {
+		const hasCur =
+			d.current_location &&
+			Number.isFinite(d.current_location.lat) &&
+			Number.isFinite(d.current_location.lng) &&
+			(d.current_location.lat !== 0 || d.current_location.lng !== 0);
+		const age = gpsAgeSec(d);
+		const curTs = d.last_location_update ? Date.parse(d.last_location_update) : NaN;
+		const pinTs = d.assigned_at ? Date.parse(d.assigned_at) : NaN;
+		const isFreshLiveGps =
+			hasCur &&
+			(d.status === 'online' || d.status === 'busy') &&
+			age !== null &&
+			age <= 1800 &&
+			(!Number.isFinite(pinTs) || (Number.isFinite(curTs) && curTs > pinTs));
+
+		if (isFreshLiveGps) {
+			return { lat: d.current_location!.lat, lng: d.current_location!.lng };
+		}
+		if (
+			typeof d.assigned_lat === 'number' &&
+			typeof d.assigned_lng === 'number' &&
+			Number.isFinite(d.assigned_lat) &&
+			Number.isFinite(d.assigned_lng) &&
+			(d.assigned_lat !== 0 || d.assigned_lng !== 0)
+		) {
+			return { lat: d.assigned_lat, lng: d.assigned_lng };
+		}
+		if (d.zone_id) {
+			const zp = zonePolygons.find((z) => z.id === d.zone_id);
+			if (zp && zp.points.length >= 3) {
+				let sumLat = 0;
+				let sumLng = 0;
+				for (const pt of zp.points) {
+					sumLat += pt[0];
+					sumLng += pt[1];
+				}
+				return { lat: sumLat / zp.points.length, lng: sumLng / zp.points.length };
+			}
+		}
+		if (
+			typeof d.base_lat === 'number' &&
+			typeof d.base_lng === 'number' &&
+			Number.isFinite(d.base_lat) &&
+			Number.isFinite(d.base_lng) &&
+			(d.base_lat !== 0 || d.base_lng !== 0)
+		) {
+			return { lat: d.base_lat, lng: d.base_lng };
+		}
+		if (hasCur && !d.zone_id) {
+			return { lat: d.current_location!.lat, lng: d.current_location!.lng };
+		}
+		return null;
+	}
+
 	function openChainOrderForDriver(d: DriverItem) {
 		const name = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
-		const rLat = d.current_location?.lat ?? d.assigned_lat ?? null;
-		const rLng = d.current_location?.lng ?? d.assigned_lng ?? null;
+		const resolved = resolveDriverMapCoords(d);
+		const rLat = resolved?.lat ?? null;
+		const rLng = resolved?.lng ?? null;
 		chainOrderRider = {
 			id: d.id,
 			name,
@@ -347,12 +407,8 @@
 		const legs: MapRouteLeg[] = [];
 		const stops: MapMarker[] = [];
 
-		let startPt: [number, number] | null = null;
-		if (d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)) {
-			startPt = [d.current_location.lat, d.current_location.lng];
-		} else if (typeof d.assigned_lat === 'number' && typeof d.assigned_lng === 'number' && (d.assigned_lat !== 0 || d.assigned_lng !== 0)) {
-			startPt = [d.assigned_lat, d.assigned_lng];
-		}
+		const resolvedStart = resolveDriverMapCoords(d);
+		let startPt: [number, number] | null = resolvedStart ? [resolvedStart.lat, resolvedStart.lng] : null;
 		if (startPt) pts.push(startPt);
 
 		const jobs = [...getDriverJobs(d)].sort((a, b) => (a.route_sequence || 0) - (b.route_sequence || 0));
@@ -687,10 +743,11 @@
 
 	let mapMarkers = $derived<MapMarker[]>([
 		...filteredDrivers
-			.filter((d) => d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0))
-			.map((d): MapMarker => {
-				const lat = d.current_location!.lat;
-				const lng = d.current_location!.lng;
+			.map((d) => ({ d, coords: resolveDriverMapCoords(d) }))
+			.filter((x): x is { d: DriverItem; coords: { lat: number; lng: number } } => x.coords !== null)
+			.map(({ d, coords }): MapMarker => {
+				const lat = coords.lat;
+				const lng = coords.lng;
 				const name = d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }));
 				const phone = (d.user?.phone || '').trim();
 				const safeTel = phone ? sanitizeTel(phone) : '';
@@ -867,8 +924,9 @@
 		return [...drivers]
 			.filter((d) => d.status !== 'suspended')
 			.map((d) => {
-				const rLat = d.current_location?.lat ?? d.assigned_lat ?? null;
-				const rLng = d.current_location?.lng ?? d.assigned_lng ?? null;
+				const rCoords = resolveDriverMapCoords(d);
+				const rLat = rCoords?.lat ?? null;
+				const rLng = rCoords?.lng ?? null;
 				const distKm =
 					targetLat !== null && targetLng !== null && rLat !== null && rLng !== null
 						? haversineKm(rLat, rLng, targetLat, targetLng)
