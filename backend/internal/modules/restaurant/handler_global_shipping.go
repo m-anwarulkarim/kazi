@@ -23,26 +23,26 @@ import (
 // ───────────────────────────────────────────────────────────────────────────────
 
 type GlobalProductItem struct {
-	ID               uuid.UUID        `json:"id"`
-	Name             string           `json:"name"`
-	NameBn           *string          `json:"name_bn,omitempty"`
-	Description      *string          `json:"description,omitempty"`
-	Price            int64            `json:"price"`
-	GlobalPrice      *int64           `json:"global_price,omitempty"`
-	GlobalCurrency   *string          `json:"global_currency,omitempty"`
-	Currency         string           `json:"currency"`
-	ImageURLs        models.StringArr `json:"image_urls,omitempty"`
-	ShippingCategory *string          `json:"shipping_category,omitempty"`
-	ShelfLifeDays    *int             `json:"shelf_life_days,omitempty"`
-	ShippingWeight   *int             `json:"shipping_weight_gram,omitempty"`
-	MerchantID       uuid.UUID        `json:"merchant_id"`
-	MerchantName     string           `json:"merchant_name"`
-	MerchantSlug     string           `json:"merchant_slug"`
-	MerchantLogo     *string          `json:"merchant_logo,omitempty"`
-	RatingAvg        float64          `json:"rating_avg"`
-	RatingCount      int              `json:"rating_count"`
-	CountryCode      string           `json:"country_code,omitempty"`
-	EstimatedDays    *int             `json:"estimated_days,omitempty"`
+	ID               uuid.UUID        `json:"id" gorm:"column:id"`
+	Name             string           `json:"name" gorm:"column:name"`
+	NameBn           *string          `json:"name_bn,omitempty" gorm:"column:name_bn"`
+	Description      *string          `json:"description,omitempty" gorm:"column:description"`
+	Price            int64            `json:"price" gorm:"column:price"`
+	GlobalPrice      *int64           `json:"global_price,omitempty" gorm:"column:global_price"`
+	GlobalCurrency   *string          `json:"global_currency,omitempty" gorm:"column:global_currency"`
+	Currency         string           `json:"currency" gorm:"column:currency"`
+	ImageURLs        models.StringArr `json:"image_urls,omitempty" gorm:"column:image_urls;type:varchar(500)[]"`
+	ShippingCategory *string          `json:"shipping_category,omitempty" gorm:"column:shipping_category"`
+	ShelfLifeDays    *int             `json:"shelf_life_days,omitempty" gorm:"column:shelf_life_days"`
+	ShippingWeight   *int             `json:"shipping_weight_gram,omitempty" gorm:"column:shipping_weight_gram"`
+	MerchantID       uuid.UUID        `json:"merchant_id" gorm:"column:merchant_id"`
+	MerchantName     string           `json:"merchant_name" gorm:"column:merchant_name"`
+	MerchantSlug     string           `json:"merchant_slug" gorm:"column:merchant_slug"`
+	MerchantLogo     *string          `json:"merchant_logo,omitempty" gorm:"column:merchant_logo"`
+	RatingAvg        float64          `json:"rating_avg" gorm:"column:rating_avg"`
+	RatingCount      int              `json:"rating_count" gorm:"column:rating_count"`
+	CountryCode      string           `json:"country_code,omitempty" gorm:"column:country_code"`
+	EstimatedDays    *int             `json:"estimated_days,omitempty" gorm:"-"`
 }
 
 // GetGlobalProducts returns globally-shippable products from merchants

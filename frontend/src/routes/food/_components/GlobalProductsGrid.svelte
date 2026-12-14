@@ -4,6 +4,7 @@
   import { goto } from "$app/navigation";
   import { Globe, Package, Clock, Star, Snowflake, Wheat, Thermometer, ShieldAlert } from "lucide-svelte";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import { mediaUrl } from "$lib/utils/media-url";
   import type { GlobalProductItem } from "../_lib/types";
 
   interface Props {
@@ -126,7 +127,7 @@
       >
         <!-- Product Image -->
         <div class="relative h-44 overflow-hidden bg-gray-100 dark:bg-emerald-950/50">
-          <ProductImage fill src={product.image_urls?.[0]} alt={product.name} class="group-hover:scale-105 transition-transform duration-500" />
+          <ProductImage fill src={mediaUrl(product.image_urls?.[0])} alt={product.name} class="group-hover:scale-105 transition-transform duration-500" />
           <!-- Shipping Badge -->
           <div class="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 dark:bg-black/70 backdrop-blur-sm text-xs font-medium text-violet-700 dark:text-violet-300 shadow-sm">
             <Globe class="w-3 h-3" />
@@ -159,7 +160,7 @@
           <!-- Merchant Info -->
           <div class="flex items-center gap-2 pt-1">
             {#if product.merchant_logo}
-              <img src={product.merchant_logo} alt="" class="w-5 h-5 rounded-full object-cover ring-1 ring-gray-200 dark:ring-emerald-800" />
+              <img src={mediaUrl(product.merchant_logo)} alt="" class="w-5 h-5 rounded-full object-cover ring-1 ring-gray-200 dark:ring-emerald-800" />
             {:else}
               <div class="w-5 h-5 rounded-full bg-gradient-to-br from-violet-400 to-indigo-500 flex items-center justify-center">
                 <span class="text-[9px] font-bold text-white">{product.merchant_name?.charAt(0) || 'M'}</span>
