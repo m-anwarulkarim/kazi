@@ -244,7 +244,7 @@
 	<title>{t('ui_offers')} — Kazi</title>
 </svelte:head>
 
-<div class="max-w-4xl mx-auto px-3 sm:px-5 py-6 space-y-6">
+<div class="max-w-6xl mx-auto px-3 sm:px-5 py-6 space-y-6">
 	<!-- Header -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex items-center gap-3">
@@ -399,65 +399,52 @@
 					</button>
 				</div>
 			{:else}
-				{#each availableClaims as claim (claim.id)}
-					{@const badge = formatVoucherBadge(claim)}
-					{@const benefit = formatVoucherBenefit(claim)}
-					{@const minSpend = formatMinSpend(claim.min_order_amount)}
-					{@const expiry = formatExpiryShort(claim.expires_at)}
-					{@const scope = formatVerticalScope(claim.vertical_slug, claim.vertical_name)}
-					{@const code = claim.code || claim.issued_coupon_code}
-					<div
-						class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#0B241B] border border-emerald-200/80 dark:border-emerald-500/30 shadow-xs"
-					>
-						<div class="min-w-0 space-y-1.5">
-							<div class="flex items-center gap-2 flex-wrap">
-								<span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
-									{badge}
-								</span>
-								<span class="text-[11px] font-semibold text-slate-500 dark:text-white/60">
-									{scope}
-								</span>
-								{#if claim.offer_type === 'mystery_box'}
-									<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-										Mystery Reward
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each availableClaims as claim (claim.id)}
+						{@const badge = formatVoucherBadge(claim)}
+						{@const benefit = formatVoucherBenefit(claim)}
+						{@const minSpend = formatMinSpend(claim.min_order_amount)}
+						{@const expiry = formatExpiryShort(claim.expires_at)}
+						{@const scope = formatVerticalScope(claim.vertical_slug, claim.vertical_name)}
+						{@const code = claim.code || claim.issued_coupon_code}
+						<div class="flex flex-col justify-between rounded-2xl bg-white dark:bg-[#0B241B] border border-emerald-200/80 dark:border-emerald-500/30 shadow-xs overflow-hidden">
+							<div class="p-4 space-y-2">
+								<div class="flex items-center gap-2 flex-wrap">
+									<span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
+										{badge}
 									</span>
-								{/if}
+									<span class="text-[11px] font-semibold text-slate-500 dark:text-white/60">{scope}</span>
+									{#if claim.offer_type === 'mystery_box'}
+										<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Mystery Reward</span>
+									{/if}
+								</div>
+								<p class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">{benefit}</p>
+								<div class="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-white/55">
+									{#if minSpend}<span>{minSpend}</span>{/if}
+									{#if expiry}
+										<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" />{expiry}</span>
+									{/if}
+								</div>
 							</div>
-							<p class="text-sm font-extrabold text-slate-900 dark:text-white">{benefit}</p>
-							<div class="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-white/55">
-								{#if minSpend}<span>{minSpend}</span>{/if}
-								{#if expiry}
-									<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" />{expiry}</span>
-								{/if}
+							<div class="border-t border-dashed border-slate-200 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-2">
 								{#if code}
-									<span class="font-mono text-[11px] text-slate-400 dark:text-white/40">Code: {code}</span>
+									<div class="flex items-center gap-1.5 min-w-0">
+										<span class="font-mono text-[11px] font-bold text-slate-500 dark:text-white/50 bg-slate-100 dark:bg-white/8 px-2 py-1 rounded-lg truncate">{code}</span>
+										<button type="button" onclick={() => copyCode(code)} aria-label="Copy voucher code" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-white/60 hover:bg-slate-200 dark:hover:bg-white/20 cursor-pointer transition-colors shrink-0">
+											<Copy class="w-3.5 h-3.5" />
+										</button>
+									</div>
+								{:else}
+									<div></div>
 								{/if}
+								<button type="button" onclick={() => useVoucherOnStores(code, claim.vertical_slug)} disabled={applyingCode === code} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors shrink-0">
+									<span>{hasCartItems ? t('ui_apply_voucher') : t('ui_shop_eligible_stores')}</span>
+									<ArrowRight class="w-3.5 h-3.5" />
+								</button>
 							</div>
 						</div>
-
-						<div class="shrink-0 flex items-center gap-2">
-							{#if code}
-								<button
-									type="button"
-									onclick={() => copyCode(code)}
-									aria-label="Copy voucher code"
-									class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-white/70 hover:bg-slate-200 dark:hover:bg-white/20 cursor-pointer transition-colors"
-								>
-									<Copy class="w-4 h-4" />
-								</button>
-							{/if}
-							<button
-								type="button"
-								onclick={() => useVoucherOnStores(code, claim.vertical_slug)}
-								disabled={applyingCode === code}
-								class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
-							>
-								<span>{hasCartItems ? t('ui_apply_voucher') : t('ui_shop_eligible_stores')}</span>
-								<ArrowRight class="w-3.5 h-3.5" />
-							</button>
-						</div>
-					</div>
-				{/each}
+					{/each}
+				</div>
 			{/if}
 		</Tabs.Content>
 
@@ -468,52 +455,44 @@
 			{:else if coupons.length === 0}
 				<p class="text-sm text-slate-400 text-center py-8">{t('ui_no_coupons_available')}</p>
 			{:else}
-				{#each coupons as c (c.id)}
-					{@const badge = formatVoucherBadge(c)}
-					{@const benefit = formatVoucherBenefit(c)}
-					{@const minSpend = formatMinSpend(c.min_order_amount)}
-					{@const expiry = formatExpiryShort(c.expires_at)}
-					{@const scope = formatVerticalScope(c.vertical_slug, c.vertical_name)}
-					<div
-						class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#0B241B] border border-slate-200/80 dark:border-white/10 shadow-xs"
-					>
-						<div class="min-w-0 space-y-1.5">
-							<div class="flex items-center gap-2 flex-wrap">
-								<span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
-									{badge}
-								</span>
-								<span class="text-[11px] font-semibold text-slate-500 dark:text-white/60">{scope}</span>
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each coupons as c (c.id)}
+						{@const badge = formatVoucherBadge(c)}
+						{@const benefit = formatVoucherBenefit(c)}
+						{@const minSpend = formatMinSpend(c.min_order_amount)}
+						{@const expiry = formatExpiryShort(c.expires_at)}
+						{@const scope = formatVerticalScope(c.vertical_slug, c.vertical_name)}
+						<div class="flex flex-col justify-between rounded-2xl bg-white dark:bg-[#0B241B] border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
+							<div class="p-4 space-y-2">
+								<div class="flex items-center gap-2 flex-wrap">
+									<span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
+										{badge}
+									</span>
+									<span class="text-[11px] font-semibold text-slate-500 dark:text-white/60">{scope}</span>
+								</div>
+								<p class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">{benefit}</p>
+								<div class="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-white/55">
+									{#if minSpend}<span>{minSpend}</span>{/if}
+									{#if expiry}
+										<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" />{expiry}</span>
+									{/if}
+								</div>
 							</div>
-							<p class="text-sm font-extrabold text-slate-900 dark:text-white">{benefit}</p>
-							<div class="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-white/55">
-								{#if minSpend}<span>{minSpend}</span>{/if}
-								{#if expiry}
-									<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" />{expiry}</span>
-								{/if}
-								<span class="font-mono text-[11px] text-slate-400 dark:text-white/40">Code: {c.code}</span>
+							<div class="border-t border-dashed border-slate-200 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-2">
+								<div class="flex items-center gap-1.5 min-w-0">
+									<span class="font-mono text-[11px] font-bold text-slate-500 dark:text-white/50 bg-slate-100 dark:bg-white/8 px-2 py-1 rounded-lg truncate">{c.code}</span>
+									<button type="button" onclick={() => copyCode(c.code)} aria-label="Copy code" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-white/60 hover:bg-slate-200 dark:hover:bg-white/20 cursor-pointer transition-colors shrink-0">
+										<Copy class="w-3.5 h-3.5" />
+									</button>
+								</div>
+								<button type="button" onclick={() => useVoucherOnStores(c.code, c.vertical_slug)} disabled={applyingCode === c.code} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors shrink-0">
+									<span>{hasCartItems ? t('ui_apply_voucher') : t('ui_shop_eligible_stores')}</span>
+									<ArrowRight class="w-3.5 h-3.5" />
+								</button>
 							</div>
 						</div>
-						<div class="shrink-0 flex items-center gap-2">
-							<button
-								type="button"
-								onclick={() => copyCode(c.code)}
-								aria-label="Copy code"
-								class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-white/70 hover:bg-slate-200 dark:hover:bg-white/20 cursor-pointer transition-colors"
-							>
-								<Copy class="w-4 h-4" />
-							</button>
-							<button
-								type="button"
-								onclick={() => useVoucherOnStores(c.code, c.vertical_slug)}
-								disabled={applyingCode === c.code}
-								class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
-							>
-								<span>{hasCartItems ? t('ui_apply_voucher') : t('ui_shop_eligible_stores')}</span>
-								<ArrowRight class="w-3.5 h-3.5" />
-							</button>
-						</div>
-					</div>
-				{/each}
+					{/each}
+				</div>
 			{/if}
 		</Tabs.Content>
 
@@ -524,22 +503,26 @@
 			{:else if usedClaims.length === 0}
 				<p class="text-sm text-slate-400 text-center py-8">{t('ui_no_claims_yet')}</p>
 			{:else}
-				{#each usedClaims as claim (claim.id)}
-					<div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 opacity-75">
-						<div class="min-w-0 space-y-1">
-							<div class="flex items-center gap-2">
-								<span class="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-white/70 text-xs font-bold">
-									{formatVoucherBadge(claim)}
-								</span>
-								<span class="text-[11px] font-bold text-slate-500 uppercase">Used</span>
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each usedClaims as claim (claim.id)}
+						<div class="flex flex-col justify-between rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 opacity-75 overflow-hidden">
+							<div class="p-4 space-y-2">
+								<div class="flex items-center gap-2 flex-wrap">
+									<span class="px-2.5 py-0.5 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-white/70 text-xs font-bold">
+										{formatVoucherBadge(claim)}
+									</span>
+									<span class="text-[11px] font-bold text-slate-500 dark:text-white/40 uppercase">Used</span>
+								</div>
+								<p class="text-sm font-bold text-slate-700 dark:text-white/75 leading-snug">{formatVoucherBenefit(claim)}</p>
 							</div>
-							<p class="text-sm font-bold text-slate-700 dark:text-white/75">{formatVoucherBenefit(claim)}</p>
 							{#if claim.code || claim.issued_coupon_code}
-								<p class="font-mono text-[11px] text-slate-400">{claim.code || claim.issued_coupon_code}</p>
+								<div class="border-t border-dashed border-slate-200 dark:border-white/10 px-4 py-3">
+									<span class="font-mono text-[11px] font-bold text-slate-400 dark:text-white/40 bg-slate-100 dark:bg-white/8 px-2 py-1 rounded-lg">{claim.code || claim.issued_coupon_code}</span>
+								</div>
 							{/if}
 						</div>
-					</div>
-				{/each}
+					{/each}
+				</div>
 			{/if}
 		</Tabs.Content>
 
@@ -550,22 +533,26 @@
 			{:else if expiredClaims.length === 0}
 				<p class="text-sm text-slate-400 text-center py-8">{t('ui_no_claims_yet')}</p>
 			{:else}
-				{#each expiredClaims as claim (claim.id)}
-					<div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 opacity-65">
-						<div class="min-w-0 space-y-1">
-							<div class="flex items-center gap-2">
-								<span class="px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold">
-									{formatVoucherBadge(claim)}
-								</span>
-								<span class="text-[11px] font-bold text-rose-500 uppercase">Expired</span>
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each expiredClaims as claim (claim.id)}
+						<div class="flex flex-col justify-between rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 opacity-65 overflow-hidden">
+							<div class="p-4 space-y-2">
+								<div class="flex items-center gap-2 flex-wrap">
+									<span class="px-2.5 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold">
+										{formatVoucherBadge(claim)}
+									</span>
+									<span class="text-[11px] font-bold text-rose-500 uppercase">Expired</span>
+								</div>
+								<p class="text-sm font-bold text-slate-700 dark:text-white/75 leading-snug">{formatVoucherBenefit(claim)}</p>
 							</div>
-							<p class="text-sm font-bold text-slate-700 dark:text-white/75">{formatVoucherBenefit(claim)}</p>
 							{#if claim.expires_at}
-								<p class="text-xs text-slate-400">{formatExpiryShort(claim.expires_at)}</p>
+								<div class="border-t border-dashed border-slate-200 dark:border-white/10 px-4 py-3">
+									<span class="text-xs text-slate-400 dark:text-white/40">{formatExpiryShort(claim.expires_at)}</span>
+								</div>
 							{/if}
 						</div>
-					</div>
-				{/each}
+					{/each}
+				</div>
 			{/if}
 		</Tabs.Content>
 	</Tabs.Root>
