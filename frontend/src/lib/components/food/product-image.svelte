@@ -31,6 +31,11 @@
 	let failed = $state(false);
 	let contain = $state(false);
 
+	$effect(() => {
+		void src;
+		failed = false;
+	});
+
 	const url = $derived(!src || failed ? PLACEHOLDER_IMG : src);
 
 	function onLoad(e: Event) {
