@@ -92,6 +92,10 @@ export function resolveAdHref(ad: AdNavTarget): string {
 			const slug = normalized.slice('/food/'.length).trim() || merchantRef;
 			return slug ? `/restaurants/${slug}` : '/food';
 		}
+		if (normalized.startsWith('/store/') || normalized.startsWith('/stores/')) {
+			const idOrSlug = (ad.merchant_id || '').trim() || normalized.replace(/^\/stores?\//, '').trim() || merchantRef;
+			return idOrSlug ? `/restaurants/${idOrSlug}` : '/food';
+		}
 		const isGenericHome = normalized === '/' || normalized === '#' || normalized === '/food';
 		if (!isGenericHome) {
 			return normalized.startsWith('/') ? normalized : `/${normalized}`;
