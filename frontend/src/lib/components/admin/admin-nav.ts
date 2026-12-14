@@ -207,7 +207,9 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			hasSubmenu: true,
 			submenu: [
 				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
-				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
+				{ title: 'Master Categories', href: '/admin/catalog/categories', icon: Globe2 },
+				{ title: 'Store Categories', href: '/admin/catalog/categories/store', icon: Store },
+				{ title: 'Category Permissions', href: '/admin/catalog/categories/governance', icon: ShieldCheck },
 				{ title: t('ui_cuisines'), href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
 				{ title: 'Brands', href: '/admin/catalog/brands', icon: Tag },
 				{ title: t('ui_filters_units'), href: '/admin/catalog/filters-units', icon: Layers },
@@ -606,7 +608,9 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/orders')) return t('admin_title_orders');
 	if (pathname.includes('/courier-hub')) return `${t('admin_nav_courier_hub')} (3PL)`;
 	if (pathname.includes('/products')) return t('admin_title_products');
-	if (pathname.includes('/categories')) return t('admin_title_categories');
+	if (pathname.startsWith('/admin/catalog/categories/store')) return 'Store Categories';
+	if (pathname.startsWith('/admin/catalog/categories/governance')) return 'Category Permissions';
+	if (pathname.includes('/categories')) return 'Master Categories';
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
 	if (pathname.includes('/admin/ads')) return t('ads_manager');

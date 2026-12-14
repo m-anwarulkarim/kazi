@@ -174,7 +174,7 @@
 			const res = await api.put(`/admin/catalog/categories/${categoryId}`, payload);
 			if (res.success) {
 				toast.success(t('p4_toast_545dc3c7'));
-				goto('/admin/catalog/categories');
+				goto('/admin/catalog/categories/store');
 			} else {
 				toast.error(res.error || 'Update failed');
 			}
@@ -204,7 +204,7 @@
 			if (res.success) {
 				toast.success(t('p4_toast_d5bd5e31'));
 				deleteModalOpen = false;
-				goto('/admin/catalog/categories');
+				goto('/admin/catalog/categories/store');
 			} else {
 				toast.error(res.error || 'Could not delete');
 			}
@@ -238,7 +238,7 @@
 		class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800"
 	>
 		<div class="flex items-center gap-3">
-			<a href="/admin/catalog/categories">
+			<a href="/admin/catalog/categories/store">
 				<Button
 					variant="outline"
 					size="icon"
@@ -303,7 +303,7 @@
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 				The requested category ID was not found or has already been deleted.
 			</p>
-			<a href="/admin/catalog/categories" class="mt-4 inline-block">
+			<a href="/admin/catalog/categories/store" class="mt-4 inline-block">
 				<Button
 					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs cursor-pointer"
 				>

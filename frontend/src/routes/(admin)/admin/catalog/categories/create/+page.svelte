@@ -182,7 +182,7 @@
 					nameEl?.focus();
 				} else {
 					toast.success(t('p4_toast_ca774842'));
-					goto('/admin/catalog/categories');
+					goto('/admin/catalog/categories/store');
 				}
 			} else {
 				toast.error(res.error || 'Failed to create category');
@@ -215,7 +215,7 @@
 		class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800"
 	>
 		<div class="flex items-center gap-3">
-			<a href="/admin/catalog/categories">
+			<a href="/admin/catalog/categories/store">
 				<Button
 					variant="outline"
 					size="icon"
