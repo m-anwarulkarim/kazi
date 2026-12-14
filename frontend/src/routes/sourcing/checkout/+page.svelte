@@ -9,6 +9,7 @@
 	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import AddressSearch, { type AddressSuggestion } from '$lib/components/shared/address-search.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -30,6 +31,9 @@
 	let guestName = $state('');
 	let guestEmail = $state('');
 	let deliveryAddress = $state('');
+	let deliveryLat = $state<number | null>(null);
+	let deliveryLng = $state<number | null>(null);
+	let selectedPostcode = $state('');
 	let customerPhone = $state('');
 	let deliveryNotes = $state('');
 	let paymentMethod = $state<'wallet' | 'cod_advance_pending'>(auth.isLoggedIn ? 'wallet' : 'cod_advance_pending');
@@ -131,6 +135,7 @@
 					candidate_key: item.candidate_key,
 					quantity: item.quantity || 1,
 					delivery_address: deliveryAddress.trim(),
+					...(deliveryLat != null && deliveryLng != null ? { delivery_lat: deliveryLat, delivery_lng: deliveryLng } : {}),
 					delivery_notes: deliveryNotes.trim(),
 					customer_phone: customerPhone.trim(),
 					...(!auth.isLoggedIn
@@ -352,8 +357,29 @@
 						</div>
 					{/if}
 					<div class="space-y-1">
-						<label for="c-addr" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Full Delivery Address *</label>
-						<Input id="c-addr" bind:value={deliveryAddress} placeholder={ph.address} required />
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Full Delivery Address *</span>
+						<AddressSearch
+							bind:value={deliveryAddress}
+							countryCode={country.code}
+							biasLat={userLocation.lat}
+							biasLng={userLocation.lng}
+							placeholder={ph.address || 'Search street, area, postcode, or Plus Code...'}
+							inputClass="w-full h-10 pl-9 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 text-slate-900 dark:text-white text-sm placeholder:text-slate-400 focus:border-[#00EB79] focus:outline-none focus:ring-2 focus:ring-[#00EB79]/25"
+							onselect={(place: AddressSuggestion) => {
+								deliveryAddress = place.display_name;
+								deliveryLat = place.lat;
+								deliveryLng = place.lng;
+								selectedPostcode = place.postcode || '';
+							}}
+						/>
+						{#if selectedPostcode || (deliveryLat != null && deliveryLng != null)}
+							<p class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 pt-0.5">
+								<MapPin class="h-3 w-3 shrink-0" />
+								<span>
+									Pinned{selectedPostcode ? ` · Postcode: ${selectedPostcode}` : ''}
+								</span>
+							</p>
+						{/if}
 					</div>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div class="space-y-1">
