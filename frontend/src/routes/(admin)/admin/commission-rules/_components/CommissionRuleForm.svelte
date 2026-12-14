@@ -1,13 +1,15 @@
 <script lang="ts">
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
-	import { BadgeDollarSign, Calendar, SlidersHorizontal, Target } from 'lucide-svelte';
+	import { BadgeDollarSign, Calendar, Globe, MapPin, Package, SlidersHorizontal, Store, Tag, Target } from 'lucide-svelte';
 	import CommissionModeEditor, { validateTierDrafts, type TierDraft } from '$lib/components/shared/CommissionModeEditor.svelte';
 	import type { CommissionRule, CommissionTier, RuleTargets } from '../types';
-	import { toDateTimeLocal } from '../helpers';
+	import { cleanRuleText, formatBusinessTypeBadge, formatPaisa, toDateTimeLocal } from '../helpers';
 	import {
 		type FieldErrors,
 		fieldErrorClass,
@@ -33,8 +35,6 @@
 	type ScopeType = 'product' | 'category' | 'merchant' | 'zone' | 'global';
 	type CalcType = 'percentage' | 'flat_amount' | 'tiered';
 
-	const activeCurrency = $derived(country.current?.currency_code || 'BDT');
-	const activeCurrencySymbol = $derived(country.current?.currency_symbol || '৳');
 	const initialRuleType = (
 		initialRule && ['product', 'category', 'merchant', 'zone', 'global'].includes(initialRule.rule_type)
 			? initialRule.rule_type
@@ -50,7 +50,7 @@
 
 	const hadScheduleOnEdit = Boolean(initialRule?.starts_at || initialRule?.ends_at);
 
-	let name = $state(initialRule?.name ?? '');
+	let name = $state(cleanRuleText(initialRule?.name ?? ''));
 	let ruleType = $state<ScopeType>(initialRuleType);
 	let calcType = $state<CalcType>(initialCalcType);
 	let tierBasis = $state<'amount' | 'quantity'>(initialTierBasis);
@@ -69,6 +69,28 @@
 	let endsAt = $state(toDateTimeLocal(initialRule?.ends_at));
 	let isActive = $state(initialRule ? Boolean(initialRule.is_active) : true);
 	let fieldErrors = $state<FieldErrors>({});
+
+	const selectedMerchantObj = $derived(
+		merchantId ? targets.merchants.find((m) => m.id === merchantId) ?? null : null
+	);
+	const selectedZoneObj = $derived(
+		zoneId ? targets.zones.find((z) => z.id === zoneId) ?? null : null
+	);
+	const selectedProductObj = $derived(
+		productId ? (targets.products ?? []).find((p) => p.id === productId) ?? null : null
+	);
+	const CURRENCY_SYM_MAP: Record<string, string> = { BDT: '৳', GBP: '£', USD: '$', EUR: '€', AED: 'د.إ', SAR: '﷼' };
+	const activeCurrency = $derived(
+		selectedProductObj?.currency ||
+			selectedMerchantObj?.currency ||
+			selectedZoneObj?.currency ||
+			initialRule?.currency ||
+			country.current?.currency_code ||
+			'BDT'
+	);
+	const activeCurrencySymbol = $derived(
+		CURRENCY_SYM_MAP[activeCurrency] || country.current?.currency_symbol || '৳'
+	);
 
 	function clearFieldError(field: string) {
 		if (!fieldErrors[field]) return;
@@ -113,6 +135,62 @@
 		if (!merchantId) return all;
 		return all.filter((c) => c.merchant_id === merchantId);
 	});
+
+	const SCOPE_CARDS: Array<{ id: ScopeType; label: string; desc: string; rank: string; icon: any }> = [
+		{ id: 'product', label: 'Product', desc: 'Single menu item', rank: '#1 Highest', icon: Package },
+		{ id: 'category', label: 'Category', desc: 'Menu or global category', rank: '#2', icon: Tag },
+		{ id: 'merchant', label: 'Store', desc: 'Specific merchant', rank: '#3', icon: Store },
+		{ id: 'zone', label: 'Zone', desc: 'Delivery zone', rank: '#4', icon: MapPin },
+		{ id: 'global', label: 'Global', desc: 'Platform default', rank: '#5 Base', icon: Globe }
+	];
+
+	const zoneDropdownOptions = $derived<FilterOption[]>(
+		targets.zones.map((z) => ({
+			value: z.id,
+			label: z.name,
+			sublabel: z.city_name || undefined,
+			badge: z.currency || undefined,
+			dotColor: 'emerald'
+		}))
+	);
+
+	const merchantDropdownOptions = $derived<FilterOption[]>(
+		targets.merchants.map((m) => ({
+			value: m.id,
+			label: m.name,
+			imageUrl: m.logo_url ? mediaUrl(m.logo_url) : null,
+			badge: formatBusinessTypeBadge(m.business_type),
+			sublabel: [m.zone_name || 'All Zones', m.currency || ''].filter(Boolean).join(' · ')
+		}))
+	);
+
+	const prodCatDropdownOptions = $derived<FilterOption[]>(
+		filteredProductCategories.map((pc) => ({
+			value: pc.id,
+			label: pc.name,
+			imageUrl: pc.icon_url ? mediaUrl(pc.icon_url) : null,
+			sublabel: pc.merchant_name || undefined
+		}))
+	);
+
+	const globalCatDropdownOptions = $derived<FilterOption[]>(
+		targets.categories.map((c) => ({
+			value: c.id,
+			label: c.name,
+			imageUrl: c.icon_url ? mediaUrl(c.icon_url) : null,
+			badge: formatBusinessTypeBadge(c.vertical_slug)
+		}))
+	);
+
+	const productDropdownOptions = $derived<FilterOption[]>(
+		filteredProducts.map((p) => ({
+			value: p.id,
+			label: p.name,
+			imageUrl: p.image_url ? mediaUrl(p.image_url) : null,
+			sublabel: p.merchant_name || undefined,
+			badge: formatPaisa(p.price, p.currency)
+		}))
+	);
 
 	async function handleSubmit() {
 		const nextErrors: FieldErrors = {};
@@ -301,41 +379,56 @@
 					{/if}
 				</div>
 
-				<div class="space-y-1.5 sm:col-span-2">
-					<label for="comm-type" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Rule Scope</label>
-					<select
-						id="comm-type"
-						bind:value={ruleType}
-						onchange={() => {
-							clearFieldError('zone_id');
-							clearFieldError('merchant_id');
-							clearFieldError('category_id');
-							clearFieldError('product_id');
-						}}
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white"
-					>
-						<option value="product">Individual Product (Highest Priority)</option>
-						<option value="category">Category (Store-Specific or Global)</option>
-						<option value="merchant">Specific Store / Merchant</option>
-						<option value="zone">Service Zone</option>
-						<option value="global">Global (All Orders)</option>
-					</select>
+				<div class="space-y-2 sm:col-span-2">
+					<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Rule Scope</span>
+					<div class="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="Rule Scope">
+						{#each SCOPE_CARDS as sc (sc.id)}
+							{@const Icon = sc.icon}
+							{@const selected = ruleType === sc.id}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={selected}
+								onclick={() => {
+									ruleType = sc.id;
+									clearFieldError('zone_id');
+									clearFieldError('merchant_id');
+									clearFieldError('category_id');
+									clearFieldError('product_id');
+								}}
+								class="flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all cursor-pointer {selected
+									? 'border-[#5B4DFF] bg-[#5B4DFF]/8 ring-2 ring-[#5B4DFF]/25 dark:bg-[#5B4DFF]/15'
+									: 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 hover:border-slate-300'}"
+							>
+								<div class="flex w-full items-center justify-between gap-1">
+									<Icon class="w-4 h-4 {selected ? 'text-[#5B4DFF]' : 'text-slate-400'}" />
+									<span class="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold {selected ? 'bg-[#5B4DFF] text-white' : 'bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+										{sc.rank}
+									</span>
+								</div>
+								<span class="text-xs font-extrabold {selected ? 'text-[#5B4DFF]' : 'text-slate-800 dark:text-slate-200'}">{sc.label}</span>
+								<span class="text-[10px] text-slate-500 leading-tight">{sc.desc}</span>
+							</button>
+						{/each}
+					</div>
 				</div>
 
 				{#if ruleType === 'zone'}
 					<div class="space-y-1.5 sm:col-span-2" data-field="zone_id">
-						<label for="comm-zone" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Zone *</label>
-						<select
-							id="comm-zone"
-							bind:value={zoneId}
-							onchange={() => clearFieldError('zone_id')}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.zone_id))}"
-						>
-							<option value="">Select Zone...</option>
-							{#each targets.zones as z (z.id)}
-								<option value={z.id}>{z.name}</option>
-							{/each}
-						</select>
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Zone <span class="text-rose-500">*</span></span>
+						<FilterDropdown
+							value={zoneId || 'ALL'}
+							options={zoneDropdownOptions}
+							allLabel="Select Zone..."
+							placeholder="Search delivery zone..."
+							icon={MapPin}
+							widthClass="w-full"
+							menuWidthClass="w-80"
+							onchange={(v) => {
+								zoneId = v === 'ALL' ? '' : v;
+								clearFieldError('zone_id');
+							}}
+						/>
 						{#if fieldErrors.zone_id}
 							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.zone_id}</p>
 						{/if}
@@ -344,20 +437,22 @@
 
 				{#if ruleType === 'merchant' || ruleType === 'category' || ruleType === 'product'}
 					<div class="space-y-1.5 sm:col-span-2" data-field="merchant_id">
-						<label for="comm-merchant" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
 							{ruleType === 'merchant' ? 'Target Store / Merchant *' : 'Restrict to Specific Store (Optional — Hybrid Override)'}
-						</label>
-						<select
-							id="comm-merchant"
-							bind:value={merchantId}
-							onchange={() => clearFieldError('merchant_id')}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
-						>
-							<option value="">{ruleType === 'merchant' ? 'Select Merchant...' : 'All Stores (Global Scope)'}</option>
-							{#each targets.merchants as m (m.id)}
-								<option value={m.id}>{m.name}</option>
-							{/each}
-						</select>
+						</span>
+						<FilterDropdown
+							value={merchantId || 'ALL'}
+							options={merchantDropdownOptions}
+							allLabel={ruleType === 'merchant' ? 'Select Store / Merchant...' : 'All Stores (Global Scope)'}
+							placeholder="Search store or merchant..."
+							icon={Store}
+							widthClass="w-full"
+							menuWidthClass="w-88"
+							onchange={(v) => {
+								merchantId = v === 'ALL' ? '' : v;
+								clearFieldError('merchant_id');
+							}}
+						/>
 						{#if fieldErrors.merchant_id}
 							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
 						{/if}
@@ -366,52 +461,58 @@
 
 				{#if ruleType === 'category'}
 					<div class="space-y-1.5" data-field="category_id">
-						<label for="comm-prod-cat" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Store / Product Category</label>
-						<select
-							id="comm-prod-cat"
-							bind:value={productCategoryId}
-							onchange={() => clearFieldError('category_id')}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.category_id))}"
-						>
-							<option value="">— None —</option>
-							{#each filteredProductCategories as pc (pc.id)}
-								<option value={pc.id}>{pc.name}</option>
-							{/each}
-						</select>
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Store Menu Category</span>
+						<FilterDropdown
+							value={productCategoryId || 'ALL'}
+							options={prodCatDropdownOptions}
+							allLabel="None (Any Store Category)"
+							placeholder="Search store menu category..."
+							icon={Tag}
+							widthClass="w-full"
+							menuWidthClass="w-80"
+							onchange={(v) => {
+								productCategoryId = v === 'ALL' ? '' : v;
+								clearFieldError('category_id');
+							}}
+						/>
 						{#if fieldErrors.category_id}
 							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.category_id}</p>
 						{/if}
 					</div>
 					<div class="space-y-1.5">
-						<label for="comm-cat" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Global Platform Category</label>
-						<select
-							id="comm-cat"
-							bind:value={categoryId}
-							onchange={() => clearFieldError('category_id')}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.category_id))}"
-						>
-							<option value="">— None —</option>
-							{#each targets.categories as c (c.id)}
-								<option value={c.id}>{c.name}</option>
-							{/each}
-						</select>
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Global Platform Category</span>
+						<FilterDropdown
+							value={categoryId || 'ALL'}
+							options={globalCatDropdownOptions}
+							allLabel="None (Any Platform Category)"
+							placeholder="Search platform category..."
+							icon={Tag}
+							widthClass="w-full"
+							menuWidthClass="w-80"
+							onchange={(v) => {
+								categoryId = v === 'ALL' ? '' : v;
+								clearFieldError('category_id');
+							}}
+						/>
 					</div>
 				{/if}
 
 				{#if ruleType === 'product'}
 					<div class="space-y-1.5 sm:col-span-2" data-field="product_id">
-						<label for="comm-product" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Product *</label>
-						<select
-							id="comm-product"
-							bind:value={productId}
-							onchange={() => clearFieldError('product_id')}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm {fieldErrorClass(Boolean(fieldErrors.product_id))}"
-						>
-							<option value="">Select Product...</option>
-							{#each filteredProducts as p (p.id)}
-								<option value={p.id}>{p.name} ({activeCurrency} {(p.price / 100).toFixed(2)})</option>
-							{/each}
-						</select>
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Product <span class="text-rose-500">*</span></span>
+						<FilterDropdown
+							value={productId || 'ALL'}
+							options={productDropdownOptions}
+							allLabel="Select Product..."
+							placeholder="Search product by name or store..."
+							icon={Package}
+							widthClass="w-full"
+							menuWidthClass="w-96"
+							onchange={(v) => {
+								productId = v === 'ALL' ? '' : v;
+								clearFieldError('product_id');
+							}}
+						/>
 						{#if fieldErrors.product_id}
 							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.product_id}</p>
 						{/if}

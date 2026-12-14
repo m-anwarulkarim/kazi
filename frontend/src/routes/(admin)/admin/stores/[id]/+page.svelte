@@ -11,6 +11,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import InlineEditableField from '$lib/components/shared/InlineEditableField.svelte';
 	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
@@ -1087,22 +1088,29 @@
 								{#if canEdit}
 									{@const addablePrimaries = serviceCatalog.filter((s) => !primaryServiceSlugs.includes(s.slug))}
 									{#if addablePrimaries.length > 0}
-										<select
-											aria-label="Add primary service"
+										<Select.Root
+											type="single"
 											disabled={savingToggle}
 											value=""
-											onchange={(e) => {
-												const v = (e.currentTarget as HTMLSelectElement).value;
-												(e.currentTarget as HTMLSelectElement).value = '';
+											onValueChange={(v) => {
 												if (v) void togglePrimaryServiceSlug(v);
 											}}
-											class="h-7 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer focus:outline-none focus:border-[#5B4DFF]"
 										>
-											<option value="">+ Add primary...</option>
-											{#each addablePrimaries as opt (opt.slug)}
-												<option value={opt.slug}>{opt.label}</option>
-											{/each}
-										</select>
+											<Select.Trigger
+												size="sm"
+												aria-label="Add primary service"
+												class="h-7 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-[#5B4DFF] hover:text-[#5B4DFF] cursor-pointer"
+											>
+												<span>+ Add primary...</span>
+											</Select.Trigger>
+											<Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+												{#each addablePrimaries as opt (opt.slug)}
+													<Select.Item value={opt.slug} label={opt.label} class="rounded-lg text-xs font-semibold">
+														{opt.label}
+													</Select.Item>
+												{/each}
+											</Select.Content>
+										</Select.Root>
 									{/if}
 								{/if}
 							</div>

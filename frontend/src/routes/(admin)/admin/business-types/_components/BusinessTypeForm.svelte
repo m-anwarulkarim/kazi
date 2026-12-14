@@ -4,6 +4,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
+	import { Layers } from 'lucide-svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { BUSINESS_TYPE_ICONS } from '$lib/config/business-types';
 	import { toast } from 'svelte-sonner';
@@ -144,9 +147,6 @@
 
 	let parentOptions = $derived(allTypes.filter((x) => x.id !== initial?.id));
 
-	const selectClass =
-		'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/15';
-
 	function parseCsv(raw: string): string[] {
 		return raw
 			.split(',')
@@ -260,14 +260,30 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="bt-base" class="text-xs font-semibold text-slate-700">
+					<Label for="bt-base" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
 						Panel Behaviour (Base Type)
 					</Label>
-					<select id="bt-base" class={selectClass} bind:value={base_type}>
-						{#each BASE_TYPES as b (b.id)}
-							<option value={b.id}>{b.label}</option>
-						{/each}
-					</select>
+					<Select.Root
+						type="single"
+						value={base_type}
+						onValueChange={(v) => {
+							if (v) base_type = v;
+						}}
+					>
+						<Select.Trigger
+							id="bt-base"
+							class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-2xs"
+						>
+							<span>{BASE_TYPES.find((b) => b.id === base_type)?.label ?? base_type}</span>
+						</Select.Trigger>
+						<Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+							{#each BASE_TYPES as b (b.id)}
+								<Select.Item value={b.id} label={b.label} class="rounded-lg text-xs font-medium">
+									{b.label}
+								</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
 				</div>
 
 				<div class="space-y-2">
@@ -359,15 +375,22 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="bt-parent" class="text-xs font-semibold text-slate-700">
+					<Label for="bt-parent" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
 						Parent Type (Optional)
 					</Label>
-					<select id="bt-parent" class={selectClass} bind:value={parent_id}>
-						<option value="">None (Top-level)</option>
-						{#each parentOptions as p (p.id)}
-							<option value={p.id}>{p.label_en} ({p.slug})</option>
-						{/each}
-					</select>
+					<FilterDropdown
+						value={parent_id || 'ALL'}
+						allLabel="None (Top-level)"
+						placeholder="Search parent type..."
+						widthClass="w-full"
+						icon={Layers}
+						options={parentOptions.map((p) => ({
+							value: p.id,
+							label: p.label || p.label_en,
+							badge: p.slug
+						}))}
+						onchange={(v) => (parent_id = v === 'ALL' ? '' : v)}
+					/>
 				</div>
 			</CardContent>
 		</Card>

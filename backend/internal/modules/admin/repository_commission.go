@@ -23,6 +23,8 @@ var (
 const commissionRulesSelect = `commission_rules.*,
 	COALESCE(zones.name, '') AS zone_name,
 	COALESCE(merchants.business_name, '') AS merchant_name,
+	COALESCE(merchants.logo_url, '') AS merchant_logo,
+	COALESCE(NULLIF(products.currency, ''), NULLIF(mc_c.currency_code, ''), NULLIF(zc_c.currency_code, ''), '') AS currency,
 	COALESCE(merchant_categories.name, '') AS category_name,
 	COALESCE(products.name, '') AS product_name,
 	COALESCE(product_categories.name, '') AS product_category_name`
@@ -32,7 +34,10 @@ func (r *adminRepo) GetCommissionRules(ctx context.Context) ([]CommissionRule, e
 	err := r.db.WithContext(ctx).Table("commission_rules").
 		Select(commissionRulesSelect).
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
+		Joins("LEFT JOIN cities AS z_city ON z_city.id = zones.city_id").
+		Joins("LEFT JOIN countries AS zc_c ON zc_c.id = z_city.country_id").
 		Joins("LEFT JOIN merchants ON merchants.id = commission_rules.merchant_id").
+		Joins("LEFT JOIN countries AS mc_c ON mc_c.id = merchants.country_id").
 		Joins("LEFT JOIN merchant_categories ON merchant_categories.id = commission_rules.category_id").
 		Joins("LEFT JOIN products ON products.id = commission_rules.product_id").
 		Joins("LEFT JOIN product_categories ON product_categories.id = commission_rules.product_category_id").
@@ -49,7 +54,10 @@ func (r *adminRepo) GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*C
 	err := r.db.WithContext(ctx).Table("commission_rules").
 		Select(commissionRulesSelect).
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
+		Joins("LEFT JOIN cities AS z_city ON z_city.id = zones.city_id").
+		Joins("LEFT JOIN countries AS zc_c ON zc_c.id = z_city.country_id").
 		Joins("LEFT JOIN merchants ON merchants.id = commission_rules.merchant_id").
+		Joins("LEFT JOIN countries AS mc_c ON mc_c.id = merchants.country_id").
 		Joins("LEFT JOIN merchant_categories ON merchant_categories.id = commission_rules.category_id").
 		Joins("LEFT JOIN products ON products.id = commission_rules.product_id").
 		Joins("LEFT JOIN product_categories ON product_categories.id = commission_rules.product_category_id").
@@ -75,10 +83,16 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id, name
-		FROM zones
-		WHERE is_active = true
-		ORDER BY name ASC
+		SELECT
+			z.id,
+			z.name,
+			COALESCE(ct.name, '') AS city_name,
+			COALESCE(cn.currency_code, 'BDT') AS currency
+		FROM zones z
+		LEFT JOIN cities ct ON ct.id = z.city_id
+		LEFT JOIN countries cn ON cn.id = ct.country_id
+		WHERE z.is_active = true
+		ORDER BY z.name ASC
 	`).Scan(&resp.Zones).Error; err != nil {
 		return nil, err
 	}
@@ -87,10 +101,20 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id, business_name AS name, zone_id, COALESCE(commission_rate, 15.00) AS commission_rate
-		FROM merchants
-		WHERE deleted_at IS NULL
-		ORDER BY business_name ASC
+		SELECT
+			m.id,
+			m.business_name AS name,
+			COALESCE(m.logo_url, '') AS logo_url,
+			COALESCE(m.business_type, '') AS business_type,
+			m.zone_id,
+			COALESCE(z.name, '') AS zone_name,
+			COALESCE(cn.currency_code, 'BDT') AS currency,
+			COALESCE(m.commission_rate, 15.00) AS commission_rate
+		FROM merchants m
+		LEFT JOIN zones z ON z.id = m.zone_id
+		LEFT JOIN countries cn ON cn.id = m.country_id
+		WHERE m.deleted_at IS NULL
+		ORDER BY m.business_name ASC
 	`).Scan(&resp.Merchants).Error; err != nil {
 		return nil, err
 	}
@@ -99,7 +123,12 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id, name, COALESCE(name_bn, '') AS name_bn
+		SELECT
+			id,
+			name,
+			COALESCE(name_bn, '') AS name_bn,
+			COALESCE(icon_url, '') AS icon_url,
+			COALESCE(vertical_slug, '') AS vertical_slug
 		FROM merchant_categories
 		WHERE is_active = true
 		ORDER BY sort_order ASC, name ASC
@@ -111,10 +140,19 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 
 	_ = r.db.WithContext(ctx).Raw(`
-		SELECT id, merchant_id, category_id, name, COALESCE(price, 0) AS price
-		FROM products
-		WHERE deleted_at IS NULL
-		ORDER BY name ASC
+		SELECT
+			p.id,
+			p.merchant_id,
+			COALESCE(m.business_name, '') AS merchant_name,
+			p.category_id,
+			p.name,
+			COALESCE(p.image_urls[1], '') AS image_url,
+			COALESCE(NULLIF(p.currency, ''), 'BDT') AS currency,
+			COALESCE(p.price, 0) AS price
+		FROM products p
+		LEFT JOIN merchants m ON m.id = p.merchant_id
+		WHERE p.deleted_at IS NULL
+		ORDER BY p.name ASC
 		LIMIT 500
 	`).Scan(&resp.Products).Error
 	if resp.Products == nil {
@@ -122,10 +160,16 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 
 	_ = r.db.WithContext(ctx).Raw(`
-		SELECT id, merchant_id, name
-		FROM product_categories
-		WHERE is_active = true
-		ORDER BY name ASC
+		SELECT
+			pc.id,
+			pc.merchant_id,
+			COALESCE(m.business_name, '') AS merchant_name,
+			pc.name,
+			COALESCE(pc.icon_url, '') AS icon_url
+		FROM product_categories pc
+		LEFT JOIN merchants m ON m.id = pc.merchant_id
+		WHERE pc.is_active = true
+		ORDER BY pc.name ASC
 		LIMIT 500
 	`).Scan(&resp.ProductCategories).Error
 	if resp.ProductCategories == nil {

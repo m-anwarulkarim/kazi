@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, formatNumber } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { ChevronLeft, ChevronRight } from "lucide-svelte";
 
   let { loading, currentPage = $bindable(), pageSize = $bindable(), filteredStores, totalPages, safePage, rangeStart, rangeEnd, visiblePageNumbers }: { loading: any; currentPage: any; pageSize: any; filteredStores: any; totalPages: any; safePage: any; rangeStart: any; rangeEnd: any; visiblePageNumbers: any } = $props();
@@ -23,16 +24,31 @@
         > stores
       </span>
 
-      <select
-        bind:value={pageSize}
-        aria-label="Rows per page"
-        class="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+      <Select.Root
+        type="single"
+        value={String(pageSize)}
+        onValueChange={(v) => {
+          if (v) pageSize = Number(v);
+        }}
       >
-        <option value={10}>{formatNumber(10)} / page</option>
-        <option value={12}>{formatNumber(12)} / page</option>
-        <option value={25}>{formatNumber(25)} / page</option>
-        <option value={50}>{formatNumber(50)} / page</option>
-      </select>
+        <Select.Trigger
+          aria-label="Rows per page"
+          class="h-8 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs"
+        >
+          <span>{formatNumber(pageSize)} / page</span>
+        </Select.Trigger>
+        <Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1 min-w-28">
+          {#each [10, 12, 25, 50] as sz (sz)}
+            <Select.Item
+              value={String(sz)}
+              label={`${formatNumber(sz)} / page`}
+              class="rounded-lg text-xs font-semibold"
+            >
+              {formatNumber(sz)} / page
+            </Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
     </div>
 
     {#if totalPages > 1}

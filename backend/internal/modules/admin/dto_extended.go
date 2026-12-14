@@ -56,35 +56,48 @@ type UpdateCommissionRuleRequest struct {
 }
 
 type CommissionTargetZone struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	CityName string    `json:"city_name,omitempty"`
+	Currency string    `json:"currency,omitempty"`
 }
 
 type CommissionTargetMerchant struct {
 	ID             uuid.UUID  `json:"id"`
 	Name           string     `json:"name"`
+	LogoURL        string     `json:"logo_url,omitempty"`
+	BusinessType   string     `json:"business_type,omitempty"`
 	ZoneID         *uuid.UUID `json:"zone_id,omitempty"`
+	ZoneName       string     `json:"zone_name,omitempty"`
+	Currency       string     `json:"currency,omitempty"`
 	CommissionRate float64    `json:"commission_rate"`
 }
 
 type CommissionTargetCategory struct {
-	ID     uuid.UUID `json:"id"`
-	Name   string    `json:"name"`
-	NameBn string    `json:"name_bn,omitempty"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	NameBn       string    `json:"name_bn,omitempty"`
+	IconURL      string    `json:"icon_url,omitempty"`
+	VerticalSlug string    `json:"vertical_slug,omitempty"`
 }
 
 type CommissionTargetProduct struct {
-	ID         uuid.UUID  `json:"id"`
-	MerchantID uuid.UUID  `json:"merchant_id"`
-	CategoryID *uuid.UUID `json:"category_id,omitempty"`
-	Name       string     `json:"name"`
-	Price      int64      `json:"price"`
+	ID           uuid.UUID  `json:"id"`
+	MerchantID   uuid.UUID  `json:"merchant_id"`
+	MerchantName string     `json:"merchant_name,omitempty"`
+	CategoryID   *uuid.UUID `json:"category_id,omitempty"`
+	Name         string     `json:"name"`
+	ImageURL     string     `json:"image_url,omitempty"`
+	Currency     string     `json:"currency,omitempty"`
+	Price        int64      `json:"price"`
 }
 
 type CommissionTargetProductCategory struct {
-	ID         uuid.UUID `json:"id"`
-	MerchantID uuid.UUID `json:"merchant_id"`
-	Name       string    `json:"name"`
+	ID           uuid.UUID `json:"id"`
+	MerchantID   uuid.UUID `json:"merchant_id"`
+	MerchantName string    `json:"merchant_name,omitempty"`
+	Name         string    `json:"name"`
+	IconURL      string    `json:"icon_url,omitempty"`
 }
 
 type CommissionTargetsResponse struct {

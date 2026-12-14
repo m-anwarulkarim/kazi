@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { X, Save, BadgeDollarSign, RefreshCw, Target } from 'lucide-svelte';
-	import { categoryDisplayName } from '../helpers';
+	import { X, Save, BadgeDollarSign, RefreshCw, MapPin, Store, Tag, Globe } from 'lucide-svelte';
+	import { categoryDisplayName, formatBusinessTypeBadge } from '../helpers';
 
 	let { targets, saving, showForm, editingId, form = $bindable(), resetForm, saveRule } = $props();
 </script>
@@ -42,69 +44,81 @@
 
 				<!-- Rule Type -->
 				<div>
-					<label for="comm-type" class="block text-xs font-bold text-slate-700 mb-1.5">
+					<span class="block text-xs font-bold text-slate-700 mb-1.5">
 						{t('comm_field_type')}
-					</label>
-					<select
-						id="comm-type"
-						bind:value={form.rule_type}
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
-					>
-						<option value="global">{t('comm_type_global')}</option>
-						<option value="zone">{t('comm_type_zone')}</option>
-						<option value="merchant">{t('comm_type_merchant')}</option>
-						<option value="category">{t('comm_type_category')}</option>
-					</select>
+					</span>
+					<FilterDropdown
+						value={form.rule_type || 'global'}
+						searchable={false}
+						allLabel={t('comm_type_global')}
+						icon={Globe}
+						widthClass="w-full"
+						options={[
+							{ value: 'global', label: t('comm_type_global') },
+							{ value: 'zone', label: t('comm_type_zone') },
+							{ value: 'merchant', label: t('comm_type_merchant') },
+							{ value: 'category', label: t('comm_type_category') }
+						]}
+						onchange={(v) => {
+							form.rule_type = v === 'ALL' ? 'global' : v;
+						}}
+					/>
 				</div>
 
 				<!-- Conditional Target Select -->
 				{#if form.rule_type === 'zone'}
 					<div class="md:col-span-2 lg:col-span-3">
-						<label for="comm-zone" class="block text-xs font-bold text-slate-700 mb-1.5">
+						<span class="block text-xs font-bold text-slate-700 mb-1.5">
 							{t('comm_field_zone')} <span class="text-rose-500">*</span>
-						</label>
-						<select
-							id="comm-zone"
-							bind:value={form.zone_id}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
-						>
-							<option value="">— {t('comm_field_zone')} —</option>
-							{#each targets.zones as z (z.id)}
-								<option value={z.id}>{z.name}</option>
-							{/each}
-						</select>
+						</span>
+						<FilterDropdown
+							value={form.zone_id || 'ALL'}
+							allLabel={t('comm_field_zone')}
+							placeholder="Search zone..."
+							icon={MapPin}
+							widthClass="w-full"
+							options={(targets.zones ?? []).map((z: any) => ({ value: z.id, label: z.name, sublabel: z.city_name }))}
+							onchange={(v) => (form.zone_id = v === 'ALL' ? '' : v)}
+						/>
 					</div>
 				{:else if form.rule_type === 'merchant'}
 					<div class="md:col-span-2 lg:col-span-3">
-						<label for="comm-merchant" class="block text-xs font-bold text-slate-700 mb-1.5">
+						<span class="block text-xs font-bold text-slate-700 mb-1.5">
 							{t('comm_field_merchant')} <span class="text-rose-500">*</span>
-						</label>
-						<select
-							id="comm-merchant"
-							bind:value={form.merchant_id}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
-						>
-							<option value="">— {t('comm_field_merchant')} —</option>
-							{#each targets.merchants as m (m.id)}
-								<option value={m.id}>{m.name}</option>
-							{/each}
-						</select>
+						</span>
+						<FilterDropdown
+							value={form.merchant_id || 'ALL'}
+							allLabel={t('comm_field_merchant')}
+							placeholder="Search store..."
+							icon={Store}
+							widthClass="w-full"
+							options={(targets.merchants ?? []).map((m: any) => ({
+								value: m.id,
+								label: m.name,
+								imageUrl: m.logo_url ? mediaUrl(m.logo_url) : null,
+								badge: formatBusinessTypeBadge(m.business_type)
+							}))}
+							onchange={(v) => (form.merchant_id = v === 'ALL' ? '' : v)}
+						/>
 					</div>
 				{:else if form.rule_type === 'category'}
 					<div class="md:col-span-2 lg:col-span-3">
-						<label for="comm-category" class="block text-xs font-bold text-slate-700 mb-1.5">
+						<span class="block text-xs font-bold text-slate-700 mb-1.5">
 							{t('comm_field_category')} <span class="text-rose-500">*</span>
-						</label>
-						<select
-							id="comm-category"
-							bind:value={form.category_id}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
-						>
-							<option value="">— {t('comm_field_category')} —</option>
-							{#each targets.categories as c (c.id)}
-								<option value={c.id}>{categoryDisplayName(c)}</option>
-							{/each}
-						</select>
+						</span>
+						<FilterDropdown
+							value={form.category_id || 'ALL'}
+							allLabel={t('comm_field_category')}
+							placeholder="Search category..."
+							icon={Tag}
+							widthClass="w-full"
+							options={(targets.categories ?? []).map((c: any) => ({
+								value: c.id,
+								label: categoryDisplayName(c),
+								imageUrl: c.icon_url ? mediaUrl(c.icon_url) : null
+							}))}
+							onchange={(v) => (form.category_id = v === 'ALL' ? '' : v)}
+						/>
 					</div>
 				{/if}
 

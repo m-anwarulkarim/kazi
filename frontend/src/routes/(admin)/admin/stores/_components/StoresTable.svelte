@@ -8,6 +8,14 @@
   import { formatRating, getBusinessTypeMeta, getStatusMeta, getStoreZoneLabel } from "../_lib/helpers";
 
   let { loading, brokenLogos = $bindable(), togglingId, hasActiveFilters, paginatedStores, resetAllFilters, toggleStoreStatus, openDeleteModal }: { loading: any; brokenLogos: any; togglingId: any; hasActiveFilters: any; paginatedStores: any; resetAllFilters: any; toggleStoreStatus: any; openDeleteModal: any } = $props();
+
+  function getStorefrontHref(st: { id: string; business_type?: string }): string {
+    const bt = (st.business_type || "").toLowerCase();
+    if (bt === "grocery_mart" || bt === "retail") {
+      return `/turbo-mart/${st.id}`;
+    }
+    return `/restaurants/${st.id}`;
+  }
 </script>
 
 <div class="overflow-x-auto">
@@ -17,32 +25,32 @@
     >
       <Table.Row class="hover:bg-transparent">
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[260px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[215px]"
         >
           Store & Address
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[140px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[120px]"
         >
           Type & Zone
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[175px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[125px]"
         >
           Catalog & Orders
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[115px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[95px]"
         >
-          Commission & Prep
+          Comm. & Prep
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[140px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[125px]"
         >
-          Rating &amp; 30d SLA
+          Rating &amp; SLA
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 text-right min-w-[230px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 text-right min-w-[175px]"
         >
           Status & Actions
         </Table.Head>
@@ -193,30 +201,34 @@
 
             <!-- 3. Catalog & Orders -->
             <Table.Cell class="py-3.5 align-top">
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap items-center gap-1">
                 <a
                   href="/admin/catalog/categories"
-                  title="Manage categories"
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-violet-50/80 dark:bg-violet-500/10 text-[#5B4DFF] dark:text-violet-300 border border-violet-200/70 dark:border-violet-500/25 hover:bg-violet-100 dark:hover:bg-violet-500/20 transition-colors"
+                  title="{formatNumber(st.category_count ?? 0)} Categories — Manage categories"
+                  aria-label="{st.category_count ?? 0} categories"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-violet-50/80 dark:bg-violet-500/10 text-[#5B4DFF] dark:text-violet-300 border border-violet-200/70 dark:border-violet-500/25 hover:bg-violet-100 dark:hover:bg-violet-500/20 transition-colors"
                 >
-                  <Layers class="w-3 h-3" />
-                  <span>Categories: {formatNumber(st.category_count ?? 0)}</span>
+                  <Layers class="w-3 h-3 shrink-0" />
+                  <span>{formatNumber(st.category_count ?? 0)}</span>
                 </a>
 
                 <a
                   href="/admin/catalog/products"
-                  title="View products"
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                  title="{formatNumber(st.product_count ?? 0)} Products — View products"
+                  aria-label="{st.product_count ?? 0} products"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
                 >
-                  <Package class="w-3 h-3" />
-                  <span>Products: {formatNumber(st.product_count ?? 0)}</span>
+                  <Package class="w-3 h-3 shrink-0" />
+                  <span>{formatNumber(st.product_count ?? 0)}</span>
                 </a>
 
                 <span
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25"
+                  title="{formatNumber(st.order_count ?? 0)} Total Orders"
+                  aria-label="{st.order_count ?? 0} orders"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25"
                 >
-                  <ShoppingBag class="w-3 h-3" />
-                  <span>Orders: {formatNumber(st.order_count ?? 0)}</span>
+                  <ShoppingBag class="w-3 h-3 shrink-0" />
+                  <span>{formatNumber(st.order_count ?? 0)}</span>
                 </span>
               </div>
             </Table.Cell>
@@ -275,18 +287,29 @@
 
             <!-- 6. Status & Actions -->
             <Table.Cell class="py-3.5 align-top text-right">
-              <div class="flex flex-col items-end gap-2">
+              <div class="flex flex-col items-end gap-1.5">
                 <Badge
                   variant="outline"
-                  class="text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 border {statusMeta.badgeClass}"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 border {statusMeta.badgeClass}"
                 >
                   <span class="w-1.5 h-1.5 rounded-full {statusMeta.dotClass}"
                   ></span>
                   <span>{statusMeta.label}</span>
                 </Badge>
 
-                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                  <!-- Quick Toggle Status -->
+                <div class="inline-flex flex-nowrap items-center justify-end gap-1">
+                  <!-- Edit Link -->
+                  <a
+                    href="/admin/stores/{st.id}"
+                    title="View & edit {st.business_name}"
+                    aria-label={`View and edit ${st.business_name}`}
+                    class="inline-flex items-center justify-center h-7 px-2 rounded-lg text-[11px] font-bold cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors whitespace-nowrap"
+                  >
+                    <Pencil class="w-3 h-3 mr-1 shrink-0" />
+                    <span>Edit</span>
+                  </a>
+
+                  <!-- Quick Toggle Status (Icon + Tooltip) -->
                   <Button
                     variant="outline"
                     size="sm"
@@ -296,38 +319,26 @@
                     aria-label={st.status === "active"
                       ? `Suspend ${st.business_name}`
                       : `Activate ${st.business_name}`}
-                    class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 {st.status ===
+                    class="w-7 h-7 p-0 rounded-lg cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 {st.status ===
                     'active'
                       ? 'text-rose-600 dark:text-rose-400'
                       : 'text-emerald-600 dark:text-emerald-400'}"
                   >
                     {#if togglingId === st.id}
-                      <RefreshCw class="w-3 h-3 animate-spin" />
+                      <RefreshCw class="w-3.5 h-3.5 animate-spin" />
                     {:else}
-                      <Power class="w-3 h-3 mr-1" />
-                      <span>{st.status === "active" ? "Suspend" : "Activate"}</span>
+                      <Power class="w-3.5 h-3.5" />
                     {/if}
                   </Button>
 
-                  <!-- View / Inline Edit Link -->
+                  <!-- Open Storefront External Link (Smart Vertical Route) -->
                   <a
-                    href="/admin/stores/{st.id}"
-                    title="View & edit store"
-                    aria-label={`View and edit ${st.business_name}`}
-                    class="inline-flex items-center justify-center h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
-                  >
-                    <Pencil class="w-3 h-3 mr-1" />
-                    <span>View / Edit</span>
-                  </a>
-
-                  <!-- View Store External Link -->
-                  <a
-                    href="/restaurants/{st.id}"
+                    href={getStorefrontHref(st)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="View store"
-                    aria-label={`View ${st.business_name}`}
-                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
+                    title="Open public storefront"
+                    aria-label={`Open ${st.business_name} storefront`}
+                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors shrink-0"
                   >
                     <ExternalLink class="w-3.5 h-3.5" />
                   </a>
@@ -336,9 +347,9 @@
                   <button
                     type="button"
                     onclick={() => openDeleteModal(st)}
-                    title="Delete/close store"
+                    title="Delete / close store"
                     aria-label={`Delete ${st.business_name}`}
-                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
+                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer shrink-0"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
                   </button>

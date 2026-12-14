@@ -49,7 +49,38 @@ export function formatShortDate(iso?: string | null): string {
 	return d.toLocaleDateString(loc, { day: '2-digit', month: 'short' });
 }
 
-export function formatPaisa(minorUnits?: number | null): string {
+const CURRENCY_SYMBOLS: Record<string, string> = {
+	BDT: '৳',
+	GBP: '£',
+	USD: '$',
+	EUR: '€',
+	AED: 'د.إ',
+	SAR: '﷼'
+};
+
+export function cleanRuleText(s?: string | null): string {
+	if (!s) return '';
+	return s
+		.replace(/â€”/g, '—')
+		.replace(/â€“/g, '–')
+		.replace(/â€™/g, '’');
+}
+
+export function formatBusinessTypeBadge(bt?: string | null): string | undefined {
+	if (!bt) return undefined;
+	const clean = bt.trim().toLowerCase();
+	if (clean === 'grocery_mart' || clean === 'grocery') return 'Grocery';
+	if (clean === 'cloud_kitchen') return 'Cloud Kitchen';
+	return clean.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function formatPaisa(minorUnits?: number | null, currencyOverride?: string | null): string {
+	const cur = (currencyOverride || '').trim().toUpperCase();
+	if (cur && cur !== (country.current?.currency_code || 'BDT').toUpperCase()) {
+		const sym = CURRENCY_SYMBOLS[cur] || `${cur} `;
+		const major = (Number(minorUnits || 0) / 100).toFixed(2);
+		return `${sym}${major}`;
+	}
 	return formatCurrency(minorUnits || 0, country.current, { isMinorUnits: true });
 }
 
@@ -57,11 +88,12 @@ export function formatRuleCalcSummary(rule: CommissionRule): string {
 	const ct = (rule.calc_type || 'percentage').toLowerCase();
 	if (ct === 'flat_amount') {
 		const unit = rule.apply_per === 'item' ? 'item' : 'order';
-		return `${formatPaisa(rule.flat_amount)} / ${unit}`;
+		return `${formatPaisa(rule.flat_amount, rule.currency)} / ${unit}`;
 	}
 	if (ct === 'tiered') {
 		const count = Array.isArray(rule.tiers) ? rule.tiers.length : 0;
-		return `${count} tier${count === 1 ? '' : 's'} (range)`;
+		const basis = rule.tier_basis === 'quantity' ? 'qty' : 'amount';
+		return `${count} tier${count === 1 ? '' : 's'} (${basis})`;
 	}
 	return `${Number(rule.commission_pct || 0).toFixed(2).replace(/\.00$/, '')}%`;
 }

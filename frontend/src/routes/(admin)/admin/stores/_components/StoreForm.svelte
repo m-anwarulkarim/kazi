@@ -3,6 +3,8 @@
   import EntityFormLayout from "$lib/components/shared/EntityFormLayout.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
+  import FilterDropdown from "$lib/components/admin/FilterDropdown.svelte";
   import { toast } from "svelte-sonner";
   import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import {
@@ -716,16 +718,19 @@
               <Globe class="w-3.5 h-3.5 text-[#5B4DFF]" />
               <span>Country</span>
             </label>
-            <select
-              id="store-country-id"
-              bind:value={countryId}
-              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-            >
-              <option value="">Default ({country.current.name})</option>
-              {#each countries as c (c.id)}
-                <option value={c.id}>{c.name} ({c.code})</option>
-              {/each}
-            </select>
+            <FilterDropdown
+              value={countryId || "ALL"}
+              allLabel={`Default (${country.current.name})`}
+              placeholder="Search country..."
+              widthClass="w-full"
+              icon={Globe}
+              options={countries.map((c) => ({
+                value: c.id,
+                label: c.name,
+                badge: c.code,
+              }))}
+              onchange={(v) => (countryId = v === "ALL" ? "" : v)}
+            />
           </div>
         {/if}
 
@@ -736,18 +741,19 @@
           >
             Service Zone
           </label>
-          <select
-            id="store-zone-id"
-            bind:value={zoneId}
-            class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-          >
-            <option value="">Auto-detect from Map Pin</option>
-            {#each zones as z (z.id)}
-              <option value={z.id}>
-                {z.name}{z.city_name ? ` (${z.city_name})` : ""}
-              </option>
-            {/each}
-          </select>
+          <FilterDropdown
+            value={zoneId || "ALL"}
+            allLabel="Auto-detect from Map Pin"
+            placeholder="Search service zone..."
+            widthClass="w-full"
+            icon={MapPin}
+            options={zones.map((z) => ({
+              value: z.id,
+              label: z.name,
+              sublabel: z.city_name || undefined,
+            }))}
+            onchange={(v) => (zoneId = v === "ALL" ? "" : v)}
+          />
         </div>
 
         <div class="space-y-1.5">
@@ -1058,16 +1064,65 @@
           >
             Status
           </label>
-          <select
-            id="store-status"
-            bind:value={status}
-            class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          <Select.Root
+            type="single"
+            value={status}
+            onValueChange={(v) => {
+              if (v) status = v as StoreStatus;
+            }}
           >
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="suspended">Suspended</option>
-            <option value="closed">Closed</option>
-          </select>
+            <Select.Trigger
+              id="store-status"
+              class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs font-bold text-slate-900 dark:text-white shadow-2xs"
+            >
+              <span class="flex items-center gap-2">
+                <span
+                  class="h-2 w-2 rounded-full {status === 'active'
+                    ? 'bg-emerald-500'
+                    : status === 'pending'
+                      ? 'bg-amber-500'
+                      : status === 'suspended'
+                        ? 'bg-rose-500'
+                        : 'bg-slate-400'}"
+                ></span>
+                <span>
+                  {status === "active"
+                    ? "Active"
+                    : status === "pending"
+                      ? "Pending"
+                      : status === "suspended"
+                        ? "Suspended"
+                        : "Closed"}
+                </span>
+              </span>
+            </Select.Trigger>
+            <Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+              <Select.Item value="active" label="Active" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                  <span>Active</span>
+                </span>
+              </Select.Item>
+              <Select.Item value="pending" label="Pending" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                  <span>Pending</span>
+                </span>
+              </Select.Item>
+              <Select.Item value="suspended" label="Suspended" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                  <span>Suspended</span>
+                </span>
+              </Select.Item>
+              <Select.Item value="closed" label="Closed" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                  <span>Closed</span>
+                </span>
+              </Select.Item>
+            </Select.Content>
+          </Select.Root>
         </div>
 
         <div class="space-y-1.5">
@@ -1114,16 +1169,73 @@
             <Banknote class="w-3.5 h-3.5 text-emerald-600" />
             <span>Cash on Delivery (COD)</span>
           </label>
-          <select
-            id="store-cod-status"
-            bind:value={codStatus}
-            class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          <Select.Root
+            type="single"
+            value={codStatus}
+            onValueChange={(v) => {
+              if (v) codStatus = v as typeof codStatus;
+            }}
           >
-            <option value="disabled">Disabled</option>
-            <option value="pending_approval">Pending Approval</option>
-            <option value="approved">Approved (Enabled)</option>
-            <option value="rejected">Rejected</option>
-          </select>
+            <Select.Trigger
+              id="store-cod-status"
+              class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs font-bold text-slate-900 dark:text-white shadow-2xs"
+            >
+              <span class="flex items-center gap-2">
+                <span
+                  class="h-2 w-2 rounded-full {codStatus === 'approved'
+                    ? 'bg-emerald-500'
+                    : codStatus === 'pending_approval'
+                      ? 'bg-amber-500'
+                      : codStatus === 'rejected'
+                        ? 'bg-rose-500'
+                        : 'bg-slate-400'}"
+                ></span>
+                <span>
+                  {codStatus === "approved"
+                    ? "Approved (Enabled)"
+                    : codStatus === "pending_approval"
+                      ? "Pending Approval"
+                      : codStatus === "rejected"
+                        ? "Rejected"
+                        : "Disabled"}
+                </span>
+              </span>
+            </Select.Trigger>
+            <Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+              <Select.Item value="disabled" label="Disabled" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                  <span>Disabled</span>
+                </span>
+              </Select.Item>
+              <Select.Item
+                value="pending_approval"
+                label="Pending Approval"
+                class="rounded-lg text-xs font-semibold"
+              >
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                  <span>Pending Approval</span>
+                </span>
+              </Select.Item>
+              <Select.Item
+                value="approved"
+                label="Approved (Enabled)"
+                class="rounded-lg text-xs font-semibold"
+              >
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                  <span>Approved (Enabled)</span>
+                </span>
+              </Select.Item>
+              <Select.Item value="rejected" label="Rejected" class="rounded-lg text-xs font-semibold">
+                <span class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                  <span>Rejected</span>
+                </span>
+              </Select.Item>
+            </Select.Content>
+          </Select.Root>
           <p class="text-[11px] text-slate-400 dark:text-slate-500">
             Super Admin can directly approve/enable or disable COD for this store.
           </p>

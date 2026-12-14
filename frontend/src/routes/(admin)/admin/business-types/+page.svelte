@@ -7,6 +7,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Plus,
@@ -18,7 +20,8 @@
 		Inbox,
 		Loader2,
 		CornerDownRight,
-		ArrowRight
+		ArrowRight,
+		Layers
 	} from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { BUSINESS_TYPE_ICONS, resolveBusinessTypeIcon } from '$lib/config/business-types';
@@ -191,9 +194,6 @@
 				(r.status ?? '').toLowerCase().includes(q)
 		);
 	});
-
-	const selectClass =
-		'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/15';
 
 	async function loadAll() {
 		loading = true;
@@ -512,11 +512,29 @@
 										</div>
 										<div class="space-y-1.5 sm:col-span-2">
 											<Label class="text-xs font-semibold">Panel Behaviour</Label>
-											<select class={selectClass} bind:value={reviewForm.base_type}>
-												{#each BASE_TYPES as b (b.id)}
-													<option value={b.id}>{b.label}</option>
-												{/each}
-											</select>
+											<Select.Root
+												type="single"
+												value={reviewForm.base_type}
+												onValueChange={(v) => {
+													if (v) reviewForm.base_type = v;
+												}}
+											>
+												<Select.Trigger
+													class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-2xs"
+												>
+													<span>
+														{BASE_TYPES.find((b) => b.id === reviewForm.base_type)?.label ??
+															reviewForm.base_type}
+													</span>
+												</Select.Trigger>
+												<Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+													{#each BASE_TYPES as b (b.id)}
+														<Select.Item value={b.id} label={b.label} class="rounded-lg text-xs font-medium">
+															{b.label}
+														</Select.Item>
+													{/each}
+												</Select.Content>
+											</Select.Root>
 										</div>
 										<div class="space-y-1.5 sm:col-span-2">
 											<Label class="text-xs font-semibold">Icon</Label>
@@ -542,12 +560,19 @@
 										</div>
 										<div class="space-y-1.5">
 											<Label class="text-xs font-semibold">Parent Type (Optional)</Label>
-											<select class={selectClass} bind:value={reviewForm.parent_id}>
-												<option value="">None (Top-level)</option>
-												{#each types as p (p.id)}
-													<option value={p.id}>{p.label || p.label_en} ({p.slug})</option>
-												{/each}
-											</select>
+											<FilterDropdown
+												value={reviewForm.parent_id || 'ALL'}
+												allLabel="None (Top-level)"
+												placeholder="Search parent type..."
+												widthClass="w-full"
+												icon={Layers}
+												options={types.map((p) => ({
+													value: p.id,
+													label: p.label || p.label_en,
+													badge: p.slug
+												}))}
+												onchange={(v) => (reviewForm.parent_id = v === 'ALL' ? '' : v)}
+											/>
 										</div>
 										<div class="space-y-1.5">
 											<Label class="text-xs font-semibold">Allowed Countries</Label>
@@ -603,11 +628,21 @@
 										</div>
 									</div>
 								{:else}
-									<select class={selectClass} bind:value={existingSlug}>
-										{#each activeTypes as bt (bt.id)}
-											<option value={bt.slug}>{bt.label || bt.label_en} ({bt.slug})</option>
-										{/each}
-									</select>
+									<FilterDropdown
+										value={existingSlug || 'ALL'}
+										allLabel="Select business type..."
+										placeholder="Search active business type..."
+										widthClass="w-full"
+										icon={Layers}
+										options={activeTypes.map((bt) => ({
+											value: bt.slug,
+											label: bt.label || bt.label_en,
+											badge: bt.slug
+										}))}
+										onchange={(v) => {
+											if (v !== 'ALL') existingSlug = v;
+										}}
+									/>
 								{/if}
 								<Input bind:value={rejectReason} placeholder="Rejection reason (optional)" />
 								<div class="flex flex-wrap justify-end gap-2">

@@ -18,6 +18,8 @@ export interface CommissionRule {
 	zone_name?: string | null;
 	merchant_id?: string | null;
 	merchant_name?: string | null;
+	merchant_logo?: string | null;
+	currency?: string | null;
 	category_id?: string | null;
 	category_name?: string | null;
 	product_id?: string | null;
@@ -37,29 +39,42 @@ export interface CommissionRule {
 export interface TargetZone {
 	id: string;
 	name: string;
+	city_name?: string;
+	currency?: string;
 }
 export interface TargetMerchant {
 	id: string;
 	name: string;
+	logo_url?: string;
+	business_type?: string;
 	zone_id?: string | null;
+	zone_name?: string;
+	currency?: string;
 	commission_rate?: number;
 }
 export interface TargetCategory {
 	id: string;
 	name: string;
 	name_bn?: string;
+	icon_url?: string;
+	vertical_slug?: string;
 }
 export interface TargetProduct {
 	id: string;
 	merchant_id: string;
+	merchant_name?: string;
 	category_id?: string | null;
 	name: string;
+	image_url?: string;
+	currency?: string;
 	price: number; // minor units
 }
 export interface TargetProductCategory {
 	id: string;
 	merchant_id: string;
+	merchant_name?: string;
 	name: string;
+	icon_url?: string;
 }
 
 export interface RuleTargets {

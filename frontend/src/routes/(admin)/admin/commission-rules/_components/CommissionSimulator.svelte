@@ -1,10 +1,19 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { RefreshCw, Calculator, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-svelte';
-	import { categoryDisplayName, formatPaisa, ruleTypeBadgeClass, ruleTypeLabel } from '../helpers';
+	import { RefreshCw, Calculator, ChevronDown, ChevronUp, Plus, Trash2, Store, MapPin, Tag, Package } from 'lucide-svelte';
+	import {
+		categoryDisplayName,
+		cleanRuleText,
+		formatBusinessTypeBadge,
+		formatPaisa,
+		ruleTypeBadgeClass,
+		ruleTypeLabel
+	} from '../helpers';
 	import type { RuleTargets, SimulationResult } from '../types';
 
 	interface BasketItemDraft {
@@ -39,7 +48,15 @@
 		runSimulation: () => void | Promise<void>;
 	} = $props();
 
-	const activeCurrency = $derived(country.current?.currency_code || 'BDT');
+	const selectedMerchant = $derived(
+		simMerchantId ? targets.merchants.find((m) => m.id === simMerchantId) ?? null : null
+	);
+	const selectedZone = $derived(
+		simZoneId ? targets.zones.find((z) => z.id === simZoneId) ?? null : null
+	);
+	const activeCurrency = $derived(
+		selectedMerchant?.currency || selectedZone?.currency || country.current?.currency_code || 'BDT'
+	);
 	const storeProducts = $derived(
 		simMerchantId ? (targets.products ?? []).filter((p) => p.merchant_id === simMerchantId) : targets.products ?? []
 	);
@@ -47,6 +64,60 @@
 		simMerchantId
 			? (targets.product_categories ?? []).filter((c) => c.merchant_id === simMerchantId)
 			: targets.product_categories ?? []
+	);
+
+	const merchantOptions = $derived<FilterOption[]>(
+		targets.merchants.map((m) => ({
+			value: m.id,
+			label: m.name,
+			imageUrl: m.logo_url ? mediaUrl(m.logo_url) : null,
+			badge: formatBusinessTypeBadge(m.business_type),
+			sublabel: [
+				m.zone_name || 'All Zones',
+				m.currency || '',
+				typeof m.commission_rate === 'number' ? `${m.commission_rate}% base` : ''
+			]
+				.filter(Boolean)
+				.join(' · ')
+		}))
+	);
+
+	const zoneOptions = $derived<FilterOption[]>(
+		targets.zones.map((z) => ({
+			value: z.id,
+			label: z.name,
+			sublabel: z.city_name || undefined,
+			badge: z.currency || undefined,
+			dotColor: 'emerald'
+		}))
+	);
+
+	const categoryOptions = $derived<FilterOption[]>(
+		targets.categories.map((c) => ({
+			value: c.id,
+			label: categoryDisplayName(c),
+			imageUrl: c.icon_url ? mediaUrl(c.icon_url) : null,
+			badge: formatBusinessTypeBadge(c.vertical_slug)
+		}))
+	);
+
+	const basketProductOptions = $derived<FilterOption[]>(
+		storeProducts.map((p) => ({
+			value: p.id,
+			label: p.name,
+			imageUrl: p.image_url ? mediaUrl(p.image_url) : null,
+			sublabel: p.merchant_name || undefined,
+			badge: formatPaisa(p.price, p.currency)
+		}))
+	);
+
+	const basketCategoryOptions = $derived<FilterOption[]>(
+		storeCategories.map((c) => ({
+			value: c.id,
+			label: c.name,
+			imageUrl: c.icon_url ? mediaUrl(c.icon_url) : null,
+			sublabel: c.merchant_name || undefined
+		}))
 	);
 
 	function addBasketItem() {
@@ -102,51 +173,60 @@
 				</div>
 
 				<div>
-					<label for="sim-merchant" class="block text-[11px] font-bold text-slate-600 mb-1">
-						{t('comm_type_merchant')}
-					</label>
-					<select
-						id="sim-merchant"
-						bind:value={simMerchantId}
-						class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
-					>
-						<option value="">— {t('comm_type_all')} —</option>
-						{#each targets.merchants as m (m.id)}
-							<option value={m.id}>{m.name}</option>
-						{/each}
-					</select>
+					<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+						Store / Merchant
+					</span>
+					<FilterDropdown
+						value={simMerchantId || 'ALL'}
+						options={merchantOptions}
+						allLabel="All Stores"
+						allCount={targets.merchants.length}
+						placeholder="Search store or merchant..."
+						icon={Store}
+						widthClass="w-full"
+						menuWidthClass="w-80"
+						onchange={(v) => {
+							simMerchantId = v === 'ALL' ? '' : v;
+						}}
+					/>
 				</div>
 
 				<div>
-					<label for="sim-zone" class="block text-[11px] font-bold text-slate-600 mb-1">
-						{t('comm_type_zone')}
-					</label>
-					<select
-						id="sim-zone"
-						bind:value={simZoneId}
-						class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
-					>
-						<option value="">— {t('comm_type_all')} —</option>
-						{#each targets.zones as z (z.id)}
-							<option value={z.id}>{z.name}</option>
-						{/each}
-					</select>
+					<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+						Service Zone
+					</span>
+					<FilterDropdown
+						value={simZoneId || 'ALL'}
+						options={zoneOptions}
+						allLabel="All Zones"
+						allCount={targets.zones.length}
+						placeholder="Search delivery zone..."
+						icon={MapPin}
+						widthClass="w-full"
+						menuWidthClass="w-72"
+						onchange={(v) => {
+							simZoneId = v === 'ALL' ? '' : v;
+						}}
+					/>
 				</div>
 
 				<div>
-					<label for="sim-category" class="block text-[11px] font-bold text-slate-600 mb-1">
-						{t('comm_type_category')}
-					</label>
-					<select
-						id="sim-category"
-						bind:value={simCategoryId}
-						class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
-					>
-						<option value="">— {t('comm_type_all')} —</option>
-						{#each targets.categories as c (c.id)}
-							<option value={c.id}>{categoryDisplayName(c)}</option>
-						{/each}
-					</select>
+					<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+						Platform Category
+					</span>
+					<FilterDropdown
+						value={simCategoryId || 'ALL'}
+						options={categoryOptions}
+						allLabel="All Categories"
+						allCount={targets.categories.length}
+						placeholder="Search category..."
+						icon={Tag}
+						widthClass="w-full"
+						menuWidthClass="w-72"
+						onchange={(v) => {
+							simCategoryId = v === 'ALL' ? '' : v;
+						}}
+					/>
 				</div>
 
 				<div class="flex gap-1.5">
@@ -184,21 +264,45 @@
 					</div>
 					{#each simItems as item, idx (idx)}
 						<div class="grid grid-cols-12 gap-2 items-center">
-							<select bind:value={item.product_id} class="col-span-4 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs">
-								<option value="">Any Product</option>
-								{#each storeProducts as p (p.id)}
-									<option value={p.id}>{p.name}</option>
-								{/each}
-							</select>
-							<select bind:value={item.product_category_id} class="col-span-3 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs">
-								<option value="">Any Category</option>
-								{#each storeCategories as c (c.id)}
-									<option value={c.id}>{c.name}</option>
-								{/each}
-							</select>
-							<input type="number" min={1} bind:value={item.quantity} placeholder="Qty" class="col-span-2 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
-							<input type="number" step="0.01" min={0} bind:value={item.unit_price_major} placeholder={activeCurrency} class="col-span-2 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold" />
-							<button type="button" onclick={() => removeBasketItem(idx)} class="col-span-1 h-8 flex items-center justify-center text-rose-500 cursor-pointer">
+							<div class="col-span-12 sm:col-span-4">
+								<FilterDropdown
+									value={item.product_id || 'ALL'}
+									options={basketProductOptions}
+									allLabel="Any Product"
+									placeholder="Search product..."
+									icon={Package}
+									widthClass="w-full"
+									menuWidthClass="w-80"
+									onchange={(v) => {
+										const pid = v === 'ALL' ? '' : v;
+										item.product_id = pid;
+										if (pid) {
+											const prod = storeProducts.find((p) => p.id === pid);
+											if (prod) {
+												item.name = prod.name;
+												if (prod.price > 0) item.unit_price_major = Number((prod.price / 100).toFixed(2));
+											}
+										}
+									}}
+								/>
+							</div>
+							<div class="col-span-12 sm:col-span-3">
+								<FilterDropdown
+									value={item.product_category_id || 'ALL'}
+									options={basketCategoryOptions}
+									allLabel="Any Store Category"
+									placeholder="Search menu category..."
+									icon={Tag}
+									widthClass="w-full"
+									menuWidthClass="w-72"
+									onchange={(v) => {
+										item.product_category_id = v === 'ALL' ? '' : v;
+									}}
+								/>
+							</div>
+							<input type="number" min={1} bind:value={item.quantity} placeholder="Qty" class="col-span-5 sm:col-span-2 h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono" />
+							<input type="number" step="0.01" min={0} bind:value={item.unit_price_major} placeholder={activeCurrency} class="col-span-5 sm:col-span-2 h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono font-bold" />
+							<button type="button" onclick={() => removeBasketItem(idx)} class="col-span-2 sm:col-span-1 h-9 flex items-center justify-center rounded-xl text-rose-500 hover:bg-rose-50 cursor-pointer" aria-label="Remove item">
 								<Trash2 class="w-3.5 h-3.5" />
 							</button>
 						</div>
@@ -212,7 +316,7 @@
 						<div class="col-span-2 lg:col-span-1">
 							<div class="text-[10px] font-bold text-slate-400 uppercase">{t('comm_sim_matched')}</div>
 							<div class="text-xs font-extrabold text-[#5B4DFF] mt-1 truncate">
-								{simResult.winning_rule_name || simResult.matched_rule?.name || t('comm_sim_fallback')}
+								{cleanRuleText(simResult.winning_rule_name || simResult.matched_rule?.name || t('comm_sim_fallback'))}
 							</div>
 							<Badge class="{ruleTypeBadgeClass(simResult.winning_scope || simResult.matched_rule?.rule_type || 'global')} border text-[10px] mt-1">
 								{ruleTypeLabel(simResult.winning_scope || simResult.matched_rule?.rule_type || 'global')}
@@ -221,7 +325,7 @@
 
 						<div>
 							<div class="text-[10px] font-bold text-slate-400 uppercase">Order Base</div>
-							<div class="text-sm font-black font-mono text-slate-900 mt-1">{formatPaisa(simResult.order_amount_paisa)}</div>
+							<div class="text-sm font-black font-mono text-slate-900 mt-1">{formatPaisa(simResult.order_amount_paisa, activeCurrency)}</div>
 						</div>
 						<div>
 							<div class="text-[10px] font-bold text-slate-400 uppercase">Effective Rate</div>
@@ -229,11 +333,11 @@
 						</div>
 						<div>
 							<div class="text-[10px] font-bold text-slate-400 uppercase">Platform Commission</div>
-							<div class="text-sm font-black font-mono text-rose-600 mt-1">{formatPaisa(simResult.commission_amount_paisa)}</div>
+							<div class="text-sm font-black font-mono text-rose-600 mt-1">{formatPaisa(simResult.commission_amount_paisa, activeCurrency)}</div>
 						</div>
 						<div>
 							<div class="text-[10px] font-bold text-slate-400 uppercase">Net to Merchant</div>
-							<div class="text-sm font-black font-mono text-emerald-700 mt-1">{formatPaisa(simResult.net_to_merchant_paisa)}</div>
+							<div class="text-sm font-black font-mono text-emerald-700 mt-1">{formatPaisa(simResult.net_to_merchant_paisa, activeCurrency)}</div>
 						</div>
 					</div>
 
@@ -254,13 +358,13 @@
 									{#each simResult.lines as line}
 										<tr>
 											<td class="py-1.5 pr-3 font-semibold text-slate-800">{line.name || 'Order'} × {line.quantity}</td>
-											<td class="py-1.5 pr-3 text-slate-700">{line.rule_name}</td>
+											<td class="py-1.5 pr-3 text-slate-700">{cleanRuleText(line.rule_name)}</td>
 											<td class="py-1.5 pr-3">
 												<Badge class="{ruleTypeBadgeClass(line.scope)} border text-[10px]">{ruleTypeLabel(line.scope)}</Badge>
 											</td>
 											<td class="py-1.5 pr-3 font-mono text-[11px] text-slate-600">{line.rate_label}</td>
-											<td class="py-1.5 text-right font-mono">{formatPaisa(line.line_total)}</td>
-											<td class="py-1.5 text-right font-mono font-bold text-rose-600">{formatPaisa(line.commission_amount)}</td>
+											<td class="py-1.5 text-right font-mono">{formatPaisa(line.line_total, activeCurrency)}</td>
+											<td class="py-1.5 text-right font-mono font-bold text-rose-600">{formatPaisa(line.commission_amount, activeCurrency)}</td>
 										</tr>
 									{/each}
 								</tbody>

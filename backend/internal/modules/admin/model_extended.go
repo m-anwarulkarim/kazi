@@ -22,6 +22,8 @@ type CommissionRule struct {
 	ZoneName            string      `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
 	MerchantID          *uuid.UUID  `gorm:"type:uuid" json:"merchant_id,omitempty"`
 	MerchantName        string      `gorm:"->;column:merchant_name" json:"merchant_name,omitempty"`
+	MerchantLogo        string      `gorm:"->;column:merchant_logo" json:"merchant_logo,omitempty"`
+	Currency            string      `gorm:"->;column:currency" json:"currency,omitempty"`
 	CategoryID          *uuid.UUID  `gorm:"type:uuid" json:"category_id,omitempty"`
 	CategoryName        string      `gorm:"->;column:category_name" json:"category_name,omitempty"`
 	ProductID           *uuid.UUID  `gorm:"type:uuid;column:product_id" json:"product_id,omitempty"`

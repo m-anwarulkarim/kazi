@@ -10,8 +10,10 @@
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { toast } from 'svelte-sonner';
-	import { Building2, User, MapPin, Landmark, RefreshCw } from 'lucide-svelte';
+	import { Building2, User, MapPin, Landmark, RefreshCw, Globe } from 'lucide-svelte';
 	import {
 		type MerchantApp,
 		emptyEditForm,
@@ -151,16 +153,22 @@
 						<Input id="ma-bname" bind:value={form.business_name} required />
 					</div>
 					<div>
-						<label class="text-xs font-bold text-slate-700 block mb-1" for="ma-btype">Business Type</label>
-						<select
-							id="ma-btype"
-							bind:value={form.business_type}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-						>
-							{#each typeOptions as opt (opt.value)}
-								<option value={opt.value}>{opt.label}</option>
-							{/each}
-						</select>
+						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1" for="ma-btype">Business Type</label>
+						<FilterDropdown
+							value={form.business_type || 'ALL'}
+							allLabel="Select business type..."
+							placeholder="Search business type..."
+							widthClass="w-full"
+							icon={Building2}
+							options={typeOptions.map((opt) => ({
+								value: opt.value,
+								label: opt.label,
+								badge: opt.value
+							}))}
+							onchange={(v) => {
+								if (v !== 'ALL') form.business_type = v;
+							}}
+						/>
 					</div>
 					<div>
 						<label class="text-xs font-bold text-slate-700 block mb-1" for="ma-tl">Trade License</label>
@@ -227,16 +235,34 @@
 						<Input id="ma-routing" bind:value={form.bank_routing} class="font-mono" />
 					</div>
 					<div>
-						<label class="text-xs font-bold text-slate-700 block mb-1" for="ma-mfs-prov">MFS Provider</label>
-						<select
-							id="ma-mfs-prov"
-							bind:value={form.mfs_provider}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1" for="ma-mfs-prov">MFS Provider</label>
+						<Select.Root
+							type="single"
+							value={form.mfs_provider || '__none__'}
+							onValueChange={(v) => {
+								form.mfs_provider = !v || v === '__none__' ? '' : v;
+							}}
 						>
-							{#each MFS_OPTIONS as opt (opt.value)}
-								<option value={opt.value}>{opt.label}</option>
-							{/each}
-						</select>
+							<Select.Trigger
+								id="ma-mfs-prov"
+								class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-2xs"
+							>
+								<span>
+									{MFS_OPTIONS.find((o) => o.value === form.mfs_provider)?.label || '— None —'}
+								</span>
+							</Select.Trigger>
+							<Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+								{#each MFS_OPTIONS as opt (opt.value || '__none__')}
+									<Select.Item
+										value={opt.value || '__none__'}
+										label={opt.value ? opt.label : '— None —'}
+										class="rounded-lg text-xs font-semibold"
+									>
+										{opt.value ? opt.label : '— None —'}
+									</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div class="sm:col-span-2">
 						<label class="text-xs font-bold text-slate-700 block mb-1" for="ma-mfs-num">MFS Number</label>
@@ -269,16 +295,34 @@
 						<Input id="ma-aemail" type="email" bind:value={form.applicant_email} />
 					</div>
 					<div>
-						<label class="text-xs font-bold text-slate-700 block mb-1" for="ma-country">Country</label>
-						<select
-							id="ma-country"
-							bind:value={form.country_code}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1" for="ma-country">Country</label>
+						<Select.Root
+							type="single"
+							value={form.country_code}
+							onValueChange={(v) => {
+								if (v) form.country_code = v;
+							}}
 						>
-							{#each COUNTRY_OPTIONS as opt (opt.value)}
-								<option value={opt.value}>{opt.label}</option>
-							{/each}
-						</select>
+							<Select.Trigger
+								id="ma-country"
+								class="w-full data-[size=default]:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-2xs"
+							>
+								<span class="flex items-center gap-2">
+									<Globe class="h-3.5 w-3.5 text-[#5B4DFF]" />
+									<span>
+										{COUNTRY_OPTIONS.find((o) => o.value === form.country_code)?.label ??
+											form.country_code}
+									</span>
+								</span>
+							</Select.Trigger>
+							<Select.Content class="rounded-xl border-slate-200 dark:border-slate-700 p-1">
+								{#each COUNTRY_OPTIONS as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} class="rounded-lg text-xs font-semibold">
+										{opt.label}
+									</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 				</CardContent>
 			</Card>

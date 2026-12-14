@@ -699,7 +699,7 @@
 		savingService = true;
 		try {
 			if (editingService) {
-				const res = await api.put(`/admin/services/${editingService.id}`, {
+				const res = await api.put(`/admin/vertical-services/${editingService.id}`, {
 					vertical_id: sVerticalId,
 					name,
 					slug,
@@ -709,7 +709,7 @@
 				if (!res.success) throw new Error(res.error || 'Failed to update service');
 				toast.success('Service updated');
 			} else {
-				const res = await api.post('/admin/services', {
+				const res = await api.post('/admin/vertical-services', {
 					vertical_id: sVerticalId,
 					name,
 					slug,
@@ -741,7 +741,7 @@
 			const url =
 				deleteTarget.kind === 'vertical'
 					? `/admin/verticals/${deleteTarget.id}`
-					: `/admin/services/${deleteTarget.id}`;
+					: `/admin/vertical-services/${deleteTarget.id}`;
 			const res = await api.delete(url);
 			if (!res.success) throw new Error(res.error || `Failed to delete ${deleteTarget.kind}`);
 			toast.success(`${deleteTarget.kind === 'vertical' ? 'Vertical' : 'Service'} deleted`);
@@ -767,7 +767,7 @@
 
 	async function restoreService(id: string) {
 		try {
-			const res = await api.post(`/admin/services/${id}/restore`, {});
+			const res = await api.post(`/admin/vertical-services/${id}/restore`, {});
 			if (!res.success) throw new Error(res.error || 'Failed to restore service');
 			toast.success('Service restored');
 			await loadServiceTree();

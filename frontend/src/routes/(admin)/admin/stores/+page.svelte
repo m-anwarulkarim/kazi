@@ -368,7 +368,7 @@
   <title>{t("admin_stores_title")} | KAZI SuperApp Admin</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-7xl mx-auto pb-12">
+<div class="space-y-6 max-w-7xl mx-auto pb-24">
   <StoresHeader {loading} {loadAllData} />
 
   <StoresKpiCards

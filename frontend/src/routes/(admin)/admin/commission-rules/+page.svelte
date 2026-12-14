@@ -444,6 +444,9 @@
 			{togglingId}
 			bind:typeFilter
 			bind:searchQuery
+			bind:merchantIdFilter
+			{targets}
+			allRules={rules}
 			{resolveTargetLabel}
 			{toggleActive}
 			{confirmDelete}

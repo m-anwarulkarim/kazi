@@ -1,12 +1,50 @@
 <script lang="ts">
 	import { t, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Pencil, Trash2, BadgeDollarSign, Search, Calendar, Globe, MapPin, Store, Tag, Package } from 'lucide-svelte';
-	import { formatPaisa, formatRuleCalcSummary, formatShortDate, ruleTypeBadgeClass, ruleTypeLabel } from '../helpers';
+	import {
+		cleanRuleText,
+		formatBusinessTypeBadge,
+		formatPaisa,
+		formatRuleCalcSummary,
+		formatShortDate,
+		ruleTypeBadgeClass,
+		ruleTypeLabel
+	} from '../helpers';
+	import type { CommissionRule, RuleTargets } from '../types';
 
-	let { loading, togglingId, typeFilter = $bindable(), searchQuery = $bindable(), resolveTargetLabel, toggleActive, confirmDelete, typeTabs, filteredRules } = $props();
+	let {
+		loading,
+		togglingId,
+		typeFilter = $bindable(),
+		searchQuery = $bindable(),
+		merchantIdFilter = $bindable(''),
+		targets = { zones: [], merchants: [], categories: [] } as RuleTargets,
+		allRules = [] as CommissionRule[],
+		resolveTargetLabel,
+		toggleActive,
+		confirmDelete,
+		typeTabs,
+		filteredRules
+	} = $props();
+
+	const storeFilterOptions = $derived<FilterOption[]>(
+		(targets.merchants ?? []).map((m) => {
+			const ruleCount = allRules.filter((r: CommissionRule) => r.merchant_id === m.id).length;
+			return {
+				value: m.id,
+				label: m.name,
+				imageUrl: m.logo_url ? mediaUrl(m.logo_url) : null,
+				badge: formatBusinessTypeBadge(m.business_type),
+				sublabel: m.zone_name || m.currency || undefined,
+				count: ruleCount > 0 ? ruleCount : undefined
+			};
+		})
+	);
 </script>
 
 <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
@@ -34,7 +72,20 @@
 			{/each}
 		</div>
 
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<FilterDropdown
+				value={merchantIdFilter || 'ALL'}
+				options={storeFilterOptions}
+				allLabel="All Stores"
+				allCount={(targets.merchants ?? []).length}
+				placeholder="Filter by store..."
+				icon={Store}
+				widthClass="w-full sm:w-52"
+				menuWidthClass="w-76"
+				onchange={(v) => {
+					merchantIdFilter = v === 'ALL' ? '' : v;
+				}}
+			/>
 			<div class="relative flex-1 sm:flex-initial">
 				<Search
 					class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -45,10 +96,10 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder={t('comm_search_ph')}
-					class="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF] focus:bg-white w-full sm:w-64 transition-all"
+					class="pl-9 pr-3 h-9 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF] focus:bg-white w-full sm:w-60 transition-all"
 				/>
 			</div>
-			{#if typeFilter !== 'all' || searchQuery.trim()}
+			{#if typeFilter !== 'all' || searchQuery.trim() || merchantIdFilter}
 				<Button
 					variant="ghost"
 					size="sm"
@@ -56,6 +107,7 @@
 					onclick={() => {
 						typeFilter = 'all';
 						searchQuery = '';
+						merchantIdFilter = '';
 					}}
 				>
 					{t('ord_clear_filters')}
@@ -117,7 +169,7 @@
 						<Table.Row class="hover:bg-slate-50/60 transition-colors border-b border-slate-100/80">
 							<!-- Rule Name -->
 							<Table.Cell class="px-3 py-3 font-bold text-xs text-slate-900">
-								{rule.name}
+								{cleanRuleText(rule.name)}
 							</Table.Cell>
 
 							<!-- Scope & Target -->
@@ -139,8 +191,15 @@
 										{/if}
 										{ruleTypeLabel(rule.rule_type)}
 									</Badge>
-									<span class="text-xs text-slate-600 font-medium max-w-[180px] truncate" title={resolveTargetLabel(rule)}>
-										{resolveTargetLabel(rule)}
+									{#if rule.merchant_logo}
+										<img
+											src={mediaUrl(rule.merchant_logo)}
+											alt=""
+											class="h-5 w-5 rounded-full object-cover border border-slate-200 shrink-0 bg-white"
+										/>
+									{/if}
+									<span class="text-xs text-slate-600 font-medium max-w-[195px] truncate" title={cleanRuleText(resolveTargetLabel(rule))}>
+										{cleanRuleText(resolveTargetLabel(rule))}
 									</span>
 								</div>
 							</Table.Cell>
@@ -161,12 +220,12 @@
 
 							<!-- Service Fee -->
 							<Table.Cell class="px-3 py-3 whitespace-nowrap font-mono text-xs text-slate-700">
-								{formatPaisa(rule.service_fee)}
+								{formatPaisa(rule.service_fee, rule.currency)}
 							</Table.Cell>
 
 							<!-- Min Order -->
 							<Table.Cell class="px-3 py-3 whitespace-nowrap font-mono text-xs text-slate-700">
-								{formatPaisa(rule.min_order)}
+								{formatPaisa(rule.min_order, rule.currency)}
 							</Table.Cell>
 
 							<!-- Schedule -->

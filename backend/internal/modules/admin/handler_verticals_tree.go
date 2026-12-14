@@ -39,10 +39,10 @@ func (h *VerticalsTreeHandler) RegisterAdminRoutes(r chi.Router, authMw func(htt
 		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.delete")).Delete("/verticals/{id}", h.DeleteVertical)
 		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Post("/verticals/{id}/restore", h.RestoreVertical)
 
-		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.create")).Post("/services", h.CreateService)
-		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/services/{id}", h.UpdateService)
-		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.delete")).Delete("/services/{id}", h.DeleteService)
-		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Post("/services/{id}/restore", h.RestoreService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.create")).Post("/vertical-services", h.CreateService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/vertical-services/{id}", h.UpdateService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.delete")).Delete("/vertical-services/{id}", h.DeleteService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Post("/vertical-services/{id}/restore", h.RestoreService)
 
 		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/country-services/{serviceId}", h.UpsertCountryService)
 
