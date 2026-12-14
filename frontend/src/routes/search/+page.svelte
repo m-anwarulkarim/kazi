@@ -120,6 +120,8 @@
   const shouldShowSourcing = $derived(
     searched && submittedQuery.length >= 2 && strongProducts.length < 2
   );
+  let sourcingLoading = $state(false);
+  let sourcingCount = $state(0);
   let showVoiceGuide = $state(false);
   let hideGuideTimer: ReturnType<typeof setTimeout> | null = null;
   let isDraggingImage = $state(false);
@@ -298,6 +300,8 @@
         activeTab = "products";
       } else if (merchants.length > 0 && products.length === 0) {
         activeTab = "merchants";
+      } else if (merchants.length === 0 && products.length === 0) {
+        activeTab = "products";
       }
     } catch {
       searchError = t('search_failed_please_try_again');
@@ -778,30 +782,32 @@
         <VerticalAdsSlot vertical="food" showBanners={false} showSponsoredStrip={true} />
       </div>
 
-      <!-- Tab Switcher -->
-      <div class="flex items-center gap-2 text-sm font-semibold">
-        <button
-          onclick={() => (activeTab = "merchants")}
-          class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab ===
-          'merchants'
-            ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
-            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
-        >
-          {t('restaurants')} ({merchants.length})
-        </button>
-        <button
-          onclick={() => (activeTab = "products")}
-          class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab ===
-          'products'
-            ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
-            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
-        >
-          {t('p4_food')} ({products.length})
-        </button>
-      </div>
+      <!-- Tab Switcher (shown when at least one local store or product matched) -->
+      {#if merchants.length > 0 || products.length > 0}
+        <div class="flex items-center gap-2 text-sm font-semibold">
+          <button
+            onclick={() => (activeTab = "merchants")}
+            class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab ===
+            'merchants'
+              ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+          >
+            {t('restaurants')} ({merchants.length})
+          </button>
+          <button
+            onclick={() => (activeTab = "products")}
+            class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab ===
+            'products'
+              ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+          >
+            {t('p4_food')} ({products.length})
+          </button>
+        </div>
+      {/if}
 
       <!-- Merchants Results -->
-      {#if activeTab === "merchants"}
+      {#if activeTab === "merchants" && (merchants.length > 0 || products.length > 0)}
         {#if merchants.length === 0}
           <div
             class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 p-12 text-center space-y-3"
@@ -962,7 +968,27 @@
 
       <!-- Products Results (Priority: 1. Strong/Exact Local -> 2. KAZI Verified Sourcing -> 3. Related Local) -->
       {#if activeTab === "products"}
-        {#if products.length === 0}
+        {#if strongProducts.length > 0}
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {#each strongProducts as p (p.id)}
+              {@render productCard(p)}
+            {/each}
+          </div>
+        {/if}
+
+        {#if shouldShowSourcing}
+          <CustomerSourcingCards
+            query={submittedQuery}
+            countryCode={country.code}
+            refreshKey={sourcingRefreshKey}
+            onStateChange={(st) => {
+              sourcingLoading = st.loading;
+              sourcingCount = st.count;
+            }}
+          />
+        {/if}
+
+        {#if products.length === 0 && (!shouldShowSourcing || (!sourcingLoading && sourcingCount === 0))}
           <div
             class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 p-12 text-center space-y-3"
           >
@@ -974,18 +1000,6 @@
               {t('ui_try_searching_with_different_keywords')}
             </p>
           </div>
-        {/if}
-
-        {#if strongProducts.length > 0}
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {#each strongProducts as p (p.id)}
-              {@render productCard(p)}
-            {/each}
-          </div>
-        {/if}
-
-        {#if shouldShowSourcing}
-          <CustomerSourcingCards query={submittedQuery} countryCode={country.code} refreshKey={sourcingRefreshKey} />
         {/if}
 
         {#if relatedProducts.length > 0}
@@ -1011,7 +1025,15 @@
           </div>
         {/if}
       {:else if shouldShowSourcing}
-        <CustomerSourcingCards query={submittedQuery} countryCode={country.code} refreshKey={sourcingRefreshKey} />
+        <CustomerSourcingCards
+          query={submittedQuery}
+          countryCode={country.code}
+          refreshKey={sourcingRefreshKey}
+          onStateChange={(st) => {
+            sourcingLoading = st.loading;
+            sourcingCount = st.count;
+          }}
+        />
       {/if}
     {:else}
       <!-- Initial State - Popular Suggestions -->

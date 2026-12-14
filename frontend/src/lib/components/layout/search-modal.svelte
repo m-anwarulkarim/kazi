@@ -805,10 +805,10 @@
 
 		<!-- ── BODY ── -->
 		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
-			<BrandCarousel merchants={popularMerchants} loading={trendingLoading} {handleBrandClick} />
-
 			{#if searchQuery.trim()}
-				<SearchTopNavButton {handleSearchSubmit} {searchQuery} />
+				{#if hasResults}
+					<SearchTopNavButton {handleSearchSubmit} {searchQuery} />
+				{/if}
 
 				<RestaurantResults {apiMerchants} {filteredRestaurants} {getRestaurantName} {getRestaurantPrepTime} {getRestaurantRating} {handleRestaurantClick} />
 
@@ -830,6 +830,8 @@
 
 				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} {dishes} {trendingDishes} {handleAddToCart} />
 			{:else}
+				<BrandCarousel merchants={popularMerchants} loading={trendingLoading} {handleBrandClick} />
+
 				<DefaultTrending {handleClose} dishes={trendingDishes} loading={trendingLoading} error={trendingError} days={trendingDays} onRetry={() => loadTrending(true)} />
 
 				<AiFeaturesHint {isListening} {recognition} {startVoice} {stopVoice} {triggerImageUpload} />

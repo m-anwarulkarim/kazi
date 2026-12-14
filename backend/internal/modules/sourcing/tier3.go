@@ -607,7 +607,7 @@ func searchTier3Web(
 			Snippet: strings.TrimSpace(r.Content),
 			ImgSrc:  strings.TrimSpace(r.ImgSrc),
 		})
-		if len(targets) >= 12 {
+		if len(targets) >= 8 {
 			break
 		}
 	}
@@ -616,13 +616,15 @@ func searchTier3Web(
 		return []SourcingCandidate{}, filtered
 	}
 
-	// Match Crawl4AI MAX_CONCURRENT_TASKS=2 and stop early once 6 valid matches are found
-	searchCtx, cancelSearch := context.WithCancel(ctx)
+	// Match Crawl4AI MAX_CONCURRENT_TASKS=2, cap total Tier-3 wall time at 12s so slow crawls
+	// never stall customer search for 50-60s, and stop early once tier3TargetMatches are found.
+	const tier3TargetMatches = 6
+	searchCtx, cancelSearch := context.WithTimeout(ctx, 12*time.Second)
 	defer cancelSearch()
 
 	sem := make(chan struct{}, 2)
 	var mu sync.Mutex
-	accepted := make([]SourcingCandidate, 0, 6)
+	accepted := make([]SourcingCandidate, 0, tier3TargetMatches)
 	var wg sync.WaitGroup
 
 	for _, t := range targets {
@@ -640,7 +642,7 @@ func searchTier3Web(
 			}
 
 			mu.Lock()
-			alreadyEnough := len(accepted) >= 6
+			alreadyEnough := len(accepted) >= tier3TargetMatches
 			mu.Unlock()
 			if alreadyEnough || searchCtx.Err() != nil {
 				return
@@ -742,9 +744,9 @@ func searchTier3Web(
 			upsertExternalProductCache(ctx, db, cand, rawPriceMinor, guard.Currency)
 
 			mu.Lock()
-			if len(accepted) < 3 {
+			if len(accepted) < tier3TargetMatches {
 				accepted = append(accepted, cand)
-				if len(accepted) >= 6 {
+				if len(accepted) >= tier3TargetMatches {
 					cancelSearch()
 				}
 			}
@@ -757,7 +759,7 @@ func searchTier3Web(
 }
 
 func crawlSingleURL(ctx context.Context, crawlBaseURL, crawlToken, targetURL string) (markdown string, rawHTML string, imageURL string, blockedReason string) {
-	crawlCtx, cancel := context.WithTimeout(ctx, 16*time.Second)
+	crawlCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
 	payload, _ := json.Marshal(map[string]any{
@@ -767,7 +769,7 @@ func crawlSingleURL(ctx context.Context, crawlBaseURL, crawlToken, targetURL str
 			"params": map[string]any{
 				"excluded_tags": []string{"nav", "header", "footer", "aside", "script", "style"},
 				"wait_until":    "domcontentloaded",
-				"page_timeout":  15000,
+				"page_timeout":  7500,
 			},
 		},
 	})
@@ -780,7 +782,7 @@ func crawlSingleURL(ctx context.Context, crawlBaseURL, crawlToken, targetURL str
 		req.Header.Set("Authorization", "Bearer "+crawlToken)
 	}
 
-	client := &http.Client{Timeout: 16 * time.Second}
+	client := &http.Client{Timeout: 8 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", "", ""
