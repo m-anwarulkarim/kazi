@@ -1,6 +1,7 @@
 package logistics
 
 import (
+	"sync"
 	"context"
 	"net/http"
 	"time"
@@ -76,12 +77,19 @@ func NewWorkingZoneService(db *gorm.DB) WorkingZoneService {
 
 // EnsureWorkingZoneSchema guarantees working-zone columns exist on drivers even if
 // the API boots before an external migration runner applies them.
+
+var workingZoneSchemaOnce sync.Once
+
 func EnsureWorkingZoneSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	_ = db.Exec(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS is_pharmacy_24_7 BOOLEAN NOT NULL DEFAULT false`).Error
+		workingZoneSchemaOnce.Do(func() {
+_ = db.Exec(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS is_pharmacy_24_7 BOOLEAN NOT NULL DEFAULT false`).Error
+
+	})
 }
+
 
 type workingZoneRow struct {
 	BaseLat       *float64   `gorm:"column:base_lat"`

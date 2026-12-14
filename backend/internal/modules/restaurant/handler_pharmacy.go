@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
@@ -258,7 +259,12 @@ func (h *RestaurantHandler) QuickRegisterPharmacy(db *gorm.DB) http.HandlerFunc 
 	}
 }
 
+
+var prescriptionLogsOnce sync.Once
+
 func ensurePrescriptionLogsTable(db *gorm.DB) {
+	prescriptionLogsOnce.Do(func() {
+
 	_ = db.Exec(`
 		CREATE TABLE IF NOT EXISTS prescription_edit_logs (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -273,7 +279,10 @@ func ensurePrescriptionLogsTable(db *gorm.DB) {
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		)
 	`).Error
+
+	})
 }
+
 
 func (h *RestaurantHandler) UpdateDigitalPrescription(db *gorm.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -71,11 +72,15 @@ type homeSection struct {
 const homeSectionCols = `id, key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, is_system, config, allowed_countries, allowed_cities, translations, starts_at, ends_at`
 
 // EnsureHomeSectionsSchema mirrors migration 000125 and seeds the default layout once (only when empty).
+
+var homeSectionsSchemaOnce sync.Once
+
 func EnsureHomeSectionsSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		homeSectionsSchemaOnce.Do(func() {
+stmts := []string{
 		`CREATE TABLE IF NOT EXISTS home_sections (
 			id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			key               VARCHAR(60) NOT NULL UNIQUE,
@@ -111,7 +116,10 @@ func EnsureHomeSectionsSchema(db *gorm.DB) {
 		log.Printf("[home] repair collection link: %v", err)
 	}
 	seedHomeLayout(db)
+
+	})
 }
+
 
 type homeSeedRow struct {
 	key, typ, en, bn, subEn, subBn, cfg string

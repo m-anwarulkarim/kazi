@@ -738,6 +738,7 @@ class CallStore {
 	// ── Admin Incoming Queue Polling ───────────────────────────────────
 	private async pollAdminOnce() {
 		if (!this.adminPollTimer) return;
+		if (typeof document !== 'undefined' && document.hidden && this.callState === 'idle') return;
 		try {
 			const res = await api.get<{ ringing: CallSession[]; active: CallSession[] }>('/calls/ringing');
 			if (res.success && res.data) {
@@ -770,7 +771,7 @@ class CallStore {
 
 	startAdminPolling() {
 		if (typeof window === 'undefined' || this.adminPollTimer) return;
-		this.adminPollTimer = setInterval(() => void this.pollAdminOnce(), 1800);
+		this.adminPollTimer = setInterval(() => void this.pollAdminOnce(), 5000);
 		void this.pollAdminOnce();
 	}
 

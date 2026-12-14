@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -38,11 +39,15 @@ type BusinessTypeRow struct {
 
 // EnsureBusinessTypesSchema mirrors migration 000119 so the feature works even when
 // SQL migrations have not been run manually (same approach as EnsureFeatureFlagsSchema).
+
+var businessTypesSchemaOnce sync.Once
+
 func EnsureBusinessTypesSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		businessTypesSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE merchants DROP CONSTRAINT IF EXISTS merchants_business_type_check`,
 		`CREATE TABLE IF NOT EXISTS business_types (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -100,7 +105,10 @@ func EnsureBusinessTypesSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 func parseJSONStringList(raw models.JSON) []string {
 	if len(raw) == 0 {

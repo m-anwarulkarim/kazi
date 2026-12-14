@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"sync"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -13,11 +14,15 @@ import (
 	"gorm.io/gorm"
 )
 
+
+var callProSchemaOnce sync.Once
+
 func EnsureCallProSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		callProSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS is_on_hold BOOLEAN NOT NULL DEFAULT false`,
 		`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS callback_resolved BOOLEAN NOT NULL DEFAULT false`,
 		`ALTER TABLE call_sessions ADD COLUMN IF NOT EXISTS qa_tag VARCHAR(48) NOT NULL DEFAULT ''`,
@@ -28,7 +33,10 @@ func EnsureCallProSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 // ToggleCallHold puts an active call on/off hold so the customer hears soothing hold music while the agent checks an order.
 func (h *Handler) ToggleCallHold(w http.ResponseWriter, r *http.Request) {

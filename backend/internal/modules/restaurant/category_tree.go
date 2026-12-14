@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 
 	"github.com/google/uuid"
@@ -10,11 +11,15 @@ import (
 // EnsureCategoryTreeSchema mirrors migration 000120 and seeds the Turbo Mart category tree
 // (previously hardcoded in the frontend) the first time it runs. Seeds are ordinary rows the
 // admin can rename, re-image, reorder, nest or delete.
+
+var categoryTreeSchemaOnce sync.Once
+
 func EnsureCategoryTreeSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		categoryTreeSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE merchant_categories ADD COLUMN IF NOT EXISTS vertical VARCHAR(30) NOT NULL DEFAULT 'food'`,
 		`CREATE INDEX IF NOT EXISTS idx_mc_vertical_parent ON merchant_categories (vertical, parent_id, sort_order)`,
 		`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS created_by_role VARCHAR(20) NOT NULL DEFAULT 'merchant'`,
@@ -70,7 +75,10 @@ func EnsureCategoryTreeSchema(db *gorm.DB) {
 				ON CONFLICT (slug) DO NOTHING`, c[1], c[2], c[0], i+1, vert, s.slug).Error
 		}
 	}
+
+	})
 }
+
 
 // expandCuisineDescendants returns ids plus every descendant category id, so filtering by a
 // parent ("Asian") also matches dishes tagged with its children ("Thai", "Japanese"...).

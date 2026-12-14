@@ -25,9 +25,10 @@ func ConnectPostgres(cfg *config.Config) (*gorm.DB, error) {
 
 	db, err := gorm.Open(postgres.New(postgres.Config{
 		DSN:                  dsn,
-		PreferSimpleProtocol: true,
+		PreferSimpleProtocol: false,
 	}), &gorm.Config{
 		Logger: logger.Default.LogMode(logLevel),
+		PrepareStmt: true,
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
 		},
@@ -42,18 +43,10 @@ func ConnectPostgres(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to get generic database object: %w", err)
 	}
 
-	// Connection pool tuning (sized for 2 vCPU VPS behind PgBouncer)
-	maxOpen := 30
-	if cfg.AppEnv == "production" {
-		maxOpen = 30 // 2 vCPU: (2 * 2 * 4) + 1 ≈ 17, rounded up with headroom
-	}
-	sqlDB.SetMaxOpenConns(maxOpen)
-	// Maximum idle connections
-	sqlDB.SetMaxIdleConns(10)
-	// Lifetime before recycling connections
-	sqlDB.SetConnMaxLifetime(5 * time.Minute)
-	// Idle timeout
-	sqlDB.SetConnMaxIdleTime(2 * time.Minute)
+	sqlDB.SetMaxOpenConns(35)
+	sqlDB.SetMaxIdleConns(15)
+	sqlDB.SetConnMaxLifetime(30 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 
 	log.Println("✅ PostgreSQL database connected successfully with connection pooling")
 	return db, nil

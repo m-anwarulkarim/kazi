@@ -13,8 +13,12 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"sync"
+
 	"gorm.io/gorm"
 )
+
+var catGovSchemaOnce sync.Once
 
 const categoryGovernanceSettingKey = "catalog:category_governance"
 
@@ -88,16 +92,18 @@ func ensureCategoryGovernanceSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	_ = db.Exec(`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS created_by_role VARCHAR(20) NOT NULL DEFAULT 'merchant'`).Error
-	_ = db.Exec(`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS is_locked_by_admin BOOLEAN NOT NULL DEFAULT false`).Error
-	_ = db.Exec(`
-		CREATE TABLE IF NOT EXISTS merchant_category_policies (
-			merchant_id UUID PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
-			mode VARCHAR(30) NOT NULL DEFAULT 'inherit',
-			note TEXT,
-			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-		)
-	`).Error
+	catGovSchemaOnce.Do(func() {
+		_ = db.Exec(`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS created_by_role VARCHAR(20) NOT NULL DEFAULT 'merchant'`).Error
+		_ = db.Exec(`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS is_locked_by_admin BOOLEAN NOT NULL DEFAULT false`).Error
+		_ = db.Exec(`
+			CREATE TABLE IF NOT EXISTS merchant_category_policies (
+				merchant_id UUID PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
+				mode VARCHAR(30) NOT NULL DEFAULT 'inherit',
+				note TEXT,
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			)
+		`).Error
+	})
 }
 
 func loadCategoryGovernancePolicy(ctx context.Context, db *gorm.DB) CategoryGovernancePolicy {

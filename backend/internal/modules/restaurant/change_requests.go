@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -56,11 +57,15 @@ type ServiceScopeChangeRequest struct {
 }
 
 // EnsureChangeRequestSchema mirrors migration 000121.
+
+var changeRequestSchemaOnce sync.Once
+
 func EnsureChangeRequestSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	for _, s := range []string{
+		changeRequestSchemaOnce.Do(func() {
+for _, s := range []string{
 		`CREATE TABLE IF NOT EXISTS merchant_change_requests (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			application_id UUID NOT NULL,
@@ -78,7 +83,10 @@ func EnsureChangeRequestSchema(db *gorm.DB) {
 	} {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 type changeRequestService interface {
 	SubmitChangeRequest(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*MerchantChangeRequest, error)

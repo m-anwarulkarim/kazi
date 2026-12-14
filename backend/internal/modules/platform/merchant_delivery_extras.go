@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,11 +33,15 @@ const (
 
 // EnsureDeliveryExtrasSchema mirrors migration 000122 so the feature works even when SQL migrations
 // have not been run manually.
+
+var deliveryExtrasSchemaOnce sync.Once
+
 func EnsureDeliveryExtrasSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		deliveryExtrasSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE parcel_orders
 			ADD COLUMN IF NOT EXISTS vehicle_type VARCHAR(20) NOT NULL DEFAULT 'bike',
 			ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ,
@@ -64,7 +69,10 @@ func EnsureDeliveryExtrasSchema(db *gorm.DB) {
 			log.Printf("[delivery] ensure schema: %v", err)
 		}
 	}
+
+	})
 }
+
 
 // ── vehicles ────────────────────────────────────────────────────────
 

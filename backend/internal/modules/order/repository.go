@@ -1,6 +1,7 @@
 package order
 
 import (
+	"sync"
 	"context"
 	"errors"
 	"fmt"
@@ -65,11 +66,15 @@ func NewOrderRepository(db *gorm.DB) OrderRepository {
 
 // EnsureOrderSchema guarantees runtime columns added in recent migrations exist even if
 // the API boots before an external migration runner applies them.
+
+var orderSchemaOnce sync.Once
+
 func EnsureOrderSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		orderSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dropoff_mode VARCHAR(20) NOT NULL DEFAULT 'meet_at_door'`,
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name_override VARCHAR(200)`,
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone_override VARCHAR(20)`,
@@ -80,7 +85,10 @@ func EnsureOrderSchema(db *gorm.DB) {
 	for _, stmt := range stmts {
 		_ = db.Exec(stmt).Error
 	}
+
+	})
 }
+
 
 func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error {
 	return r.CreateOrderGuarded(ctx, o, items, CreateOrderOptions{})

@@ -132,13 +132,25 @@
       openSubmenu = matched ? matched.href : null;
     }
     let alertInterval: ReturnType<typeof setInterval> | null = null;
+    const startAlertPolling = () => {
+      if (alertInterval) return;
+      alertInterval = setInterval(checkUrgentPharmacyAlerts, 60_000);
+    };
+    const stopAlertPolling = () => {
+      if (alertInterval) { clearInterval(alertInterval); alertInterval = null; }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === "hidden") { stopAlertPolling(); }
+      else { checkUrgentPharmacyAlerts(); startAlertPolling(); }
+    };
     if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
       badgeCounts.fetch();
       badgeCounts.connectWS();
       presence.connect("admin");
       void adminBranding.load();
       checkUrgentPharmacyAlerts();
-      alertInterval = setInterval(checkUrgentPharmacyAlerts, 20000);
+      startAlertPolling();
+      document.addEventListener("visibilitychange", onVisChange);
     }
     checkAdminAuth();
 
@@ -151,7 +163,8 @@
     window.addEventListener("auth:expired", onAuthExpired);
 
     return () => {
-      if (alertInterval) clearInterval(alertInterval);
+      stopAlertPolling();
+      document.removeEventListener("visibilitychange", onVisChange);
       badgeCounts.disconnectWS();
       presence.disconnect();
       window.removeEventListener("auth:expired", onAuthExpired);

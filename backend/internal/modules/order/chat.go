@@ -1,6 +1,7 @@
 package order
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,11 +16,15 @@ import (
 	"gorm.io/gorm"
 )
 
+
+var orderChatSchemaOnce sync.Once
+
 func EnsureOrderChatSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		orderChatSchemaOnce.Do(func() {
+stmts := []string{
 		`CREATE TABLE IF NOT EXISTS order_chat_messages (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			order_id UUID NOT NULL,
@@ -35,7 +40,10 @@ func EnsureOrderChatSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 type OrderChatMessageDTO struct {
 	ID         uuid.UUID `json:"id"`

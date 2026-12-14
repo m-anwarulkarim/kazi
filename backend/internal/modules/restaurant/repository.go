@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"errors"
 	"strings"
@@ -137,25 +138,36 @@ func NewRestaurantRepository(db *gorm.DB) RestaurantRepository {
 
 // EnsureProductSchema guarantees product discount columns exist even if
 // the API boots before an external migration runner applies them.
+
+var productSchemaOnce sync.Once
+
 func EnsureProductSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		productSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE products ADD COLUMN IF NOT EXISTS discount_reason VARCHAR(120)`,
 	}
 	for _, stmt := range stmts {
 		_ = db.Exec(stmt).Error
 	}
+
+	})
 }
+
 
 // EnsureMerchantSchema guarantees pharmacy columns exist on merchants even if
 // the API boots before an external migration runner applies them.
+
+var merchantSchemaOnce sync.Once
+
 func EnsureMerchantSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		merchantSchemaOnce.Do(func() {
+stmts := []string{
 		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS pharmacy_code VARCHAR(20)`,
 		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS drug_license_number VARCHAR(100)`,
 		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS is_instant_pharmacy BOOLEAN NOT NULL DEFAULT false`,
@@ -163,7 +175,10 @@ func EnsureMerchantSchema(db *gorm.DB) {
 	for _, stmt := range stmts {
 		_ = db.Exec(stmt).Error
 	}
+
+	})
 }
+
 
 func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {
 	var list []models.Merchant

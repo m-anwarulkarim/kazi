@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -16,11 +17,15 @@ import (
 
 // EnsureDiscoverySchema guarantees runtime tables & default settings from
 // migration 000117 exist even if SQL migrations have not been run manually.
+
+var discoverySchemaOnce sync.Once
+
 func EnsureDiscoverySchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		discoverySchemaOnce.Do(func() {
+stmts := []string{
 		`CREATE TABLE IF NOT EXISTS discovery_section_pins (
 			id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			section_key VARCHAR(64) NOT NULL,
@@ -60,7 +65,10 @@ func EnsureDiscoverySchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 type DiscoverySettingsDTO struct {
 	ShowSoldBadge         bool `json:"show_sold_badge"`

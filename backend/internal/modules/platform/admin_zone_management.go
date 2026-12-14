@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -15,11 +16,14 @@ import (
 	"gorm.io/gorm"
 )
 
+var zoneMgmtSchemaOnce sync.Once
+
 // EnsureZoneManagementSchema guarantees zone_postcode_rules exists even if migrations haven't been run manually.
 func EnsureZoneManagementSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
+	zoneMgmtSchemaOnce.Do(func() {
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS zone_postcode_rules (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -39,6 +43,7 @@ func EnsureZoneManagementSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+	})
 }
 
 type ZonePostcodeRuleDTO struct {

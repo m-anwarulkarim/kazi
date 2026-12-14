@@ -2,6 +2,7 @@
 package calling
 
 import (
+	"sync"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -50,11 +51,15 @@ func (h *Handler) SetSecurityDeps(rdb *redis.Client, jwtSecret string) {
 	h.jwtSecret = jwtSecret
 }
 
+
+var callSessionsSchemaOnce sync.Once
+
 func EnsureCallSessionsSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		callSessionsSchemaOnce.Do(func() {
+stmts := []string{
 		`CREATE TABLE IF NOT EXISTS call_sessions (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			room_name VARCHAR(120) NOT NULL UNIQUE,
@@ -118,7 +123,10 @@ func EnsureCallSessionsSchema(db *gorm.DB) {
 	}
 	EnsureCallProSchema(db)
 	EnsureCallGovernanceSchema(db)
+
+	})
 }
+
 
 type OrderCallContext struct {
 	OrderID      string  `json:"order_id,omitempty"`

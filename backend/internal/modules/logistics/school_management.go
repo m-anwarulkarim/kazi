@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,11 +16,14 @@ import (
 	"gorm.io/gorm"
 )
 
+var schoolMgmtSchemaOnce sync.Once
+
 // EnsureSchoolManagementSchema guarantees school management tables exist and seeds initial verified schools.
 func EnsureSchoolManagementSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
+	schoolMgmtSchemaOnce.Do(func() {
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS school_institutions (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -75,6 +79,7 @@ func EnsureSchoolManagementSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+	})
 }
 
 type SchoolInstitutionDTO struct {

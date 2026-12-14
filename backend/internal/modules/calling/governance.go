@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -70,11 +71,15 @@ func defaultCallSettings() CallSystemSettings {
 	}
 }
 
+
+var callGovSchemaOnce sync.Once
+
 func EnsureCallGovernanceSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		callGovSchemaOnce.Do(func() {
+stmts := []string{
 		`CREATE TABLE IF NOT EXISTS call_system_settings (
 			id INT PRIMARY KEY DEFAULT 1,
 			master_enabled BOOLEAN NOT NULL DEFAULT true,
@@ -111,7 +116,10 @@ func EnsureCallGovernanceSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 func (h *Handler) loadCallSettings(ctx context.Context) CallSystemSettings {
 	cfg := defaultCallSettings()

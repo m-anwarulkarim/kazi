@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"sync"
 	"context"
 	"net/http"
 	"strings"
@@ -18,11 +19,15 @@ type featureFlagRow struct {
 
 // EnsureFeatureFlagsSchema guarantees runtime tables & default flags from
 // migration 000118 exist even if SQL migrations have not been run manually.
+
+var featureFlagsSchemaOnce sync.Once
+
 func EnsureFeatureFlagsSchema(db *gorm.DB) {
 	if db == nil {
 		return
 	}
-	stmts := []string{
+		featureFlagsSchemaOnce.Do(func() {
+stmts := []string{
 		`UPDATE merchants SET business_type = 'grocery_mart' WHERE business_type = 'grocery'`,
 		`CREATE TABLE IF NOT EXISTS business_type_feature_flags (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -60,7 +65,10 @@ func EnsureFeatureFlagsSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+
+	})
 }
+
 
 // pharmacyBusinessTypes are the only business types prescription_vault
 // defaults to enabled for when no explicit business_type_feature_flags row
