@@ -21,6 +21,7 @@
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
@@ -321,8 +322,7 @@
 		clearFieldError('slug');
 	}
 
-	function handleVerticalChange(e: Event) {
-		const nextId = (e.currentTarget as HTMLSelectElement).value;
+	function handleVerticalValueChange(nextId: string) {
 		verticalId = nextId;
 		serviceId = '';
 		serviceIds = [];
@@ -377,8 +377,7 @@
 		filterAttributes = filterAttributes.filter((a) => a !== attr);
 	}
 
-	function handleScopeChange(e: Event) {
-		const nextScope = (e.currentTarget as HTMLSelectElement).value as 'global' | 'country';
+	function handleScopeValueChange(nextScope: 'global' | 'country') {
 		scope = nextScope;
 		clearFieldError('country_id');
 		if (nextScope === 'global') {
@@ -676,18 +675,27 @@
 						<label for="gc-vertical" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Vertical (Auto-Sync Target)
 						</label>
-						<select
-							id="gc-vertical"
-							value={effectiveVerticalId}
+						<Select.Root
+							type="single"
+							value={effectiveVerticalId || '__none__'}
 							disabled={Boolean(parentId)}
-							onchange={handleVerticalChange}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 disabled:opacity-60"
+							onValueChange={(v) => handleVerticalValueChange(v === '__none__' ? '' : v)}
 						>
-							<option value="">Select Vertical</option>
-							{#each verticalsTree as v (v.id)}
-								<option value={v.id}>{v.name}</option>
-							{/each}
-						</select>
+							<Select.Trigger
+								id="gc-vertical"
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+							>
+								{effectiveVerticalId
+									? verticalsTree.find((v) => v.id === effectiveVerticalId)?.name || 'Select Vertical'
+									: 'Select Vertical'}
+							</Select.Trigger>
+							<Select.Content class="max-h-72 overflow-y-auto">
+								<Select.Item value="__none__" label="Select Vertical">Select Vertical</Select.Item>
+								{#each verticalsTree as v (v.id)}
+									<Select.Item value={v.id} label={v.name}>{v.name}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 						{#if parentId}
 							<p class="mt-1 text-[11px] text-slate-400">
 								Sub-categories inherit their parent category's vertical.
@@ -744,15 +752,22 @@
 						<label for="gc-scope" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Country Scope
 						</label>
-						<select
-							id="gc-scope"
+						<Select.Root
+							type="single"
 							value={scope}
-							onchange={handleScopeChange}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+							onValueChange={(v) => handleScopeValueChange((v === 'country' ? 'country' : 'global'))}
 						>
-							<option value="global">All Countries (Global)</option>
-							<option value="country">Specific Country</option>
-						</select>
+							<Select.Trigger
+								id="gc-scope"
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+							>
+								{scope === 'country' ? 'Specific Country' : 'All Countries (Global)'}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="global" label="All Countries (Global)">All Countries (Global)</Select.Item>
+								<Select.Item value="country" label="Specific Country">Specific Country</Select.Item>
+							</Select.Content>
+						</Select.Root>
 						<p class="mt-1 text-[11px] text-slate-400">
 							Global categories sync to matching stores in every country.
 						</p>
@@ -763,17 +778,34 @@
 							<label for="gc-country" class="mb-1.5 block text-xs font-bold text-slate-700">
 								Country <span class="text-rose-500">*</span>
 							</label>
-							<select
-								id="gc-country"
-								bind:value={countryId}
-								onchange={() => clearFieldError('country_id')}
-								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 {fieldErrorClass(Boolean(fieldErrors.country_id))}"
+							<Select.Root
+								type="single"
+								value={countryId || '__none__'}
+								onValueChange={(v) => {
+									countryId = v === '__none__' ? '' : v;
+									clearFieldError('country_id');
+								}}
 							>
-								<option value="">Select a country</option>
-								{#each country.countries as c (c.id)}
-									<option value={c.id}>{c.name} ({c.code})</option>
-								{/each}
-							</select>
+								<Select.Trigger
+									id="gc-country"
+									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.country_id))}"
+								>
+									{#if countryId}
+										{@const selC = country.countries.find((c) => c.id === countryId)}
+										{selC ? `${selC.name} (${selC.code})` : 'Select a country'}
+									{:else}
+										Select a country
+									{/if}
+								</Select.Trigger>
+								<Select.Content class="max-h-72 overflow-y-auto">
+									<Select.Item value="__none__" label="Select a country">Select a country</Select.Item>
+									{#each country.countries as c (c.id)}
+										<Select.Item value={c.id} label={`${c.name} (${c.code})`}>
+											{c.name} ({c.code})
+										</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 							{#if fieldErrors.country_id}
 								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.country_id}</p>
 							{/if}

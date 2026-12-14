@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
@@ -33,18 +34,7 @@
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import CategoryKpiCards from "$lib/components/admin/category-tree/category-kpi-cards.svelte";
-  import CategoryFormDialog from "$lib/components/admin/category-tree/category-form-dialog.svelte";
-  import {
-    CATEGORY_FIELD_IDS,
-    CATEGORY_FIELD_ORDER,
-    categoryFormSchema,
-  } from "$lib/components/admin/category-tree/schema";
-  import {
-    emptyCategoryForm,
-    type CategoryFormValues,
-    type KpiItem,
-    type ParentOption,
-  } from "$lib/components/admin/category-tree/types";
+  import { type KpiItem } from "$lib/components/admin/category-tree/types";
   import {
     buildTree,
     collectParentIds,
@@ -83,13 +73,6 @@
 
   // Create / Edit modal state
   let dialogOpen = $state(false);
-  let mode = $state<"create" | "edit">("create");
-  let editing = $state<CategoryItem | null>(null);
-  let formMerchantId = $state<string>("");
-  let formLocked = $state<boolean>(false);
-  let values = $state<CategoryFormValues>(emptyCategoryForm());
-  let errors = $state<FormErrors>({});
-  let saving = $state(false);
 
   // Delete confirmation modal
   let deleteTarget = $state<CategoryItem | null>(null);
@@ -221,137 +204,22 @@
     return undefined;
   }
 
-  // Parent options inside the dialog: strictly within formMerchantId, excluding self + descendants
-  const dialogStoreTree = $derived(
-    buildTree(categories.filter((c) => c.merchant_id === formMerchantId)) as CategoryItem[],
-  );
-
-  const parentOptions = $derived.by<ParentOption[]>(() => {
-    if (!formMerchantId) return [];
-    const editingInTree = editing ? findTreeNode(editing.id, dialogStoreTree) : undefined;
-    const blocked = descendantIds(editingInTree);
-    const labels = pathLabels(dialogStoreTree, (n) =>
-      isBn && n.name_bn ? `${n.name_bn} (${n.name})` : n.name,
-    );
-    const out: ParentOption[] = [];
-    const walk = (list: CategoryItem[]) => {
-      for (const n of list) {
-        if (blocked.has(n.id)) continue;
-        out.push({ id: n.id, label: labels.get(n.id) ?? n.name });
-        walk(n.children ?? []);
-      }
-    };
-    walk(dialogStoreTree);
-    return out;
-  });
-
-  function nextOrderFor(merchantId: string, parentId: string): number {
-    const siblings = categories.filter(
-      (c) => c.merchant_id === merchantId && (c.parent_id || "") === (parentId || ""),
-    );
-    return siblings.reduce((max, s) => Math.max(max, s.sort_order ?? 0), 0) + 1;
-  }
-
   export function openCreate(parent?: CategoryItem) {
-    mode = "create";
-    editing = null;
-    errors = {};
+    const params = new URLSearchParams();
     const targetMerchant =
-      parent?.merchant_id ||
-      (selectedStore !== "ALL" ? selectedStore : stores[0]?.id || "");
-    formMerchantId = targetMerchant;
-    const parentId = parent?.id || "";
-    formLocked = !parentId; // Default lock ON when Admin creates a Root category!
-    values = {
-      ...emptyCategoryForm(),
-      parent_id: parentId,
-      sort_order: nextOrderFor(targetMerchant, parentId),
-    };
-    dialogOpen = true;
+      parent?.merchant_id || (selectedStore !== "ALL" ? selectedStore : "");
+    if (targetMerchant) params.set("merchant", targetMerchant);
+    if (parent?.id) params.set("parent", parent.id);
+    const qs = params.toString();
+    void goto(
+      qs
+        ? `/admin/catalog/categories/create?${qs}`
+        : "/admin/catalog/categories/create",
+    );
   }
 
   function openEdit(node: CategoryItem) {
-    mode = "edit";
-    editing = node;
-    errors = {};
-    formMerchantId = node.merchant_id;
-    formLocked = !!node.is_locked_by_admin;
-    values = {
-      name: node.name,
-      name_bn: node.name_bn || "",
-      slug: node.slug || "",
-      icon_url: node.icon_url || "",
-      parent_id: node.parent_id || "",
-      sort_order: node.sort_order ?? 0,
-      is_active: node.is_active,
-    };
-    dialogOpen = true;
-  }
-
-  function handleMerchantSelectChange(newMid: string) {
-    formMerchantId = newMid;
-    // Reset parent if changing to another store
-    values.parent_id = "";
-    if (mode === "create") {
-      values.sort_order = nextOrderFor(newMid, "");
-    }
-  }
-
-  async function saveCategory() {
-    if (!formMerchantId) {
-      toast.error(t('ui_please_select_a_store'));
-      return;
-    }
-    const parsed = parseForm(categoryFormSchema(isBn), {
-      ...values,
-      sort_order: Number(values.sort_order),
-    });
-    errors = parsed.errors;
-    if (!parsed.ok) {
-      const first = firstInvalid([...CATEGORY_FIELD_ORDER], parsed.errors);
-      if (first) document.getElementById(CATEGORY_FIELD_IDS[first])?.focus();
-      return;
-    }
-
-    const d = parsed.data;
-    const payload = {
-      merchant_id: formMerchantId,
-      parent_id: d.parent_id || null,
-      name: d.name,
-      name_bn: d.name_bn,
-      slug: d.slug,
-      icon_url: d.icon_url,
-      sort_order: d.sort_order,
-      is_active: d.is_active,
-      is_locked_by_admin: formLocked,
-    };
-
-    saving = true;
-    try {
-      const res =
-        mode === "create"
-          ? await api.post<CategoryItem>("/admin/catalog/categories", payload)
-          : await api.put<CategoryItem>(`/admin/catalog/categories/${editing!.id}`, payload);
-
-      if (!res.success) {
-        toast.error(res.error || (t('ui_failed_to_save_category')));
-        return;
-      }
-      if (d.parent_id) {
-        expanded = new Set([...expanded, d.parent_id]);
-      }
-      toast.success(
-        mode === "create"
-          ? t('ui_category_created_2')
-          : t('ui_category_updated'),
-      );
-      dialogOpen = false;
-      await onReload();
-    } catch (e: any) {
-      toast.error(e?.message || (t('ui_failed_to_save')));
-    } finally {
-      saving = false;
-    }
+    void goto(`/admin/catalog/categories/${encodeURIComponent(node.id)}/edit`);
   }
 
   async function toggleStatus(node: CategoryItem) {
@@ -954,69 +822,6 @@
     </div>
   </div>
 </div>
-
-<!-- Create / Edit Store Category Tree Modal -->
-<CategoryFormDialog
-  bind:open={dialogOpen}
-  {mode}
-  bind:values
-  {errors}
-  {parentOptions}
-  {saving}
-  {isBn}
-  entityLabel={t('ui_store_category')}
-  onsubmit={saveCategory}
->
-  {#snippet top()}
-    <Field.Field>
-      <Field.Label for="cat-store-select">
-        {t('ui_target_store')}
-      </Field.Label>
-      <div class="space-y-2">
-        {#if stores.length > 8}
-          <Input
-            bind:value={storeSearch}
-            placeholder={t('ui_filter_stores')}
-            class="h-8 text-xs"
-          />
-        {/if}
-        <select
-          id="cat-store-select"
-          value={formMerchantId}
-          onchange={(e) => handleMerchantSelectChange(e.currentTarget.value)}
-          class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-        >
-          {#each filteredStoreChoices as st (st.id)}
-            <option value={st.id}>{st.business_name}</option>
-          {/each}
-        </select>
-      </div>
-    </Field.Field>
-  {/snippet}
-
-  {#snippet extra()}
-    <div
-      class="rounded-xl border border-amber-200/80 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 p-3 flex items-center justify-between gap-3"
-    >
-      <div class="space-y-0.5">
-        <p class="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-          <Lock class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-          <span>
-            {t('ui_lock_from_merchant_edit_delete_2')}
-          </span>
-        </p>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400">
-          {t('ui_prevents_the_merchant_from_deleting_or_ren')}
-        </p>
-      </div>
-      <Switch
-        checked={formLocked}
-        onCheckedChange={(v) => (formLocked = v)}
-        aria-label="Lock category"
-      />
-    </div>
-  {/snippet}
-</CategoryFormDialog>
 
 <!-- Safe Tree Delete Modal -->
 <AlertDialog.Root

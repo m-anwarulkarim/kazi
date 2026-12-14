@@ -9,7 +9,11 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import StorePicker from '$lib/components/shared/StorePicker.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { buildTree, descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -331,18 +335,14 @@
 							>
 								Restaurant / Store (Store Mapping) *
 							</label>
-							<select
+							<StorePicker
 								id="category-store"
+								{stores}
 								bind:value={merchantId}
+								emptyLabel="Select a store..."
+								placeholder="Select a store..."
 								onchange={handleStoreChange}
-								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-								required
-							>
-								<option value="" disabled>Select a store</option>
-								{#each stores as store (store.id)}
-									<option value={store.id}>{store.business_name}</option>
-								{/each}
-							</select>
+							/>
 
 							{#if merchantChangedWithProducts}
 								<div
@@ -371,32 +371,57 @@
 								<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
 								<span>Parent Category</span>
 							</label>
-							<select
-								id="parent-select"
-								bind:value={parentId}
-								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+							<Select.Root
+								type="single"
+								value={parentId || '__root__'}
+								onValueChange={(v) => {
+									parentId = v === '__root__' ? '' : v;
+								}}
 							>
-								<option value="">— Root Category (Top Level) —</option>
-								{#each storeParentOptions as opt (opt.id)}
-									<option value={opt.id}>{opt.label}</option>
-								{/each}
-							</select>
+								<Select.Trigger
+									id="parent-select"
+									class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100"
+								>
+									{parentId
+										? storeParentOptions.find((opt) => opt.id === parentId)?.label || '— Root Category (Top Level) —'
+										: '— Root Category (Top Level) —'}
+								</Select.Trigger>
+								<Select.Content class="max-h-72 overflow-y-auto">
+									<Select.Item value="__root__" label="— Root Category (Top Level) —">
+										— Root Category (Top Level) —
+									</Select.Item>
+									{#each storeParentOptions as opt (opt.id)}
+										<Select.Item value={opt.id} label={opt.label}>{opt.label}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
 								Nesting inside itself or its own sub-categories is automatically prevented
 							</p>
 						</div>
 
 						<div>
-							<label
-								for="category-name"
-								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-							>
-								Category Name *
-							</label>
+							<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+								<label
+									for="category-name"
+									class="text-xs font-bold text-slate-700 dark:text-slate-300"
+								>
+									Category Name *
+								</label>
+								<AiCatalogAssistButton
+									entityType="category"
+									currentTitle={name}
+									imageUrl={iconUrl}
+									countryCode={country.code}
+									onApply={(res) => {
+										name = res.title;
+									}}
+								/>
+							</div>
 							<Input
 								id="category-name"
 								bind:value={name}
-								placeholder="e.g. Traditional Biryani, Fast Food"
+								placeholder="e.g. Organic Snacks, Electronics, Dairy & Eggs"
 								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
 								required
 							/>

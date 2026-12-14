@@ -245,7 +245,7 @@
 		if (portal === 'merchant') {
 			if (p.includes('/menu') || p.includes('/inventory')) {
 				return [
-					'Draft a new Chicken Korma product',
+					'Draft a new product listing',
 					'Show my top products & stock',
 					'Pause orders for 30 min'
 				];

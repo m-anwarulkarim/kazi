@@ -18,6 +18,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
 		type FieldErrors,
@@ -378,16 +379,30 @@
 						<label for="cuisine-parent" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Parent Cuisine (Optional)
 						</label>
-						<select
-							id="cuisine-parent"
-							bind:value={parentId}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						<Select.Root
+							type="single"
+							value={parentId || '__root__'}
+							onValueChange={(v) => {
+								parentId = v === '__root__' ? '' : v;
+							}}
 						>
-							<option value="">Top Level (Root Cuisine)</option>
-							{#each parentOptions as opt (opt.id)}
-								<option value={opt.id}>{opt.label}</option>
-							{/each}
-						</select>
+							<Select.Trigger
+								id="cuisine-parent"
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+							>
+								{parentId
+									? parentOptions.find((opt) => opt.id === parentId)?.label || 'Top Level (Root Cuisine)'
+									: 'Top Level (Root Cuisine)'}
+							</Select.Trigger>
+							<Select.Content class="max-h-72 overflow-y-auto">
+								<Select.Item value="__root__" label="Top Level (Root Cuisine)">
+									Top Level (Root Cuisine)
+								</Select.Item>
+								{#each parentOptions as opt (opt.id)}
+									<Select.Item value={opt.id} label={opt.label}>{opt.label}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 				{/if}
 

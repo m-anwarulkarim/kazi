@@ -202,6 +202,32 @@
 		}
 		toast.info('Restored previous values — ready for another AI run');
 	}
+	let hintPlaceholder = $derived.by(() => {
+		const slug = (serviceSlug || '').toLowerCase().trim();
+		const kind = String(entityType || '').toLowerCase();
+		if (kind === 'category' || kind === 'brand') {
+			if (slug.includes('pharm') || slug.includes('med') || slug.includes('health')) {
+				return 'Optional hint (e.g. pain relief, vitamins, skincare)';
+			}
+			if (slug.includes('groc') || slug.includes('mart')) {
+				return 'Optional hint (e.g. organic snacks, dairy, pantry)';
+			}
+			if (slug.includes('elec') || slug.includes('retail') || slug.includes('fashion')) {
+				return 'Optional hint (e.g. audio, home care, apparel)';
+			}
+			return 'Optional hint (e.g. organic snacks, home care, audio)';
+		}
+		if (kind === 'cuisine') {
+			return 'Optional hint (e.g. regional style, street food, fusion)';
+		}
+		if (slug.includes('pharm') || slug.includes('med') || slug.includes('health')) {
+			return 'Optional hint (e.g. 500mg tablets, strip of 10, OTC)';
+		}
+		if (slug.includes('food') || slug.includes('rest') || slug.includes('cafe') || slug.includes('bak')) {
+			return 'Optional hint (e.g. portion size, spice level, key ingredients)';
+		}
+		return 'Optional hint (e.g. brand, size, key feature)';
+	});
 </script>
 
 <div class="inline-flex flex-wrap items-center gap-1.5">
@@ -217,7 +243,7 @@
 		type="text"
 		bind:value={hintText}
 		disabled={loading}
-		placeholder="Optional hint (e.g. chicken korma, mild)"
+		placeholder={hintPlaceholder}
 		class="h-8 w-44 sm:w-52 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
 	/>
 

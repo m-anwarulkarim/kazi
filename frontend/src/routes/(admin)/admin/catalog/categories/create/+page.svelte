@@ -10,6 +10,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import StorePicker from '$lib/components/shared/StorePicker.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -291,46 +294,15 @@
 							</Badge>
 						</div>
 
-						<div class="relative">
-							<Search
-								class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-							/>
-							<Input
-								bind:value={storeSearch}
-								placeholder="Search stores by name..."
-								disabled={loading}
-								class="pl-9 pr-8 h-9 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus-visible:ring-[#5B4DFF]"
-							/>
-							{#if storeSearch}
-								<button
-									type="button"
-									onclick={() => (storeSearch = '')}
-									aria-label="Clear store search"
-									class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-								>
-									<X class="w-3.5 h-3.5" />
-								</button>
-							{/if}
-						</div>
-
-						<select
+						<StorePicker
 							id="store-select"
+							{stores}
 							bind:value={merchantId}
+							disabled={loading || stores.length === 0}
+							emptyLabel="Select a store..."
+							placeholder={loading ? 'Loading store list...' : 'Select a store...'}
 							onchange={handleStoreChange}
-							disabled={loading || filteredStores.length === 0}
-							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60"
-							required
-						>
-							{#if loading}
-								<option value="">Loading store list...</option>
-							{:else if filteredStores.length === 0}
-								<option value="">No stores found</option>
-							{:else}
-								{#each filteredStores as store (store.id)}
-									<option value={store.id}>{store.business_name}</option>
-								{/each}
-							{/if}
-						</select>
+						/>
 					</div>
 
 					<div class="relative">
@@ -425,16 +397,27 @@
 					</div>
 
 					<div>
-						<label
-							for="category-name"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-						>
-							Category Name *
-						</label>
+						<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+							<label
+								for="category-name"
+								class="text-xs font-bold text-slate-700 dark:text-slate-300"
+							>
+								Category Name *
+							</label>
+							<AiCatalogAssistButton
+								entityType="category"
+								currentTitle={name}
+								imageUrl={iconUrl}
+								countryCode={country.code}
+								onApply={(res) => {
+									name = res.title;
+								}}
+							/>
+						</div>
 						<Input
 							id="category-name"
 							bind:value={name}
-							placeholder="e.g. Traditional Biryani, Dairy & Eggs"
+							placeholder="e.g. Organic Snacks, Electronics, Dairy & Eggs"
 							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
 							required
 						/>

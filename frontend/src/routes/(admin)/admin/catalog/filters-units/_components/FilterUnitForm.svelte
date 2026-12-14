@@ -11,6 +11,7 @@
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
 		type FieldErrors,
@@ -446,15 +447,19 @@
 							<label for="fu-filter-type" class="mb-1.5 block text-xs font-bold text-slate-700">
 								Filter Type
 							</label>
-							<select
-								id="fu-filter-type"
-								bind:value={filterType}
-								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
-							>
-								<option value="dietary">Dietary</option>
-								<option value="attribute">Attribute</option>
-								<option value="sort">Sort</option>
-							</select>
+							<Select.Root type="single" bind:value={filterType}>
+								<Select.Trigger
+									id="fu-filter-type"
+									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+								>
+									{filterType === 'attribute' ? 'Attribute' : filterType === 'sort' ? 'Sort' : 'Dietary'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="dietary" label="Dietary">Dietary</Select.Item>
+									<Select.Item value="attribute" label="Attribute">Attribute</Select.Item>
+									<Select.Item value="sort" label="Sort">Sort</Select.Item>
+								</Select.Content>
+							</Select.Root>
 						</div>
 
 						<div>
@@ -515,19 +520,33 @@
 						<label for="fu-unit-group" class="mb-1.5 block text-xs font-bold text-slate-700">
 							Unit Group <span class="text-rose-500">*</span>
 						</label>
-						<select
-							id="fu-unit-group"
-							bind:value={unitGroupId}
-							onchange={() => clearFieldError('unit_group_id')}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.unit_group_id))}"
+						<Select.Root
+							type="single"
+							value={unitGroupId || '__none__'}
+							onValueChange={(v) => {
+								unitGroupId = v === '__none__' ? '' : v;
+								clearFieldError('unit_group_id');
+							}}
 						>
-							{#if unitGroups.length === 0}
-								<option value="">No unit groups available</option>
-							{/if}
-							{#each unitGroups as g (g.id)}
-								<option value={g.id}>{g.name}</option>
-							{/each}
-						</select>
+							<Select.Trigger
+								id="fu-unit-group"
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.unit_group_id))}"
+							>
+								{unitGroupId
+									? unitGroups.find((g) => g.id === unitGroupId)?.name || 'Select Unit Group'
+									: unitGroups.length === 0
+										? 'No unit groups available'
+										: 'Select Unit Group'}
+							</Select.Trigger>
+							<Select.Content class="max-h-72 overflow-y-auto">
+								{#if unitGroups.length === 0}
+									<Select.Item value="__none__" label="No unit groups available">No unit groups available</Select.Item>
+								{/if}
+								{#each unitGroups as g (g.id)}
+									<Select.Item value={g.id} label={g.name}>{g.name}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 						{#if fieldErrors.unit_group_id}
 							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.unit_group_id}</p>
 						{/if}
@@ -646,16 +665,28 @@
 						<Globe class="h-3.5 w-3.5 text-slate-400" />
 						<span>Vertical Scope</span>
 					</label>
-					<select
-						id="fu-filter-vertical"
-						bind:value={filterVerticalSlug}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					<Select.Root
+						type="single"
+						value={filterVerticalSlug || '__global__'}
+						onValueChange={(v) => {
+							filterVerticalSlug = v === '__global__' ? '' : v;
+						}}
 					>
-						<option value="">All Verticals (Global)</option>
-						{#each verticals as v (v.slug)}
-							<option value={v.slug}>{v.name}</option>
-						{/each}
-					</select>
+						<Select.Trigger
+							id="fu-filter-vertical"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+						>
+							{filterVerticalSlug
+								? verticals.find((v) => v.slug === filterVerticalSlug)?.name || 'All Verticals (Global)'
+								: 'All Verticals (Global)'}
+						</Select.Trigger>
+						<Select.Content class="max-h-72 overflow-y-auto">
+							<Select.Item value="__global__" label="All Verticals (Global)">All Verticals (Global)</Select.Item>
+							{#each verticals as v (v.slug)}
+								<Select.Item value={v.slug} label={v.name}>{v.name}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
 					<p class="mt-1 text-[11px] text-slate-500">
 						Restrict this filter to a specific vertical or keep it global across all verticals.
 					</p>
@@ -679,16 +710,28 @@
 						<Globe class="h-3.5 w-3.5 text-slate-400" />
 						<span>Vertical Scope</span>
 					</label>
-					<select
-						id="fu-group-vertical"
-						bind:value={groupVerticalSlug}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					<Select.Root
+						type="single"
+						value={groupVerticalSlug || '__global__'}
+						onValueChange={(v) => {
+							groupVerticalSlug = v === '__global__' ? '' : v;
+						}}
 					>
-						<option value="">All Verticals (Global)</option>
-						{#each verticals as v (v.slug)}
-							<option value={v.slug}>{v.name}</option>
-						{/each}
-					</select>
+						<Select.Trigger
+							id="fu-group-vertical"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+						>
+							{groupVerticalSlug
+								? verticals.find((v) => v.slug === groupVerticalSlug)?.name || 'All Verticals (Global)'
+								: 'All Verticals (Global)'}
+						</Select.Trigger>
+						<Select.Content class="max-h-72 overflow-y-auto">
+							<Select.Item value="__global__" label="All Verticals (Global)">All Verticals (Global)</Select.Item>
+							{#each verticals as v (v.slug)}
+								<Select.Item value={v.slug} label={v.name}>{v.name}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
 					<p class="mt-1 text-[11px] text-slate-500">
 						Scope this unit group to a single vertical or share it across every vertical.
 					</p>

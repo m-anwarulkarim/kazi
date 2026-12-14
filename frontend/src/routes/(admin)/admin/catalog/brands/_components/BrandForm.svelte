@@ -9,6 +9,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 
 	let {
 		mode,
@@ -174,15 +175,27 @@
 							<label for="brand-vertical" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
 								Target Vertical
 							</label>
-							<select
-								id="brand-vertical"
-								bind:value={verticalSlug}
-								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+							<Select.Root
+								type="single"
+								value={verticalSlug || '__global__'}
+								onValueChange={(v) => {
+									verticalSlug = v === '__global__' ? '' : v;
+								}}
 							>
-								{#each VERTICAL_OPTIONS as opt (opt.value)}
-									<option value={opt.value}>{opt.label}</option>
-								{/each}
-							</select>
+								<Select.Trigger
+									id="brand-vertical"
+									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+								>
+									{VERTICAL_OPTIONS.find((opt) => opt.value === verticalSlug)?.label || 'Global (All Verticals)'}
+								</Select.Trigger>
+								<Select.Content>
+									{#each VERTICAL_OPTIONS as opt (opt.value || '__global__')}
+										<Select.Item value={opt.value || '__global__'} label={opt.label}>
+											{opt.label}
+										</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 							<p class="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
 								<Globe class="h-3 w-3 shrink-0" />
 								<span>Global brands appear across every store vertical.</span>
