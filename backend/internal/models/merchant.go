@@ -264,6 +264,7 @@ type Product struct {
 	ModifierGroups []ProductModifierGroup `gorm:"foreignKey:ProductID" json:"modifier_groups,omitempty"`
 	CuisineIDs          []uuid.UUID            `gorm:"-" json:"cuisine_ids,omitempty"`
 	CategoryIDs         []uuid.UUID            `gorm:"-" json:"category_ids,omitempty"`
+	CategoryNames       []string               `gorm:"-" json:"category_names,omitempty"`
 	AssignedStoreCount  int                    `gorm:"-" json:"assigned_store_count,omitempty"`
 	AssignedMerchantIDs []uuid.UUID            `gorm:"-" json:"assigned_merchant_ids,omitempty"`
 	AssignedStoreNames  []string               `gorm:"-" json:"assigned_store_names,omitempty"`

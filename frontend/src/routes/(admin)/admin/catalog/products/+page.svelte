@@ -45,6 +45,8 @@
     merchant_id: string;
     master_product_id?: string | null;
     category_id?: string;
+    category_ids?: string[];
+    category_names?: string[];
     name: string;
     name_bn?: string;
     description?: string;
@@ -256,7 +258,11 @@
     }
 
     if (selectedCategory !== "ALL") {
-      list = list.filter((p) => p.category_id === selectedCategory);
+      list = list.filter(
+        (p) =>
+          p.category_id === selectedCategory ||
+          (p.category_ids?.includes(selectedCategory) ?? false),
+      );
     }
 
     if (selectedStatus === "AVAILABLE") {
@@ -712,16 +718,32 @@
                   {/if}
                 </Table.Cell>
 
-                <!-- 3. Category -->
+                <!-- 3. Categories -->
                 <Table.Cell class="text-xs">
-                  <Badge
-                    variant="outline"
-                    class="text-[11px] font-semibold bg-slate-50 text-slate-700 border-slate-200"
-                  >
-                    {prod.category
-                      ? field(prod.category, "name")
-                      : t('ui_general')}
-                  </Badge>
+                  {@const allCats = prod.category_names?.length
+                    ? prod.category_names
+                    : prod.category
+                      ? [field(prod.category, "name")]
+                      : [t('ui_general')]}
+                  <div class="flex flex-wrap items-center gap-1 max-w-[220px]">
+                    {#each allCats.slice(0, 2) as cname (cname)}
+                      <Badge
+                        variant="outline"
+                        class="text-[11px] font-semibold bg-slate-50 text-slate-700 border-slate-200"
+                      >
+                        {cname}
+                      </Badge>
+                    {/each}
+                    {#if allCats.length > 2}
+                      <Badge
+                        variant="outline"
+                        title={allCats.join(', ')}
+                        class="text-[10px] font-bold bg-indigo-50 text-indigo-700 border-indigo-200"
+                      >
+                        +{allCats.length - 2}
+                      </Badge>
+                    {/if}
+                  </div>
                 </Table.Cell>
 
                 <!-- 4. Selling Price (minor units -> major units, preserving native currency) -->

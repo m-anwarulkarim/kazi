@@ -70,6 +70,53 @@ func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]mo
 			}
 		}
 	}
+
+	// Hydrate all linked categories per product from product_category_links
+	productIDs := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		productIDs = append(productIDs, it.ID)
+	}
+	if len(productIDs) > 0 {
+		type catLinkRow struct {
+			ProductID  uuid.UUID `gorm:"column:product_id"`
+			CategoryID uuid.UUID `gorm:"column:category_id"`
+			Name       string    `gorm:"column:name"`
+		}
+		var linkRows []catLinkRow
+		if qErr := r.db.WithContext(ctx).
+			Table("product_category_links pcl").
+			Select("pcl.product_id, pcl.category_id, COALESCE(pc.name, '') AS name").
+			Joins("JOIN product_categories pc ON pc.id = pcl.category_id").
+			Where("pcl.product_id IN ?", productIDs).
+			Order("pcl.is_primary DESC, pc.name ASC").
+			Scan(&linkRows).Error; qErr == nil {
+			byProdCatIDs := make(map[uuid.UUID][]uuid.UUID, len(productIDs))
+			byProdCatNames := make(map[uuid.UUID][]string, len(productIDs))
+			seenCat := make(map[string]struct{}, len(linkRows))
+			for _, rw := range linkRows {
+				k := rw.ProductID.String() + "|" + rw.CategoryID.String()
+				if _, dup := seenCat[k]; dup {
+					continue
+				}
+				seenCat[k] = struct{}{}
+				byProdCatIDs[rw.ProductID] = append(byProdCatIDs[rw.ProductID], rw.CategoryID)
+				if strings.TrimSpace(rw.Name) != "" {
+					byProdCatNames[rw.ProductID] = append(byProdCatNames[rw.ProductID], rw.Name)
+				}
+			}
+			for i := range items {
+				if cids := byProdCatIDs[items[i].ID]; len(cids) > 0 {
+					items[i].CategoryIDs = cids
+					items[i].CategoryNames = byProdCatNames[items[i].ID]
+				} else if items[i].CategoryID != nil && *items[i].CategoryID != uuid.Nil {
+					items[i].CategoryIDs = []uuid.UUID{*items[i].CategoryID}
+					if items[i].Category != nil && strings.TrimSpace(items[i].Category.Name) != "" {
+						items[i].CategoryNames = []string{items[i].Category.Name}
+					}
+				}
+			}
+		}
+	}
 	return items, nil
 }
 

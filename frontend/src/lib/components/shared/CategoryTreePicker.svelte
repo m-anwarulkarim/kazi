@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Search, ChevronRight, Star, Check, X, FolderTree } from 'lucide-svelte';
+	import { Search, ChevronRight, Check, X, FolderTree } from 'lucide-svelte';
 
 	export interface CategoryTreeNode {
 		id: string;
@@ -248,23 +248,10 @@
 		<div class="flex flex-wrap items-center gap-1.5">
 			{#each selectedIds as cid (cid)}
 				{@const node = treeData.flatById.get(cid)}
-				{@const isPrimary = primaryId === cid}
 				{#if node}
 					<span
-						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border {isPrimary
-							? 'bg-indigo-600 text-white border-indigo-600'
-							: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'}"
+						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800"
 					>
-						{#if multi}
-							<button
-								type="button"
-								title={isPrimary ? 'Primary Category' : 'Set as Primary Category'}
-								onclick={() => setPrimary(cid)}
-								class="cursor-pointer hover:scale-110 transition-transform"
-							>
-								<Star class="w-3 h-3 {isPrimary ? 'fill-amber-300 text-amber-300' : 'text-slate-400'}" />
-							</button>
-						{/if}
 						<span class="max-w-[240px] truncate">{node.pathLabel}</span>
 						<button
 							type="button"
@@ -290,7 +277,6 @@
 			{:else}
 				{#each searchResults as node (node.id)}
 					{@const isSelected = selectedIds.includes(node.id)}
-					{@const isPrimary = primaryId === node.id}
 					<div class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60">
 						<button
 							type="button"
@@ -308,17 +294,6 @@
 								{node.pathLabel}
 							</span>
 						</button>
-						{#if multi && isSelected}
-							<button
-								type="button"
-								onclick={() => setPrimary(node.id)}
-								class="text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer {isPrimary
-									? 'bg-amber-100 text-amber-800'
-									: 'bg-slate-100 text-slate-500 hover:bg-amber-50'}"
-							>
-								{isPrimary ? '★ Primary' : 'Set Primary'}
-							</button>
-						{/if}
 					</div>
 				{/each}
 			{/if}
