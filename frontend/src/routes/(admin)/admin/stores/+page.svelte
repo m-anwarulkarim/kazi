@@ -393,6 +393,7 @@
     bind:selectedZone
     bind:selectedStatus
     bind:featuredOnly
+    {stores}
     {zoneFilterOptions}
     {hasActiveFilters}
     {filteredStores}
