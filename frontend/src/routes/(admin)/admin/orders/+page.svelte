@@ -27,8 +27,13 @@
 		X,
 		Radio,
 		Phone,
-		Receipt
+		Receipt,
+		Store,
+		CreditCard,
+		Wallet,
+		Calendar
 	} from 'lucide-svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import OrderStatusSelect from './_components/OrderStatusSelect.svelte';
 	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
 	import { presence } from '$lib/stores/presence.svelte';
@@ -69,8 +74,18 @@
 		counts_by_tab: Record<string, number>;
 	}
 
+	interface MerchantFilterItem {
+		id: string;
+		business_name: string;
+		business_type?: string;
+		logo_url?: string;
+		order_count?: number;
+		country?: { code?: string };
+	}
+
 	let loading = $state(true);
 	let orders = $state<OrderRow[]>([]);
+	let merchants = $state<MerchantFilterItem[]>([]);
 	let total = $state(0);
 	let currentPage = $state(1);
 	let totalPages = $state(1);
@@ -79,6 +94,7 @@
 	// Filter state (synced with URL query params)
 	let selectedStatus = $state('PLACED');
 	let searchQuery = $state('');
+	let selectedMerchant = $state('ALL');
 	let paymentMethod = $state('ALL');
 	let paymentStatus = $state('ALL');
 	let dateFrom = $state('');
@@ -106,11 +122,66 @@
 	const hasActiveFilters = $derived(
 		selectedStatus !== 'PLACED' ||
 			searchQuery.trim() !== '' ||
+			selectedMerchant !== 'ALL' ||
 			paymentMethod !== 'ALL' ||
 			paymentStatus !== 'ALL' ||
 			dateFrom !== '' ||
 			dateTo !== ''
 	);
+
+	const merchantFilterOptions = $derived.by((): FilterOption[] =>
+		[...merchants]
+			.sort((a, b) => (b.order_count ?? 0) - (a.order_count ?? 0) || a.business_name.localeCompare(b.business_name))
+			.map((m) => ({
+				value: m.id,
+				label: m.business_name,
+				sublabel: m.business_type ? m.business_type.replace(/_/g, ' ') : undefined,
+				badge: m.country?.code ? m.country.code.toUpperCase() : undefined,
+				count: m.order_count ?? 0,
+				imageUrl: m.logo_url || null
+			}))
+	);
+
+	const paymentMethodOptions = $derived<FilterOption[]>([
+		{ value: 'cod', label: t('pm_cod'), dotColor: 'amber' },
+		{ value: 'bkash', label: t('pm_bkash'), dotColor: 'rose' },
+		{ value: 'nagad', label: t('pm_nagad'), dotColor: 'amber' },
+		{ value: 'rocket', label: t('pm_rocket'), dotColor: 'indigo' },
+		{ value: 'wallet', label: t('pm_wallet'), dotColor: 'emerald' },
+		{ value: 'card', label: t('pm_card'), dotColor: 'indigo' }
+	]);
+
+	const paymentStatusOptions = $derived<FilterOption[]>([
+		{ value: 'paid', label: t('paid'), dotColor: 'emerald' },
+		{ value: 'pending', label: t('admin_unpaid'), dotColor: 'amber' },
+		{ value: 'refunded', label: t('status_refunded'), dotColor: 'rose' }
+	]);
+
+	async function loadMerchants() {
+		try {
+			const res = await api.get<unknown>('/admin/stores');
+			if (res.success && res.data) {
+				const raw = Array.isArray(res.data)
+					? res.data
+					: ((res.data as any).stores ?? (res.data as any).items ?? (res.data as any).data ?? []);
+				if (Array.isArray(raw)) {
+					merchants = raw;
+				}
+			}
+		} catch {
+			// non-blocking
+		}
+	}
+
+	function applyDatePreset(days: number) {
+		const now = new Date();
+		const toStr = now.toISOString().slice(0, 10);
+		const from = new Date(now);
+		from.setDate(now.getDate() - (days - 1));
+		dateFrom = from.toISOString().slice(0, 10);
+		dateTo = toStr;
+		handleFilterChange();
+	}
 
 	const allSelected = $derived(
 		orders.length > 0 && orders.every((o) => selectedIds.includes(String(o.id)))
@@ -136,6 +207,7 @@
 		if (selectedStatus) params.set('status', selectedStatus);
 		if (searchQuery.trim()) params.set('search', searchQuery.trim());
 		if (targetPage > 1) params.set('page', String(targetPage));
+		if (selectedMerchant && selectedMerchant !== 'ALL') params.set('merchant_id', selectedMerchant);
 		if (paymentMethod && paymentMethod !== 'ALL') params.set('payment_method', paymentMethod);
 		if (paymentStatus && paymentStatus !== 'ALL') params.set('payment_status', paymentStatus);
 		if (dateFrom) params.set('date_from', dateFrom);
@@ -167,6 +239,7 @@
 			params.set('limit', '12');
 			params.set('status', selectedStatus);
 			if (searchQuery.trim()) params.set('search', searchQuery.trim());
+			if (selectedMerchant !== 'ALL') params.set('merchant_id', selectedMerchant);
 			if (paymentMethod !== 'ALL') params.set('payment_method', paymentMethod);
 			if (paymentStatus !== 'ALL') params.set('payment_status', paymentStatus);
 			if (dateFrom) params.set('date_from', dateFrom);
@@ -256,6 +329,7 @@
 	function clearFilters() {
 		selectedStatus = 'PLACED';
 		searchQuery = '';
+		selectedMerchant = 'ALL';
 		paymentMethod = 'ALL';
 		paymentStatus = 'ALL';
 		dateFrom = '';
@@ -403,6 +477,7 @@
 		const sp = page.url.searchParams;
 		selectedStatus = sp.get('status') || 'PLACED';
 		searchQuery = sp.get('search') || '';
+		selectedMerchant = sp.get('merchant_id') || 'ALL';
 		paymentMethod = sp.get('payment_method') || 'ALL';
 		paymentStatus = sp.get('payment_status') || 'ALL';
 		dateFrom = sp.get('date_from') || '';
@@ -413,6 +488,7 @@
 
 	onMount(() => {
 		const initialPage = readFiltersFromUrl();
+		loadMerchants();
 		loadOrders(initialPage);
 
 		const onPopState = () => {
@@ -661,81 +737,179 @@
 				</Button>
 			</form>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-				<!-- Payment Method -->
-				<select
+			<div class="flex flex-wrap items-center gap-2.5 pt-1">
+				<!-- Store / Merchant Filter (Searchable + Logo + Country + Order Count) -->
+				<FilterDropdown
+					bind:value={selectedMerchant}
+					options={merchantFilterOptions}
+					allLabel="All Stores / Merchants"
+					allCount={merchants.length}
+					placeholder="Search store or merchant..."
+					icon={Store}
+					widthClass="w-full sm:w-56"
+					menuWidthClass="w-72"
+					onchange={() => handleFilterChange()}
+				/>
+
+				<!-- Payment Method Filter -->
+				<FilterDropdown
 					bind:value={paymentMethod}
-					onchange={handleFilterChange}
-					aria-label={t('ord_filter_payment_method')}
-					class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-				>
-					<option value="ALL">{t('ord_filter_payment_method')}</option>
-					<option value="cod">{t('pm_cod')}</option>
-					<option value="bkash">{t('pm_bkash')}</option>
-					<option value="nagad">{t('pm_nagad')}</option>
-					<option value="rocket">{t('pm_rocket')}</option>
-					<option value="wallet">{t('pm_wallet')}</option>
-					<option value="card">{t('pm_card')}</option>
-				</select>
+					options={paymentMethodOptions}
+					allLabel={t('ord_filter_payment_method')}
+					searchable={false}
+					icon={CreditCard}
+					widthClass="w-full sm:w-44"
+					menuWidthClass="w-52"
+					onchange={() => handleFilterChange()}
+				/>
 
-				<!-- Payment Status -->
-				<select
+				<!-- Payment Status Filter -->
+				<FilterDropdown
 					bind:value={paymentStatus}
-					onchange={handleFilterChange}
-					aria-label={t('ord_filter_payment_status')}
-					class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-				>
-					<option value="ALL">{t('ord_filter_payment_status')}</option>
-					<option value="paid">{t('paid')}</option>
-					<option value="pending">{t('admin_unpaid')}</option>
-					<option value="refunded">{t('status_refunded')}</option>
-				</select>
+					options={paymentStatusOptions}
+					allLabel={t('ord_filter_payment_status')}
+					searchable={false}
+					icon={Wallet}
+					widthClass="w-full sm:w-44"
+					menuWidthClass="w-48"
+					onchange={() => handleFilterChange()}
+				/>
 
-				<!-- Date From -->
-				<div class="flex flex-col gap-0.5">
-					<label for="filter-date-from" class="text-[10px] font-semibold text-slate-400 px-1">
-						{t('ord_filter_from_date')}
-					</label>
+				<!-- Unified Date Range Pill -->
+				<div
+					class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 px-2.5 h-auto sm:h-10 py-1.5 sm:py-0"
+				>
+					<Calendar class="size-3.5 text-slate-400 shrink-0" />
 					<input
 						id="filter-date-from"
 						type="date"
 						bind:value={dateFrom}
 						max={dateTo || undefined}
 						onchange={handleFilterChange}
-						class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+						aria-label={t('ord_filter_from_date')}
+						title={t('ord_filter_from_date')}
+						class="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none w-[112px] cursor-pointer"
 					/>
-				</div>
-
-				<!-- Date To -->
-				<div class="flex flex-col gap-0.5">
-					<label for="filter-date-to" class="text-[10px] font-semibold text-slate-400 px-1">
-						{t('ord_filter_to_date')}
-					</label>
+					<span class="text-slate-300 dark:text-slate-600 text-xs font-bold">→</span>
 					<input
 						id="filter-date-to"
 						type="date"
 						bind:value={dateTo}
 						min={dateFrom || undefined}
 						onchange={handleFilterChange}
-						class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+						aria-label={t('ord_filter_to_date')}
+						title={t('ord_filter_to_date')}
+						class="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none w-[112px] cursor-pointer"
 					/>
-				</div>
-
-				<!-- Reset Filters -->
-				<div class="flex items-end gap-2">
-					{#if hasActiveFilters}
-						<Button
+					{#if dateFrom || dateTo}
+						<button
 							type="button"
-							variant="outline"
-							class="w-full h-9 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium flex items-center justify-center gap-1.5"
-							onclick={clearFilters}
+							onclick={() => {
+								dateFrom = '';
+								dateTo = '';
+								handleFilterChange();
+							}}
+							aria-label="Clear dates"
+							class="p-0.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
 						>
-							<RotateCcw class="w-3.5 h-3.5" />
-							<span>{t('ord_clear_filters')}</span>
-						</Button>
+							<X class="size-3.5" />
+						</button>
 					{/if}
 				</div>
+
+				<!-- Quick Date Presets -->
+				<div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 h-10 shrink-0">
+					{#each [
+						{ label: 'Today', days: 1 },
+						{ label: '7D', days: 7 },
+						{ label: '30D', days: 30 }
+					] as preset}
+						<button
+							type="button"
+							onclick={() => applyDatePreset(preset.days)}
+							class="px-2.5 h-full rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-[#5B4DFF]/10 hover:text-[#5B4DFF] transition-colors cursor-pointer"
+						>
+							{preset.label}
+						</button>
+					{/each}
+				</div>
+
+				{#if hasActiveFilters}
+					<Button
+						type="button"
+						variant="outline"
+						class="h-10 px-3.5 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer ml-auto"
+						onclick={clearFilters}
+					>
+						<RotateCcw class="w-3.5 h-3.5" />
+						<span>{t('ord_clear_filters')}</span>
+					</Button>
+				{/if}
 			</div>
+
+			{#if selectedMerchant !== 'ALL' || paymentMethod !== 'ALL' || paymentStatus !== 'ALL' || dateFrom || dateTo}
+				<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+					<span class="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Active:</span>
+					{#if selectedMerchant !== 'ALL'}
+						{@const activeM = merchants.find((m) => m.id === selectedMerchant)}
+						<button
+							type="button"
+							onclick={() => {
+								selectedMerchant = 'ALL';
+								handleFilterChange();
+							}}
+							class="inline-flex items-center gap-1.5 rounded-full border border-[#5B4DFF]/30 bg-[#5B4DFF]/10 px-2.5 py-0.5 font-bold text-[#4338CA] cursor-pointer"
+						>
+							<Store class="size-3" />
+							<span>{activeM?.business_name || 'Store'}</span>
+							<span class="opacity-70">({formatNumber(total)})</span>
+							<X class="size-3" />
+						</button>
+					{/if}
+					{#if paymentMethod !== 'ALL'}
+						<button
+							type="button"
+							onclick={() => {
+								paymentMethod = 'ALL';
+								handleFilterChange();
+							}}
+							class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-bold text-slate-700 cursor-pointer"
+						>
+							<CreditCard class="size-3" />
+							<span>{getPaymentMethodLabel(paymentMethod)}</span>
+							<X class="size-3" />
+						</button>
+					{/if}
+					{#if paymentStatus !== 'ALL'}
+						<button
+							type="button"
+							onclick={() => {
+								paymentStatus = 'ALL';
+								handleFilterChange();
+							}}
+							class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700 cursor-pointer"
+						>
+							<span>{getPaymentStatusMeta(paymentStatus).label}</span>
+							<X class="size-3" />
+						</button>
+					{/if}
+					{#if dateFrom || dateTo}
+						<button
+							type="button"
+							onclick={() => {
+								dateFrom = '';
+								dateTo = '';
+								handleFilterChange();
+							}}
+							class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-bold text-indigo-700 cursor-pointer"
+						>
+							<Calendar class="size-3" />
+							<span>{dateFrom || '...'} → {dateTo || '...'}</span>
+							<X class="size-3" />
+						</button>
+					{/if}
+				</div>
+			{/if}
 		</CardContent>
 	</Card>
 
