@@ -118,6 +118,24 @@ func RunAIMatchGuard(
 	normQuery normalizedQueryResult,
 	sourceURL, pageTitle, pageMarkdown, fallbackCurrency string,
 ) aiMatchGuardResult {
+	// Fast deterministic category/listing-page rejection (never quote a multi-product catalog page as a single item)
+	if isCat, reason := isCategoryListingTitle(pageTitle); isCat {
+		return aiMatchGuardResult{
+			IsExactMatch:    false,
+			RejectionReason: reason,
+			Title:           pageTitle,
+			ConfidenceScore: 10,
+		}
+	}
+	if isCat, reason := isCategoryListingContent(pageMarkdown); isCat {
+		return aiMatchGuardResult{
+			IsExactMatch:    false,
+			RejectionReason: reason,
+			Title:           pageTitle,
+			ConfidenceScore: 10,
+		}
+	}
+
 	// Fast deterministic accessory rejection if title clearly matches an excluded accessory term
 	// while the user did NOT ask for that accessory.
 	qLower := strings.ToLower(normQuery.NormalizedQuery)
@@ -166,11 +184,12 @@ func RunAIMatchGuard(
 	defer cancel()
 
 	sys := `You are the KAZI AI Match Guard & Product Extractor.
-Your job is to inspect a candidate web page and determine if it is an EXACT product match for the requested product.
+Your job is to inspect a candidate web page and determine if it is an EXACT SINGLE PRODUCT DETAIL PAGE (PDP) matching the requested product.
 STRICT RULES:
 1. Reject accessories, phone cases, covers, chargers, cables, replacement parts, empty boxes, or wrong models/editions (set is_exact_match=false with a clear rejection_reason).
-2. Extract the real selling price as a positive number (price_major) and 3-letter ISO currency (BDT, GBP, USD, EUR, AED, SAR). If no valid price is found, set is_exact_match=false.
-3. Return ONLY valid JSON with keys:
+2. REJECT category pages, search-result pages, product comparison lists, or multi-product catalog/grid pages (e.g. pages showing multiple different models, "Price in Bangladesh 2026", "Buy ... Online at Best Price", "starts from X up to Y", or multiple Buy Now buttons). ONLY accept a single specific purchasable product with one clear model name and price.
+3. Extract the real selling price as a positive number (price_major) and 3-letter ISO currency (BDT, GBP, USD, EUR, AED, SAR). If no valid price is found, set is_exact_match=false.
+4. Return ONLY valid JSON with keys:
 {
   "is_exact_match": boolean,
   "rejection_reason": string,
@@ -232,6 +251,10 @@ STRICT RULES:
 
 	if parsed.Title == "" {
 		parsed.Title = pageTitle
+	}
+	if isCat, reason := isCategoryListingTitle(parsed.Title); isCat {
+		parsed.IsExactMatch = false
+		parsed.RejectionReason = reason
 	}
 	if parsed.Currency == "" {
 		parsed.Currency = fallbackCurrency

@@ -114,6 +114,67 @@ func isNonProductURL(rawURL string) (bool, string) {
 	if strings.Contains(pathLower, "/collections/") && !strings.Contains(pathLower, "/products/") {
 		return true, "Collection listing page (not a product detail page)"
 	}
+	categoryPathSegments := []string{
+		"/category/", "/categories/", "/product-category/", "/catalog/",
+		"/tag/", "/tags/", "/brand/", "/brands/", "/gp/browse",
+	}
+	for _, seg := range categoryPathSegments {
+		if strings.Contains(pathLower, seg) {
+			return true, "Category/listing URL (" + strings.Trim(seg, "/") + ")"
+		}
+	}
+	return false, ""
+}
+
+var (
+	reCategoryTitleYear   = regexp.MustCompile(`(?i)\bprice in (bangladesh|bd|uk|india)\s+20\d{2}\b`)
+	reCategoryBuyOnline   = regexp.MustCompile(`(?i)\bbuy\b.{1,60}\bonline\b.*(best price|bangladesh|bd|uk)`)
+	reCategoryStartsFrom  = regexp.MustCompile(`(?i)\b(starts?|starting)\s+from\s+(bdt|tk\.?|৳|£|\$|usd|gbp)\s*[\d,]+`)
+	reCategoryPriceRange  = regexp.MustCompile(`(?i)\bprice\s+(may\s+)?go\s+up\s+to\s+(bdt|tk\.?|৳|£|\$|usd|gbp)\s*[\d,]+`)
+)
+
+// isCategoryListingTitle detects SEO titles used by category/catalog listing pages
+// rather than individual product detail pages.
+func isCategoryListingTitle(title string) (bool, string) {
+	t := strings.TrimSpace(title)
+	if t == "" {
+		return false, ""
+	}
+	if reCategoryTitleYear.MatchString(t) {
+		return true, "Category listing title (Price in ... year)"
+	}
+	if reCategoryBuyOnline.MatchString(t) {
+		return true, "Category listing title (Buy ... Online at Best Price)"
+	}
+	tl := strings.ToLower(t)
+	if strings.HasPrefix(tl, "buy ") && strings.Contains(tl, " online") {
+		return true, "Category listing title (Buy ... Online)"
+	}
+	if strings.HasPrefix(tl, "shop ") && strings.Contains(tl, " online") {
+		return true, "Category listing title (Shop ... Online)"
+	}
+	return false, ""
+}
+
+// isCategoryListingContent detects multi-product category/grid pages from crawled markdown
+// (e.g. "starts from BDT 3,000 ... up to BDT 25,000" or repeated Buy Now / Add to Compare cards).
+func isCategoryListingContent(markdown string) (bool, string) {
+	if strings.TrimSpace(markdown) == "" {
+		return false, ""
+	}
+	if reCategoryStartsFrom.MatchString(markdown) || reCategoryPriceRange.MatchString(markdown) {
+		return true, "Category listing page (contains price range / 'starts from' intro)"
+	}
+	lower := strings.ToLower(markdown)
+	if strings.Count(lower, "add to compare") >= 3 {
+		return true, "Category listing page (multiple product cards with Add to Compare)"
+	}
+	if strings.Count(lower, "buy now") >= 4 {
+		return true, "Category listing page (multiple Buy Now product cards)"
+	}
+	if strings.Count(lower, "add to cart") >= 5 && (strings.Contains(lower, "sort by") || strings.Contains(lower, "price range")) {
+		return true, "Category listing page (product grid with sort/filter controls)"
+	}
 	return false, ""
 }
 
@@ -205,6 +266,14 @@ func extractProductFromJSONLDObject(obj map[string]any) *structuredProductData {
 	extractOffer := func(o map[string]any) {
 		if o == nil {
 			return
+		}
+		// Reject wide AggregateOffer price ranges (e.g. category pages listing BDT 3,000 – 25,000)
+		if ot, ok := o["@type"].(string); ok && strings.EqualFold(ot, "AggregateOffer") {
+			low := parsePositiveFloat(o["lowPrice"])
+			high := parsePositiveFloat(o["highPrice"])
+			if low > 0 && high > low*1.5 {
+				return
+			}
 		}
 		if out.Price <= 0 {
 			for _, pk := range []string{"price", "lowPrice", "highPrice"} {
@@ -509,6 +578,17 @@ func searchTier3Web(
 			filtered = append(filtered, FilteredCandidate{
 				Tier:         3,
 				Stage:        "url_filter",
+				SourceDomain: dom,
+				SourceURL:    r.URL,
+				Title:        r.Title,
+				Reason:       skipReason,
+			})
+			continue
+		}
+		if skipTitle, skipReason := isCategoryListingTitle(r.Title); skipTitle {
+			filtered = append(filtered, FilteredCandidate{
+				Tier:         3,
+				Stage:        "title_filter",
 				SourceDomain: dom,
 				SourceURL:    r.URL,
 				Title:        r.Title,
