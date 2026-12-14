@@ -23,17 +23,18 @@
     Search,
     Store,
     Trash2,
+    Truck,
     Users,
+    Wallet,
     X,
     XCircle,
   } from 'lucide-svelte';
   import * as Table from '$lib/components/ui/table/index.js';
-  import * as Select from '$lib/components/ui/select/index.js';
   import { Badge } from '$lib/components/ui/badge/index.js';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-  import CategoryKpiCards from '$lib/components/admin/category-tree/category-kpi-cards.svelte';
+  import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
   import type { KpiItem } from '$lib/components/admin/category-tree/types';
   import CancelGroupOrderDialog from './_components/CancelGroupOrderDialog.svelte';
   import DeleteGroupOrderDialog from './_components/DeleteGroupOrderDialog.svelte';
@@ -247,6 +248,22 @@
     { value: 'delivery', bn: '', en: 'Delivery' },
     { value: 'pickup', bn: '', en: 'Pickup' },
   ];
+  const splitOptions = $derived<FilterOption[]>([
+    { value: 'single', label: 'Single payer', dotColor: 'indigo' },
+    { value: 'equal', label: 'Equal split', dotColor: 'emerald' },
+    { value: 'per_item', label: 'Per item', dotColor: 'amber' },
+  ]);
+  const typeOptions = $derived<FilterOption[]>([
+    { value: 'delivery', label: 'Delivery', dotColor: 'emerald' },
+    { value: 'pickup', label: 'Pickup', dotColor: 'indigo' },
+  ]);
+  function applyQuickDate(days: number) {
+    const nowDt = new Date();
+    const toStr = nowDt.toISOString().slice(0, 10);
+    const fromDt = new Date(nowDt);
+    fromDt.setDate(nowDt.getDate() - (days - 1));
+    setFilters({ from: fromDt.toISOString().slice(0, 10), to: toStr });
+  }
   const labelOf = (list: { value: string; bn: string; en: string }[], value: string, fallback: string) => {
     const hit = list.find((x) => x.value === value);
     return hit ? tr(hit.bn, hit.en) : fallback;
@@ -488,76 +505,192 @@
     </div>
   </div>
 
-  <CategoryKpiCards items={kpis} />
-
-  <div class="flex flex-wrap items-center gap-2">
-    <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={'Status'}>
-      {#each tabs as tab (tab.value)}
-        <button
-          type="button"
-          aria-pressed={status === tab.value && !overdue}
-          onclick={() => setFilters({ status: tab.value, overdue: '', at_risk: '' })}
-          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {status === tab.value && !overdue ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
-        >
-          {tab.label}
-          {#if tab.count !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{tab.count}</span>{/if}
-        </button>
-      {/each}
+  <!-- 5 Balanced KPI Cards in 1 Crisp Row -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    {#each kpis as item (item.key)}
+      {@const Icon = item.icon}
+      {@const toneCls =
+        item.tone === 'emerald'
+          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+          : item.tone === 'sky'
+            ? 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400'
+            : item.tone === 'rose'
+              ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+              : item.tone === 'amber'
+                ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}
+      {@const valueCls =
+        item.tone === 'emerald'
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : item.tone === 'sky'
+            ? 'text-sky-600 dark:text-sky-400'
+            : item.tone === 'rose'
+              ? 'text-rose-600 dark:text-rose-400'
+              : item.tone === 'amber'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-slate-900 dark:text-slate-100'}
       <button
         type="button"
-        aria-pressed={isTrash}
-        onclick={() => setFilters({ status: isTrash ? '' : 'trash', overdue: '', at_risk: '' })}
-        class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {isTrash ? 'bg-background text-destructive shadow-xs' : 'text-muted-foreground hover:text-destructive'}"
+        disabled={!item.onclick}
+        onclick={() => item.onclick?.()}
+        class="flex items-center gap-3 rounded-2xl border bg-card p-3.5 text-left shadow-2xs transition-all {item.active
+          ? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/15'
+          : 'border-border'} {item.onclick ? 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-600' : 'cursor-default'}"
       >
-        <Trash2 class="size-3.5" aria-hidden="true" />
-        {'Trash'}
-        {#if stats?.trash !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.trash}</span>{/if}
+        <div class="flex size-10 shrink-0 items-center justify-center rounded-xl {toneCls}">
+          {#if Icon}<Icon class="size-4" />{/if}
+        </div>
+        <div class="min-w-0">
+          <p class="truncate text-[11px] font-semibold text-muted-foreground">{item.label}</p>
+          <p class="text-lg font-black leading-tight mt-0.5 {valueCls}">{item.value}</p>
+        </div>
+      </button>
+    {/each}
+  </div>
+
+  <!-- Unified Status Tabs + Professional Filter Card -->
+  <div class="rounded-2xl border border-border bg-card p-3.5 sm:p-4 shadow-xs space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={'Status'}>
+        {#each tabs as tab (tab.value)}
+          <button
+            type="button"
+            aria-pressed={status === tab.value && !overdue}
+            onclick={() => setFilters({ status: tab.value, overdue: '', at_risk: '' })}
+            class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {status === tab.value && !overdue ? 'bg-[#5B4DFF] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
+          >
+            {tab.label}
+            {#if tab.count !== undefined}<span class="rounded-full px-1.5 text-[10px] {status === tab.value && !overdue ? 'bg-white/20 text-white' : 'bg-muted-foreground/15'}">{tab.count}</span>{/if}
+          </button>
+        {/each}
+        <button
+          type="button"
+          aria-pressed={isTrash}
+          onclick={() => setFilters({ status: isTrash ? '' : 'trash', overdue: '', at_risk: '' })}
+          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {isTrash ? 'bg-rose-600 text-white shadow-xs' : 'text-muted-foreground hover:text-destructive'}"
+        >
+          <Trash2 class="size-3.5" aria-hidden="true" />
+          {'Trash'}
+          {#if stats?.trash !== undefined}<span class="rounded-full px-1.5 text-[10px] {isTrash ? 'bg-white/20 text-white' : 'bg-muted-foreground/15'}">{stats.trash}</span>{/if}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        aria-pressed={atRisk}
+        onclick={() => setFilters({ at_risk: atRisk ? '' : '1', status: '', overdue: '' })}
+        class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors {atRisk ? 'border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-400' : 'border-border text-muted-foreground hover:text-foreground'}"
+      >
+        <Flame class="size-3.5" aria-hidden="true" />
+        {'At risk'}
+        {#if stats?.at_risk !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.at_risk}</span>{/if}
       </button>
     </div>
 
-    <button
-      type="button"
-      aria-pressed={atRisk}
-      onclick={() => setFilters({ at_risk: atRisk ? '' : '1', status: '', overdue: '' })}
-      class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors {atRisk ? 'border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-400' : 'border-border text-muted-foreground hover:text-foreground'}"
-    >
-      <Flame class="size-3.5" aria-hidden="true" />
-      {'At risk'}
-      {#if stats?.at_risk !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.at_risk}</span>{/if}
-    </button>
-  </div>
+    {#if !isTrash}
+      <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-border/60">
+        <div class="relative flex-1 min-w-[220px]">
+          <Search class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            bind:value={searchText}
+            oninput={onSearchInput}
+            class="h-10 rounded-xl bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 pl-10 pr-8 text-xs font-medium"
+            aria-label={'Search'}
+            placeholder={'Restaurant, host, phone or code...'}
+          />
+          {#if searchText}
+            <button
+              type="button"
+              onclick={() => { searchText = ''; setFilters({ q: '' }); }}
+              aria-label="Clear search"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X class="size-3.5" />
+            </button>
+          {/if}
+        </div>
 
-  {#if !isTrash}
-  <div class="flex flex-col gap-2 xl:flex-row xl:items-center">
-    <div class="relative w-full max-w-md">
-      <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input bind:value={searchText} oninput={onSearchInput} class="rounded-xl pl-9" aria-label={'Search'} placeholder={'Restaurant, host, phone or code...'} />
-    </div>
+        <FilterDropdown
+          value={split || 'ALL'}
+          options={splitOptions}
+          allLabel="Any split"
+          searchable={false}
+          icon={Wallet}
+          widthClass="w-full sm:w-40"
+          menuWidthClass="w-48"
+          onchange={(v) => setFilters({ split: v === 'ALL' ? '' : v })}
+        />
 
-    <div class="flex flex-wrap items-center gap-2">
-      <Select.Root type="single" value={split || 'all'} onValueChange={(v) => setFilters({ split: v === 'all' ? '' : v })}>
-        <Select.Trigger class="w-40" aria-label={'Bill split'}>{labelOf(SPLITS, split, 'Any split')}</Select.Trigger>
-        <Select.Content>
-          <Select.Item value="all" label={'Any split'}>{'Any split'}</Select.Item>
-          {#each SPLITS as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
-        </Select.Content>
-      </Select.Root>
-      <Select.Root type="single" value={orderType || 'all'} onValueChange={(v) => setFilters({ type: v === 'all' ? '' : v })}>
-        <Select.Trigger class="w-36" aria-label={'Type'}>{labelOf(TYPES, orderType, 'Any type')}</Select.Trigger>
-        <Select.Content>
-          <Select.Item value="all" label={'Any type'}>{'Any type'}</Select.Item>
-          {#each TYPES as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
-        </Select.Content>
-      </Select.Root>
-      <Input type="date" class="w-40" value={fromDate} max={toDate || undefined} onchange={(e) => setFilters({ from: e.currentTarget.value })} aria-label={'From date'} />
-      <span class="text-xs text-muted-foreground">—</span>
-      <Input type="date" class="w-40" value={toDate} min={fromDate || undefined} onchange={(e) => setFilters({ to: e.currentTarget.value })} aria-label={'To date'} />
-      {#if hasFilters}
-        <Button variant="ghost" size="sm" onclick={clearFilters}><X />{'Clear'}</Button>
-      {/if}
-    </div>
+        <FilterDropdown
+          value={orderType || 'ALL'}
+          options={typeOptions}
+          allLabel="Any type"
+          searchable={false}
+          icon={Truck}
+          widthClass="w-full sm:w-36"
+          menuWidthClass="w-44"
+          onchange={(v) => setFilters({ type: v === 'ALL' ? '' : v })}
+        />
+
+        <!-- Unified Date Range Pill -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 px-2.5 h-auto sm:h-10 py-1.5 sm:py-0">
+          <CalendarDays class="size-3.5 text-slate-400 shrink-0" />
+          <input
+            type="date"
+            value={fromDate}
+            max={toDate || undefined}
+            onchange={(e) => setFilters({ from: e.currentTarget.value })}
+            aria-label={'From date'}
+            class="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none w-[112px] cursor-pointer"
+          />
+          <span class="text-slate-300 dark:text-slate-600 text-xs font-bold">→</span>
+          <input
+            type="date"
+            value={toDate}
+            min={fromDate || undefined}
+            onchange={(e) => setFilters({ to: e.currentTarget.value })}
+            aria-label={'To date'}
+            class="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none w-[112px] cursor-pointer"
+          />
+          {#if fromDate || toDate}
+            <button
+              type="button"
+              onclick={() => setFilters({ from: '', to: '' })}
+              aria-label="Clear dates"
+              class="p-0.5 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
+            >
+              <X class="size-3.5" />
+            </button>
+          {/if}
+        </div>
+
+        <!-- Quick Date Presets -->
+        <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 h-10 shrink-0">
+          {#each [{ label: 'Today', days: 1 }, { label: '7D', days: 7 }, { label: '30D', days: 30 }] as preset}
+            <button
+              type="button"
+              onclick={() => applyQuickDate(preset.days)}
+              class="px-2.5 h-full rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-[#5B4DFF]/10 hover:text-[#5B4DFF] transition-colors cursor-pointer"
+            >
+              {preset.label}
+            </button>
+          {/each}
+        </div>
+
+        {#if hasFilters}
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={clearFilters}
+            class="h-10 px-3 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer"
+          >
+            <RotateCcw class="size-3.5" />
+            <span>{'Clear'}</span>
+          </Button>
+        {/if}
+      </div>
+    {/if}
   </div>
-  {/if}
 
   <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
     {#if loading}

@@ -43,7 +43,7 @@
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import BookingKpiStrip from "./_components/BookingKpiStrip.svelte";
   import BookingStatusSelect from "./_components/BookingStatusSelect.svelte";
-  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import FilterDropdown, { type FilterOption } from "$lib/components/admin/FilterDropdown.svelte";
   import * as Popover from "$lib/components/ui/popover/index.js";
   import {
     type Kind,
@@ -506,6 +506,39 @@
     "w-full sm:w-auto h-9 px-2 sm:px-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground outline-none focus:border-primary cursor-pointer";
   const dateCls =
     "h-9 px-2 sm:px-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground outline-none focus:border-primary w-full sm:w-auto";
+
+  const verticalDropdownOptions = $derived<FilterOption[]>(
+    SERVICE_VERTICALS.map((sv) => ({
+      value: sv.v,
+      label: isBn && sv.bn ? sv.bn : sv.en,
+      dotColor: "indigo",
+    })),
+  );
+
+  const riderDropdownOptions = $derived<FilterOption[]>([
+    { value: "no", label: t("awaiting_rider"), dotColor: "amber" },
+    { value: "yes", label: t("assigned"), dotColor: "emerald" },
+  ]);
+
+  const statusDropdownOptions = $derived<FilterOption[]>(
+    statusOptions.map((o) => ({
+      value: o.v,
+      label: isBn && o.bn ? o.bn : o.en,
+      dotColor:
+        o.v === "delivered" || o.v === "completed"
+          ? "emerald"
+          : o.v === "cancelled" || o.v === "canceled"
+            ? "rose"
+            : "amber",
+    })),
+  );
+
+  const sortDropdownOptions = $derived<FilterOption[]>([
+    { value: "newest", label: t("newest_first"), dotColor: "indigo" },
+    { value: "oldest", label: t("oldest_first"), dotColor: "slate" },
+    { value: "amount_desc", label: t("amount_high_low"), dotColor: "emerald" },
+    { value: "amount_asc", label: t("amount_low_high"), dotColor: "amber" },
+  ]);
 </script>
 
 <svelte:head>
@@ -825,15 +858,39 @@
               </button>
             {/each}
           </div>
-          <label class="hidden items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:flex">
+          <!-- Unified Date Range Pill -->
+          <div class="hidden sm:flex items-center gap-1.5 rounded-xl border border-border bg-muted/80 px-2.5 h-9">
             <Calendar class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span class="shrink-0">{t('from')}</span>
-            <input type="date" bind:value={dateFrom} max={dateTo || undefined} onchange={onDateChange} class={dateCls} />
-          </label>
-          <label class="hidden items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:flex">
-            <span class="shrink-0">{t('to')}</span>
-            <input type="date" bind:value={dateTo} min={dateFrom || undefined} onchange={onDateChange} class={dateCls} />
-          </label>
+            <input
+              type="date"
+              bind:value={dateFrom}
+              max={dateTo || undefined}
+              onchange={onDateChange}
+              aria-label={t('from')}
+              title={t('from')}
+              class="bg-transparent text-xs font-semibold text-foreground focus:outline-none w-[112px] cursor-pointer"
+            />
+            <span class="text-muted-foreground/50 text-xs font-bold">→</span>
+            <input
+              type="date"
+              bind:value={dateTo}
+              min={dateFrom || undefined}
+              onchange={onDateChange}
+              aria-label={t('to')}
+              title={t('to')}
+              class="bg-transparent text-xs font-semibold text-foreground focus:outline-none w-[112px] cursor-pointer"
+            />
+            {#if dateFrom || dateTo}
+              <button
+                type="button"
+                onclick={() => { dateFrom = ''; dateTo = ''; reset(); }}
+                aria-label="Clear dates"
+                class="p-0.5 rounded-md text-muted-foreground hover:text-rose-600 cursor-pointer"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            {/if}
+          </div>
         </div>
 
         <div class="flex items-center gap-2">
@@ -859,42 +916,56 @@
               {#if type === "service"}
                 <div class="space-y-1">
                   <span class="text-[11px] font-bold text-muted-foreground">{t('ui_service_vertical')}</span>
-                  <NativeSelect.Root bind:value={verticalFilter} onchange={reset} aria-label={t('ui_service_vertical')} class="w-full">
-                    <option value="">{t('ui_all_verticals')}</option>
-                    {#each SERVICE_VERTICALS as sv (sv.v)}
-                      <option value={sv.v}>{isBn ? sv.bn : sv.en}</option>
-                    {/each}
-                  </NativeSelect.Root>
+                  <FilterDropdown
+                    value={verticalFilter || "ALL"}
+                    options={verticalDropdownOptions}
+                    allLabel={t('ui_all_verticals')}
+                    searchable={false}
+                    widthClass="w-full"
+                    menuWidthClass="w-64"
+                    onchange={(v) => { verticalFilter = v === "ALL" ? "" : v; reset(); }}
+                  />
                 </div>
               {/if}
 
               <div class="space-y-1">
                 <span class="text-[11px] font-bold text-muted-foreground">{t('rider_filter')}</span>
-                <NativeSelect.Root bind:value={assigned} onchange={reset} aria-label={t('rider_filter')} class="w-full">
-                  <option value="">{t('rider_any')}</option>
-                  <option value="no">{t('awaiting_rider')}</option>
-                  <option value="yes">{t('assigned')}</option>
-                </NativeSelect.Root>
+                <FilterDropdown
+                  value={assigned || "ALL"}
+                  options={riderDropdownOptions}
+                  allLabel={t('rider_any')}
+                  searchable={false}
+                  icon={Bike}
+                  widthClass="w-full"
+                  menuWidthClass="w-64"
+                  onchange={(v) => { assigned = v === "ALL" ? "" : v; reset(); }}
+                />
               </div>
 
               <div class="space-y-1">
                 <span class="text-[11px] font-bold text-muted-foreground">{t('status_filter')}</span>
-                <NativeSelect.Root bind:value={statusFilter} onchange={reset} aria-label={t('status_filter')} class="w-full">
-                  <option value="">{t('status_all')}</option>
-                  {#each statusOptions as o (o.v)}
-                    <option value={o.v}>{isBn ? o.bn : o.en}</option>
-                  {/each}
-                </NativeSelect.Root>
+                <FilterDropdown
+                  value={statusFilter || "ALL"}
+                  options={statusDropdownOptions}
+                  allLabel={t('status_all')}
+                  searchable={statusDropdownOptions.length > 6}
+                  widthClass="w-full"
+                  menuWidthClass="w-64"
+                  onchange={(v) => { statusFilter = v === "ALL" ? "" : v; reset(); }}
+                />
               </div>
 
               <div class="space-y-1">
                 <span class="text-[11px] font-bold text-muted-foreground">{t('sort_order')}</span>
-                <NativeSelect.Root bind:value={sort} onchange={reset} aria-label={t('sort_order')} class="w-full">
-                  <option value="newest">{t('newest_first')}</option>
-                  <option value="oldest">{t('oldest_first')}</option>
-                  <option value="amount_desc">{t('amount_high_low')}</option>
-                  <option value="amount_asc">{t('amount_low_high')}</option>
-                </NativeSelect.Root>
+                <FilterDropdown
+                  value={sort || "newest"}
+                  options={sortDropdownOptions}
+                  allLabel={t('newest_first')}
+                  searchable={false}
+                  widthClass="w-full"
+                  menuWidthClass="w-64"
+                  onchange={(v) => { sort = v === "ALL" ? "newest" : v; reset(); }}
+                />
               </div>
 
               {#if moreFiltersCount > 0}
