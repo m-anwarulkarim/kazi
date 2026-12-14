@@ -329,8 +329,15 @@
 <Toaster
   position="bottom-right"
   richColors
-  offset={floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 36 : 24}
-  mobileOffset={(floatingUi.cartDockVisible ? 134 : 80) + (floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 12 : 0)}
+  offset={{
+    bottom: floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 36 : 24,
+    right: 20,
+  }}
+  mobileOffset={{
+    bottom: (floatingUi.cartDockVisible ? 134 : 80) + (floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 12 : 0),
+    left: 16,
+    right: 16,
+  }}
 />
 <AppUpdateBanner />
 

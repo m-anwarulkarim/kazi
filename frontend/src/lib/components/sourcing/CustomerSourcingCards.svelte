@@ -60,7 +60,8 @@
 
 	function handleAddSourcing(item: CustomerSourcingCard) {
 		cart.addSourcingItem(item, 1);
-		toast.success(`Added "${item.title}" to cart`);
+		const shortTitle = item.title.length > 44 ? `${item.title.slice(0, 42).trim()}…` : item.title;
+		toast.success(`Added "${shortTitle}" to cart`);
 	}
 
 	$effect(() => {
