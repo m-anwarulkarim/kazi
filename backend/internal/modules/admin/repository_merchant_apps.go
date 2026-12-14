@@ -47,7 +47,9 @@ const merchantAppSelectCols = `a.id, m.id AS merchant_id, a.user_id,
 		        COALESCE(u.email, '') AS applicant_email,
 		        a.business_name, a.business_type,
 		        a.country_code, a.store_phone, a.full_address, a.landmark, a.postal_code, a.state_code,
-		        a.latitude, a.longitude, COALESCE(NULLIF(BTRIM(a.logo_url), ''), m.logo_url) AS logo_url, a.store_photo_url,
+		        a.latitude, a.longitude,
+		        COALESCE(NULLIF(BTRIM(a.logo_url), ''), m.logo_url) AS logo_url,
+		        COALESCE(NULLIF(BTRIM(a.store_photo_url), ''), m.cover_image_url) AS store_photo_url,
 		        a.trade_license, a.tin_number, a.nid_number,
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,
@@ -56,6 +58,18 @@ const merchantAppSelectCols = `a.id, m.id AS merchant_id, a.user_id,
 		        a.status, a.reviewer_id,
 		        COALESCE(rev.full_name, '') AS reviewer_name,
 		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`
+
+const merchantAppLinkedMerchantJoin = `LEFT JOIN LATERAL (
+		SELECT id, logo_url, cover_image_url
+		FROM merchants
+		WHERE (LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name)) OR user_id = a.user_id)
+		  AND deleted_at IS NULL
+		ORDER BY
+		  (LOWER(BTRIM(business_name)) = LOWER(BTRIM(a.business_name))) DESC,
+		  (user_id = a.user_id) DESC,
+		  created_at DESC
+		LIMIT 1
+	) m ON TRUE`
 
 func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error) {
 	models.EnsureOnboardingAuditSchema(r.db)
@@ -66,7 +80,7 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		Select(merchantAppSelectCols).
 		Joins("LEFT JOIN users u ON u.id = a.user_id").
 		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
-		Joins("LEFT JOIN LATERAL (SELECT id, logo_url FROM merchants WHERE user_id = a.user_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1) m ON TRUE").
+		Joins(merchantAppLinkedMerchantJoin).
 		Order("a.created_at DESC").
 		Limit(limit)
 
@@ -103,7 +117,7 @@ func (r *adminRepo) GetMerchantApplicationByID(ctx context.Context, appID uuid.U
 		Select(merchantAppSelectCols).
 		Joins("LEFT JOIN users u ON u.id = a.user_id").
 		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
-		Joins("LEFT JOIN LATERAL (SELECT id, logo_url FROM merchants WHERE user_id = a.user_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1) m ON TRUE").
+		Joins(merchantAppLinkedMerchantJoin).
 		Where("a.id = ?", appID).
 		Limit(1).
 		Scan(&out)
