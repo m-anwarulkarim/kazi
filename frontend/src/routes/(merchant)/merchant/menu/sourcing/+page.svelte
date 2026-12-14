@@ -17,7 +17,9 @@
 		CheckCircle2,
 		AlertTriangle,
 		ExternalLink,
-		Package
+		Package,
+		Clock,
+		Truck
 	} from 'lucide-svelte';
 
 	interface MerchantCandidate {
@@ -30,6 +32,10 @@
 		in_stock: boolean;
 		confidence_score: number;
 		source_cost_minor: number;
+		delivery_charge_minor?: number;
+		origin_country?: string;
+		delivery_method?: string;
+		eta_label?: string;
 		suggested_price_minor: number;
 		max_allowed_price_minor: number;
 		currency: string;
@@ -40,12 +46,13 @@
 	let disabledReason = $state('');
 	let maxMarkupPct = $state<number>(25);
 	let approvalMode = $state<'auto_approve' | 'admin_review'>('admin_review');
+	let autoApproveLimitMinor = $state<number | null | undefined>(undefined);
 	let currencyCode = $state('BDT');
 	let searchError = $state('');
 	let candidates = $state<MerchantCandidate[]>([]);
 	let categories = $state<MenuCategory[]>([]);
 	let importingUrl = $state<string | null>(null);
-	let importedUrls = $state<Record<string, string>>({});
+	let importedUrls = $state<Record<string, { status: string; message?: string; exceededThreshold?: boolean }>>({});
 
 	// Per-card editable selling price (major units) and category
 	let priceDrafts = $state<Record<string, number>>({});
@@ -89,6 +96,7 @@
 				currency: string;
 				max_markup_pct: number;
 				approval_mode: 'auto_approve' | 'admin_review';
+				auto_approve_limit_minor?: number | null;
 				items: MerchantCandidate[];
 			}>('/merchant/sourcing/search', {
 				query: query.trim()
@@ -96,6 +104,7 @@
 			if (res.success && res.data) {
 				maxMarkupPct = res.data.max_markup_pct ?? 25;
 				approvalMode = res.data.approval_mode || 'admin_review';
+				autoApproveLimitMinor = res.data.auto_approve_limit_minor;
 				currencyCode = res.data.currency || 'BDT';
 				candidates = Array.isArray(res.data.items) ? res.data.items : [];
 				const nextPrices: Record<string, number> = {};
@@ -140,6 +149,7 @@
 		}
 		importingUrl = key;
 		try {
+			const sellMinor = Math.round(sellMajor * 100);
 			const res = await api.post<{ product_id: string; approval_status: string }>('/merchant/sourcing/import', {
 				title: item.title,
 				brand: item.brand || '',
@@ -148,12 +158,28 @@
 				source_url: item.source_url,
 				source_domain: item.source_domain,
 				source_cost_minor: item.source_cost_minor,
-				selling_price_minor: Math.round(sellMajor * 100),
+				selling_price_minor: sellMinor,
 				currency: item.currency,
-				source_tier: item.tier
+				source_tier: item.tier,
+				...(item.delivery_charge_minor != null ? { delivery_charge_minor: item.delivery_charge_minor } : {}),
+				...(item.origin_country ? { origin_country: item.origin_country } : {}),
+				...(item.delivery_method ? { delivery_method: item.delivery_method } : {}),
+				...(item.eta_label ? { eta_label: item.eta_label } : {})
 			});
 			if (res.success && res.data) {
-				importedUrls = { ...importedUrls, [key]: res.data.approval_status };
+				const exceeded =
+					approvalMode === 'auto_approve' &&
+					autoApproveLimitMinor != null &&
+					autoApproveLimitMinor > 0 &&
+					sellMinor > autoApproveLimitMinor;
+				importedUrls = {
+					...importedUrls,
+					[key]: {
+						status: res.data.approval_status,
+						message: res.message,
+						exceededThreshold: exceeded
+					}
+				};
 				toast.success(res.message || 'Product added to your store');
 			} else {
 				toast.error(res.message || 'Failed to import product');
@@ -193,9 +219,19 @@
 
 			<div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
 				<Badge variant="outline">Max Markup: {maxMarkupPct}%</Badge>
-				<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300">
-					{approvalMode === 'auto_approve' ? 'Auto-Publish' : 'Admin Review Required'}
-				</Badge>
+				{#if approvalMode === 'admin_review' || autoApproveLimitMinor === 0}
+					<Badge class="bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300">
+						Admin Review Required
+					</Badge>
+				{:else if autoApproveLimitMinor != null && autoApproveLimitMinor > 0}
+					<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300">
+						Auto-Approve ≤ {fmtMinor(autoApproveLimitMinor, currencyCode)}
+					</Badge>
+				{:else}
+					<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300">
+						Auto-Approve (Unlimited)
+					</Badge>
+				{/if}
 			</div>
 		</div>
 
@@ -267,6 +303,17 @@
 							<Badge variant="outline" class="text-[10px] font-bold">TIER {item.tier}</Badge>
 							<Badge variant="outline" class="text-[10px] font-mono">{item.source_domain}</Badge>
 							<Badge variant="outline" class="text-[10px] font-bold">Match {item.confidence_score}%</Badge>
+							{#if item.origin_country}
+								<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
+									Origin: {item.origin_country}
+								</Badge>
+							{/if}
+							{#if item.eta_label}
+								<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+									<Clock class="h-2.5 w-2.5" />
+									{item.eta_label}
+								</Badge>
+							{/if}
 						</div>
 						<h3 class="text-xs font-black text-foreground dark:text-white line-clamp-2">{item.title}</h3>
 						{#if item.brand}
@@ -281,7 +328,19 @@
 						<span class="font-mono font-black text-foreground dark:text-white">
 							{fmtMinor(item.source_cost_minor, item.currency)}
 						</span>
-						<span class="block text-[10px] text-muted-foreground">
+						<div class="mt-0.5">
+							{#if item.delivery_charge_minor === 0}
+								<span class="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-300">
+									<Truck class="h-2.5 w-2.5" />
+									Free Delivery
+								</span>
+							{:else if (item.delivery_charge_minor ?? 0) > 0}
+								<span class="block text-[10px] font-mono text-muted-foreground">
+									+ Delivery: {fmtMinor(item.delivery_charge_minor!, item.currency)}
+								</span>
+							{/if}
+						</div>
+						<span class="block text-[10px] text-muted-foreground mt-0.5">
 							Max: {fmtMinor(item.max_allowed_price_minor, item.currency)}
 						</span>
 					</div>
@@ -330,10 +389,17 @@
 					{/if}
 
 					{#if importedState}
-						<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold gap-1">
-							<CheckCircle2 class="h-3.5 w-3.5" />
-							{importedState === 'approved' ? 'Published to Store' : 'Submitted for Admin Review'}
-						</Badge>
+						{#if importedState.status === 'approved'}
+							<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold gap-1">
+								<CheckCircle2 class="h-3.5 w-3.5" />
+								Published to Store
+							</Badge>
+						{:else}
+							<Badge class="bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 text-[11px] font-bold gap-1">
+								<AlertTriangle class="h-3.5 w-3.5" />
+								Routed to Admin Review
+							</Badge>
+						{/if}
 					{:else}
 						<Button
 							type="button"
@@ -347,6 +413,22 @@
 						</Button>
 					{/if}
 				</div>
+
+				{#if importedState && importedState.status !== 'approved'}
+					<div class="flex items-start gap-2 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
+						<AlertTriangle class="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+						<div>
+							<p class="font-black">Pending Admin Review &amp; Quotation</p>
+							<p class="opacity-85">
+								{#if importedState.exceededThreshold && autoApproveLimitMinor != null && autoApproveLimitMinor > 0}
+									This item exceeded your store's auto-approve threshold ({fmtMinor(autoApproveLimitMinor, item.currency)}) and has been routed to KAZI Admin for review and final quotation.
+								{:else}
+									This item has been routed to KAZI Admin for review and final quotation before going live in your store.
+								{/if}
+							</p>
+						</div>
+					</div>
+				{/if}
 			</div>
 		{/each}
 	</div>

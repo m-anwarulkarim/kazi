@@ -12,6 +12,7 @@
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
@@ -54,6 +55,10 @@
 
 	// Form values
 	let name = $state('');
+	let slug = $state('');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
 	let merchantId = $state<string>('');
 	let parentId = $state<string>('');
 	let iconUrl = $state<string>('');
@@ -160,6 +165,10 @@
 				merchant_id: merchantId,
 				parent_id: parentId || null,
 				name: name.trim(),
+				slug: slug.trim() || undefined,
+				meta_title: metaTitle.trim() || undefined,
+				meta_description: metaDescription.trim() || undefined,
+				meta_keywords: metaKeywords,
 				icon_url: iconUrl.trim() || undefined,
 				sort_order: Math.max(0, Number(sortOrder) || 0),
 				is_active: Boolean(isActive),
@@ -176,6 +185,10 @@
 					const catRes = await api.get<CategoryRecord[]>('/admin/catalog/categories');
 					if (catRes.success && catRes.data) allCategories = catRes.data;
 					name = '';
+					slug = '';
+					metaTitle = '';
+					metaDescription = '';
+					metaKeywords = [];
 					iconUrl = '';
 					sortOrder = Math.max(0, (Number(sortOrder) || 0) + 1);
 					const nameEl = document.getElementById('category-name');
@@ -434,6 +447,15 @@
 					</div>
 				</CardContent>
 			</Card>
+
+			<SeoMetadataSection
+				bind:slug
+				bind:metaTitle
+				bind:metaDescription
+				bind:metaKeywords
+				sourceName={name}
+				urlPrefix="https://kazi.com.bd/categories/"
+			/>
 		</div>
 
 		<!-- Right Column: Settings & Submit (1 Col) -->

@@ -15,6 +15,7 @@
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -51,6 +52,9 @@
 		store_count: number;
 		suggested_categories?: SuggestionItem[];
 		vertical?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 		children?: CuisineItem[];
 	}
 
@@ -69,6 +73,9 @@
 		parent_id: string | null;
 		vertical: string;
 		suggested_categories: SuggestionItem[];
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 	}
 
 	let {
@@ -139,6 +146,9 @@
 	let name = $state('');
 	let slug = $state('');
 	let description = $state('');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
 	let iconUrl = $state('');
 	let coverUrl = $state('');
 	let colorHex = $state('#2E7D32');
@@ -170,6 +180,9 @@
 			name = resolveLocalized(initial, 'name', 'en') || initial.name || '';
 			slug = initial.slug || '';
 			description = resolveLocalized(initial, 'description', 'en') || initial.description || '';
+			metaTitle = initial.meta_title || '';
+			metaDescription = initial.meta_description || '';
+			metaKeywords = Array.isArray(initial.meta_keywords) ? [...initial.meta_keywords] : [];
 			iconUrl = initial.icon_url || '';
 			coverUrl = initial.cover_url || '';
 			colorHex = initial.color_hex || '#2E7D32';
@@ -282,7 +295,10 @@
 				is_featured: isFeatured,
 				parent_id: nestedCuisinesEnabled ? parentId || null : null,
 				vertical: 'food',
-				suggested_categories: suggestions
+				suggested_categories: suggestions,
+				meta_title: metaTitle.trim(),
+				meta_description: metaDescription.trim(),
+				meta_keywords: metaKeywords
 			});
 		} catch (err: any) {
 			const clean = sanitizeErrorMessage(err?.message, 'Failed to save cuisine.');
@@ -538,6 +554,17 @@
 				</Button>
 			</div>
 		</section>
+
+		<SeoMetadataSection
+			bind:slug
+			bind:metaTitle
+			bind:metaDescription
+			bind:metaKeywords
+			sourceName={name}
+			sourceDescription={description}
+			showSlug={false}
+			urlPrefix="https://kazi.com.bd/cuisines/"
+		/>
 	{/snippet}
 
 	{#snippet sidebar()}

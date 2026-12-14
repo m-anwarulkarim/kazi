@@ -268,8 +268,18 @@
 	{/if}
 
 	<!-- Body: Search Results OR Cascading Columns -->
-	{#if treeData.roots.length === 0}
-		<div class="py-8 text-center text-xs text-slate-400">{emptyText}</div>
+	{#if categories.length === 0 || treeData.roots.length === 0}
+		<div class="rounded-xl border border-amber-200/90 bg-amber-50/70 dark:border-amber-500/30 dark:bg-amber-950/20 px-4 py-6 text-center space-y-1.5">
+			<div class="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+				<FolderTree class="h-4 w-4" />
+			</div>
+			<p class="text-xs font-bold text-amber-900 dark:text-amber-200">{emptyText}</p>
+			{#if verticalLabel}
+				<p class="text-[11px] text-amber-700/80 dark:text-amber-300/80">
+					Business vertical: <span class="font-semibold">{verticalLabel.replaceAll('_', ' ')}</span>
+				</p>
+			{/if}
+		</div>
 	{:else if searchQuery.trim()}
 		<div class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
 			{#if searchResults.length === 0}

@@ -105,6 +105,24 @@ function resolveVerticalKey(businessType?: string | null, slugOrName?: string | 
 	return 'restaurant';
 }
 
+/** Resolves a merchant's uploaded cover image across all legacy/current API keys (`cover_image_url`, `banner_url`, `cover_image`) via `mediaUrl`. */
+export function resolveMerchantCoverUrl(
+	store: { cover_image_url?: string | null; banner_url?: string | null; cover_image?: string | null } | null | undefined
+): string {
+	if (!store) return '';
+	const raw = store.cover_image_url || store.banner_url || store.cover_image || '';
+	return isMissingOrPlaceholderImage(raw) ? '' : mediaUrl(raw);
+}
+
+/** Resolves a merchant's uploaded logo across all legacy/current API keys (`logo_url`, `logo`) via `mediaUrl`. */
+export function resolveMerchantLogoUrl(
+	store: { logo_url?: string | null; logo?: string | null } | null | undefined
+): string {
+	if (!store) return '';
+	const raw = store.logo_url || store.logo || '';
+	return isMissingOrPlaceholderImage(raw) ? '' : mediaUrl(raw);
+}
+
 /** Returns the merchant's uploaded cover/banner URL, or a crisp vertical-matched studio banner when missing/placeholder. */
 export function merchantBannerUrl(
 	coverUrl: string | null | undefined,

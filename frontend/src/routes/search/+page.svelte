@@ -365,18 +365,28 @@
       }
 
       const result = data?.data;
-      const foods: string[] = result?.is_fallback ? [] : (result?.detected_foods ?? []);
+      const foods: string[] = result?.is_fallback
+        ? []
+        : (Array.isArray(result?.detected_items) && result.detected_items.length > 0
+            ? result.detected_items
+            : (result?.detected_foods ?? []));
       detectedFoods = foods;
       if (foods.length === 0) {
-        toast.error(t('ai_could_not_identify_the_food_try_a_clearer_photo'));
+        toast.error(
+          i18n.isBangla
+            ? "পণ্যটি স্পষ্টভাবে চেনা যায়নি — আরও পরিষ্কার ছবি তুলে চেষ্টা করুন"
+            : "Could not identify the product or item — try a clearer photo"
+        );
         return;
       }
 
-      const q = result?.query_used || foods[0];
+      const q = (result?.query_used || foods[0] || "").trim();
       query = q;
+      submittedQuery = q;
+      sourcingRefreshKey += 1;
       searched = true;
       aiIntent = null;
-      aiExplanation = `AI detected from photo: ${foods.slice(0, 4).join(", ")}`;
+      aiExplanation = `AI identified from photo: ${foods.slice(0, 4).join(", ")}`;
 
       const prodHits = Array.isArray(result?.products?.hits) ? result.products.hits : [];
       const merchHits = Array.isArray(result?.merchants?.hits) ? result.merchants.hits : [];
@@ -387,11 +397,12 @@
       } else if (merchHits.length > 0) {
         activeTab = "merchants";
       } else {
+        activeTab = "products";
         await performSearch();
       }
 
       toast.success(
-        `AI detected: ${foods.slice(0, 3).join(", ")}`
+        `AI identified: ${foods.slice(0, 3).join(", ")}`
       );
     } catch {
       toast.error(t('ai_analysis_failed'));
@@ -538,9 +549,13 @@
       class="hidden"
       onchange={handleImageUpload}
     />
-    <form onsubmit={handleSubmit} class="flex items-center gap-3">
+    <form onsubmit={handleSubmit} class="group relative w-full">
       <div
-        class="relative flex-1 rounded-2xl transition-all {isDraggingImage ? 'ring-2 ring-[#00EB79]' : ''}"
+        class="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-r from-[#00EB79]/35 via-emerald-300/15 to-teal-400/30 blur-xl opacity-35 transition-opacity duration-300 group-hover:opacity-65 group-focus-within:opacity-100"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="relative rounded-full p-[1.5px] bg-gradient-to-r from-emerald-500/50 via-slate-300/70 to-teal-400/50 dark:from-[#00EB79]/70 dark:via-white/25 dark:to-emerald-300/55 transition-all {isDraggingImage ? 'from-[#00EB79] via-[#7CFFB9] to-[#00EB79]' : 'group-focus-within:from-[#00EB79] group-focus-within:via-emerald-400 group-focus-within:to-[#00EB79]'}"
         ondragover={(e) => {
           if (e.dataTransfer?.types?.includes("Files")) {
             e.preventDefault();
@@ -556,85 +571,88 @@
           void processImageFile(file);
         }}
       >
-        <Search
-          class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500"
-        />
-        <input
-          type="text"
-          bind:value={query}
-          onpaste={handleSearchPaste}
-          placeholder={t('ui_biryani_burger_pizza_or_paste_drop_a_photo')}
-          class="w-full pl-10 pr-28 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
-        />
-        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-          {#if query}
-            <button
-              type="button"
-              onclick={() => {
-                query = "";
-                merchants = [];
-                products = [];
-                detectedFoods = [];
-                searched = false;
-                aiExplanation = "";
-                aiIntent = null;
-              }}
-              class="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-            >
-              <X class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-            </button>
-          {/if}
-          {#if isSpeechSupported()}
-            <div
-              class="relative inline-flex"
-              onmouseenter={openVoiceGuide}
-              onmouseleave={scheduleHideVoiceGuide}
-              onfocusin={openVoiceGuide}
-              onfocusout={scheduleHideVoiceGuide}
-            >
+        <div class="relative flex items-center gap-1.5 sm:gap-2 h-13 sm:h-[58px] rounded-full bg-white/95 dark:bg-[#061A13]/92 backdrop-blur-2xl px-2 sm:px-2.5 shadow-[0_14px_40px_-10px_rgba(0,0,0,0.2)] dark:shadow-[0_20px_55px_-12px_rgba(0,0,0,0.7)]">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-500/10 dark:bg-[#00EB79]/15 border border-emerald-500/20 dark:border-[#00EB79]/25 flex items-center justify-center text-emerald-600 dark:text-[#00EB79] shrink-0">
+            <Search class="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.25} />
+          </div>
+          <input
+            type="text"
+            bind:value={query}
+            onpaste={handleSearchPaste}
+            placeholder={t('ui_biryani_burger_pizza_or_paste_drop_a_photo')}
+            class="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm sm:text-[15px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/50 px-1"
+          />
+          <div class="flex items-center gap-1.5 shrink-0">
+            {#if query}
               <button
                 type="button"
-                onclick={toggleVoice}
-                aria-label="Voice search"
-                class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
+                onclick={() => {
+                  query = "";
+                  merchants = [];
+                  products = [];
+                  detectedFoods = [];
+                  searched = false;
+                  aiExplanation = "";
+                  aiIntent = null;
+                }}
+                aria-label="Clear search"
+                class="w-7 h-7 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center justify-center cursor-pointer"
               >
-                {#if isListening}
-                  <MicOff class="w-4 h-4" />
-                {:else}
-                  <Mic class="w-4 h-4" />
-                {/if}
+                <X class="w-3.5 h-3.5 text-slate-500 dark:text-white/70" />
               </button>
-              {#if showVoiceGuide || isListening}
-                <VoiceGuidePopover
-                  align="right"
-                  onstart={toggleVoice}
-                  onclose={closeVoiceGuideNow}
-                />
-              {/if}
-            </div>
-          {/if}
-          <button
-            type="button"
-            onclick={() => (cameraPickerOpen = true)}
-            disabled={isImageSearching}
-            title={t('search_food_by_photo')}
-            aria-label="Image search"
-            class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isImageSearching ? 'bg-emerald-500/15 text-[#00EB79]' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
-          >
-            {#if isImageSearching}
-              <Loader2 class="w-4 h-4 animate-spin text-[#00EB79]" />
-            {:else}
-              <Camera class="w-4 h-4" />
             {/if}
-          </button>
+            {#if isSpeechSupported()}
+              <div
+                class="relative inline-flex"
+                onmouseenter={openVoiceGuide}
+                onmouseleave={scheduleHideVoiceGuide}
+                onfocusin={openVoiceGuide}
+                onfocusout={scheduleHideVoiceGuide}
+              >
+                <button
+                  type="button"
+                  onclick={toggleVoice}
+                  aria-label="Voice search"
+                  class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer {isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'bg-slate-100 hover:bg-emerald-50 dark:bg-white/[0.07] dark:hover:bg-[#00EB79]/20 border border-slate-200/70 dark:border-white/12 text-slate-600 dark:text-white/80 hover:text-emerald-700 dark:hover:text-[#00EB79]'}"
+                >
+                  {#if isListening}
+                    <MicOff class="w-4 h-4" />
+                  {:else}
+                    <Mic class="w-4 h-4" />
+                  {/if}
+                </button>
+                {#if showVoiceGuide || isListening}
+                  <VoiceGuidePopover
+                    align="right"
+                    onstart={toggleVoice}
+                    onclose={closeVoiceGuideNow}
+                  />
+                {/if}
+              </div>
+            {/if}
+            <button
+              type="button"
+              onclick={() => (cameraPickerOpen = true)}
+              disabled={isImageSearching}
+              title={t('search_food_by_photo')}
+              aria-label="Image search"
+              class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer {isImageSearching ? 'bg-emerald-500/15 text-[#00EB79]' : 'bg-slate-100 hover:bg-emerald-50 dark:bg-white/[0.07] dark:hover:bg-[#00EB79]/20 border border-slate-200/70 dark:border-white/12 text-slate-600 dark:text-white/80 hover:text-emerald-700 dark:hover:text-[#00EB79]'}"
+            >
+              {#if isImageSearching}
+                <Loader2 class="w-4 h-4 animate-spin text-[#00EB79]" />
+              {:else}
+                <Camera class="w-4 h-4" />
+              {/if}
+            </button>
+            <Button
+              type="submit"
+              class="h-9 sm:h-11 px-4 sm:px-6 rounded-full bg-gradient-to-r from-[#00EB79] via-[#1AF58D] to-[#00D676] hover:from-[#12F586] hover:to-[#00E07C] text-[#041811] text-xs sm:text-sm font-black shadow-[0_6px_22px_rgba(0,235,121,0.38)] hover:shadow-[0_8px_28px_rgba(0,235,121,0.6)] active:scale-[0.97] transition-all cursor-pointer"
+            >
+              {t('ui_search_3')}
+            </Button>
+          </div>
         </div>
       </div>
-      <Button
-        type="submit"
-        class="bg-[#00EB79] hover:bg-emerald-600 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs cursor-pointer"
-      >
-        {t('ui_search_3')}
-      </Button>
     </form>
 
     <!-- Quick Suggestions & AI Search Toggle -->

@@ -354,6 +354,10 @@ type ProductFormInput struct {
 	Addons             *[]AdminAddonInput         `json:"addons"`
 	ModifierGroups     *[]AdminModifierGroupInput `json:"modifier_groups"`
 	Translations       json.RawMessage            `json:"translations,omitempty"`
+	Slug               string                     `json:"slug,omitempty"`
+	MetaTitle          string                     `json:"meta_title,omitempty"`
+	MetaDescription    string                     `json:"meta_description,omitempty"`
+	MetaKeywords       []string                   `json:"meta_keywords,omitempty"`
 }
 
 type CategoryFormInput struct {
@@ -367,6 +371,9 @@ type CategoryFormInput struct {
 	IsActive        bool            `json:"is_active"`
 	IsLockedByAdmin *bool           `json:"is_locked_by_admin"`
 	Translations    json.RawMessage `json:"translations,omitempty"`
+	MetaTitle       string          `json:"meta_title,omitempty"`
+	MetaDescription string          `json:"meta_description,omitempty"`
+	MetaKeywords    []string        `json:"meta_keywords,omitempty"`
 }
 
 type StoreCategoryReorderItem struct {
@@ -815,6 +822,9 @@ type AdminStoreItem struct {
 	Landmark          *string  `json:"landmark,omitempty"`
 	CODEnabled        bool     `json:"cod_enabled"`
 	CODStatus         string   `json:"cod_status"`
+	DineInEnabled     bool     `json:"dine_in_enabled"`
+	DeliveryEnabled   bool     `json:"delivery_enabled"`
+	PickupEnabled     bool     `json:"pickup_enabled"`
 }
 
 type AdminStoreFormInput struct {
@@ -856,6 +866,9 @@ type AdminStoreFormInput struct {
 	Landmark          string   `json:"landmark"`
 	CODEnabled           *bool                  `json:"cod_enabled,omitempty"`
 	CODStatus            string                 `json:"cod_status,omitempty" validate:"omitempty,oneof=disabled pending_approval approved rejected"`
+	DineInEnabled        *bool                  `json:"dine_in_enabled,omitempty"`
+	DeliveryEnabled      *bool                  `json:"delivery_enabled,omitempty"`
+	PickupEnabled        *bool                  `json:"pickup_enabled,omitempty"`
 	FreeDeliveryRadius   *float64               `json:"free_delivery_radius,omitempty"`
 	FreeDeliveryMinOrder *int64                 `json:"free_delivery_min_order,omitempty"`
 	ExtraPerMileCharge   *int64                 `json:"extra_per_mile_charge,omitempty"`
@@ -982,17 +995,18 @@ type UpdateDriverStatusInput struct {
 }
 
 type LiveDriverActiveJob struct {
-	ID           uuid.UUID `json:"id"`
-	Kind         string    `json:"kind"` // "order" | "ride" | "parcel"
-	Ref          string    `json:"ref"`
-	Status       string    `json:"status"`
-	PickupLabel  string    `json:"pickup_label"`
-	DropoffLabel string    `json:"dropoff_label"`
-	PickupLat    *float64  `json:"pickup_lat,omitempty"`
-	PickupLng    *float64  `json:"pickup_lng,omitempty"`
-	DropoffLat   *float64  `json:"dropoff_lat,omitempty"`
-	DropoffLng   *float64  `json:"dropoff_lng,omitempty"`
-	Href         string    `json:"href"`
+	ID            uuid.UUID `json:"id"`
+	Kind          string    `json:"kind"` // "order" | "ride" | "parcel"
+	Ref           string    `json:"ref"`
+	Status        string    `json:"status"`
+	RouteSequence int       `json:"route_sequence"`
+	PickupLabel   string    `json:"pickup_label"`
+	DropoffLabel  string    `json:"dropoff_label"`
+	PickupLat     *float64  `json:"pickup_lat,omitempty"`
+	PickupLng     *float64  `json:"pickup_lng,omitempty"`
+	DropoffLat    *float64  `json:"dropoff_lat,omitempty"`
+	DropoffLng    *float64  `json:"dropoff_lng,omitempty"`
+	Href          string    `json:"href"`
 }
 
 type LiveDriverItem struct {

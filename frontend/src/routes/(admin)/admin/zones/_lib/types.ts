@@ -77,9 +77,15 @@ export interface LiveFleetRider {
 	zone_name?: string;
 	lat?: number | null;
 	lng?: number | null;
+	assigned_lat?: number | null;
+	assigned_lng?: number | null;
+	assigned_label?: string;
+	active_order_count?: number;
+	max_capacity?: number;
 	order_id?: string | null;
 	order_number?: string;
 	order_status?: string;
+	route_sequence?: number;
 	pickup_name?: string;
 	pickup_lat?: number | null;
 	pickup_lng?: number | null;

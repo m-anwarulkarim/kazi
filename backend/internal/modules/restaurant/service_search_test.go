@@ -111,3 +111,68 @@ func TestScoreAndSortProductResult_OrdersExactStrongPartial(t *testing.T) {
 		t.Fatalf("expected partial match third, got %+v", hits[2])
 	}
 }
+
+func TestStoreVsItemSearchIntent(t *testing.T) {
+	if !hasStoreIntent("Bento Box restaurant") {
+		t.Fatalf("expected hasStoreIntent=true for 'Bento Box restaurant'")
+	}
+	if !hasStoreIntent("TV Box store") {
+		t.Fatalf("expected hasStoreIntent=true for 'TV Box store'")
+	}
+	if !hasStoreIntent("কাছের ফার্মেসি") {
+		t.Fatalf("expected hasStoreIntent=true for Bengali pharmacy query")
+	}
+	if hasStoreIntent("TV Box") {
+		t.Fatalf("expected hasStoreIntent=false for 'TV Box'")
+	}
+
+	cases := []struct {
+		query    string
+		store    string
+		expected bool
+	}{
+		{"TV Box", "Bento & Box", false},
+		{"Android TV Box", "Bento & Box", false},
+		{"Box", "Bento & Box", false},
+		{"Plus", "Haq Plus", false},
+		{"Valley", "Green Valley Grocery", false},
+		{"Bento & Box", "Bento & Box", true},
+		{"Bento Box restaurant", "Bento & Box", true},
+		{"TV Box store", "TV Box Electronics", true},
+		{"TV Box store", "Bento & Box", false},
+		{"Kazi Care Pharmacy", "Kazi Care Pharmacy", true},
+		{"Trolley", "Trolley", true},
+		{"Sony WH-1000XM5", "Green Valley Grocery", false},
+	}
+
+	for _, tc := range cases {
+		got := isStrongStoreMatch(tc.query, tc.store)
+		if got != tc.expected {
+			t.Fatalf("isStrongStoreMatch(%q, %q) = %v; want %v", tc.query, tc.store, got, tc.expected)
+		}
+	}
+
+	// Verify Trap A: "TV Box" and "Android TV Box" never emit bare "box" in fallback or image terms,
+	// and rankProductsForImage returns 0 Bento meals for an Android TV Box photo!
+	for _, q := range []string{"TV Box", "Android TV Box", "Face Cream Box"} {
+		for _, fb := range searchFallbackTerms(q) {
+			if fb == "box" || fb == "Box" {
+				t.Fatalf("searchFallbackTerms(%q) leaked packaging noun %q", q, fb)
+			}
+		}
+	}
+	imgTerms := imageSpecificTerms([]string{"Android TV Box", "TV Box", "streaming media player"})
+	for _, term := range imgTerms {
+		if term == "box" {
+			t.Fatalf("imageSpecificTerms leaked generic packaging noun 'box': %v", imgTerms)
+		}
+	}
+	bentoHits := []productSearchHit{
+		{Name: "Signature Bento Box", Description: "Japanese chicken bento box"},
+		{Name: "Mashup Box", Description: "Crispy wings & rice box"},
+		{Name: "Teriyaki Chicken Bento", MerchantName: "Bento & Box"},
+	}
+	if ranked := rankProductsForImage(bentoHits, imgTerms); len(ranked) != 0 {
+		t.Fatalf("expected 0 Bento matches for Android TV Box image terms %v, got %d: %+v", imgTerms, len(ranked), ranked)
+	}
+}

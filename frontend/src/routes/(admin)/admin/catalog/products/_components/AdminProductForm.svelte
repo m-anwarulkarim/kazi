@@ -12,6 +12,7 @@
 	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import {
@@ -167,6 +168,10 @@
 	let selectedCategoryIds = $state<string[]>([]);
 	let description = $state('');
 	let descriptionBn = $state('');
+	let seoSlug = $state('');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
 	let imageUrls = $state<string[]>([]);
 	let newImageUrlInput = $state('');
 
@@ -551,6 +556,10 @@
 					dosageStrength = mp.dosage_strength || '';
 					storageType = mp.storage_type || '';
 					warrantyText = mp.warranty_text || '';
+					seoSlug = mp.slug || '';
+					metaTitle = mp.meta_title || '';
+					metaDescription = mp.meta_description || '';
+					metaKeywords = Array.isArray(mp.meta_keywords) ? [...mp.meta_keywords] : [];
 					brand = mp.brand || '';
 					brandId = null;
 					sku = mp.sku || '';
@@ -677,6 +686,10 @@
 				dosageStrength = p.dosage_strength || '';
 				storageType = p.storage_type || '';
 				warrantyText = p.warranty_text || '';
+				seoSlug = p.slug || '';
+				metaTitle = p.meta_title || '';
+				metaDescription = p.meta_description || '';
+				metaKeywords = Array.isArray(p.meta_keywords) ? [...p.meta_keywords] : [];
 
 				const rawModGroups = Array.isArray(p.modifier_groups) ? p.modifier_groups : [];
 				const rawVariants = Array.isArray(p.variants) ? p.variants : [];
@@ -833,6 +846,10 @@
 					dosage_strength: dosageStrength.trim() || undefined,
 					storage_type: storageType.trim() || undefined,
 					warranty_text: warrantyText.trim() || undefined,
+					slug: seoSlug.trim() || undefined,
+					meta_title: metaTitle.trim() || undefined,
+					meta_description: metaDescription.trim() || undefined,
+					meta_keywords: metaKeywords,
 					images: imageUrls,
 					image_url: imageUrls[0] || '',
 					default_price: Math.max(0, Number(basePrice) || 0),
@@ -981,6 +998,10 @@
 				dosage_strength: dosageStrength.trim() || undefined,
 				storage_type: storageType.trim() || undefined,
 				warranty_text: warrantyText.trim() || undefined,
+				slug: seoSlug.trim() || undefined,
+				meta_title: metaTitle.trim(),
+				meta_description: metaDescription.trim(),
+				meta_keywords: metaKeywords,
 				modifier_groups: modifierGroups
 					.filter((g) => g.name.trim())
 					.map((g) => ({
@@ -1407,13 +1428,36 @@
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<CategoryTreePicker
-							categories={availableCategories}
-							multi={!isMasterMode}
-							bind:primaryId={categoryId}
-							bind:selectedIds={selectedCategoryIds}
-							verticalLabel={isMasterMode ? masterVertical : (stores.find((s) => s.id === merchantId)?.business_type || '')}
-						/>
+						{#if availableCategories.length === 0}
+							<div class="rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-500/30 dark:bg-amber-950/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+								<div class="space-y-0.5">
+									<p class="text-xs font-bold text-amber-900 dark:text-amber-200">
+										Categories for this business type haven't been configured yet
+									</p>
+									<p class="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+										Create at least one category for this {isMasterMode ? 'vertical' : 'store'} so products can be organized cleanly.
+									</p>
+								</div>
+								<a
+									href={isMasterMode
+										? '/admin/catalog/categories'
+										: merchantId
+											? `/admin/catalog/categories/create?merchant=${merchantId}`
+											: '/admin/catalog/categories'}
+									class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white hover:bg-indigo-700 transition-colors shrink-0"
+								>
+									Manage Categories →
+								</a>
+							</div>
+						{:else}
+							<CategoryTreePicker
+								categories={availableCategories}
+								multi={!isMasterMode}
+								bind:primaryId={categoryId}
+								bind:selectedIds={selectedCategoryIds}
+								verticalLabel={isMasterMode ? masterVertical : (stores.find((s) => s.id === merchantId)?.business_type || '')}
+							/>
+						{/if}
 					</CardContent>
 				</Card>
 
@@ -1754,6 +1798,17 @@
 						{/if}
 					</CardContent>
 				</Card>
+
+				<!-- SEO & Search Metadata -->
+				<SeoMetadataSection
+					bind:slug={seoSlug}
+					bind:metaTitle
+					bind:metaDescription
+					bind:metaKeywords
+					sourceName={name}
+					sourceDescription={description}
+					urlPrefix="https://kazi.com.bd/products/"
+				/>
 			</div>
 
 			<!-- RIGHT COLUMN (4 cols) -->

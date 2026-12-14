@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
@@ -133,7 +134,7 @@
 		}
 	}
 
-	// Reload when the visitor, the place or the rail's own settings change.
+	// Reload when the visitor, the country, the place or the rail's own settings change.
 	$effect(() => {
 		if (!visible) return;
 		if (userLocation.isServiceable === false) {
@@ -143,6 +144,7 @@
 			return;
 		}
 		void auth.user?.id;
+		void country.code;
 		void userLocation.lat;
 		void userLocation.lng;
 		void mode;

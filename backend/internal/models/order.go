@@ -99,6 +99,7 @@ type Order struct {
 	DispatchCascadeTier string     `gorm:"size:24;column:dispatch_cascade_tier;default:'kazi_system'" json:"dispatch_cascade_tier"`
 	PreAssignedDriverID *uuid.UUID `gorm:"type:uuid;column:pre_assigned_driver_id" json:"pre_assigned_driver_id,omitempty"`
 	PreAssignedAt       *time.Time `gorm:"column:pre_assigned_at" json:"pre_assigned_at,omitempty"`
+	RouteSequence       int        `gorm:"column:route_sequence;default:0" json:"route_sequence"`
 
 	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`

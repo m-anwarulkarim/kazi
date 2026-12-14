@@ -244,6 +244,7 @@ func (h *Handler) registerDispatchRoutes(r chi.Router, authMw func(http.Handler)
 		job.Post("/dispatch/auto-assign", h.AdminAutoAssignRider)
 		job.Post("/dispatch/unassign", h.AdminUnassignRider)
 		job.Put("/dispatch/status", h.AdminUpdateDispatchStatus)
+		job.Put("/dispatch/orders/{id}/sequence", h.AdminUpdateOrderRouteSequence)
 
 		booking := p.With(h.dispatchGuard(dispatchActionBooking))
 		booking.Post("/dispatch/book-ride", h.AdminManualBookRide)

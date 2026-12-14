@@ -33,7 +33,8 @@ import {
 } from '$lib/config/merchant-vertical-config';
 
 /** Routes that only make sense for a food/restaurant-style service. */
-export const FOOD_ONLY_PATHS = ['/merchant/reservations', '/merchant/floor-live', '/merchant/floor-plan', '/merchant/subscriptions'];
+export const DINE_IN_PATHS = ['/merchant/reservations', '/merchant/floor-live', '/merchant/floor-plan'];
+export const FOOD_ONLY_PATHS = [...DINE_IN_PATHS, '/merchant/subscriptions'];
 export const PHARMACY_ONLY_PATHS = ['/merchant/prescription-vault'];
 
 function configForServiceSlug(slug: string) {
@@ -60,8 +61,11 @@ export function isMerchantPathAllowedForServices(
 	const basePath = '/' + clean.split('/').filter(Boolean).slice(0, 2).join('/');
 	const fk = pathToFeatureKey(clean) ?? pathToFeatureKey(basePath);
 
-	if (fk && enabledFeatures.includes(fk)) return true;
 	if (fk && disabledFeatures.includes(fk)) return false;
+
+	// Hide Dine-In routes whenever Dine-In is explicitly disabled for this store (e.g. Takeaway-only or Cloud Kitchen)
+	if (DINE_IN_PATHS.includes(basePath) && !merchantStore.isDineInEnabled) return false;
+	if (fk && enabledFeatures.includes(fk)) return true;
 
 	const slugs = serviceSlugs.length > 0 ? serviceSlugs : ['retail'];
 	const resolved = resolveMultiServicePaths(slugs[0], slugs);
@@ -359,8 +363,10 @@ export function getMerchantMainNavItems(
 	const serviceConfigs = effectiveSlugs.map(configForServiceSlug);
 	const dedupedConfigs = serviceConfigs.length > 0 ? serviceConfigs : [config];
 
+	const dineInEnabled = merchantStore.isDineInEnabled;
 	let filtered = items.filter((item) => {
 		const fk = pathToFeatureKey(item.href);
+		if (DINE_IN_PATHS.includes(item.href) && !dineInEnabled) return false;
 		if (fk && enabledByAdmin.has(fk)) return true;
 		if (fk && disabledByAdmin.has(fk)) return false;
 		// Never leak food-only routes (Dine-in, Floor Plan, Boxes & Allergens) to non-food stores
@@ -432,6 +438,7 @@ export function getMerchantMainNavItems(
 
 	const finalItems = [...extras, ...filtered].filter(item => {
 		const fk = pathToFeatureKey(item.href);
+		if (DINE_IN_PATHS.includes(item.href) && !dineInEnabled) return false;
 		if (fk && enabledByAdmin.has(fk)) return true;
 		if (fk && disabledByAdmin.has(fk)) return false;
 		// Extra items contributed by any of the store's assigned services (e.g. Prescription Vault

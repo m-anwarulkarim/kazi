@@ -36,6 +36,10 @@ type Driver struct {
 	BaseRadiusM         *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
 	BaseZoneName        *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
 	BaseZoneSetAt       *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
+	AssignedLat         *float64   `gorm:"column:assigned_lat" json:"assigned_lat,omitempty"`
+	AssignedLng         *float64   `gorm:"column:assigned_lng" json:"assigned_lng,omitempty"`
+	AssignedLabel       *string    `gorm:"size:160;column:assigned_label" json:"assigned_label,omitempty"`
+	AssignedAt          *time.Time `gorm:"column:assigned_at" json:"assigned_at,omitempty"`
 	Address             *string    `gorm:"type:text;column:address" json:"address,omitempty"`
 	Postcode            *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
 	CityName            *string    `gorm:"size:100;column:city_name" json:"city_name,omitempty"`

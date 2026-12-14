@@ -9,6 +9,7 @@
 	import { toast } from 'svelte-sonner';
 	import FloorPlan, { type DrawTool } from '$lib/components/floorplan/FloorPlan.svelte';
 	import BookingSettingsForm from '$lib/components/floorplan/BookingSettingsForm.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import {
 		FEATURES,
 		OBJECT_META,
@@ -671,6 +672,7 @@
 			const res = await api.put<BookingSettings>('/restaurants/my/floor/settings', s);
 			if (res.success && res.data) {
 				settings = res.data;
+				merchantStore.patch({ dine_in_enabled: Boolean(res.data.enabled) });
 				toast.success(t('ui_booking_settings_saved'));
 			}
 		} catch (e) {

@@ -17,6 +17,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/kazi/delivery-platform/internal/shared/geozone"
+	"github.com/kazi/delivery-platform/internal/shared/tablebooking"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -25,6 +26,7 @@ import (
 // ImageSearchResponse is returned by the AI image search endpoint.
 type ImageSearchResponse struct {
 	DetectedFoods []string             `json:"detected_foods"`
+	DetectedItems []string             `json:"detected_items,omitempty"`
 	QueryUsed     string               `json:"query_used"`
 	Products      *search.SearchResult `json:"products"`
 	Merchants     *search.SearchResult `json:"merchants"`
@@ -204,7 +206,11 @@ func (s *restaurantService) GetNearbyRestaurants(ctx context.Context, lat, lng f
 	if businessType != nil && *businessType != "" {
 		bt = *businessType
 	}
-	cacheKey := fmt.Sprintf("rest:nearby:%.3f:%.3f:%.0f:%s:%d", lat, lng, radiusKm, bt, limit)
+	countryKey := "any"
+	if cid := resolveCountryIDFromCtx(ctx); cid != nil {
+		countryKey = cid.String()
+	}
+	cacheKey := fmt.Sprintf("rest:nearby:%s:%.3f:%.3f:%.0f:%s:%d", countryKey, lat, lng, radiusKm, bt, limit)
 	if s.rdb != nil {
 		if raw, err := s.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			var cached []NearbyMerchant
@@ -681,6 +687,12 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.DineInEnabled != nil {
 		configPatch["dine_in_enabled"] = *req.DineInEnabled
 	}
+	if req.DeliveryEnabled != nil {
+		configPatch["delivery_enabled"] = *req.DeliveryEnabled
+	}
+	if req.PickupEnabled != nil {
+		configPatch["pickup_enabled"] = *req.PickupEnabled
+	}
 	if req.ReturnWindowDays != nil {
 		days := *req.ReturnWindowDays
 		if days < 0 || days > 365 {
@@ -738,6 +750,11 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 		}
 		if rows == 0 {
 			return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found")
+		}
+	}
+	if req.DineInEnabled != nil {
+		if syncErr := tablebooking.SyncMerchantDineInEnabled(ctx, s.db, id, *req.DineInEnabled, allowFeatured); syncErr != nil {
+			return nil, fmt.Errorf("sync dine-in state: %w", syncErr)
 		}
 	}
 	merchant, err := s.repo.FindByID(ctx, id)
@@ -1015,6 +1032,33 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if len(req.Allergens) > 0 {
 		product.Allergens = models.StringArr(req.Allergens)
 	}
+	if sl := strings.TrimSpace(req.Slug); sl != "" {
+		if slugged := slugifyMerchantBrand(sl); slugged != "" {
+			product.Slug = &slugged
+		}
+	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		product.MetaTitle = &mt
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		product.MetaDescription = &md
+	}
+	if len(req.MetaKeywords) > 0 {
+		cleanKw := make([]string, 0, len(req.MetaKeywords))
+		seenKw := make(map[string]struct{}, len(req.MetaKeywords))
+		for _, kw := range req.MetaKeywords {
+			t := strings.TrimSpace(kw)
+			if t == "" {
+				continue
+			}
+			k := strings.ToLower(t)
+			if _, ok := seenKw[k]; !ok {
+				seenKw[k] = struct{}{}
+				cleanKw = append(cleanKw, t)
+			}
+		}
+		product.MetaKeywords = models.StringArr(cleanKw)
+	}
 	if len(req.ImageURLs) > 0 {
 		cleanImgs := make([]string, 0, len(req.ImageURLs))
 		seen := make(map[string]struct{}, len(req.ImageURLs))
@@ -1215,6 +1259,43 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.Price != nil && restoFixValidBDT(*req.Price) {
 		product.Price = restoFixToPaisa(*req.Price)
+	}
+	if req.Slug != nil {
+		if sl := slugifyMerchantBrand(*req.Slug); sl != "" {
+			product.Slug = &sl
+		} else {
+			product.Slug = nil
+		}
+	}
+	if req.MetaTitle != nil {
+		if mt := strings.TrimSpace(*req.MetaTitle); mt != "" {
+			product.MetaTitle = &mt
+		} else {
+			product.MetaTitle = nil
+		}
+	}
+	if req.MetaDescription != nil {
+		if md := strings.TrimSpace(*req.MetaDescription); md != "" {
+			product.MetaDescription = &md
+		} else {
+			product.MetaDescription = nil
+		}
+	}
+	if req.MetaKeywords != nil {
+		cleanKw := make([]string, 0, len(*req.MetaKeywords))
+		seenKw := make(map[string]struct{}, len(*req.MetaKeywords))
+		for _, kw := range *req.MetaKeywords {
+			t := strings.TrimSpace(kw)
+			if t == "" {
+				continue
+			}
+			k := strings.ToLower(t)
+			if _, ok := seenKw[k]; !ok {
+				seenKw[k] = struct{}{}
+				cleanKw = append(cleanKw, t)
+			}
+		}
+		product.MetaKeywords = models.StringArr(cleanKw)
 	}
 	if req.CompareAt != nil && restoFixValidBDT(*req.CompareAt) {
 		if *req.CompareAt > 0 {

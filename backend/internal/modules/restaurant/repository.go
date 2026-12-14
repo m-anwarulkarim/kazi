@@ -6,9 +6,36 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
+
+type nearbyCountryCtxKey struct{}
+
+// withNearbyCountryID attaches an explicit country ID override (e.g. from ?country=GB)
+// to ctx so restaurant service/repo queries can scope by country without changing
+// existing interface signatures.
+func withNearbyCountryID(ctx context.Context, countryID *uuid.UUID) context.Context {
+	if countryID == nil || *countryID == uuid.Nil {
+		return ctx
+	}
+	id := *countryID
+	return context.WithValue(ctx, nearbyCountryCtxKey{}, id)
+}
+
+// resolveCountryIDFromCtx returns the active country ID from an explicit context override
+// or from middleware.GeoContext (skipping IsGlobal super_admin requests).
+func resolveCountryIDFromCtx(ctx context.Context) *uuid.UUID {
+	if id, ok := ctx.Value(nearbyCountryCtxKey{}).(uuid.UUID); ok && id != uuid.Nil {
+		return &id
+	}
+	if gc := middleware.GetGeoContextFromContext(ctx); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		id := gc.CountryID
+		return &id
+	}
+	return nil
+}
 
 type NearbyMerchant struct {
 	models.Merchant
@@ -173,27 +200,35 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		radiusKm = 10.0
 	}
 
+	countryID := resolveCountryIDFromCtx(ctx)
+
 	query := `
-		SELECT *,
-			ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
-		FROM merchants
-		WHERE status IN ('active', 'closed') AND deleted_at IS NULL
-			AND location IS NOT NULL
-			AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
-			AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
+		SELECT m.*,
+			ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
+		FROM merchants m
+		WHERE m.status IN ('active', 'closed') AND m.deleted_at IS NULL
+			AND m.location IS NOT NULL
+			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+			AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = m.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
 	`
 	args := []interface{}{lng, lat, lng, lat, radiusKm}
 
+	if countryID != nil {
+		query += " AND m.country_id = ?"
+		args = append(args, *countryID)
+	}
+
+	var slugs []string
 	if businessType != nil {
-		slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
+		slugs = resolveBusinessTypeSlugs(ctx, r.db, *businessType)
 		if len(slugs) > 0 {
-			query += " AND business_type IN ?"
+			query += " AND m.business_type IN ?"
 			args = append(args, slugs)
 		}
 	}
 
 	query += `
-		ORDER BY (status = 'active') DESC, distance_km ASC
+		ORDER BY (m.status = 'active') DESC, distance_km ASC
 		LIMIT ?
 	`
 	args = append(args, limit)
@@ -204,42 +239,61 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		return nil, err
 	}
 
-	// Country-scoped fallback: if no merchants are within the strict radius (e.g., Central London 15km
-	// missing Romford stores at 25.8km), return nearest active stores in the matching country within 150km.
-	if len(results) == 0 {
-		var countryIDStr string
-		_ = r.db.WithContext(ctx).Raw(`
-			SELECT id::text FROM countries
-			WHERE is_active = true AND default_lat IS NOT NULL AND default_lng IS NOT NULL
-			ORDER BY ((default_lat - ?) * (default_lat - ?) + (default_lng - ?) * (default_lng - ?)) ASC
-			LIMIT 1
-		`, lat, lat, lng, lng).Scan(&countryIDStr).Error
+	// Country-scoped fallback: if fewer than 4 merchants are within the strict radius
+	// (e.g. Romford UK at 25.8km from Central London, or Domar BD), gracefully widen to
+	// all active/closed stores in the matching country with no hard distance cutoff.
+	if len(results) < 4 {
+		fbCountryID := countryID
+		if fbCountryID == nil && len(results) == 0 {
+			var countryIDStr string
+			_ = r.db.WithContext(ctx).Raw(`
+				SELECT id::text FROM countries
+				WHERE is_active = true AND default_lat IS NOT NULL AND default_lng IS NOT NULL
+				ORDER BY ((default_lat - ?) * (default_lat - ?) + (default_lng - ?) * (default_lng - ?)) ASC
+				LIMIT 1
+			`, lat, lat, lng, lng).Scan(&countryIDStr).Error
+			if parsed, pErr := uuid.Parse(strings.TrimSpace(countryIDStr)); pErr == nil && parsed != uuid.Nil {
+				fbCountryID = &parsed
+			}
+		}
 
-		if countryID, pErr := uuid.Parse(strings.TrimSpace(countryIDStr)); pErr == nil && countryID != uuid.Nil {
+		if fbCountryID != nil {
 			fbQuery := `
-				SELECT *,
-					ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
-				FROM merchants
-				WHERE status IN ('active', 'closed') AND deleted_at IS NULL
-					AND country_id = ?
-					AND location IS NOT NULL
-					AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 150000)
-					AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
+				SELECT m.*,
+					CASE WHEN m.location IS NOT NULL THEN
+						ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
+					ELSE 0 END AS distance_km
+				FROM merchants m
+				WHERE m.status IN ('active', 'closed') AND m.deleted_at IS NULL
+					AND m.country_id = ?
+					AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = m.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
 			`
-			fbArgs := []interface{}{lng, lat, countryID, lng, lat}
-			if businessType != nil {
-				slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
-				if len(slugs) > 0 {
-					fbQuery += " AND business_type IN ?"
-					fbArgs = append(fbArgs, slugs)
-				}
+			fbArgs := []interface{}{lng, lat, *fbCountryID}
+			if len(slugs) > 0 {
+				fbQuery += " AND m.business_type IN ?"
+				fbArgs = append(fbArgs, slugs)
 			}
 			fbQuery += `
-				ORDER BY (status = 'active') DESC, distance_km ASC
+				ORDER BY (m.status = 'active') DESC, (m.location IS NULL) ASC, distance_km ASC, m.rating_avg DESC
 				LIMIT ?
 			`
 			fbArgs = append(fbArgs, limit)
-			_ = r.db.WithContext(ctx).Raw(fbQuery, fbArgs...).Scan(&results).Error
+			var fbResults []NearbyMerchant
+			if fbErr := r.db.WithContext(ctx).Raw(fbQuery, fbArgs...).Scan(&fbResults).Error; fbErr == nil && len(fbResults) > 0 {
+				seen := make(map[uuid.UUID]bool, len(results))
+				for _, item := range results {
+					seen[item.ID] = true
+				}
+				for _, item := range fbResults {
+					if len(results) >= limit {
+						break
+					}
+					if !seen[item.ID] {
+						seen[item.ID] = true
+						results = append(results, item)
+					}
+				}
+			}
 		}
 	}
 

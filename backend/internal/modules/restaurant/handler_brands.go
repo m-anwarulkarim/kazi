@@ -11,16 +11,19 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/lib/pq"
 )
 
 type merchantBrandRow struct {
-	ID           uuid.UUID `json:"id" gorm:"column:id"`
-	Name         string    `json:"name" gorm:"column:name"`
-	Slug         string    `json:"slug" gorm:"column:slug"`
-	LogoURL      *string   `json:"logo_url,omitempty" gorm:"column:logo_url"`
-	VerticalSlug string    `json:"vertical_slug" gorm:"column:vertical_slug"`
-	IsActive     bool      `json:"is_active" gorm:"column:is_active"`
-	CreatedAt    time.Time `json:"created_at" gorm:"column:created_at"`
+	ID            uuid.UUID      `json:"id" gorm:"column:id"`
+	Name          string         `json:"name" gorm:"column:name"`
+	Slug          string         `json:"slug" gorm:"column:slug"`
+	LogoURL       *string        `json:"logo_url,omitempty" gorm:"column:logo_url"`
+	VerticalSlug  string         `json:"vertical_slug" gorm:"column:vertical_slug"`
+	VerticalSlugs pq.StringArray `json:"vertical_slugs" gorm:"column:vertical_slugs;type:text[]"`
+	Status        string         `json:"status" gorm:"column:status"`
+	IsActive      bool           `json:"is_active" gorm:"column:is_active"`
+	CreatedAt     time.Time      `json:"created_at" gorm:"column:created_at"`
 }
 
 var merchantBrandSlugRe = regexp.MustCompile(`[^a-z0-9]+`)
@@ -102,20 +105,28 @@ func (h *RestaurantHandler) ListMyBrands(w http.ResponseWriter, r *http.Request)
 	verticals := h.resolveMerchantVerticalSlugs(r.Context(), r)
 
 	var rows []merchantBrandRow
-	tx := db.WithContext(r.Context()).Table("brands").Where("is_active = true")
+	tx := db.WithContext(r.Context()).
+		Table("brands b").
+		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Where("b.is_active = true AND b.status = 'active'")
 	if len(verticals) > 0 {
-		tx = tx.Where("COALESCE(vertical_slug, '') = '' OR LOWER(vertical_slug) IN ?", verticals)
+		tx = tx.Where("('all' = ANY(b.vertical_slugs) OR b.vertical_slugs && ? OR COALESCE(b.vertical_slug, '') = '')", pq.Array(verticals))
 	}
 	if q != "" {
 		like := "%" + q + "%"
-		tx = tx.Where("name ILIKE ? OR slug ILIKE ?", like, like)
+		tx = tx.Where("b.name ILIKE ? OR b.slug ILIKE ?", like, like)
 	}
-	if err := tx.Order("name ASC").Limit(200).Find(&rows).Error; err != nil {
+	if err := tx.Order("b.name ASC").Limit(200).Find(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load brands")
 		return
 	}
 	if rows == nil {
 		rows = []merchantBrandRow{}
+	}
+	for i := range rows {
+		if rows[i].VerticalSlugs == nil {
+			rows[i].VerticalSlugs = pq.StringArray{}
+		}
 	}
 	response.Success(w, http.StatusOK, "Brands", rows)
 }
@@ -148,35 +159,55 @@ func (h *RestaurantHandler) CreateMyBrand(w http.ResponseWriter, r *http.Request
 			vSlug = resolved[0]
 		}
 	}
+	vSlugs := pq.StringArray{"all"}
+	if vSlug != "" {
+		vSlugs = pq.StringArray{vSlug}
+	}
 
 	db := h.service.GetDB()
 	var existing merchantBrandRow
-	if err := db.WithContext(r.Context()).Table("brands").Where("slug = ?", slug).First(&existing).Error; err == nil && existing.ID != uuid.Nil {
+	if err := db.WithContext(r.Context()).
+		Table("brands b").
+		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Where("b.slug = ?", slug).First(&existing).Error; err == nil && existing.ID != uuid.Nil {
+		if existing.VerticalSlugs == nil {
+			existing.VerticalSlugs = pq.StringArray{}
+		}
 		response.Success(w, http.StatusOK, "Brand already exists", existing)
 		return
 	}
 
 	created := merchantBrandRow{
-		ID:           uuid.New(),
-		Name:         name,
-		Slug:         slug,
-		LogoURL:      req.LogoURL,
-		VerticalSlug: vSlug,
-		IsActive:     true,
-		CreatedAt:    time.Now().UTC(),
+		ID:            uuid.New(),
+		Name:          name,
+		Slug:          slug,
+		LogoURL:       req.LogoURL,
+		VerticalSlug:  vSlug,
+		VerticalSlugs: vSlugs,
+		Status:        "active",
+		IsActive:      true,
+		CreatedAt:     time.Now().UTC(),
 	}
 	if err := db.WithContext(r.Context()).Exec(`
-		INSERT INTO brands (id, name, slug, logo_url, vertical_slug, is_active, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, true, now(), now())
+		INSERT INTO brands (id, name, slug, logo_url, vertical_slug, vertical_slugs, status, is_active, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, 'active', true, now(), now())
 		ON CONFLICT (slug) DO UPDATE SET
 			name = EXCLUDED.name,
 			vertical_slug = CASE WHEN brands.vertical_slug = '' THEN EXCLUDED.vertical_slug ELSE brands.vertical_slug END,
+			vertical_slugs = CASE WHEN cardinality(brands.vertical_slugs) = 0 THEN EXCLUDED.vertical_slugs ELSE brands.vertical_slugs END,
 			is_active = true,
+			status = 'active',
 			updated_at = now()
-	`, created.ID, created.Name, created.Slug, created.LogoURL, created.VerticalSlug).Error; err != nil {
+	`, created.ID, created.Name, created.Slug, created.LogoURL, created.VerticalSlug, pq.Array(vSlugs)).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create brand")
 		return
 	}
-	_ = db.WithContext(r.Context()).Table("brands").Where("slug = ?", slug).First(&created).Error
+	_ = db.WithContext(r.Context()).
+		Table("brands b").
+		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Where("b.slug = ?", slug).First(&created).Error
+	if created.VerticalSlugs == nil {
+		created.VerticalSlugs = pq.StringArray{}
+	}
 	response.Success(w, http.StatusCreated, "Brand created", created)
 }

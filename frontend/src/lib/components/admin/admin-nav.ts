@@ -107,25 +107,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Orders (Right below Overview, above Riders)
+		// Orders & Bookings (Unified canonical hub right below Overview, above Riders)
 		{
-			title: t('admin_nav_orders'),
-			href: '/admin/orders',
+			title: isBn ? 'অর্ডার ও বুকিং' : 'Orders & Bookings',
+			href: '/admin/bookings',
 			icon: ShoppingBag,
 			badge: ordersBadge || undefined,
-			badgeType: ordersBadge ? 'count' : undefined,
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: t('admin_nav_orders'),
-					href: '/admin/orders',
-					icon: ShoppingBag,
-					badge: ordersBadge || undefined,
-					badgeType: ordersBadge ? 'count' : undefined
-				},
-				{ title: t('ui_group_orders'), href: '/admin/group-orders', icon: Users },
-				{ title: t('all_bookings'), href: '/admin/bookings', icon: Layers }
-			]
+			badgeType: ordersBadge ? 'count' : undefined
 		},
 
 		// Partners & Fleet (Right below Orders)
@@ -152,7 +140,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					isLive: true
 				},
 				{ title: t('ui_geo_working_zones'), href: '/admin/zones', icon: MapPin },
-				{ title: t('ui_dispatch_zones_map'), href: '/admin/dispatch/zones', icon: Radio },
+				{
+					title: isBn ? 'স্মার্ট ডিসপ্যাচ ও সার্জ রুলস' : 'Smart Dispatch & Surge Rules',
+					href: '/admin/dispatch/zones',
+					icon: Radio
+				},
 				{ title: t('shifts_cancellations'), href: '/admin/shifts', icon: Calendar },
 				{
 					title: t('rider_incentives'),

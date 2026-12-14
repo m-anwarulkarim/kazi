@@ -48,8 +48,12 @@
     mode = "camera";
     stopStream();
     try {
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+      const videoConstraints: MediaTrackConstraints = isDesktop
+        ? { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        : { facingMode: { ideal: facingMode } };
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: videoConstraints,
         audio: false,
       });
       if (videoEl) {
@@ -142,36 +146,38 @@
 
 {#if open}
   <div
-    class="fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4"
+    class="fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center {mode === 'camera' ? 'p-0 sm:p-4' : 'p-3 sm:p-4'}"
     transition:fade={{ duration: 150 }}
     onclick={closeModal}
     role="presentation"
   >
     <div
-      class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+      class="{mode === 'camera'
+        ? 'w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-slate-950 sm:bg-white sm:dark:bg-slate-900 border-t sm:border border-white/15 sm:border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col'
+        : 'w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden'}"
       transition:scale={{ duration: 160, start: 0.96 }}
       onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label={t('ui_search_by_photo')}
     >
-      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b {mode === 'camera' ? 'border-white/10 sm:border-slate-100 sm:dark:border-slate-800 bg-slate-950/90 sm:bg-transparent text-white sm:text-slate-900 sm:dark:text-white' : 'border-slate-100 dark:border-slate-800'} shrink-0">
         <div>
-          <h3 class="text-sm font-black text-slate-900 dark:text-white">
+          <h3 class="text-sm font-black {mode === 'camera' ? 'text-white sm:text-slate-900 sm:dark:text-white' : 'text-slate-900 dark:text-white'}">
             {mode === "camera"
               ? t('ui_live_camera')
               : t('ui_visual_photo_search')}
           </h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+          <p class="text-[11px] {mode === 'camera' ? 'text-white/70 sm:text-slate-500 sm:dark:text-slate-400' : 'text-slate-500 dark:text-slate-400'}">
             {mode === "camera"
-              ? t('ui_point_your_camera_at_any_dish_or_product')
+              ? 'Point your camera at any product, dish, medicine, or gadget'
               : t('ui_choose_to_take_a_live_photo_or_browse_your')}
           </p>
         </div>
         <button
           type="button"
           onclick={closeModal}
-          class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
+          class="w-9 h-9 rounded-xl {mode === 'camera' ? 'bg-white/15 hover:bg-white/25 text-white sm:bg-slate-100 sm:dark:bg-slate-800 sm:text-slate-600 sm:dark:text-slate-300' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'} flex items-center justify-center cursor-pointer"
           aria-label="Close"
         >
           <X class="w-4 h-4" />
@@ -217,9 +223,9 @@
           </button>
         </div>
       {:else}
-        <div class="p-4 space-y-3">
+        <div class="flex-1 flex flex-col p-0 sm:p-4 gap-0 sm:gap-3 min-h-0">
           {#if cameraError}
-            <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 space-y-3 text-center">
+            <div class="m-4 sm:m-0 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 space-y-3 text-center">
               <AlertCircle class="w-6 h-6 text-amber-500 mx-auto" />
               <p class="text-xs text-amber-800 dark:text-amber-200 font-semibold">{cameraError}</p>
               <div class="flex items-center justify-center gap-2">
@@ -240,7 +246,7 @@
               </div>
             </div>
           {:else}
-            <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[4/3]">
+            <div class="relative w-full h-[62dvh] min-h-[360px] max-h-[540px] sm:h-auto sm:min-h-0 sm:max-h-none sm:aspect-[4/3] sm:rounded-2xl overflow-hidden bg-slate-950">
               <!-- svelte-ignore a11y_media_has_caption -->
               <video
                 bind:this={videoEl}
@@ -252,30 +258,30 @@
               <button
                 type="button"
                 onclick={flipCamera}
-                class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+                class="absolute top-4 right-4 w-11 h-11 rounded-full bg-slate-950/70 hover:bg-slate-950/90 text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer shadow-lg"
                 aria-label={t('ui_flip_camera')}
               >
-                <RefreshCw class="w-4 h-4" />
+                <RefreshCw class="w-5 h-5" />
               </button>
             </div>
 
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-3 px-4 py-4 sm:p-0 bg-slate-950 sm:bg-transparent pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0 shrink-0">
               <button
                 type="button"
                 onclick={() => {
                   stopStream();
                   mode = "choose";
                 }}
-                class="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                class="h-12 sm:h-10 px-4 rounded-xl bg-white/15 sm:bg-slate-100 sm:dark:bg-slate-800 text-white sm:text-slate-700 sm:dark:text-slate-200 text-xs font-bold cursor-pointer"
               >
                 {t('co_back')}
               </button>
               <button
                 type="button"
                 onclick={captureSnapshot}
-                class="flex-1 h-10 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
+                class="flex-1 h-12 sm:h-10 px-5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-sm sm:text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#00EB79]/25"
               >
-                <Aperture class="w-4 h-4" />
+                <Aperture class="w-5 h-5 sm:w-4 sm:h-4" />
                 <span>{t('ui_capture_search')}</span>
               </button>
             </div>

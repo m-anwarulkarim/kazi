@@ -10,6 +10,8 @@
 		slug?: string;
 		logo_url?: string | null;
 		vertical_slug?: string;
+		vertical_slugs?: string[];
+		status?: string;
 	}
 
 	let {
@@ -84,8 +86,13 @@
 			if (seq !== requestSeq) return;
 			const raw = res?.data;
 			let list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
-			// Auto-expand to all active brands when no vertical-specific brands exist (excluding global '' brands)
-			const verticalSpecificCount = list.filter((b) => (b.vertical_slug || '').trim() !== '').length;
+			// Auto-expand to all active brands when no vertical-specific brands exist (excluding global '' / ['all'] brands)
+			const verticalSpecificCount = list.filter((b) => {
+				if (Array.isArray(b.vertical_slugs) && b.vertical_slugs.length > 0) {
+					return !b.vertical_slugs.includes('all');
+				}
+				return (b.vertical_slug || '').trim() !== '';
+			}).length;
 			if (trimmedV && !trimmedQ && !forceAll && verticalSpecificCount === 0) {
 				const fbRes = await api.get<BrandOption[] | { brands: BrandOption[] }>(endpoint);
 				if (seq !== requestSeq) return;
@@ -194,9 +201,13 @@
 		if (name.length < 2 || creating) return;
 		creating = true;
 		try {
+			const trimmedV = verticalSlug?.trim() || '';
 			const res = await api.post<BrandOption | { brand: BrandOption }>(endpoint, {
 				name,
-				vertical_slug: verticalSlug?.trim() || undefined
+				vertical_slug: trimmedV || undefined,
+				vertical_slugs: trimmedV ? [trimmedV] : ['all'],
+				status: 'active',
+				is_active: true
 			});
 			const raw = res?.data as any;
 			const created: BrandOption | null = raw?.brand?.id ? raw.brand : raw?.id ? raw : null;

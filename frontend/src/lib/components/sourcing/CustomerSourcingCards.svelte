@@ -4,7 +4,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
-	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus } from 'lucide-svelte';
+	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus, Globe2, Truck, AlertTriangle } from 'lucide-svelte';
 
 	interface CustomerSourcingCard {
 		candidate_key: string;
@@ -14,9 +14,17 @@
 		in_stock: boolean;
 		badge: string;
 		eta_label: string;
+		item_price_minor?: number;
+		delivery_charge_minor?: number;
+		origin_country?: string;
+		delivery_method?: string;
 		total_price_minor: number;
 		currency: string;
 		advance_pct: number;
+		advance_mode?: 'full_payment' | 'advance' | 'admin_quote';
+		requires_admin_quote?: boolean;
+		gap_sharing_applied?: boolean;
+		gap_discount_minor?: number;
 		advance_required_minor: number;
 		balance_on_delivery_minor: number;
 	}
@@ -43,6 +51,8 @@
 
 	let loading = $state(false);
 	let enabled = $state(false);
+	let deliveryUnavailable = $state(false);
+	let undeliverableCount = $state(0);
 	let items = $state<CustomerSourcingCard[]>([]);
 	let visibleCount = $state(4);
 	let lastQueryKey = $state('');
@@ -70,6 +80,8 @@
 		if (timer) clearTimeout(timer);
 		if (q.length < 2) {
 			items = [];
+			deliveryUnavailable = false;
+			undeliverableCount = 0;
 			visibleCount = 4;
 			loading = false;
 			lastQueryKey = '';
@@ -85,9 +97,16 @@
 			visibleCount = 4;
 			const seq = ++reqSeq;
 			loading = true;
+			deliveryUnavailable = false;
+			undeliverableCount = 0;
 			onStateChange?.({ loading: true, count: 0 });
 			try {
-				const res = await api.post<{ enabled: boolean; items: CustomerSourcingCard[] }>('/sourcing/search', {
+				const res = await api.post<{
+					enabled: boolean;
+					delivery_unavailable?: boolean;
+					undeliverable_count?: number;
+					items: CustomerSourcingCard[];
+				}>('/sourcing/search', {
 					query: q,
 					country_code: cc,
 					max_results: compact ? 8 : 16
@@ -95,16 +114,22 @@
 				if (seq !== reqSeq) return;
 				if (res.success && res.data) {
 					enabled = Boolean(res.data.enabled);
+					deliveryUnavailable = Boolean(res.data.delivery_unavailable);
+					undeliverableCount = Number(res.data.undeliverable_count ?? 0);
 					items = Array.isArray(res.data.items) ? res.data.items : [];
-					if (items.length === 0) lastQueryKey = '';
+					if (items.length === 0 && !deliveryUnavailable) lastQueryKey = '';
 				} else {
 					enabled = false;
+					deliveryUnavailable = false;
+					undeliverableCount = 0;
 					items = [];
 					lastQueryKey = '';
 				}
 			} catch {
 				if (seq === reqSeq) {
 					enabled = false;
+					deliveryUnavailable = false;
+					undeliverableCount = 0;
 					items = [];
 					lastQueryKey = '';
 				}
@@ -147,6 +172,22 @@
 			{/each}
 		</div>
 	</div>
+{:else if enabled && deliveryUnavailable && items.length === 0}
+	<section class="{compact ? 'p-4' : 'mt-6'}">
+		<div class="flex items-start gap-3 rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200 shadow-2xs">
+			<AlertTriangle class="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+			<div class="space-y-1">
+				<p class="font-black text-sm">We're currently unable to deliver this item to your area — please try later</p>
+				<p class="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+					{#if undeliverableCount > 0}
+						We found {undeliverableCount} external listing{undeliverableCount === 1 ? '' : 's'}, but delivery to your selected area is not available right now.
+					{:else}
+						Delivery to your selected area is currently unavailable for matching external suppliers.
+					{/if}
+				</p>
+			</div>
+		</div>
+	</section>
 {:else if enabled && items.length > 0}
 	<section class="{compact ? 'p-4' : 'mt-6'} space-y-3">
 		<div class="flex flex-wrap items-center justify-between gap-2">
@@ -190,10 +231,18 @@
 									<ShieldCheck class="h-2.5 w-2.5" />
 									{isBestPrice ? 'Best Price' : item.badge || 'Verified Sourcing'}
 								</span>
-								<span class="inline-flex items-center gap-0.5 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:text-slate-300">
-									<Clock class="h-2.5 w-2.5" />
-									{item.eta_label}
-								</span>
+								{#if item.origin_country}
+									<span class="inline-flex items-center gap-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 dark:text-indigo-300">
+										<Globe2 class="h-2.5 w-2.5" />
+										Origin: {item.origin_country}
+									</span>
+								{/if}
+								{#if item.eta_label}
+									<span class="inline-flex items-center gap-0.5 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:text-slate-300">
+										<Clock class="h-2.5 w-2.5" />
+										{item.eta_label}
+									</span>
+								{/if}
 							</div>
 							<h4 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">{item.title}</h4>
 							{#if item.brand}
@@ -203,15 +252,42 @@
 					</div>
 
 					<div class="flex items-end justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-						<div>
-							<div class="text-sm font-black text-slate-900 dark:text-white font-mono">
-								{fmtMoney(item.total_price_minor, item.currency)}
+						<div class="space-y-1 min-w-0">
+							<div class="flex flex-wrap items-baseline gap-1.5">
+								<span class="text-sm font-black text-slate-900 dark:text-white font-mono">
+									{fmtMoney(item.item_price_minor != null && item.item_price_minor > 0 ? item.item_price_minor : item.total_price_minor, item.currency)}
+								</span>
+								{#if item.delivery_charge_minor === 0}
+									<span class="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-300">
+										<Truck class="h-2.5 w-2.5" />
+										Free Delivery
+									</span>
+								{:else if (item.delivery_charge_minor ?? 0) > 0}
+									<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 font-mono">
+										+ Delivery: {fmtMoney(item.delivery_charge_minor!, item.currency)}
+									</span>
+								{/if}
 							</div>
-							{#if item.advance_pct > 0}
-								<div class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-									{item.advance_pct}% advance ({fmtMoney(item.advance_required_minor, item.currency)})
-								</div>
-							{/if}
+							<div class="flex flex-wrap items-center gap-1">
+								{#if item.requires_admin_quote || item.advance_mode === 'admin_quote'}
+									<span class="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
+										Admin Quote
+									</span>
+								{:else if item.advance_mode === 'full_payment' || item.advance_pct >= 100}
+									<span class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 dark:text-indigo-300">
+										100% Full Payment
+									</span>
+								{:else if item.advance_pct > 0}
+									<span class="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-400">
+										{item.advance_pct}% Advance ({fmtMoney(item.advance_required_minor, item.currency)})
+									</span>
+								{/if}
+								{#if item.gap_sharing_applied && (item.gap_discount_minor ?? 0) > 0}
+									<span class="inline-flex items-center rounded-md bg-emerald-600/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+										Saved {fmtMoney(item.gap_discount_minor!, item.currency)}
+									</span>
+								{/if}
+							</div>
 						</div>
 						{#if qty > 0}
 							<div class="inline-flex items-center gap-1 rounded-xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/60 p-0.5 shrink-0">

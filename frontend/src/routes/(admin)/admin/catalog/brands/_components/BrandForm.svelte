@@ -4,12 +4,24 @@
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { toast } from 'svelte-sonner';
-	import { ArrowLeft, Save, Tag, Upload, Loader2, X, Globe } from 'lucide-svelte';
+	import {
+		ArrowLeft,
+		Save,
+		Tag,
+		Upload,
+		Loader2,
+		X,
+		Globe,
+		Check,
+		Clock,
+		CheckCircle2,
+		PauseCircle,
+		Ban
+	} from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Switch } from '$lib/components/ui/switch/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 
 	let {
 		mode,
@@ -20,14 +32,51 @@
 	} = $props();
 
 	const VERTICAL_OPTIONS = [
-		{ value: '', label: 'Global (All Verticals)' },
 		{ value: 'food', label: 'Food & Dining' },
 		{ value: 'grocery_mart', label: 'Grocery & Mart' },
 		{ value: 'pharmacy', label: 'Pharmacy' },
 		{ value: 'retail', label: 'Retail & Convenience' },
 		{ value: 'fashion', label: 'Fashion' },
-		{ value: 'electronics', label: 'Electronics' }
+		{ value: 'electronics', label: 'Electronics' },
+		{ value: 'beauty_cosmetics', label: 'Beauty & Cosmetics' },
+		{ value: 'hardware_tools', label: 'Hardware & Tools' },
+		{ value: 'flowers_gifts', label: 'Flowers & Gifts' },
+		{ value: 'pet_supplies', label: 'Pet Supplies' },
+		{ value: 'books_stationery', label: 'Books & Stationery' }
 	];
+
+	const STATUS_OPTIONS = [
+		{
+			value: 'pending',
+			label: 'Pending Review',
+			desc: 'Hidden until an Admin approves & activates',
+			badgeClass: 'border-amber-300 bg-amber-50 text-amber-800',
+			icon: Clock
+		},
+		{
+			value: 'active',
+			label: 'Active (Live)',
+			desc: 'Visible in Admin & Merchant brand pickers',
+			badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+			icon: CheckCircle2
+		},
+		{
+			value: 'inactive',
+			label: 'Inactive',
+			desc: 'Paused and hidden from new selections',
+			badgeClass: 'border-slate-300 bg-slate-100 text-slate-700',
+			icon: PauseCircle
+		},
+		{
+			value: 'suspended',
+			label: 'Suspended',
+			desc: 'Blocked across catalog and storefront',
+			badgeClass: 'border-rose-300 bg-rose-50 text-rose-800',
+			icon: Ban
+		}
+	] as const;
+
+	type BrandStatus = 'pending' | 'active' | 'inactive' | 'suspended';
 
 	let loading = $state(false);
 	let saving = $state(false);
@@ -35,9 +84,32 @@
 	let logoInputEl = $state<HTMLInputElement | null>(null);
 
 	let name = $state('');
-	let verticalSlug = $state('');
+	let slug = $state('');
+	let verticalSlugs = $state<string[]>(['all']);
 	let logoUrl = $state('');
-	let isActive = $state(true);
+	let status = $state<BrandStatus>(mode === 'create' ? 'pending' : 'active');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
+
+	let isAllVerticals = $derived(verticalSlugs.length === 0 || verticalSlugs.includes('all'));
+
+	function toggleAllVerticals() {
+		verticalSlugs = ['all'];
+	}
+
+	function toggleVertical(v: string) {
+		if (verticalSlugs.includes('all')) {
+			verticalSlugs = [v];
+			return;
+		}
+		if (verticalSlugs.includes(v)) {
+			const next = verticalSlugs.filter((item) => item !== v);
+			verticalSlugs = next.length === 0 ? ['all'] : next;
+		} else {
+			verticalSlugs = [...verticalSlugs, v];
+		}
+	}
 
 	onMount(async () => {
 		if (mode === 'edit' && brandId) {
@@ -46,15 +118,35 @@
 				const res = await api.get<{
 					id: string;
 					name: string;
-					vertical_slug: string;
+					slug?: string;
+					vertical_slug?: string;
+					vertical_slugs?: string[];
 					logo_url?: string | null;
-					is_active: boolean;
+					status?: BrandStatus;
+					is_active?: boolean;
+					meta_title?: string | null;
+					meta_description?: string | null;
+					meta_keywords?: string[];
 				}>(`/admin/catalog/brands/${brandId}`);
 				if (res.success && res.data) {
 					name = res.data.name || '';
-					verticalSlug = res.data.vertical_slug || '';
+					slug = res.data.slug || '';
+					if (Array.isArray(res.data.vertical_slugs) && res.data.vertical_slugs.length > 0) {
+						verticalSlugs = res.data.vertical_slugs;
+					} else if (res.data.vertical_slug) {
+						verticalSlugs = [res.data.vertical_slug];
+					} else {
+						verticalSlugs = ['all'];
+					}
 					logoUrl = res.data.logo_url || '';
-					isActive = res.data.is_active ?? true;
+					status =
+						res.data.status ||
+						(res.data.is_active === false ? 'inactive' : 'active');
+					metaTitle = res.data.meta_title || '';
+					metaDescription = res.data.meta_description || '';
+					metaKeywords = Array.isArray(res.data.meta_keywords)
+						? res.data.meta_keywords
+						: [];
 				} else {
 					toast.error(res.message || 'Brand not found');
 					goto('/admin/catalog/brands');
@@ -100,11 +192,18 @@
 		}
 		saving = true;
 		try {
+			const finalVerticals = verticalSlugs.length > 0 ? verticalSlugs : ['all'];
 			const payload = {
 				name: trimmed,
-				vertical_slug: verticalSlug,
+				slug: slug.trim() || undefined,
+				vertical_slugs: finalVerticals,
+				vertical_slug: finalVerticals.includes('all') ? '' : finalVerticals[0],
 				logo_url: logoUrl.trim(),
-				is_active: isActive
+				status,
+				is_active: status === 'active',
+				meta_title: metaTitle.trim(),
+				meta_description: metaDescription.trim(),
+				meta_keywords: metaKeywords
 			};
 			const res =
 				mode === 'edit' && brandId
@@ -140,7 +239,7 @@
 					{mode === 'edit' ? 'Edit Brand' : 'New Brand'}
 				</h1>
 				<p class="text-xs text-slate-500">
-					Manage brand identity, target vertical, and catalog visibility.
+					Manage brand identity, multi-vertical targeting, approval status, and SEO.
 				</p>
 			</div>
 		</div>
@@ -156,57 +255,79 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="text-sm font-bold">Brand Details</CardTitle>
 				</CardHeader>
-				<CardContent class="space-y-4">
-					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-						<div>
-							<label for="brand-name" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-								Brand Name *
-							</label>
-							<Input
-								id="brand-name"
-								bind:value={name}
-								placeholder="e.g. Aarong, PRAN, Samsung"
-								required
-								maxlength={120}
-							/>
-						</div>
-
-						<div>
-							<label for="brand-vertical" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-								Target Vertical
-							</label>
-							<Select.Root
-								type="single"
-								value={verticalSlug || '__global__'}
-								onValueChange={(v) => {
-									verticalSlug = v === '__global__' ? '' : v;
-								}}
-							>
-								<Select.Trigger
-									id="brand-vertical"
-									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-								>
-									{VERTICAL_OPTIONS.find((opt) => opt.value === verticalSlug)?.label || 'Global (All Verticals)'}
-								</Select.Trigger>
-								<Select.Content>
-									{#each VERTICAL_OPTIONS as opt (opt.value || '__global__')}
-										<Select.Item value={opt.value || '__global__'} label={opt.label}>
-											{opt.label}
-										</Select.Item>
-									{/each}
-								</Select.Content>
-							</Select.Root>
-							<p class="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
-								<Globe class="h-3 w-3 shrink-0" />
-								<span>Global brands appear across every store vertical.</span>
-							</p>
-						</div>
+				<CardContent class="space-y-5">
+					<div>
+						<label for="brand-name" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Brand Name *
+						</label>
+						<Input
+							id="brand-name"
+							bind:value={name}
+							placeholder="e.g. Aarong, PRAN, Samsung"
+							required
+							maxlength={120}
+						/>
 					</div>
 
+					<!-- Multi-Vertical Toggle Chips -->
 					<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-							Brand Logo (optional)
-						</span>
+						<div class="flex items-center justify-between gap-2">
+							<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+								Target Verticals
+							</span>
+							<span class="text-[11px] text-slate-400">
+								{isAllVerticals
+									? 'All Verticals (Global)'
+									: `${verticalSlugs.length} vertical${verticalSlugs.length === 1 ? '' : 's'} selected`}
+							</span>
+						</div>
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								onclick={toggleAllVerticals}
+								class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer {isAllVerticals
+									? 'border-[#5B4DFF] bg-[#5B4DFF] text-white shadow-2xs'
+									: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}"
+							>
+								<Globe class="h-3.5 w-3.5" />
+								All Verticals
+								{#if isAllVerticals}
+									<Check class="h-3 w-3" />
+								{/if}
+							</button>
+
+							{#each VERTICAL_OPTIONS as opt (opt.value)}
+								{@const selected = !isAllVerticals && verticalSlugs.includes(opt.value)}
+								<button
+									type="button"
+									onclick={() => toggleVertical(opt.value)}
+									class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer {selected
+										? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-[#5B4DFF]/20 dark:text-indigo-300'
+										: 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300'}"
+								>
+									{#if selected}
+										<Check class="h-3 w-3" />
+									{/if}
+									{opt.label}
+								</button>
+							{/each}
+						</div>
+						<p class="flex items-center gap-1 text-[11px] text-slate-400">
+							<Globe class="h-3 w-3 shrink-0" />
+							<span>Select one or more verticals, or choose "All Verticals" to make this brand global.</span>
+						</p>
+					</div>
+
+					<!-- Brand Logo -->
+					<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+								Brand Logo (optional)
+							</span>
+							<span class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+								Recommended: 400 × 400 px (1:1), PNG / WebP / SVG
+							</span>
+						</div>
 						<div class="flex flex-wrap items-center gap-4">
 							<div class="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 shrink-0">
 								{#if logoUrl.trim()}
@@ -263,17 +384,45 @@
 						</div>
 					</div>
 
-					<div class="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/40">
-						<div>
-							<p class="text-xs font-bold text-slate-900 dark:text-white">Active in Catalog</p>
-							<p class="text-[11px] text-slate-500">
-								Active brands appear in Admin & Merchant product brand pickers.
-							</p>
+					<!-- Brand Lifecycle Status -->
+					<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+							Brand Status
+						</span>
+						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+							{#each STATUS_OPTIONS as opt (opt.value)}
+								{@const Icon = opt.icon}
+								{@const isSelected = status === opt.value}
+								<button
+									type="button"
+									onclick={() => (status = opt.value)}
+									class="flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer {isSelected
+										? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]'
+										: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900'}"
+								>
+									<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border {opt.badgeClass}">
+										<Icon class="h-3.5 w-3.5" />
+									</span>
+									<div class="min-w-0">
+										<p class="text-xs font-bold text-slate-900 dark:text-white">{opt.label}</p>
+										<p class="text-[11px] text-slate-500">{opt.desc}</p>
+									</div>
+								</button>
+							{/each}
 						</div>
-						<Switch bind:checked={isActive} />
 					</div>
 				</CardContent>
 			</Card>
+
+			<!-- Universal SEO Metadata -->
+			<SeoMetadataSection
+				bind:slug
+				bind:metaTitle
+				bind:metaDescription
+				bind:metaKeywords
+				sourceName={name}
+				urlPrefix="https://kazi.com.bd/brands/"
+			/>
 
 			<div class="flex items-center justify-end gap-2">
 				<a

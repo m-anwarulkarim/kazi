@@ -244,31 +244,60 @@ func (h *Handler) homeRadiusKm(ctx context.Context) float64 {
 	return homeDefaultRadiusKm
 }
 
+// resolveHomeCountry returns the active country ID and cache key segment from an explicit
+// ?country= query param or middleware.GeoContext (skipping IsGlobal super_admin requests).
+func (h *Handler) resolveHomeCountry(r *http.Request) (*uuid.UUID, string) {
+	if cc := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country"))); cc != "" && cc != "ALL" && cc != "GLOBAL" {
+		var id uuid.UUID
+		if err := h.db.WithContext(r.Context()).Raw(
+			`SELECT id FROM countries WHERE UPPER(code) = ? AND deleted_at IS NULL LIMIT 1`, cc,
+		).Scan(&id).Error; err == nil && id != uuid.Nil {
+			return &id, cc
+		}
+	}
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		id := gc.CountryID
+		key := strings.ToUpper(strings.TrimSpace(gc.CountryCode))
+		if key == "" {
+			key = id.String()
+		}
+		return &id, key
+	}
+	return nil, "any"
+}
+
 // homeCandidates returns active stores near the point (or top-rated when there is no location),
 // each with the user's own delivered-order count and 7-day / lifetime order counts.
-func (h *Handler) homeCandidates(ctx context.Context, lat, lng float64, hasGeo bool, radius float64, businessType string, userID *uuid.UUID) ([]homeStore, error) {
-	args := []interface{}{}
-	dist := `NULL::float8`
-	if hasGeo {
-		dist = `ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
-		args = append(args, lng, lat)
-	}
-	where := []string{`m.status = 'active'`, `m.deleted_at IS NULL`}
-	if businessType != "" {
-		cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
-		where = append(where, cond)
-		args = append(args, bargs...)
-	}
-	if hasGeo {
-		where = append(where, `ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
-		args = append(args, lng, lat, radius*1000)
-	}
-	userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`
-	if userID != nil {
-		userJoin = `LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS cnt FROM orders ox WHERE ox.user_id = ? AND ox.merchant_id = c.id AND ox.status = 'delivered') uo ON true`
-	}
+// When countryID is set, results are strictly scoped to m.country_id and gracefully fall back
+// to country-wide active stores if fewer than 4 match within the strict delivery radius.
+func (h *Handler) homeCandidates(ctx context.Context, lat, lng float64, hasGeo bool, radius float64, businessType string, countryID *uuid.UUID, userID *uuid.UUID) ([]homeStore, error) {
+	queryStores := func(applyRadius bool) ([]homeStore, error) {
+		args := []interface{}{}
+		dist := `NULL::float8`
+		if hasGeo {
+			dist = `CASE WHEN m.location IS NOT NULL THEN ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 ELSE NULL::float8 END`
+			args = append(args, lng, lat)
+		}
+		where := []string{`m.status = 'active'`, `m.deleted_at IS NULL`}
+		if countryID != nil {
+			where = append(where, `m.country_id = ?`)
+			args = append(args, *countryID)
+		}
+		if businessType != "" {
+			cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
+			where = append(where, cond)
+			args = append(args, bargs...)
+		}
+		if hasGeo && applyRadius {
+			where = append(where, `m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
+			args = append(args, lng, lat, radius*1000)
+		}
+		userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`
+		if userID != nil {
+			userJoin = `LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS cnt FROM orders ox WHERE ox.user_id = ? AND ox.merchant_id = c.id AND ox.status = 'delivered') uo ON true`
+		}
 
-	sql := fmt.Sprintf(`
+		sql := fmt.Sprintf(`
 		WITH cand AS (
 			SELECT m.id, m.business_name AS name, m.slug,
 			       COALESCE(m.logo_url, '') AS logo_url, COALESCE(m.cover_image_url, '') AS cover_url,
@@ -290,12 +319,36 @@ func (h *Handler) homeCandidates(ctx context.Context, lat, lng float64, hasGeo b
 			FROM orders o WHERE o.merchant_id = c.id AND o.status = 'delivered'
 		) r ON true
 		%s`, dist, strings.Join(where, " AND "), homeCandidatePool, userJoin)
-	if userID != nil {
-		args = append(args, *userID)
+		if userID != nil {
+			args = append(args, *userID)
+		}
+		var rows []homeStore
+		if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		return rows, nil
 	}
-	var rows []homeStore
-	if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+
+	rows, err := queryStores(hasGeo)
+	if err != nil {
 		return nil, err
+	}
+	if hasGeo && countryID != nil && len(rows) < 4 {
+		if fbRows, fbErr := queryStores(false); fbErr == nil && len(fbRows) > 0 {
+			seen := make(map[uuid.UUID]bool, len(rows))
+			for _, s := range rows {
+				seen[s.ID] = true
+			}
+			for _, s := range fbRows {
+				if len(rows) >= homeCandidatePool {
+					break
+				}
+				if !seen[s.ID] {
+					seen[s.ID] = true
+					rows = append(rows, s)
+				}
+			}
+		}
 	}
 	return rows, nil
 }
@@ -412,10 +465,11 @@ func (h *Handler) HomeStores(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	countryID, countryKey := h.resolveHomeCountry(r)
 	// Shared rails are identical for everyone in the same ~1 km cell: cache them briefly.
 	cacheKey := ""
 	if h.rdb != nil && userID == nil {
-		cacheKey = fmt.Sprintf("home:stores:%s:%s:%.2f:%.2f:%t:%d", mode, businessType, lat, lng, hasGeo, limit)
+		cacheKey = fmt.Sprintf("home:stores:%s:%s:%s:%.2f:%.2f:%t:%d", countryKey, mode, businessType, lat, lng, hasGeo, limit)
 		if raw, err := h.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Cache", "HIT")
@@ -425,7 +479,7 @@ func (h *Handler) HomeStores(w http.ResponseWriter, r *http.Request) {
 	}
 
 	radius := h.homeRadiusKm(ctx)
-	cands, err := h.homeCandidates(ctx, lat, lng, hasGeo, radius, businessType, userID)
+	cands, err := h.homeCandidates(ctx, lat, lng, hasGeo, radius, businessType, countryID, userID)
 	if err != nil {
 		log.Printf("[home] stores %s: %v", mode, err)
 		response.Error(w, http.StatusInternalServerError, "Failed to load stores")

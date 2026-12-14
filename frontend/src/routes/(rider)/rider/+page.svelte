@@ -7,7 +7,8 @@
 	import ParcelDispatchPanel from "$lib/components/rider/parcel-dispatch-panel.svelte";
 	import { toast } from "svelte-sonner";
 	import { showDesktopNotification } from "$lib/utils/desktop-notification";
-	import { Check, MapPinOff } from "lucide-svelte";
+	import { Check, MapPinOff, Navigation, Route, X } from "lucide-svelte";
+	import LeafletMap, { type MapMarker, type MapRouteLeg } from "$lib/components/map/leaflet-map.svelte";
 	import { notificationSound } from "$lib/utils/notification-sound";
 	import { Capacitor, registerPlugin } from "@capacitor/core";
 	import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
@@ -42,6 +43,7 @@
 	let deliveryHistory = $state<DeliveryHistory[]>([]);
 	let pendingOffer = $state<DispatchOffer | null>(null);
 	let respondingOffer = $state(false);
+	let chainedAlert = $state<{ count: number; orderId?: string; orderNumber?: string } | null>(null);
 
 	// Nearby delivery opportunities line-table state
 	let nearbySearchQuery = $state('');
@@ -195,13 +197,23 @@
 					grand_total: o.grand_total ?? o.total_amount ?? 0,
 					delivery_address: o.delivery_address ?? ''
 				}));
-				// Notify rider when new order is assigned
+				// Notify rider when new order is assigned (including chained 2nd/3rd orders via polling fallback)
 				const newAssigned = activeOrders.filter(
 					(o) => !prevActiveIds.has(o.id) && !['DELIVERED', 'CANCELLED'].includes(o.status)
 				);
 				if (newAssigned.length > 0 && silent) {
+					notificationSound.playByType('new_order');
+					if (prevActiveIds.size > 0) {
+						chainedAlert = {
+							count: newAssigned.length,
+							orderId: newAssigned[0].id,
+							orderNumber: newAssigned[0].order_number
+						};
+					}
 					showDesktopNotification(
-						t('new_delivery_order'),
+						prevActiveIds.size > 0
+							? (i18n.isBangla ? 'আপনার রুটে নতুন স্টপ যুক্ত হয়েছে (+১)' : 'New Stop Added to Your Route (+1)')
+							: t('new_delivery_order'),
 						{ body: t('ui_new_order_s_assigned', { p0: newAssigned.length }), tag: 'rider-new-order' }
 					);
 				}
@@ -606,8 +618,26 @@
 	// ─── Lifecycle ───────────────────────────────────────────────────
 	function handleLiveNotification(e: Event) {
 		const notif = (e as CustomEvent<any>).detail;
-		const t = (notif?.type || notif?.notif_type || '').toLowerCase();
-		notificationSound.playByType(t);
+		const nt = (notif?.type || notif?.notif_type || '').toLowerCase();
+		notificationSound.playByType(nt === 'order_chained' || nt === 'driver_repositioned' ? 'new_order' : nt);
+
+		if (nt === 'order_chained') {
+			chainedAlert = {
+				count: 1,
+				orderId: notif?.data?.entity_id || undefined,
+				orderNumber: notif?.data?.ref || undefined
+			};
+		}
+		if (nt === 'driver_repositioned') {
+			void loadDriverProfile();
+			const lbl = notif?.data?.assigned_label || (i18n.isBangla ? 'নতুন স্ট্যান্ডবাই পিন' : 'new standby pin');
+			toast.info(
+				i18n.isBangla
+					? `ডিসপ্যাচ আপনার স্ট্যান্ডবাই লোকেশন সেট করেছে: ${lbl}`
+					: `Dispatch pinned your standby location: ${lbl}`
+			);
+		}
+
 		fetchRiderOrders(true);
 		loadParcelCounts();
 		if (isOnline) {
@@ -615,10 +645,57 @@
 			fetchDispatchOffer();
 		}
 
-		if ((t === 'parcel_assigned' || t === 'new_dispatch_job') && activeInProgressOrders.length === 0) {
+		if ((nt === 'parcel_assigned' || nt === 'new_dispatch_job') && activeInProgressOrders.length === 0) {
 			jobTab = 'parcel';
 		}
 	}
+
+	let standbyRoute = $derived.by(() => {
+		const aLat = driverProfile?.assigned_lat;
+		const aLng = driverProfile?.assigned_lng;
+		if (typeof aLat !== 'number' || typeof aLng !== 'number' || (aLat === 0 && aLng === 0)) {
+			return null;
+		}
+		const markers: MapMarker[] = [
+			{
+				id: 'standby-pin',
+				lat: aLat,
+				lng: aLng,
+				kind: 'pin',
+				color: '#6366F1',
+				ringColor: '#ffffff',
+				pulse: true,
+				badgeText: 'PIN',
+				tooltip: driverProfile?.assigned_label || (i18n.isBangla ? 'অ্যাডমিন পিন লোকেশন' : 'Admin Standby Pin')
+			}
+		];
+		const legs: MapRouteLeg[] = [];
+		if (lastLat !== 0 || lastLng !== 0) {
+			markers.unshift({
+				id: 'rider-standby-gps',
+				lat: lastLat,
+				lng: lastLng,
+				kind: 'rider',
+				color: '#00EB79',
+				ringColor: '#ffffff',
+				tooltip: i18n.isBangla ? 'আপনার লাইভ অবস্থান' : 'Your Live GPS'
+			});
+			legs.push({
+				id: 'standby-leg',
+				points: [[lastLat, lastLng], [aLat, aLng]],
+				color: '#6366F1',
+				label: driverProfile?.assigned_label || 'Standby Pin',
+				animated: true
+			});
+		}
+		return {
+			lat: aLat,
+			lng: aLng,
+			label: driverProfile?.assigned_label || (i18n.isBangla ? 'স্ট্যান্ডবাই পিন' : 'Standby Location'),
+			markers,
+			legs
+		};
+	});
 
 	onMount(async () => {
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
@@ -650,6 +727,60 @@
 
 <div class="space-y-4 max-w-5xl">
 	<RiderHeroCard {driverProfile} {isOnline} {loading} toggleDuty={requestToggleDuty} {togglingDuty} {earnings} {locationSource} />
+
+	{#if chainedAlert}
+		<div
+			role="alert"
+			class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border-2 border-indigo-400 dark:border-indigo-500 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-950 dark:text-indigo-100 shadow-md"
+		>
+			<div class="flex items-center gap-3 min-w-0">
+				<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white animate-pulse">
+					<Route class="w-4 h-4" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-xs sm:text-sm font-extrabold">
+						{i18n.isBangla
+							? `আপনার রুটে নতুন স্টপ যুক্ত হয়েছে (+${chainedAlert.count})`
+							: `New Stop Added to Your Route (+${chainedAlert.count})`}
+					</p>
+					<p class="text-[11px] text-indigo-700 dark:text-indigo-300 truncate">
+						{#if chainedAlert.orderNumber}
+							{i18n.isBangla
+								? `অর্ডার #${chainedAlert.orderNumber} আপনার সক্রিয় ডেলিভারি রুটে চেইন করা হয়েছে।`
+								: `Order #${chainedAlert.orderNumber} has been chained onto your active route.`}
+						{:else}
+							{i18n.isBangla
+								? 'আপডেটেড মাল্টি-স্টপ পাথ দেখতে ম্যাপ চেক করুন।'
+								: 'Check your live route map for the updated multi-stop path.'}
+						{/if}
+					</p>
+				</div>
+			</div>
+			<div class="flex items-center gap-2 shrink-0">
+				{#if chainedAlert.orderId}
+					<button
+						type="button"
+						onclick={() => {
+							if (chainedAlert?.orderId) selectedActiveOrderId = chainedAlert.orderId;
+							jobTab = 'food';
+							chainedAlert = null;
+						}}
+						class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition-colors"
+					>
+						{i18n.isBangla ? 'নতুন স্টপ দেখুন →' : 'View Stop →'}
+					</button>
+				{/if}
+				<button
+					type="button"
+					onclick={() => (chainedAlert = null)}
+					class="p-1.5 rounded-lg hover:bg-indigo-200/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 cursor-pointer"
+					aria-label="Dismiss"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+		</div>
+	{/if}
 
 	{#if isOnline && outsideAssignedZone}
 		<div class="flex items-start gap-2.5 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900">
@@ -704,6 +835,37 @@
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />
 	{:else}
 		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {settingOnTheWay} {submitDeliveryVerification} {submitHandoverVerification} {submitOnTheWay} {verifyingDelivery} {verifyingHandover} {lastLat} {lastLng} onOrderUpdated={() => fetchRiderOrders(true)} />
+
+		{#if activeInProgressOrders.length === 0 && standbyRoute}
+			<div class="rounded-3xl border border-indigo-200 dark:border-indigo-800/70 bg-card overflow-hidden shadow-xs">
+				<div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70 bg-indigo-50/70 dark:bg-indigo-950/40">
+					<div class="flex items-center gap-2 text-xs font-extrabold text-indigo-950 dark:text-indigo-100">
+						<Navigation class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+						<span>
+							{i18n.isBangla ? 'অ্যাডমিন স্ট্যান্ডবাই পিন:' : 'Admin Standby Pin:'} {standbyRoute.label}
+						</span>
+					</div>
+					<a
+						href={`https://www.google.com/maps/dir/?api=1&destination=${standbyRoute.lat},${standbyRoute.lng}`}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+					>
+						{i18n.isBangla ? 'নেভিগেট →' : 'Navigate →'}
+					</a>
+				</div>
+				<div class="p-2">
+					<LeafletMap
+						markers={standbyRoute.markers}
+						routeLegs={standbyRoute.legs}
+						animatedRoute={true}
+						live={true}
+						height="h-52 sm:h-60"
+						fitBounds={true}
+					/>
+				</div>
+			</div>
+		{/if}
 
 		<AvailableOrdersMarketplace {acceptOrder} {acceptingOrderId} {availableOrders} {earnings} bind:expandedNearbyId {filteredAvailableOrders} {isOnline} bind:jobTab {loading} {nearbyCodCount} bind:nearbyFilterType bind:nearbySearchQuery {nearbyShortCount} {parcelCounts} />
 	{/if}

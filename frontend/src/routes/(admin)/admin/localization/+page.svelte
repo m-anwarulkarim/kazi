@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, type FXConversionMode, type FXMarkupMode, type FXPairRate } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -9,6 +9,10 @@
 	import {
 		ArrowLeftRight,
 		Calculator,
+		ChevronDown,
+		ChevronUp,
+		GitBranch,
+		Layers,
 		Lock,
 		RefreshCw,
 		Save,
@@ -24,6 +28,9 @@
 		rate_from_base?: number;
 		vat_pct: number;
 		commission_pct: number;
+		markup_mode?: FXMarkupMode;
+		fixed_markup?: number;
+		auto_sync?: boolean;
 		country_code: string;
 		is_active: boolean;
 		is_manual_override: boolean;
@@ -33,22 +40,53 @@
 
 	interface DraftRow extends CurrencyRow {
 		rate_from_base: number;
+		markup_mode: FXMarkupMode;
+		fixed_markup: number;
+		auto_sync: boolean;
+		dirty: boolean;
+		saving: boolean;
+	}
+
+	interface DraftPairRow extends FXPairRate {
+		is_manual_override: boolean;
 		dirty: boolean;
 		saving: boolean;
 	}
 
 	let baseCurrency = $state<string>('USD');
+	let fxConversionMode = $state<FXConversionMode>('base_pivot');
 	let changingBase = $state(false);
+	let changingMode = $state(false);
 	let rows = $state<DraftRow[]>([]);
+	let pairRows = $state<DraftPairRow[]>([]);
+	let showPairPanel = $state(false);
 	let loading = $state(true);
 	let syncing = $state(false);
 	let sampleAmount = $state<number>(100);
+
+	// New / quick override pair form
+	let newPairSrc = $state<string>('GBP');
+	let newPairDst = $state<string>('BDT');
+	let newPairRate = $state<number>(161.3);
+	let newPairPinned = $state<boolean>(true);
+	let savingNewPair = $state<boolean>(false);
 
 	const baseSymbol = $derived.by(() => {
 		const found = rows.find((r) => r.currency === baseCurrency);
 		if (found?.symbol) return found.symbol;
 		return baseCurrency === 'USD' ? '$' : baseCurrency === 'GBP' ? '£' : baseCurrency === 'BDT' ? '৳' : baseCurrency;
 	});
+
+	function formatRateNum(v: number): string {
+		if (!Number.isFinite(v)) return '—';
+		if (v >= 10) return v.toFixed(2);
+		if (v >= 1) return v.toFixed(4);
+		return v.toFixed(6);
+	}
+
+	function computeEffectiveRate(rawRate: number, mode: FXMarkupMode, pct: number, fixed: number): number {
+		return i18n.applyFXMarkup(rawRate, mode, pct, fixed);
+	}
 
 	function normalizeRows(list: CurrencyRow[], activeBase: string): DraftRow[] {
 		const seen = new Set<string>();
@@ -65,31 +103,73 @@
 						: Number(c.rate_from_usd) > 0 && activeBase === 'USD'
 							? Number(c.rate_from_usd)
 							: Number(c.rate_from_bdt) || 1;
-			out.push({ ...c, currency: code, rate_from_base: rBase, dirty: false, saving: false });
+			const mm = (c.markup_mode || 'percentage') as FXMarkupMode;
+			const validMode: FXMarkupMode = mm === 'fixed' || mm === 'both' ? mm : 'percentage';
+			out.push({
+				...c,
+				currency: code,
+				rate_from_base: rBase,
+				markup_mode: validMode,
+				fixed_markup: Number(c.fixed_markup) || 0,
+				auto_sync: c.auto_sync !== false,
+				dirty: false,
+				saving: false
+			});
 		}
 		return out;
+	}
+
+	function normalizePairs(list?: FXPairRate[]): DraftPairRow[] {
+		if (!Array.isArray(list)) return [];
+		return list.map((p) => ({
+			...p,
+			source_currency: (p.source_currency || '').trim().toUpperCase(),
+			target_currency: (p.target_currency || '').trim().toUpperCase(),
+			rate: Number(p.rate) || 0,
+			is_manual_override: Boolean(p.is_manual_override),
+			dirty: false,
+			saving: false
+		}));
 	}
 
 	async function loadCurrencies() {
 		loading = true;
 		try {
-			const res = await api.get<{ base_currency?: string; currencies: CurrencyRow[] }>('/admin/localization/currencies');
+			const res = await api.get<{
+				base_currency?: string;
+				fx_conversion_mode?: FXConversionMode;
+				currencies: CurrencyRow[];
+				pair_rates?: FXPairRate[];
+			}>('/admin/localization/currencies');
 			if (res.success && Array.isArray(res.data?.currencies)) {
 				const nextBase = (res.data.base_currency || 'USD').trim().toUpperCase();
+				const nextMode: FXConversionMode = res.data.fx_conversion_mode === 'direct_pair' ? 'direct_pair' : 'base_pivot';
 				baseCurrency = nextBase;
+				fxConversionMode = nextMode;
 				if (sampleAmount === 100 && nextBase === 'BDT') sampleAmount = 1000;
 				const normalized = normalizeRows(res.data.currencies, nextBase);
 				rows = normalized;
+				pairRows = normalizePairs(res.data.pair_rates);
 				const activeRates = normalized.filter((c) => c.is_active && c.currency);
 				if (activeRates.length > 0) {
 					i18n.setFXRates(activeRates);
 				}
+				i18n.setFXConfig(nextMode, res.data.pair_rates);
 			} else {
-				const pubRes = await api.get<{ base_currency?: string; currencies: CurrencyRow[] }>('/localization/currencies');
+				const pubRes = await api.get<{
+					base_currency?: string;
+					fx_conversion_mode?: FXConversionMode;
+					currencies: CurrencyRow[];
+					pair_rates?: FXPairRate[];
+				}>('/localization/currencies');
 				if (pubRes.success && Array.isArray(pubRes.data?.currencies)) {
 					const nextBase = (pubRes.data.base_currency || 'USD').trim().toUpperCase();
+					const nextMode: FXConversionMode = pubRes.data.fx_conversion_mode === 'direct_pair' ? 'direct_pair' : 'base_pivot';
 					baseCurrency = nextBase;
+					fxConversionMode = nextMode;
 					rows = normalizeRows(pubRes.data.currencies, nextBase);
+					pairRows = normalizePairs(pubRes.data.pair_rates);
+					i18n.setFXConfig(nextMode, pubRes.data.pair_rates);
 				}
 			}
 		} catch {
@@ -122,13 +202,37 @@
 		}
 	}
 
+	async function handleFXModeChange(nextMode: FXConversionMode) {
+		if (nextMode === fxConversionMode || changingMode) return;
+		changingMode = true;
+		try {
+			const res = await api.put<{ fx_conversion_mode: FXConversionMode }>('/admin/localization/fx-mode', {
+				fx_conversion_mode: nextMode
+			});
+			if (res.success) {
+				fxConversionMode = nextMode;
+				i18n.setFXConfig(nextMode, pairRows);
+				if (nextMode === 'direct_pair') {
+					showPairPanel = true;
+				}
+				toast.success(
+					nextMode === 'direct_pair'
+						? 'Switched to Direct Pair FX mode'
+						: 'Switched to Base Pivot FX mode'
+				);
+			} else {
+				toast.error(res.message || res.error || 'Failed to update FX conversion mode');
+			}
+		} catch {
+			toast.error('Failed to update FX conversion mode');
+		} finally {
+			changingMode = false;
+		}
+	}
+
 	onMount(() => {
 		void loadCurrencies();
 	});
-
-	function markDirty(idx: number) {
-		rows[idx].dirty = true;
-	}
 
 	async function saveRow(idx: number) {
 		const r = rows[idx];
@@ -141,6 +245,10 @@
 			toast.error(`${r.currency}: FX Buffer (%) must be between 0 and 50`);
 			return;
 		}
+		if (!Number.isFinite(Number(r.fixed_markup))) {
+			toast.error(`${r.currency}: Fixed markup must be a valid number`);
+			return;
+		}
 		if (Number(r.vat_pct) < 0 || Number(r.vat_pct) > 100) {
 			toast.error(`${r.currency}: VAT (%) must be between 0 and 100`);
 			return;
@@ -150,6 +258,9 @@
 		try {
 			const payload: Record<string, unknown> = {
 				commission_pct: Number(r.commission_pct),
+				markup_mode: r.markup_mode,
+				fixed_markup: Number(r.fixed_markup),
+				auto_sync: Boolean(r.auto_sync),
 				vat_pct: Number(r.vat_pct),
 				is_active: Boolean(r.is_active),
 				is_manual_override: Boolean(r.is_manual_override)
@@ -178,6 +289,67 @@
 		rows[idx].is_manual_override = nextPin;
 		rows[idx].dirty = true;
 		await saveRow(idx);
+	}
+
+	async function savePairRow(idx: number) {
+		const p = pairRows[idx];
+		if (!p || p.saving) return;
+		if (!Number.isFinite(Number(p.rate)) || Number(p.rate) <= 0) {
+			toast.error(`${p.source_currency} → ${p.target_currency}: rate must be greater than 0`);
+			return;
+		}
+		pairRows[idx].saving = true;
+		try {
+			const res = await api.put('/admin/localization/pair-rates', {
+				source_currency: p.source_currency,
+				target_currency: p.target_currency,
+				rate: Number(p.rate),
+				is_manual_override: Boolean(p.is_manual_override)
+			});
+			if (res.success) {
+				toast.success(`Pair ${p.source_currency} → ${p.target_currency} saved`);
+				await loadCurrencies();
+			} else {
+				toast.error(res.message || res.error || 'Failed to save pair rate');
+			}
+		} catch {
+			toast.error('Failed to save pair rate');
+		} finally {
+			if (pairRows[idx]) pairRows[idx].saving = false;
+		}
+	}
+
+	async function createOrOverridePair() {
+		if (savingNewPair) return;
+		const src = newPairSrc.trim().toUpperCase();
+		const dst = newPairDst.trim().toUpperCase();
+		if (!src || !dst || src === dst) {
+			toast.error('Source and target currencies must differ');
+			return;
+		}
+		if (!Number.isFinite(Number(newPairRate)) || Number(newPairRate) <= 0) {
+			toast.error('Direct pair rate must be greater than 0');
+			return;
+		}
+		savingNewPair = true;
+		try {
+			const res = await api.put('/admin/localization/pair-rates', {
+				source_currency: src,
+				target_currency: dst,
+				rate: Number(newPairRate),
+				is_manual_override: newPairPinned
+			});
+			if (res.success) {
+				toast.success(`Saved direct pair ${src} → ${dst} = ${newPairRate}`);
+				await loadCurrencies();
+			} else {
+				toast.error(res.message || res.error || 'Failed to save direct pair');
+			}
+		} catch {
+			toast.error('Failed to save direct pair');
+		} finally {
+			savingNewPair = false;
+		}
 	}
 
 	async function syncLiveRates() {
@@ -210,17 +382,41 @@
 		});
 	}
 
+	const pairLookup = $derived.by(() => {
+		const map: Record<string, number> = {};
+		for (const p of pairRows) {
+			if (p.rate > 0) map[`${p.source_currency}->${p.target_currency}`] = p.rate;
+		}
+		return map;
+	});
+
 	const previewRows = $derived(
 		rows.filter((r) => r.is_active && r.currency !== baseCurrency).map((r) => {
-			const base = (Number(sampleAmount) || 0) * (Number(r.rate_from_base) || 0);
-			const buf = Number(r.commission_pct) || 0;
-			const withBuf = buf > 0 ? base * (1 + buf / 100) : base;
+			const directKey = `${baseCurrency}->${r.currency}`;
+			const rawRate =
+				fxConversionMode === 'direct_pair' && pairLookup[directKey] > 0
+					? pairLookup[directKey]
+					: Number(r.rate_from_base) || 0;
+			const effRate = computeEffectiveRate(
+				rawRate,
+				r.markup_mode,
+				Number(r.commission_pct) || 0,
+				Number(r.fixed_markup) || 0
+			);
+			const base = (Number(sampleAmount) || 0) * rawRate;
+			const withSpread = (Number(sampleAmount) || 0) * effRate;
+			const hasSpread = Math.abs(effRate - rawRate) > 1e-9;
 			return {
 				currency: r.currency,
 				symbol: r.symbol,
+				rawRate,
+				effRate,
 				base: base.toFixed(2),
-				withBuf: withBuf.toFixed(2),
-				buf
+				withSpread: withSpread.toFixed(2),
+				hasSpread,
+				markup_mode: r.markup_mode,
+				buf: Number(r.commission_pct) || 0,
+				fixed: Number(r.fixed_markup) || 0
 			};
 		})
 	);
@@ -241,13 +437,43 @@
 				<div>
 					<h1 class="text-xl font-black text-slate-900 dark:text-white">FX &amp; Currency Rates</h1>
 					<p class="text-xs text-slate-500 dark:text-slate-400">
-						Auto-syncs live market rates every 12h (open.er-api.com). Pin any rate to keep a manual override, or set an FX Buffer (%) for cross-currency conversions.
+						Dual-mode FX engine (Base Pivot or Direct Pair) with percentage, fixed, or combined rate spreads and per-currency auto-sync control.
 					</p>
 				</div>
 			</div>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2.5">
+			<!-- 1-click Conversion Mode switcher -->
+			<div
+				role="group"
+				aria-label="FX Conversion Mode"
+				class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900 p-1 h-10 shadow-2xs"
+			>
+				<button
+					type="button"
+					disabled={changingMode || loading}
+					onclick={() => handleFXModeChange('base_pivot')}
+					class="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer {fxConversionMode === 'base_pivot'
+						? 'bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-indigo-300 shadow-2xs'
+						: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				>
+					<Layers class="w-3.5 h-3.5" />
+					<span>Base Pivot</span>
+				</button>
+				<button
+					type="button"
+					disabled={changingMode || loading}
+					onclick={() => handleFXModeChange('direct_pair')}
+					class="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer {fxConversionMode === 'direct_pair'
+						? 'bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-indigo-300 shadow-2xs'
+						: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				>
+					<GitBranch class="w-3.5 h-3.5" />
+					<span>Direct Pair</span>
+				</button>
+			</div>
+
 			<label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 h-10 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs">
 				<span class="text-slate-400">Base Currency:</span>
 				<select
@@ -281,7 +507,9 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2 text-xs font-black text-indigo-950 dark:text-indigo-200">
 					<Calculator class="w-4 h-4 text-[#5B4DFF] dark:text-indigo-400" />
-					<span>Live Cross-Currency Conversion Preview (Base: {baseCurrency})</span>
+					<span>
+						Live Cross-Currency Conversion Preview (Base: {baseCurrency} · Mode: {fxConversionMode === 'direct_pair' ? 'Direct Pair' : 'Base Pivot'})
+					</span>
 				</div>
 				<label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
 					<span>Sample {baseCurrency}:</span>
@@ -297,17 +525,27 @@
 			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 				{#each previewRows as p (p.currency)}
 					<div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-xs">
-						<div class="flex items-center justify-between">
+						<div class="flex items-center justify-between gap-1">
 							<span class="font-black text-slate-900 dark:text-white">{p.currency}</span>
-							{#if p.buf > 0}
-								<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">+{p.buf}% buf</span>
+							{#if p.hasSpread}
+								<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+									{#if p.markup_mode === 'fixed'}
+										+{p.fixed}
+									{:else if p.markup_mode === 'both'}
+										+{p.buf}% +{p.fixed}
+									{:else}
+										+{p.buf}%
+									{/if}
+								</span>
 							{/if}
 						</div>
 						<div class="font-mono font-black text-sm text-[#5B4DFF] dark:text-indigo-300 mt-0.5">
-							{p.symbol}{p.withBuf}
+							{p.symbol}{p.withSpread}
 						</div>
-						{#if p.buf > 0}
-							<div class="text-[10px] text-slate-400 font-mono">Base: {p.symbol}{p.base}</div>
+						{#if p.hasSpread}
+							<div class="text-[10px] text-slate-400 font-mono">
+								Rate: {formatRateNum(p.rawRate)} → {formatRateNum(p.effRate)}
+							</div>
 						{/if}
 					</div>
 				{/each}
@@ -325,6 +563,14 @@
 	{:else}
 		<div class="space-y-3">
 			{#each rows as row, idx (row.currency)}
+				{@const rawRateForPreview = Number(row.rate_from_base) || 0}
+				{@const effectivePreview = computeEffectiveRate(
+					rawRateForPreview,
+					row.markup_mode,
+					Number(row.commission_pct) || 0,
+					Number(row.fixed_markup) || 0
+				)}
+				{@const hasSpreadDiff = Math.abs(effectivePreview - rawRateForPreview) > 1e-9}
 				<div class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<div class="flex items-center gap-2.5">
@@ -354,12 +600,12 @@
 							</div>
 						</div>
 
-						<div class="flex items-center gap-2">
+						<div class="flex flex-wrap items-center gap-3">
 							{#if row.currency !== baseCurrency}
 								<button
 									type="button"
 									onclick={() => togglePin(idx)}
-									title={row.is_manual_override ? 'Pinned (auto-sync skipped) — click to allow auto-sync' : 'Auto-synced — click to pin manual rate'}
+									title={row.is_manual_override ? 'Pinned (auto-sync skipped) — click to unpin' : 'Unpinned — click to pin manual rate'}
 									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer {row.is_manual_override
 										? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
 										: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
@@ -367,9 +613,21 @@
 									{#if row.is_manual_override}
 										<Lock class="w-3 h-3" /> Pinned
 									{:else}
-										<Unlock class="w-3 h-3" /> Auto-Sync
+										<Unlock class="w-3 h-3" /> Unpinned
 									{/if}
 								</button>
+
+								<div class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+									<span id="autosync-label-{row.currency}">Auto-Sync</span>
+									<Switch
+										aria-labelledby="autosync-label-{row.currency}"
+										checked={row.auto_sync}
+										onCheckedChange={(v) => {
+											row.auto_sync = Boolean(v);
+											row.dirty = true;
+										}}
+									/>
+								</div>
 							{/if}
 
 							<div class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -386,7 +644,7 @@
 						</div>
 					</div>
 
-					<div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 items-end">
+					<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 items-end">
 						<div>
 							<label for="rate-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
 								Rate from 1 {baseCurrency}
@@ -407,6 +665,25 @@
 						</div>
 
 						<div>
+							<label for="mm-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+								Markup Mode
+							</label>
+							<select
+								id="mm-{row.currency}"
+								disabled={row.currency === baseCurrency}
+								bind:value={row.markup_mode}
+								onchange={() => {
+									row.dirty = true;
+								}}
+								class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
+							>
+								<option value="percentage">Percentage %</option>
+								<option value="fixed">Fixed</option>
+								<option value="both">Both</option>
+							</select>
+						</div>
+
+						<div>
 							<label for="buf-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
 								FX Buffer (%)
 							</label>
@@ -416,13 +693,45 @@
 								step="0.1"
 								min="0"
 								max="50"
-								disabled={row.currency === baseCurrency}
+								disabled={row.currency === baseCurrency || row.markup_mode === 'fixed'}
 								bind:value={row.commission_pct}
 								oninput={() => {
 									row.dirty = true;
 								}}
-								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
+								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-50"
 							/>
+						</div>
+
+						<div>
+							<label for="fixed-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+								Fixed Markup
+							</label>
+							<input
+								id="fixed-{row.currency}"
+								type="number"
+								step="0.01"
+								disabled={row.currency === baseCurrency || row.markup_mode === 'percentage'}
+								bind:value={row.fixed_markup}
+								oninput={() => {
+									row.dirty = true;
+								}}
+								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 disabled:opacity-50"
+							/>
+						</div>
+
+						<div>
+							<div class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+								Effective Rate Preview
+							</div>
+							<div class="h-9 px-2.5 rounded-xl border border-indigo-200/70 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/30 flex items-center text-[11px] font-mono font-black text-indigo-900 dark:text-indigo-200 truncate">
+								{#if row.currency === baseCurrency}
+									1.0000 (Base)
+								{:else if hasSpreadDiff}
+									<span>{formatRateNum(rawRateForPreview)} → {formatRateNum(effectivePreview)}</span>
+								{:else}
+									<span>{formatRateNum(effectivePreview)}</span>
+								{/if}
+							</div>
 						</div>
 
 						<div>
@@ -449,7 +758,7 @@
 								size="sm"
 								disabled={!row.dirty || row.saving}
 								onclick={() => saveRow(idx)}
-								class="w-full sm:w-auto h-9 px-4 rounded-xl text-xs font-bold gap-1.5 cursor-pointer {row.dirty
+								class="w-full h-9 px-4 rounded-xl text-xs font-bold gap-1.5 cursor-pointer {row.dirty
 									? 'bg-emerald-600 hover:bg-emerald-700 text-white'
 									: 'bg-slate-100 dark:bg-slate-800 text-slate-400'}"
 							>
@@ -462,4 +771,156 @@
 			{/each}
 		</div>
 	{/if}
+
+	<!-- Collapsible Direct Pair Rates Editor -->
+	<div class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
+		<button
+			type="button"
+			onclick={() => (showPairPanel = !showPairPanel)}
+			class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+		>
+			<div class="flex items-center gap-2.5">
+				<div class="w-8 h-8 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center">
+					<GitBranch class="w-4 h-4" />
+				</div>
+				<div>
+					<div class="flex items-center gap-2">
+						<span class="text-sm font-black text-slate-900 dark:text-white">Direct Pair Rates</span>
+						<Badge variant="outline" class="text-[10px] font-bold">{pairRows.length} pairs</Badge>
+						{#if fxConversionMode === 'direct_pair'}
+							<Badge class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px] font-black">
+								Active Mode
+							</Badge>
+						{/if}
+					</div>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400">
+						View or manually override any SRC → DST exchange rate used when Direct Pair mode is enabled (missing pairs fall back to Base Pivot).
+					</p>
+				</div>
+			</div>
+			{#if showPairPanel}
+				<ChevronUp class="w-4 h-4 text-slate-400" />
+			{:else}
+				<ChevronDown class="w-4 h-4 text-slate-400" />
+			{/if}
+		</button>
+
+		{#if showPairPanel}
+			<div class="border-t border-slate-100 dark:border-slate-800 p-4 space-y-4">
+				<!-- Quick Override Form -->
+				<div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+					<div>
+						<label for="new-pair-src" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Source</label>
+						<select
+							id="new-pair-src"
+							bind:value={newPairSrc}
+							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100"
+						>
+							{#each rows as r (r.currency)}
+								<option value={r.currency}>{r.currency} ({r.symbol})</option>
+							{/each}
+						</select>
+					</div>
+					<div>
+						<label for="new-pair-dst" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Target</label>
+						<select
+							id="new-pair-dst"
+							bind:value={newPairDst}
+							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100"
+						>
+							{#each rows as r (r.currency)}
+								<option value={r.currency}>{r.currency} ({r.symbol})</option>
+							{/each}
+						</select>
+					</div>
+					<div>
+						<label for="new-pair-rate" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+							Direct Rate (1 {newPairSrc} → {newPairDst})
+						</label>
+						<input
+							id="new-pair-rate"
+							type="number"
+							step="0.000001"
+							min="0.000001"
+							bind:value={newPairRate}
+							class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+						/>
+					</div>
+					<div class="flex items-center gap-2 h-9">
+						<Switch
+							aria-label="Pin manual override"
+							checked={newPairPinned}
+							onCheckedChange={(v) => (newPairPinned = Boolean(v))}
+						/>
+						<span class="text-xs font-bold text-slate-600 dark:text-slate-300">Manual Pin</span>
+					</div>
+					<div>
+						<Button
+							type="button"
+							size="sm"
+							disabled={savingNewPair}
+							onclick={createOrOverridePair}
+							class="w-full h-9 rounded-xl text-xs font-bold bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white gap-1.5 cursor-pointer"
+						>
+							<Save class="w-3.5 h-3.5" />
+							<span>{savingNewPair ? 'Saving...' : 'Save Pair'}</span>
+						</Button>
+					</div>
+				</div>
+
+				<!-- Existing Pair Rates Table -->
+				{#if pairRows.length === 0}
+					<div class="text-center py-6 text-xs text-slate-400">
+						No direct pair rates stored yet. Click "Sync Live Market Rates" or add a pair above.
+					</div>
+				{:else}
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1">
+						{#each pairRows as pair, pIdx (`${pair.source_currency}-${pair.target_currency}`)}
+							<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3 py-2 bg-slate-50/50 dark:bg-slate-950/40">
+								<div class="min-w-0">
+									<div class="flex items-center gap-1.5">
+										<span class="text-xs font-black font-mono text-slate-900 dark:text-white">
+											{pair.source_currency} → {pair.target_currency}
+										</span>
+										<Badge variant="outline" class="text-[9px] font-bold">
+											{pair.is_manual_override ? 'Pinned' : pair.source || 'Live'}
+										</Badge>
+									</div>
+									<div class="text-[10px] text-slate-400">
+										{formatUpdated(pair.updated_at)}
+									</div>
+								</div>
+
+								<div class="flex items-center gap-1.5">
+									<input
+										type="number"
+										step="0.000001"
+										min="0.000001"
+										aria-label="Rate for {pair.source_currency} to {pair.target_currency}"
+										bind:value={pair.rate}
+										oninput={() => {
+											pair.is_manual_override = true;
+											pair.dirty = true;
+										}}
+										class="w-28 h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+									/>
+									<Button
+										type="button"
+										size="sm"
+										disabled={!pair.dirty || pair.saving}
+										onclick={() => savePairRow(pIdx)}
+										class="h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer {pair.dirty
+											? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+											: 'bg-slate-100 dark:bg-slate-800 text-slate-400'}"
+									>
+										{pair.saving ? '...' : 'Save'}
+									</Button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</div>
 </div>

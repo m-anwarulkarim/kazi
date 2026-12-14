@@ -634,12 +634,10 @@
       ) {
         apiCampaigns = campaignRes.data;
       }
-      if (
-        sponsoredRes?.success &&
-        Array.isArray(sponsoredRes.data) &&
-        sponsoredRes.data.length > 0
-      ) {
+      if (sponsoredRes?.success && Array.isArray(sponsoredRes.data)) {
         sponsoredAds = sponsoredRes.data;
+      } else {
+        sponsoredAds = [];
       }
 
       if (restRes?.success && Array.isArray(restRes.data)) {
@@ -924,12 +922,13 @@
 
   let lastFetchedCoords = "";
 
-  // Reactively re-load whenever GPS location or mart mode changes
+  // Reactively re-load whenever GPS location, country, or mart mode changes
   $effect(() => {
     const lat = Number.isFinite(userLocation.lat) ? userLocation.lat : 23.8103;
     const lng = Number.isFinite(userLocation.lng) ? userLocation.lng : 90.4125;
+    const cc = country.code || "BD";
     const martFlag = isMartMode ? "_mart" : "";
-    const coordKey = `${lat.toFixed(4)},${lng.toFixed(4)}${martFlag}`;
+    const coordKey = `${cc}_${lat.toFixed(4)},${lng.toFixed(4)}${martFlag}`;
     if (coordKey !== lastFetchedCoords) {
       lastFetchedCoords = coordKey;
       loadPlatformData();

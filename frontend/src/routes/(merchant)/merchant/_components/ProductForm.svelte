@@ -13,6 +13,7 @@
 	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import type { ProductDiscountMode, ProductDiscountTierMajor } from '$lib/utils/product-tiers';
 	import { formatCurrency } from '$lib/utils/formatters';
@@ -82,6 +83,10 @@
 			is_available: initial.is_available ?? true,
 			brand: initial.brand ?? '',
 			brand_id: initial.brand_id ?? null,
+			slug: initial.slug ?? '',
+			meta_title: initial.meta_title ?? '',
+			meta_description: initial.meta_description ?? '',
+			meta_keywords: Array.isArray(initial.meta_keywords) ? [...initial.meta_keywords] : [],
 			country_of_origin: initial.country_of_origin ?? '',
 			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
 			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : [],
@@ -168,6 +173,9 @@
 	);
 	let catSearch = $state('');
 	let categoryTree = $state<CategoryTreeItem[]>([]);
+	const selectableCategories = $derived(
+		categoryTree.length > 0 ? categoryTree : categories.filter((c) => c.id !== UNCATEGORIZED_ID)
+	);
 	let categoryPolicy = $state<MerchantCategoryPolicy>({ ...DEFAULT_MERCHANT_CATEGORY_POLICY });
 
 	interface FlatCatOption {
@@ -967,15 +975,48 @@
 			{/if}
 		</div>
 
-		<CategoryTreePicker
-			categories={categoryTree.length > 0 ? categoryTree : categories.filter((c) => c.id !== UNCATEGORIZED_ID)}
-			bind:primaryId={primaryCategoryId}
-			bind:selectedIds={selectedCategoryIds}
-			verticalLabel={form.service_slug || effectiveServiceSlugs[0] || ''}
-			onchange={(p) => {
-				form.category_id = p;
-			}}
-		/>
+		{#if selectableCategories.length === 0}
+			<div class="rounded-2xl border border-amber-200 bg-amber-50/80 dark:border-amber-500/30 dark:bg-amber-950/25 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+				<div class="space-y-1">
+					<p class="text-sm font-bold text-amber-900 dark:text-amber-200">
+						Categories for this business type haven't been configured yet — contact Admin
+					</p>
+					<p class="text-xs text-amber-800/80 dark:text-amber-300/80">
+						{#if categoryPolicy.can_create_root && categoryPolicy.effective_mode !== 'read_only'}
+							You can create your first category right now, or reach out to Admin support for help.
+						{:else}
+							Your store uses Admin-managed categories. Contact Admin support to configure categories for your business type.
+						{/if}
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2 shrink-0">
+					{#if categoryPolicy.can_create_root && categoryPolicy.effective_mode !== 'read_only'}
+						<a
+							href="/merchant/menu/categories/new"
+							class="inline-flex h-9 items-center justify-center rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white hover:bg-indigo-700 transition-colors"
+						>
+							+ Create Category
+						</a>
+					{/if}
+					<a
+						href="/merchant/support"
+						class="inline-flex h-9 items-center justify-center rounded-xl border border-amber-300 bg-white px-3.5 text-xs font-bold text-amber-900 hover:bg-amber-100/60 transition-colors"
+					>
+						Contact Support →
+					</a>
+				</div>
+			</div>
+		{:else}
+			<CategoryTreePicker
+				categories={selectableCategories}
+				bind:primaryId={primaryCategoryId}
+				bind:selectedIds={selectedCategoryIds}
+				verticalLabel={form.service_slug || effectiveServiceSlugs[0] || ''}
+				onchange={(p) => {
+					form.category_id = p;
+				}}
+			/>
+		{/if}
 
 		<div class="flex items-center justify-between pt-4 border-t border-border">
 			{#if showFoodFields}
@@ -1522,6 +1563,16 @@
 				</div>
 			{/if}
 		</section>
+
+		<SeoMetadataSection
+			bind:slug={form.slug}
+			bind:metaTitle={form.meta_title}
+			bind:metaDescription={form.meta_description}
+			bind:metaKeywords={form.meta_keywords}
+			sourceName={form.name}
+			sourceDescription={form.description}
+			urlPrefix="https://kazi.com.bd/products/"
+		/>
 	</div>
 
 	<!-- Multi-Image Gallery -->

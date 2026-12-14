@@ -106,7 +106,14 @@
 	let rxGuestPhone = $state('');
 	let submittingRxOrder = $state(false);
 	let brokenImages = $state<Record<string, boolean>>({});
-	let verticalPausedInCountry = $state(false);
+	let visibilityRules = $state<Array<{ vertical: string; country: string; enabled: boolean }>>([]);
+	let verticalPausedInCountry = $derived.by(() => {
+		const code = (country.code || 'BD').toUpperCase();
+		const match = visibilityRules.find(
+			(r) => r.vertical === vertical && (r.country === code || r.country === 'ALL')
+		);
+		return Boolean(match && match.enabled === false);
+	});
 
 	interface PharmacyProduct {
 		id: string;
@@ -330,7 +337,8 @@
 		const lng = userLocation.lng;
 		const cc = country.code || 'BD';
 		const city = userLocation.areaName || '';
-		const key = `${lat.toFixed(4)},${lng.toFixed(4)}_${cc}_${city}_${vertical}`;
+		const serviceable = userLocation.isServiceable;
+		const key = `${lat.toFixed(4)},${lng.toFixed(4)}_${cc}_${city}_${vertical}_${serviceable}`;
 		if (key !== lastCoords) {
 			lastCoords = key;
 			loadStores();
@@ -516,12 +524,8 @@
 		}
 		try {
 			const vis = await api.get<{ rules?: Array<{ vertical: string; country: string; enabled: boolean }> }>('/ai/vertical-visibility');
-			if (vis.success && vis.data?.rules) {
-				const code = (country.code || 'BD').toUpperCase();
-				const match = vis.data.rules.find((r) => r.vertical === vertical && (r.country === code || r.country === 'ALL'));
-				if (match && match.enabled === false) {
-					verticalPausedInCountry = true;
-				}
+			if (vis.success && Array.isArray(vis.data?.rules)) {
+				visibilityRules = vis.data.rules;
 			}
 		} catch {
 			// default enabled
@@ -633,8 +637,8 @@
 	{#if vertical === 'pharmacy'}
 	<!-- Search & Category Filter -->
 	<div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-		<div class="flex-1 max-w-md">
-			<SearchField bind:value={query} placeholder={t('search_products')} />
+		<div class="flex-1 max-w-lg">
+			<SearchField bind:value={query} variant="premium" placeholder={t('search_products')} />
 		</div>
 		<div class="flex items-center gap-2 overflow-x-auto pb-1">
 			<button

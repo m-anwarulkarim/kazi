@@ -8,6 +8,7 @@
 	import { serviceIcon } from '$lib/data/service-icons';
 	import { resolveServiceImage } from '$lib/data/service-images';
 	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
+	import HomeMasterSearch from '$lib/components/home/HomeMasterSearch.svelte';
 	import HomeStoreRail from '$lib/components/home/home-store-rail.svelte';
 import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	import HomeAdSlot from '$lib/components/home/home-ad-slot.svelte';
@@ -300,6 +301,9 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 				{/key}
 				<span>{t('and_everything_else')}</span>
 			</p>
+
+			<!-- Universal Master Search Bar (Text + Live Camera/Photo + Voice across all verticals) -->
+			<HomeMasterSearch />
 
 			<!-- Dual Sleek Careem-Style CTA Buttons -->
 			<div class="flex items-center justify-center flex-wrap gap-3">

@@ -45,6 +45,10 @@ type MasterProductInput struct {
 	ModifierGroups       *[]AdminModifierGroupInput `json:"modifier_groups,omitempty"`
 	Addons               *[]AdminAddonInput         `json:"addons,omitempty"`
 	SKUVariants          *[]AdminSKUVariantInput    `json:"sku_variants,omitempty"`
+	Slug                 string                     `json:"slug,omitempty"`
+	MetaTitle            string                     `json:"meta_title,omitempty"`
+	MetaDescription      string                     `json:"meta_description,omitempty"`
+	MetaKeywords         []string                   `json:"meta_keywords,omitempty"`
 	IsActive             *bool                      `json:"is_active"`
 }
 
@@ -193,6 +197,10 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		DefaultModifierGroups: marshalMasterJSONSlice(req.ModifierGroups),
 		DefaultAddons:         marshalMasterJSONSlice(req.Addons),
 		DefaultSKUVariants:    marshalMasterJSONSlice(req.SKUVariants),
+		Slug:                  trimStrPtrVal(req.Slug),
+		MetaTitle:             trimStrPtrVal(req.MetaTitle),
+		MetaDescription:       trimStrPtrVal(req.MetaDescription),
+		MetaKeywords:          models.StringArr(normalizeSEOKeywords(req.MetaKeywords)),
 		IsActive:              isActive,
 		CreatedBy:        createdBy,
 		CreatedAt:        time.Now().UTC(),
@@ -267,6 +275,12 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	}
 	if req.Addons != nil {
 		mp.DefaultAddons = marshalMasterJSONSlice(req.Addons)
+	}
+	mp.Slug = trimStrPtrVal(req.Slug)
+	mp.MetaTitle = trimStrPtrVal(req.MetaTitle)
+	mp.MetaDescription = trimStrPtrVal(req.MetaDescription)
+	if req.MetaKeywords != nil {
+		mp.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 	}
 	if req.SKUVariants != nil {
 		mp.DefaultSKUVariants = marshalMasterJSONSlice(req.SKUVariants)

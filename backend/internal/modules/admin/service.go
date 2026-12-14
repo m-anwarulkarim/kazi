@@ -567,6 +567,20 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	if br := strings.TrimSpace(req.Brand); br != "" {
 		item.Brand = &br
 	}
+	if sl := strings.TrimSpace(req.Slug); sl != "" {
+		if slugged := slugifyBrand(sl); slugged != "" {
+			item.Slug = &slugged
+		}
+	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		item.MetaTitle = &mt
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		item.MetaDescription = &md
+	}
+	if req.MetaKeywords != nil {
+		item.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
+	}
 	if req.CompareAt > 0 {
 		cp := ToPaisa(req.CompareAt)
 		item.CompareAtPrice = &cp
@@ -629,6 +643,26 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	} else {
 		item.Brand = nil
 		item.BrandID = nil
+	}
+	if sl := strings.TrimSpace(req.Slug); sl != "" {
+		if slugged := slugifyBrand(sl); slugged != "" {
+			item.Slug = &slugged
+		}
+	} else {
+		item.Slug = nil
+	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		item.MetaTitle = &mt
+	} else {
+		item.MetaTitle = nil
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		item.MetaDescription = &md
+	} else {
+		item.MetaDescription = nil
+	}
+	if req.MetaKeywords != nil {
+		item.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 	}
 	if req.BrandID != nil {
 		item.BrandID = req.BrandID
@@ -1024,6 +1058,26 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	} else {
 		item.Brand = nil
 		item.BrandID = nil
+	}
+	if sl := strings.TrimSpace(req.Slug); sl != "" {
+		if slugged := slugifyBrand(sl); slugged != "" {
+			item.Slug = &slugged
+		}
+	} else {
+		item.Slug = nil
+	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		item.MetaTitle = &mt
+	} else {
+		item.MetaTitle = nil
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		item.MetaDescription = &md
+	} else {
+		item.MetaDescription = nil
+	}
+	if req.MetaKeywords != nil {
+		item.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 	}
 	if req.BrandID != nil {
 		item.BrandID = req.BrandID
@@ -1527,6 +1581,15 @@ func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInpu
 		sl := strings.TrimSpace(req.Slug)
 		cat.Slug = &sl
 	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		cat.MetaTitle = &mt
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		cat.MetaDescription = &md
+	}
+	if req.MetaKeywords != nil {
+		cat.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
+	}
 	if strings.TrimSpace(req.IconURL) != "" {
 		ic := strings.TrimSpace(req.IconURL)
 		cat.IconURL = &ic
@@ -1571,6 +1634,19 @@ func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *Ca
 	if strings.TrimSpace(req.Slug) != "" {
 		sl := strings.TrimSpace(req.Slug)
 		cat.Slug = &sl
+	}
+	if mt := strings.TrimSpace(req.MetaTitle); mt != "" {
+		cat.MetaTitle = &mt
+	} else {
+		cat.MetaTitle = nil
+	}
+	if md := strings.TrimSpace(req.MetaDescription); md != "" {
+		cat.MetaDescription = &md
+	} else {
+		cat.MetaDescription = nil
+	}
+	if req.MetaKeywords != nil {
+		cat.MetaKeywords = models.StringArr(normalizeSEOKeywords(req.MetaKeywords))
 	}
 	if strings.TrimSpace(req.IconURL) != "" {
 		ic := strings.TrimSpace(req.IconURL)

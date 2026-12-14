@@ -50,11 +50,22 @@
 		popup?: string;
 	}
 
+	export interface MapRouteLeg {
+		id?: string;
+		points: [number, number][];
+		color?: string;
+		label?: string;
+		animated?: boolean;
+		dashed?: boolean;
+	}
+
 	let {
 		center = [userLocation.lat, userLocation.lng] as [number, number],
 		zoom = 13,
 		markers = [] as MapMarker[],
 		polyline = [] as [number, number][],
+		routeLegs = [] as MapRouteLeg[],
+		animatedRoute = false,
 		circles = [] as MapCircle[],
 		polygons = [] as MapPolygon[],
 		fitBounds = true,
@@ -64,13 +75,17 @@
 		live = false,
 		liveLabel = 'LIVE',
 		showStyleSwitcher = true,
+		crosshairMode = false,
 		onMapClick,
+		onMarkerClick,
 		onMarkerDragEnd
 	}: {
 		center?: [number, number];
 		zoom?: number;
 		markers?: MapMarker[];
 		polyline?: [number, number][];
+		routeLegs?: MapRouteLeg[];
+		animatedRoute?: boolean;
 		circles?: MapCircle[];
 		polygons?: MapPolygon[];
 		fitBounds?: boolean;
@@ -80,7 +95,9 @@
 		live?: boolean;
 		liveLabel?: string;
 		showStyleSwitcher?: boolean;
+		crosshairMode?: boolean;
 		onMapClick?: (lat: number, lng: number) => void;
+		onMarkerClick?: (id: string) => void;
 		onMarkerDragEnd?: (id: string, lat: number, lng: number) => void;
 	} = $props();
 
@@ -183,7 +200,7 @@
 			: '';
 
 		const labelHtml = m.label
-			? `<div class="kazi-marker-label">${m.label}</div>`
+			? `<div class="kazi-marker-label" style="position:absolute;top:38px;left:50%;transform:translateX(-50%);pointer-events:none;">${m.label}</div>`
 			: '';
 
 		const innerGlyph = m.badgeText
@@ -192,7 +209,7 @@
 
 		return L.divIcon({
 			className: 'kazi-custom-marker',
-			html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+			html: `<div style="position:relative;width:36px;height:36px;">
 				<div style="position:relative;width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;">${pulseHtml}${innerGlyph}</div>
 				${labelHtml}
 			</div>`,
@@ -226,61 +243,129 @@
 		const currentGen = ++routeRenderGen;
 		routeSummary = null;
 
-		if (polyline && polyline.length >= 2) {
-			const validLine = polyline.filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
-			if (validLine.length >= 2) {
-				// High-contrast casing under the main route stroke so it pops in light, dark, and satellite tiles
+		const effectiveLegs: MapRouteLeg[] =
+			routeLegs && routeLegs.length > 0
+				? routeLegs
+				: polyline && polyline.length >= 2
+					? [{ points: polyline, color: '#00EB79', animated: animatedRoute }]
+					: [];
+
+		if (effectiveLegs.length > 0) {
+			const targetOverlay = overlayLayer;
+			type LegRender = {
+				validLine: [number, number][];
+				color: string;
+				label?: string;
+				casingLayer: any;
+				polyLayer: any;
+				flowLayer: any | null;
+			};
+			const renderedLegs: LegRender[] = [];
+
+			for (const leg of effectiveLegs) {
+				const validLine = (leg.points || []).filter(
+					([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng)
+				);
+				if (validLine.length < 2) continue;
+				const legColor = leg.color || '#00EB79';
+				const isAnim = leg.animated ?? animatedRoute;
+
 				const casingLayer = L.polyline(validLine, {
 					color: '#0f172a',
-					weight: 8,
+					weight: 8.5,
 					opacity: 0.45,
 					lineCap: 'round',
 					lineJoin: 'round'
 				}).addTo(overlayLayer);
+
 				const polyLayer = L.polyline(validLine, {
-					color: '#00EB79',
+					color: legColor,
 					weight: 4.5,
-					opacity: 0.95,
-					dashArray: '8, 6',
+					opacity: 0.96,
+					dashArray: leg.dashed ? '8, 6' : isAnim ? undefined : '8, 6',
 					lineCap: 'round',
 					lineJoin: 'round'
 				}).addTo(overlayLayer);
-				for (const pt of validLine) boundsPoints.push(pt);
 
-				// Upgrade 2..10 waypoint straight lines into real road polylines via cached VPS OSRM
-				if (useRoadRouting && validLine.length <= 10) {
-					const targetOverlay = overlayLayer;
-					const segments: Promise<Awaited<ReturnType<typeof fetchVpsRoute>>>[] = [];
-					for (let i = 0; i < validLine.length - 1; i++) {
-						segments.push(fetchVpsRoute(validLine[i], validLine[i + 1]));
-					}
-					void Promise.all(segments).then((results) => {
-						if (currentGen !== routeRenderGen || !targetOverlay || !targetOverlay.hasLayer(polyLayer)) {
-							return;
-						}
-						const merged: [number, number][] = [];
-						let totalDistM = 0;
-						let totalDurS = 0;
-						let anyOsrm = false;
-						for (const res of results) {
-							totalDistM += res.distanceMeters;
-							totalDurS += res.durationSeconds;
-							if (res.source === 'vps-osrm') anyOsrm = true;
-							for (const pt of res.coordinates) {
-								merged.push(pt);
-							}
-						}
-						if (anyOsrm && merged.length > 1) {
-							casingLayer.setLatLngs(merged);
-							polyLayer.setLatLngs(merged);
-							polyLayer.setStyle({ dashArray: undefined, weight: 5, opacity: 0.98 });
-							const distKm = Math.round((totalDistM / 1000) * 10) / 10;
-							const durMin = Math.max(1, Math.round(totalDurS / 60));
-							routeSummary = { distanceKm: distKm, durationMin: durMin };
-							polyLayer.bindTooltip(`${distKm} km · ~${durMin} min`, { sticky: true });
-						}
-					});
+				let flowLayer: any = null;
+				if (isAnim) {
+					flowLayer = L.polyline(validLine, {
+						color: '#ffffff',
+						weight: 2.5,
+						opacity: 0.88,
+						dashArray: '10, 14',
+						lineCap: 'round',
+						lineJoin: 'round',
+						className: 'kazi-route-flow',
+						interactive: false
+					}).addTo(overlayLayer);
 				}
+
+				for (const pt of validLine) boundsPoints.push(pt);
+				renderedLegs.push({
+					validLine,
+					color: legColor,
+					label: leg.label,
+					casingLayer,
+					polyLayer,
+					flowLayer
+				});
+			}
+
+			// Upgrade straight segments into real OSRM road geometry across all legs
+			if (useRoadRouting && renderedLegs.length > 0) {
+				const allLegPromises = renderedLegs.map((lr) => {
+					if (lr.validLine.length > 10) return Promise.resolve({ lr, results: [] as Awaited<ReturnType<typeof fetchVpsRoute>>[] });
+					const segs: Promise<Awaited<ReturnType<typeof fetchVpsRoute>>>[] = [];
+					for (let i = 0; i < lr.validLine.length - 1; i++) {
+						segs.push(fetchVpsRoute(lr.validLine[i], lr.validLine[i + 1]));
+					}
+					return Promise.all(segs).then((results) => ({ lr, results }));
+				});
+
+				void Promise.all(allLegPromises).then((legOutputs) => {
+					if (currentGen !== routeRenderGen || !targetOverlay) return;
+					let totalDistM = 0;
+					let totalDurS = 0;
+					let anyOsrm = false;
+
+					for (const { lr, results } of legOutputs) {
+						if (!targetOverlay.hasLayer(lr.polyLayer) || results.length === 0) continue;
+						const merged: [number, number][] = [];
+						let legDistM = 0;
+						let legDurS = 0;
+						let legOsrm = false;
+						for (const res of results) {
+							legDistM += res.distanceMeters;
+							legDurS += res.durationSeconds;
+							if (res.source === 'vps-osrm') legOsrm = true;
+							for (const pt of res.coordinates) merged.push(pt);
+						}
+						totalDistM += legDistM;
+						totalDurS += legDurS;
+						if (legOsrm && merged.length > 1) {
+							anyOsrm = true;
+							lr.casingLayer.setLatLngs(merged);
+							lr.polyLayer.setLatLngs(merged);
+							lr.polyLayer.setStyle({ weight: 5, opacity: 0.98 });
+							if (!lr.flowLayer) {
+								lr.polyLayer.setStyle({ dashArray: undefined });
+							} else {
+								lr.flowLayer.setLatLngs(merged);
+							}
+							const legKm = Math.round((legDistM / 1000) * 10) / 10;
+							const legMin = Math.max(1, Math.round(legDurS / 60));
+							const tip = lr.label ? `${lr.label} · ${legKm} km · ~${legMin} min` : `${legKm} km · ~${legMin} min`;
+							lr.polyLayer.bindTooltip(tip, { sticky: true });
+						}
+					}
+
+					if (anyOsrm) {
+						const distKm = Math.round((totalDistM / 1000) * 10) / 10;
+						const durMin = Math.max(1, Math.round(totalDurS / 60));
+						routeSummary = { distanceKm: distKm, durationMin: durMin };
+					}
+				});
 			}
 		}
 
@@ -292,9 +377,10 @@
 				fillColor: poly.fillColor || poly.color || '#00EB79',
 				fillOpacity: poly.fillOpacity ?? 0.22,
 				weight: 2.5,
-				dashArray: poly.dashArray
+				dashArray: poly.dashArray,
+				interactive: !crosshairMode && Boolean(poly.popup)
 			});
-			if (poly.popup) polygon.bindPopup(poly.popup);
+			if (poly.popup && !crosshairMode) polygon.bindPopup(poly.popup);
 			polygon.addTo(overlayLayer);
 			for (const pt of validPts) boundsPoints.push(pt);
 		}
@@ -356,6 +442,9 @@
 					});
 				}
 			}
+			if (onMarkerClick) {
+				marker.on('click', () => onMarkerClick(m.id));
+			}
 			if (m.draggable && onMarkerDragEnd) {
 				marker.on('dragend', (ev: any) => {
 					const pos = ev.target.getLatLng();
@@ -401,11 +490,11 @@
 		overlayLayer = L.layerGroup().addTo(map);
 		markerLayer = L.layerGroup().addTo(map);
 
-		if (onMapClick) {
-			map.on('click', (e: any) => {
+		map.on('click', (e: any) => {
+			if (onMapClick && e?.latlng) {
 				onMapClick(e.latlng.lat, e.latlng.lng);
-			});
-		}
+			}
+		});
 
 		// Any first interaction with the map (click, drag, pinch/zoom) turns on scroll-to-zoom.
 		map.on('click dragstart zoomstart', enableScrollZoomOnce);
@@ -424,12 +513,16 @@
 		// Track reactive props
 		const _m = markers;
 		const _p = polyline;
+		const _rl = routeLegs;
+		const _ar = animatedRoute;
 		const _c = circles;
 		const _pg = polygons;
+		const _ch = crosshairMode;
 		const _center = center;
 		if (mapReady) {
+			void _ch;
 			renderLayers();
-			if (_m.length === 0 && _c.length === 0 && _p.length === 0 && _pg.length === 0 && _center) {
+			if (_m.length === 0 && _c.length === 0 && _p.length === 0 && _rl.length === 0 && _pg.length === 0 && _center) {
 				map?.setView(_center, zoom);
 			}
 		}
@@ -453,7 +546,7 @@
 	bind:this={wrapperEl}
 	class="relative w-full {isFullscreen ? 'h-screen' : height} rounded-2xl overflow-hidden border border-border bg-muted z-0 [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
 >
-	<div bind:this={mapEl} class="w-full h-full z-0"></div>
+	<div bind:this={mapEl} class="w-full h-full z-0 {crosshairMode ? '[&_*]:!cursor-crosshair' : ''}"></div>
 
 	{#if mapReady}
 		{#if routeSummary}
@@ -611,6 +704,18 @@
 		75%, 100% {
 			transform: scale(1.45);
 			opacity: 0;
+		}
+	}
+	:global(.kazi-route-flow) {
+		animation: kazi-dash-flow 1.05s linear infinite;
+		will-change: stroke-dashoffset;
+	}
+	@keyframes kazi-dash-flow {
+		from {
+			stroke-dashoffset: 24;
+		}
+		to {
+			stroke-dashoffset: 0;
 		}
 	}
 </style>

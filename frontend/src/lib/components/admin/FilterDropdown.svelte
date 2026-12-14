@@ -30,7 +30,8 @@
     allCount?: number;
     placeholder?: string;
     searchable?: boolean;
-    icon?: Component<{ class?: string }>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    icon?: Component<{ class?: string }> | any;
     widthClass?: string;
     menuWidthClass?: string;
     onchange?: (val: string) => void;

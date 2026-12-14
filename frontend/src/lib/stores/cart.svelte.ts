@@ -64,9 +64,17 @@ export interface SourcingCartItem {
 	in_stock: boolean;
 	badge: string;
 	eta_label: string;
+	item_price_minor?: number;
+	delivery_charge_minor?: number;
+	origin_country?: string;
+	delivery_method?: string;
 	total_price_minor: number;
 	currency: string;
 	advance_pct: number;
+	advance_mode?: 'full_payment' | 'advance' | 'admin_quote';
+	requires_admin_quote?: boolean;
+	gap_sharing_applied?: boolean;
+	gap_discount_minor?: number;
 	advance_required_minor: number;
 	balance_on_delivery_minor: number;
 	quantity: number;

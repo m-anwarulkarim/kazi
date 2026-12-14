@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/geozone"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
+	"github.com/kazi/delivery-platform/internal/shared/tablebooking"
 	"gorm.io/gorm"
 )
 
@@ -834,6 +835,40 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		}
 	}
 
+	type capRow struct {
+		MerchantID      uuid.UUID `gorm:"column:merchant_id"`
+		BusinessType    string    `gorm:"column:business_type"`
+		ConfigDineIn    *bool     `gorm:"column:config_dine_in"`
+		ConfigDelivery  *bool     `gorm:"column:config_delivery"`
+		ConfigPickup    *bool     `gorm:"column:config_pickup"`
+		BookingEnabled  *bool     `gorm:"column:booking_enabled"`
+		OverrideEnabled *bool     `gorm:"column:override_enabled"`
+		BTFlagEnabled   *bool     `gorm:"column:bt_flag_enabled"`
+	}
+	var capRows []capRow
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT
+			m.id AS merchant_id,
+			COALESCE(m.business_type, '') AS business_type,
+			CASE WHEN m.config ? 'dine_in_enabled' AND jsonb_typeof(m.config->'dine_in_enabled') = 'boolean'
+				THEN (m.config->>'dine_in_enabled')::boolean ELSE NULL END AS config_dine_in,
+			CASE WHEN m.config ? 'delivery_enabled' AND jsonb_typeof(m.config->'delivery_enabled') = 'boolean'
+				THEN (m.config->>'delivery_enabled')::boolean ELSE NULL END AS config_delivery,
+			CASE WHEN m.config ? 'pickup_enabled' AND jsonb_typeof(m.config->'pickup_enabled') = 'boolean'
+				THEN (m.config->>'pickup_enabled')::boolean ELSE NULL END AS config_pickup,
+			mbs.enabled AS booking_enabled,
+			mfo.enabled AS override_enabled,
+			btff.enabled AS bt_flag_enabled
+		FROM merchants m
+		LEFT JOIN merchant_booking_settings mbs ON mbs.merchant_id = m.id
+		LEFT JOIN merchant_feature_overrides mfo ON mfo.merchant_id = m.id AND mfo.feature_key = 'dine_in'
+		LEFT JOIN business_type_feature_flags btff ON btff.business_type = m.business_type AND btff.feature_key = 'dine_in'
+		WHERE m.id IN ?`, merchantIDs).Scan(&capRows).Error
+	capByMerchant := make(map[uuid.UUID]capRow, len(capRows))
+	for _, cr := range capRows {
+		capByMerchant[cr.MerchantID] = cr
+	}
+
 	for _, row := range rows {
 		var zoneObj *AdminStoreZone
 		if row.ZoneID != nil && *row.ZoneID != uuid.Nil && row.ZoneName != "" {
@@ -939,6 +974,33 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			Landmark:          row.Landmark,
 			CODEnabled:        row.CODEnabled,
 			CODStatus:         codSt,
+			DineInEnabled: func() bool {
+				cr := capByMerchant[row.ID]
+				bt := cr.BusinessType
+				if bt == "" && row.BusinessType != nil {
+					bt = *row.BusinessType
+				}
+				return tablebooking.EvaluateMerchantDineInState(tablebooking.DineInStateInput{
+					BusinessType:            bt,
+					ServiceSlugs:            svcSlugs,
+					ConfigDineInEnabled:     cr.ConfigDineIn,
+					BookingSettingsEnabled:  cr.BookingEnabled,
+					FeatureOverrideEnabled:  cr.OverrideEnabled,
+					BusinessTypeFlagEnabled: cr.BTFlagEnabled,
+				}).Enabled
+			}(),
+			DeliveryEnabled: func() bool {
+				if cr, ok := capByMerchant[row.ID]; ok && cr.ConfigDelivery != nil {
+					return *cr.ConfigDelivery
+				}
+				return true
+			}(),
+			PickupEnabled: func() bool {
+				if cr, ok := capByMerchant[row.ID]; ok && cr.ConfigPickup != nil {
+					return *cr.ConfigPickup
+				}
+				return true
+			}(),
 		})
 	}
 	return items
@@ -1390,6 +1452,28 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				return err
 			}
 		}
+
+		// Sync fulfillment & Dine-In capabilities (single source of truth)
+		cfgPatch := map[string]interface{}{}
+		if req.DeliveryEnabled != nil {
+			cfgPatch["delivery_enabled"] = *req.DeliveryEnabled
+		}
+		if req.PickupEnabled != nil {
+			cfgPatch["pickup_enabled"] = *req.PickupEnabled
+		}
+		if len(cfgPatch) > 0 {
+			frag, _ := json.Marshal(cfgPatch)
+			if err := tx.Exec(`UPDATE merchants SET config = COALESCE(config, '{}'::jsonb) || ?::jsonb WHERE id = ?`, string(frag), newID).Error; err != nil {
+				return err
+			}
+		}
+		dineInVal := tablebooking.DefaultDineInForBusinessType(businessType, req.ServiceSlugs)
+		if req.DineInEnabled != nil {
+			dineInVal = *req.DineInEnabled
+		}
+		if err := tablebooking.SyncMerchantDineInEnabled(ctx, tx, newID, dineInVal, true); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -1545,6 +1629,26 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 
 		if req.ServiceSlugs != nil {
 			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, businessType, req.PrimaryServiceIDs, true); err != nil {
+				return err
+			}
+		}
+
+		// Sync fulfillment & Dine-In capabilities (single source of truth)
+		cfgPatch := map[string]interface{}{}
+		if req.DeliveryEnabled != nil {
+			cfgPatch["delivery_enabled"] = *req.DeliveryEnabled
+		}
+		if req.PickupEnabled != nil {
+			cfgPatch["pickup_enabled"] = *req.PickupEnabled
+		}
+		if len(cfgPatch) > 0 {
+			frag, _ := json.Marshal(cfgPatch)
+			if err := tx.Exec(`UPDATE merchants SET config = COALESCE(config, '{}'::jsonb) || ?::jsonb WHERE id = ?`, string(frag), id).Error; err != nil {
+				return err
+			}
+		}
+		if req.DineInEnabled != nil {
+			if err := tablebooking.SyncMerchantDineInEnabled(ctx, tx, id, *req.DineInEnabled, true); err != nil {
 				return err
 			}
 		}

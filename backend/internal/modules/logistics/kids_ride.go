@@ -109,10 +109,49 @@ type DriverCareCertRequest struct {
 }
 
 // -----------------------------------------------------------------------------
+// Child Profiles Feature Control (Admin Toggle)
+// -----------------------------------------------------------------------------
+
+const kidsChildProfilesSettingKey = "kids_rides.allow_child_profiles"
+
+func (s *logisticsService) IsChildProfilesEnabled(ctx context.Context) bool {
+	if s.db == nil {
+		return true
+	}
+	var row struct {
+		Value string `gorm:"column:value"`
+	}
+	err := s.db.WithContext(ctx).Raw(
+		`SELECT value FROM system_settings WHERE key = ? LIMIT 1`,
+		kidsChildProfilesSettingKey,
+	).Scan(&row).Error
+	if err != nil || strings.TrimSpace(row.Value) == "" {
+		return true
+	}
+	v := strings.ToLower(strings.Trim(strings.TrimSpace(row.Value), `"`))
+	return v != "false" && v != "0" && v != "off"
+}
+
+func (s *logisticsService) SetChildProfilesEnabled(ctx context.Context, enabled bool) error {
+	val := "true"
+	if !enabled {
+		val = "false"
+	}
+	return s.db.WithContext(ctx).Exec(`
+		INSERT INTO system_settings (key, value, description, updated_at)
+		VALUES (?, ?, 'Allow customers to create new child profiles in Rides / School Hub', now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`, kidsChildProfilesSettingKey, val).Error
+}
+
+// -----------------------------------------------------------------------------
 // Child Profiles Service
 // -----------------------------------------------------------------------------
 
 func (s *logisticsService) CreateChildProfile(ctx context.Context, parentID uuid.UUID, req CreateChildProfileRequest) (*models.ChildProfile, error) {
+	if !s.IsChildProfilesEnabled(ctx) {
+		return nil, newRideError(http.StatusForbidden, "CHILD_PROFILES_DISABLED", "Adding child profiles is currently disabled by administrator")
+	}
 	if strings.TrimSpace(req.FullName) == "" {
 		return nil, newRideError(http.StatusBadRequest, "", "Child full name is required")
 	}

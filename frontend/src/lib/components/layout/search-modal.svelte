@@ -429,7 +429,10 @@
 			}
 
 			const result = data?.data;
-			detectedFoods = result?.is_fallback ? [] : (result?.detected_foods ?? []);
+			const detectedList: string[] = Array.isArray(result?.detected_items) && result.detected_items.length > 0
+				? result.detected_items
+				: (result?.detected_foods ?? []);
+			detectedFoods = result?.is_fallback ? [] : detectedList;
 
 			if (detectedFoods.length > 0) {
 				const queryToUse = result?.query_used || detectedFoods[0];
@@ -448,13 +451,18 @@
 				if (prodHits.length === 0 && merchHits.length === 0) {
 					apiProducts = [];
 					apiMerchants = [];
+					// Route seamlessly to universal /search so KAZI Verified Sourcing finds non-food/external items
+					searchModal.close();
+					goto(`/search?q=${encodeURIComponent(queryToUse)}`);
 				}
 
 				toast.success(
-					`AI detected: ${detectedFoods.slice(0, 3).join(', ')}`
+					`AI identified: ${detectedFoods.slice(0, 3).join(', ')}`
 				);
 			} else {
-				imageSearchError = t('ai_could_not_identify_the_food_try_a_clearer_photo');
+				imageSearchError = i18n.isBangla
+					? 'পণ্যটি স্পষ্টভাবে চেনা যায়নি — আরও পরিষ্কার ছবি তুলে চেষ্টা করুন'
+					: 'Could not identify the product or item — try a clearer photo';
 				toast.error(imageSearchError);
 			}
 		} catch {

@@ -37,6 +37,7 @@
 		type ProductDiscountMode
 	} from '$lib/utils/product-tiers';
 	import { mediaUrl } from '$lib/utils/media-url';
+	import { resolveMerchantCoverUrl, resolveMerchantLogoUrl } from '$lib/utils/brand-media';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -70,14 +71,34 @@
 		id: string;
 		slug?: string;
 		business_name: string;
+		business_type?: string;
 		full_address?: string;
 		distance_km?: number;
 		prep_time_avg?: number;
 		location?: { lat: number; lng: number };
 		status?: string;
 		is_busy?: boolean;
+		cover_image_url?: string;
+		cover_image?: string;
+		banner_url?: string;
+		logo_url?: string;
+		logo?: string;
 	}
 	let store = $state<MartStore | null>(null);
+	let coverError = $state(false);
+	let logoError = $state(false);
+	let storeCoverSrc = $derived(resolveMerchantCoverUrl(store));
+	let storeLogoSrc = $derived(resolveMerchantLogoUrl(store));
+	$effect(() => {
+		void store?.id;
+		void storeCoverSrc;
+		coverError = false;
+	});
+	$effect(() => {
+		void store?.id;
+		void storeLogoSrc;
+		logoError = false;
+	});
 	/** the store's own currency (from its products); every price below is shown in the viewer's currency */
 	let menuCurrency = $state('');
 	const money = (amount: number) => i18n.formatPrice(amount, menuCurrency || (store as { currency?: string } | null)?.currency || country.current.currency);
@@ -195,8 +216,11 @@
 						discountMode: (p.discount_mode as ProductDiscountMode) || undefined,
 						discountTiers: normalizeDiscountTiers(p.discount_mode, p.discount_tiers).tiers,
 						discountStartsAt: p.discount_starts_at || null,
-						discountEndsAt: p.discount_ends_at || null
-					});
+						discountEndsAt: p.discount_ends_at || null,
+						...(p.meta_title ? { meta_title: p.meta_title } : {}),
+						...(p.meta_description ? { meta_description: p.meta_description } : {}),
+						...(Array.isArray(p.meta_keywords) && p.meta_keywords.length > 0 ? { meta_keywords: p.meta_keywords } : {})
+					} as TurboProduct);
 				}
 			}
 			liveProducts = dbList;
@@ -425,11 +449,53 @@
 			cart.updateQuantity(item.id, -1);
 		}
 	}
+	let seoMeta = $derived.by(() => {
+		const fallbackStore = storeName || t('kazi_turbo_mart');
+		const suffix = t('kazi_turbo_mart_grocery_delivery');
+		const qv: any = quickViewProduct;
+		const activeCat =
+			selectedCategory !== 'all'
+				? liveCategories.find((c) => c.key === selectedCategory)
+				: null;
+		const storeAny: any = store;
+
+		const title =
+			(qv?.meta_title && String(qv.meta_title).trim()) ||
+			(quickViewProduct ? `${quickViewProduct.name} — ${fallbackStore} | ${suffix}` : '') ||
+			(activeCat ? `${activeCat.name} — ${fallbackStore} | ${suffix}` : '') ||
+			(storeAny?.meta_title && String(storeAny.meta_title).trim()) ||
+			`${fallbackStore} | ${suffix}`;
+
+		const description =
+			(qv?.meta_description && String(qv.meta_description).trim()) ||
+			(quickViewProduct
+				? `Buy ${quickViewProduct.name} from ${fallbackStore} with fast delivery on KAZI Turbo Mart.`
+				: '') ||
+			(storeAny?.meta_description && String(storeAny.meta_description).trim()) ||
+			(store?.full_address
+				? `Order groceries and daily essentials from ${fallbackStore} (${store.full_address}) with KAZI Turbo Mart.`
+				: 'Order groceries and daily essentials from stores near you with KAZI Turbo Mart.');
+
+		const rawKw =
+			(Array.isArray(qv?.meta_keywords) && qv.meta_keywords.length > 0 ? qv.meta_keywords : null) ||
+			(Array.isArray(storeAny?.meta_keywords) && storeAny.meta_keywords.length > 0
+				? storeAny.meta_keywords
+				: null) ||
+			[fallbackStore, activeCat?.name, quickViewProduct?.name, 'grocery delivery'].filter(Boolean);
+
+		const keywords = rawKw.map((k: any) => String(k).trim()).filter(Boolean).join(', ');
+		return { title, description, keywords };
+	});
 </script>
 
 <svelte:head>
-	<title>{storeName || t('kazi_turbo_mart')} | {t('kazi_turbo_mart_grocery_delivery')}</title>
-	<meta name="description" content="Order groceries and daily essentials from stores near you with KAZI Turbo Mart." />
+	<title>{seoMeta.title}</title>
+	<meta name="description" content={seoMeta.description} />
+	{#if seoMeta.keywords}
+		<meta name="keywords" content={seoMeta.keywords} />
+	{/if}
+	<meta property="og:title" content={seoMeta.title} />
+	<meta property="og:description" content={seoMeta.description} />
 </svelte:head>
 
 <!-- Toast Notification -->
@@ -452,9 +518,18 @@
 				</a>
 				<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
 				<div class="flex items-center gap-2">
-					<div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-black text-lg">
-						<Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
-					</div>
+					{#if storeLogoSrc && !logoError}
+						<img
+							src={storeLogoSrc}
+							alt={storeName || 'Store logo'}
+							class="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-emerald-500/30 bg-white shadow-xs shrink-0"
+							onerror={() => (logoError = true)}
+						/>
+					{:else}
+						<div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-black text-lg">
+							<Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
+						</div>
+					{/if}
 					<div>
 						<h1 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2 leading-none">
 							<span class="bg-gradient-to-r from-emerald-500 via-teal-400 to-green-500 bg-clip-text text-transparent">
@@ -584,6 +659,35 @@
 	</div>
 
 	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 space-y-6">
+		{#if store && storeCoverSrc && !coverError}
+			<section class="relative h-36 sm:h-52 w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/70 dark:border-emerald-500/20 bg-slate-900 shadow-sm">
+				<img
+					src={storeCoverSrc}
+					alt={storeName || 'Store cover'}
+					class="w-full h-full object-cover"
+					onerror={() => (coverError = true)}
+				/>
+				<div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
+				<div class="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
+					<div class="flex items-center gap-3 min-w-0">
+						{#if storeLogoSrc && !logoError}
+							<img
+								src={storeLogoSrc}
+								alt={storeName}
+								class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white/90 shadow-lg bg-white shrink-0"
+								onerror={() => (logoError = true)}
+							/>
+						{/if}
+						<div class="min-w-0 text-white">
+							<h2 class="text-lg sm:text-2xl font-black tracking-tight truncate drop-shadow-sm">{storeName}</h2>
+							{#if store.full_address}
+								<p class="text-xs text-white/85 truncate">{store.full_address}</p>
+							{/if}
+						</div>
+					</div>
+				</div>
+			</section>
+		{/if}
 		<StoreVoucherNudge verticalSlug="grocery" merchantId={page.params.id ?? ''} />
 		{#if loadingLive && !store}
 			<div class="h-28 rounded-2xl bg-slate-200 dark:bg-emerald-950/30 animate-pulse"></div>

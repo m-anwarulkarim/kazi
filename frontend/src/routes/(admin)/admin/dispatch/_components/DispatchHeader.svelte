@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown, ShieldAlert, GitBranch } from 'lucide-svelte';
+	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, MapPin, ChevronUp, ChevronDown, ShieldAlert, GitBranch } from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import LiveIndicator from './LiveIndicator.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -66,26 +66,36 @@
 				{t('ui_dispatchers')}
 			</Button>
 		{/if}
-		{#if dispatchAccess.admin}
 		<Button
 			variant="outline"
 			size="sm"
-			onclick={() => goto('/admin/dispatch/zones#smart-dispatch-engine')}
-			class="rounded-xl text-xs font-bold h-9 cursor-pointer border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
-			title="Configure Smart Dispatch Cascade, Pre-Assignment, and Vehicle Rules"
+			href="/admin/fleet/live-map"
+			class="rounded-xl text-xs font-bold h-9 cursor-pointer"
+			title="Open Live Fleet Map (2-click Rider Placement & Route Chaining)"
 		>
-			<GitBranch class="w-3.5 h-3.5 mr-1.5" />
-			Smart Dispatch Rules
+			<MapPin class="w-3.5 h-3.5 mr-1.5 text-[#5B4DFF]" />
+			Live Fleet Map
 		</Button>
 		<Button
 			variant="outline"
 			size="sm"
-			onclick={() => goto('/admin/dispatch/zones')}
+			href="/admin/zones"
 			class="rounded-xl text-xs font-bold h-9 cursor-pointer"
-			title={t('ui_rider_zones_surge_assist_controls')}
+			title="Open Visual Zone Studio (Draw polygons & pinpoint riders)"
 		>
-			<ShieldAlert class="w-3.5 h-3.5 mr-1.5" />
-			{t('zones')}
+			<MapIcon class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+			Zone Studio
+		</Button>
+		{#if dispatchAccess.admin}
+		<Button
+			variant="outline"
+			size="sm"
+			onclick={() => goto('/admin/dispatch/zones')}
+			class="rounded-xl text-xs font-bold h-9 cursor-pointer border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+			title="Configure Smart Dispatch Cascade, Surge Assist & Vehicle Rules"
+		>
+			<GitBranch class="w-3.5 h-3.5 mr-1.5" />
+			Surge & Dispatch Rules
 		</Button>
 		{/if}
 		<Button

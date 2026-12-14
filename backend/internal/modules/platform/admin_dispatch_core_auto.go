@@ -383,7 +383,7 @@ func dispatchCoreSmartOrderAutoAssignTx(tx *gorm.DB, e *dispatchCoreEntity, id u
 				if live >= cand.Candidate.MaxCapacity {
 					continue
 				}
-				if err := dispatchCoreApplyAssign(tx, "order", id, cand.Candidate.DriverID); err != nil {
+				if err := dispatchCoreApplyAssign(tx, "order", id, cand.Candidate.DriverID, live+1); err != nil {
 					return nil, err
 				}
 				if err := tx.Exec(`UPDATE orders SET dispatch_cascade_tier = ?, updated_at = ? WHERE id = ?`, decision.Tier, now, id).Error; err != nil {
@@ -477,7 +477,7 @@ func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatc
 			exclude = append(exclude, cand.ID.String())
 			continue
 		}
-		if err := dispatchCoreApplyAssign(tx, eType, id, cand.ID); err != nil {
+		if err := dispatchCoreApplyAssign(tx, eType, id, cand.ID, live+1); err != nil {
 			return nil, err
 		}
 		drv := cand.driver()

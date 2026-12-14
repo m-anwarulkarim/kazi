@@ -17,6 +17,14 @@ var genericImageTerms = map[string]bool{
 	"homemade": true, "style": true, "special": true, "popular": true, "lunch": true,
 	"dinner": true, "breakfast": true, "grocery": true, "product": true, "products": true,
 	"bengali": true, "bangladeshi": true, "indian": true, "asian": true, "south": true,
+	// Packaging / container nouns that must never match unrelated food boxes / combos on their own
+	"box": true, "boxes": true, "pack": true, "packet": true, "packets": true,
+	"bottle": true, "bottles": true, "jar": true, "jars": true, "can": true, "cans": true,
+	"tin": true, "bag": true, "bags": true, "pouch": true, "set": true, "sets": true,
+	"kit": true, "kits": true, "combo": true, "combos": true, "piece": true, "pieces": true,
+	"pcs": true, "pair": true, "tube": true, "strip": true, "strips": true,
+	"tablet": true, "tablets": true, "capsule": true, "capsules": true,
+	"device": true, "gadget": true, "electronics": true,
 	"\u0996\u09be\u09ac\u09be\u09b0": true, "\u0996\u09be\u09a6\u09cd\u09af": true, "\u09aa\u09a6": true, "\u0986\u0987\u099f\u09c7\u09ae": true,
 }
 

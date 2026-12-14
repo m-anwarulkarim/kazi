@@ -90,6 +90,8 @@ type UpdateRestaurantRequest struct {
 	DrugLicenseNumber *string `json:"drug_license_number,omitempty"`
 	IsInstantPharmacy *bool   `json:"is_instant_pharmacy,omitempty"`
 	DineInEnabled     *bool   `json:"dine_in_enabled,omitempty"`
+	DeliveryEnabled   *bool   `json:"delivery_enabled,omitempty"`
+	PickupEnabled     *bool   `json:"pickup_enabled,omitempty"`
 	ReturnWindowDays  *int    `json:"return_window_days,omitempty"`
 	WarrantyPolicy    *string `json:"warranty_policy,omitempty"`
 
@@ -218,6 +220,10 @@ type CreateProductRequest struct {
 	SKUVariants     []ProductSKUVariantInput    `json:"sku_variants,omitempty"`
 	Addons          []ProductAddonInput         `json:"addons,omitempty"`
 	ModifierGroups  []ProductModifierGroupInput `json:"modifier_groups,omitempty"`
+	Slug            string                      `json:"slug,omitempty"`
+	MetaTitle       string                      `json:"meta_title,omitempty"`
+	MetaDescription string                      `json:"meta_description,omitempty"`
+	MetaKeywords    []string                    `json:"meta_keywords,omitempty"`
 }
 
 type UpdateItemAvailabilityRequest struct {
@@ -267,6 +273,10 @@ type UpdateProductRequest struct {
 	// Product-level VAT% override (Part 3 Task 2): omitted = untouched, null = inherit the store or
 	// country default, 0 = explicit Exempt. See NullableFloat.
 	VATRateOverride NullableFloat `json:"vat_rate_override"`
+	Slug            *string       `json:"slug,omitempty"`
+	MetaTitle       *string       `json:"meta_title,omitempty"`
+	MetaDescription *string       `json:"meta_description,omitempty"`
+	MetaKeywords    *[]string     `json:"meta_keywords,omitempty"`
 }
 
 type LinkCategoryRequest struct {

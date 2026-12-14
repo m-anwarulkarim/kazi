@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
@@ -133,7 +134,12 @@ func (h *Handler) AdminAssignRider(w http.ResponseWriter, r *http.Request) {
 		dispatchCoreFail(w, "assign", err)
 		return
 	}
-	opts := dispatchCoreAssignOpts{ForceOffline: req.ForceOffline, ExpectedProvided: provided, Expected: expected}
+	opts := dispatchCoreAssignOpts{
+		ForceOffline:     req.ForceOffline,
+		ExpectedProvided: provided,
+		Expected:         expected,
+		RouteSequence:    req.RouteSequence,
+	}
 
 	var res *dispatchCoreAssignResult
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
@@ -154,6 +160,40 @@ func (h *Handler) AdminAssignRider(w http.ResponseWriter, r *http.Request) {
 		"entity_id":          entityID,
 		"driver":             dispatchCoreDriverPayload(res.Driver),
 		"previous_driver_id": res.PrevDriver,
+		"route_sequence":     res.RouteSequence,
+		"chained":            res.Chained,
+	})
+}
+
+// AdminUpdateOrderRouteSequence updates route_sequence on an active order so Admin can reorder chained stops ↑/↓.
+func (h *Handler) AdminUpdateOrderRouteSequence(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req struct {
+		RouteSequence int `json:"route_sequence"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RouteSequence < 0 {
+		response.Error(w, http.StatusBadRequest, "Valid non-negative route_sequence is required")
+		return
+	}
+	res := h.db.WithContext(r.Context()).Exec(
+		`UPDATE orders SET route_sequence = ?, updated_at = NOW() WHERE id = ? AND archived_at IS NULL`,
+		req.RouteSequence, orderID,
+	)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update route sequence")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Order not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Route sequence updated", map[string]interface{}{
+		"order_id":       orderID,
+		"route_sequence": req.RouteSequence,
 	})
 }
 

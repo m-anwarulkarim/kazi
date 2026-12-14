@@ -41,6 +41,7 @@
   import { toast } from "svelte-sonner";
   import EmergencyHandoverModal from "./EmergencyHandoverModal.svelte";
   import OrderLiveChatDrawer from "$lib/components/orders/OrderLiveChatDrawer.svelte";
+  import LeafletMap, { type MapMarker, type MapRouteLeg } from "$lib/components/map/leaflet-map.svelte";
 
   interface Props {
     activeInProgressOrders: any;
@@ -82,6 +83,125 @@
 
   let markingArrived = $state(false);
   let uploadingDropoffPhoto = $state(false);
+  let showRouteMap = $state(true);
+
+  let multiStopRoute = $derived.by(() => {
+    const markers: MapMarker[] = [];
+    const legs: MapRouteLeg[] = [];
+    const stopCoords: Array<{ pt: [number, number]; label: string }> = [];
+
+    const hasRiderGps =
+      typeof lastLat === "number" &&
+      typeof lastLng === "number" &&
+      (lastLat !== 0 || lastLng !== 0);
+    const riderPt: [number, number] | null = hasRiderGps
+      ? [lastLat, lastLng]
+      : null;
+
+    if (riderPt) {
+      markers.push({
+        id: "rider-self",
+        lat: riderPt[0],
+        lng: riderPt[1],
+        kind: "rider",
+        color: "#00EB79",
+        ringColor: "#ffffff",
+        pulse: true,
+        tooltip: i18n.isBangla ? "আপনার লাইভ অবস্থান" : "Your Live GPS",
+      });
+    }
+
+    const ordered = [...(Array.isArray(activeInProgressOrders) ? activeInProgressOrders : [])].sort(
+      (a: any, b: any) => (a.route_sequence || 0) - (b.route_sequence || 0)
+    );
+
+    ordered.forEach((o: any, idx: number) => {
+      const n = idx + 1;
+      const st = String(o.status || "").toUpperCase();
+      const alreadyPickedUp = st === "PICKED_UP" || st === "ON_THE_WAY";
+      const pLat = o.pickup_lat ?? o.merchant?.lat ?? o.merchant?.location?.lat ?? null;
+      const pLng = o.pickup_lng ?? o.merchant?.lng ?? o.merchant?.location?.lng ?? null;
+      const dLat = o.dropoff_lat ?? o.delivery_lat ?? o.delivery_location?.lat ?? null;
+      const dLng = o.dropoff_lng ?? o.delivery_lng ?? o.delivery_location?.lng ?? null;
+
+      if (
+        !alreadyPickedUp &&
+        typeof pLat === "number" &&
+        typeof pLng === "number" &&
+        (pLat !== 0 || pLng !== 0)
+      ) {
+        const pt: [number, number] = [pLat, pLng];
+        stopCoords.push({
+          pt,
+          label: `P${n} · ${o.merchant?.business_name || "Pickup"}`,
+        });
+        markers.push({
+          id: `stop-p-${o.id}`,
+          lat: pLat,
+          lng: pLng,
+          kind: "restaurant",
+          color: "#4F46E5",
+          ringColor: "#ffffff",
+          badgeText: `P${n}`,
+          pulse: idx === 0,
+          tooltip: `Pickup #${n} (#${o.order_number}): ${o.merchant?.business_name || "Store"}`,
+        });
+      }
+
+      if (
+        typeof dLat === "number" &&
+        typeof dLng === "number" &&
+        (dLat !== 0 || dLng !== 0)
+      ) {
+        const pt: [number, number] = [dLat, dLng];
+        stopCoords.push({
+          pt,
+          label: `D${n} · ${o.delivery_address || "Dropoff"}`,
+        });
+        markers.push({
+          id: `stop-d-${o.id}`,
+          lat: dLat,
+          lng: dLng,
+          kind: "customer",
+          color: "#059669",
+          ringColor: "#ffffff",
+          badgeText: `D${n}`,
+          pulse: idx === 0 && alreadyPickedUp,
+          tooltip: `Dropoff #${n} (#${o.order_number}): ${o.delivery_address || "Customer"}`,
+        });
+      }
+    });
+
+    if (riderPt && stopCoords.length > 0) {
+      legs.push({
+        id: "rider-leg-current",
+        points: [riderPt, stopCoords[0].pt],
+        color: "#00EB79",
+        label: stopCoords[0].label,
+        animated: true,
+      });
+      if (stopCoords.length > 1) {
+        legs.push({
+          id: "rider-leg-queued",
+          points: stopCoords.map((s) => s.pt),
+          color: "#6366F1",
+          label: i18n.isBangla
+            ? `পরবর্তী ${stopCoords.length - 1}টি স্টপ`
+            : `Next ${stopCoords.length - 1} Chained Stop${stopCoords.length - 1 === 1 ? "" : "s"}`,
+          animated: true,
+        });
+      }
+    } else if (stopCoords.length >= 2) {
+      legs.push({
+        id: "rider-leg-stops",
+        points: stopCoords.map((s) => s.pt),
+        color: "#00EB79",
+        animated: true,
+      });
+    }
+
+    return { markers, legs, stopCount: stopCoords.length };
+  });
 
   // Vertical-aware copy (badge, pickup label, ready-status text, prep-time label) so a
   // grocery/pharmacy/parcel delivery never shows food/restaurant-specific wording.
@@ -399,9 +519,9 @@
   {#if activeInProgressOrders.length > 1}
     <div class="flex items-center gap-2 flex-wrap">
       <span class="text-[11px] font-bold text-muted-foreground">
-        {t("active_orders_144")}
+        {t("active_orders_144")} ({activeInProgressOrders.length})
       </span>
-      {#each activeInProgressOrders as ao}
+      {#each activeInProgressOrders as ao, idx}
         <button
           type="button"
           onclick={() => (selectedActiveOrderId = ao.id)}
@@ -410,9 +530,42 @@
             ? 'bg-primary text-white shadow-xs'
             : 'bg-background border border-border text-muted-foreground hover:bg-muted'}"
         >
-          #{ao.order_number}
+          Stop #{ao.route_sequence || idx + 1} · #{ao.order_number}
         </button>
       {/each}
+    </div>
+  {/if}
+  {#if multiStopRoute.markers.length > 0}
+    <div class="rounded-3xl border border-border bg-card overflow-hidden shadow-xs">
+      <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70 bg-muted/30">
+        <div class="flex items-center gap-2 text-xs font-extrabold text-foreground">
+          <Navigation class="w-3.5 h-3.5 text-emerald-500" />
+          <span>
+            {i18n.isBangla
+              ? `লাইভ মাল্টি-স্টপ রুট (${multiStopRoute.stopCount}টি স্টপ)`
+              : `Live Multi-Stop Route (${multiStopRoute.stopCount} stop${multiStopRoute.stopCount === 1 ? "" : "s"})`}
+          </span>
+        </div>
+        <button
+          type="button"
+          onclick={() => (showRouteMap = !showRouteMap)}
+          class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+        >
+          {showRouteMap ? (i18n.isBangla ? "ম্যাপ লুকান" : "Hide Map") : (i18n.isBangla ? "ম্যাপ দেখুন" : "Show Map")}
+        </button>
+      </div>
+      {#if showRouteMap}
+        <div class="p-2">
+          <LeafletMap
+            markers={multiStopRoute.markers}
+            routeLegs={multiStopRoute.legs}
+            animatedRoute={true}
+            live={true}
+            height="h-56 sm:h-64"
+            fitBounds={true}
+          />
+        </div>
+      {/if}
     </div>
   {/if}
   <div

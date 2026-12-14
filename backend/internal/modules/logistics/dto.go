@@ -16,8 +16,12 @@ type AvailableOrderDTO struct {
 
 type DriverOrderDTO struct {
 	models.Order
-	MerchantLandmark *string `json:"merchant_landmark,omitempty"`
-	DeliveryLandmark *string `json:"delivery_landmark,omitempty"`
+	MerchantLandmark *string  `json:"merchant_landmark,omitempty"`
+	DeliveryLandmark *string  `json:"delivery_landmark,omitempty"`
+	PickupLat        *float64 `json:"pickup_lat,omitempty"`
+	PickupLng        *float64 `json:"pickup_lng,omitempty"`
+	DropoffLat       *float64 `json:"dropoff_lat,omitempty"`
+	DropoffLng       *float64 `json:"dropoff_lng,omitempty"`
 }
 
 type UpdateLocationRequest struct {

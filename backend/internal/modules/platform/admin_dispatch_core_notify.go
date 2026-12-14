@@ -46,12 +46,31 @@ func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchC
 	ref := dispatchCoreRef(e)
 
 	// The rider is told what to do next, not just that something changed.
-	h.sendDispatchNotification(ctx, drv.UserID, e.Kind+"_assigned",
-		dispatchCoreBi("New job for you", ""),
-		dispatchCoreBi(
-			fmt.Sprintf("Dispatch gave you the %s %s. Open it to see the pickup and drop-off details, then head out.", en, ref),
-			""),
-		dispatchCoreNotifData(e, nil))
+	if res.Chained && e.Kind == "order" {
+		stopNum := res.RouteSequence
+		if stopNum <= 0 {
+			stopNum = res.ActiveCountBefore + 1
+		}
+		h.sendDispatchNotification(ctx, drv.UserID, "order_chained",
+			dispatchCoreBi("New Stop Added to Your Route (+1)", ""),
+			dispatchCoreBi(
+				fmt.Sprintf("Dispatch chained order %s as Stop #%d on your active route. Check your map for the updated multi-stop path.", ref, stopNum),
+				""),
+			dispatchCoreNotifData(e, map[string]interface{}{
+				"chained":        true,
+				"route_sequence": stopNum,
+				"stop_number":    stopNum,
+			}))
+	} else {
+		h.sendDispatchNotification(ctx, drv.UserID, e.Kind+"_assigned",
+			dispatchCoreBi("New job for you", ""),
+			dispatchCoreBi(
+				fmt.Sprintf("Dispatch gave you the %s %s. Open it to see the pickup and drop-off details, then head out.", en, ref),
+				""),
+			dispatchCoreNotifData(e, map[string]interface{}{
+				"route_sequence": res.RouteSequence,
+			}))
+	}
 
 	if res.PrevDriver != nil {
 		h.dispatchCoreNotifyDriverRemoved(ctx, *res.PrevDriver, e, "reassigned")

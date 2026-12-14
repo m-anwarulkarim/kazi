@@ -9,13 +9,17 @@
 	import ZoneSidebar from './_components/ZoneSidebar.svelte';
 	import ZoneMapCanvas from './_components/ZoneMapCanvas.svelte';
 	import ZoneInspector from './_components/ZoneInspector.svelte';
+	import RiderQuickDrawer from '$lib/components/admin/fleet/RiderQuickDrawer.svelte';
+	import RiderOrderChainPopover from '$lib/components/admin/fleet/RiderOrderChainPopover.svelte';
 	import {
 		MapPin,
 		Plus,
 		RefreshCw,
 		PanelLeft,
 		AlertTriangle,
-		Loader2
+		Loader2,
+		Bike,
+		Radio
 	} from 'lucide-svelte';
 
 	const store = new ZoneStudioStore();
@@ -41,6 +45,10 @@
 				store.redo();
 			}
 		} else if (e.key === 'Escape') {
+			if (store.placingDriver) {
+				store.cancelPlaceDriverOnMap();
+				return;
+			}
 			store.activeTool = 'select';
 		}
 	}
@@ -127,13 +135,48 @@
 			</div>
 		</div>
 
-		<div class="flex items-center gap-1.5">
+		<div class="flex flex-wrap items-center gap-1.5">
+			<a
+				href="/admin/fleet/live-map"
+				class="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-indigo-700"
+				title="Switch to Live Fleet Map & Table"
+			>
+				<MapPin class="h-3.5 w-3.5 text-[#5B4DFF]" />
+				<span>Live Fleet Map</span>
+			</a>
+			<a
+				href="/admin/dispatch"
+				class="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 md:inline-flex dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-indigo-700"
+				title="Open Dispatch Control Center"
+			>
+				<Radio class="h-3.5 w-3.5 text-emerald-600" />
+				<span>Dispatch Center</span>
+			</a>
+			<Button
+				variant={store.ridersDrawerOpen ? 'default' : 'outline'}
+				size="sm"
+				class="h-8 px-2.5 text-xs font-bold {store.ridersDrawerOpen
+					? 'bg-indigo-600 text-white hover:bg-indigo-700'
+					: 'border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-950/50'}"
+				onclick={() => {
+					store.ridersDrawerOpen = !store.ridersDrawerOpen;
+					if (store.ridersDrawerOpen) {
+						store.inspectorOpen = false;
+						store.showLiveRiders = true;
+						void store.loadLiveRiders();
+					}
+				}}
+			>
+				<Bike class="mr-1.5 h-3.5 w-3.5" />
+				<span>Riders ({formatNumber(store.liveRiders.length)})</span>
+			</Button>
 			<Button
 				variant="outline"
 				size="sm"
 				class="h-8 px-2.5 text-xs"
 				onclick={() => {
 					void store.loadAll();
+					void store.loadLiveRiders();
 					void store.loadStores();
 				}}
 				disabled={store.loading}
@@ -182,8 +225,43 @@
 			/>
 		</main>
 
-		<!-- Right Contextual Inspector (Docked on xl+, Slide-over on smaller screens) -->
-		{#if store.inspectorOpen}
+		<!-- Right Contextual Inspector or 1-Click All Riders Quick Drawer -->
+		{#if store.ridersDrawerOpen}
+			<div class="hidden w-[330px] shrink-0 xl:block">
+				<RiderQuickDrawer
+					open={true}
+					riders={store.liveRiders}
+					placingRiderId={store.placingDriver?.id ?? null}
+					selectedRiderId={store.selectedRiderId}
+					onClose={() => (store.ridersDrawerOpen = false)}
+					onFocusRider={(r) => store.focusRiderOnMap(r)}
+					onStartPlaceOnMap={(r) =>
+						store.startPlaceDriverOnMap({ id: r.id, name: r.name, zone_name: r.zone_name })}
+					onOpenChainOrder={(r) => store.openChainOrderForRider(r.id)}
+				/>
+			</div>
+
+			<div class="fixed inset-y-0 right-0 z-40 flex w-full max-w-[350px] shadow-2xl xl:hidden">
+				<div class="h-full w-full">
+					<RiderQuickDrawer
+						open={true}
+						riders={store.liveRiders}
+						placingRiderId={store.placingDriver?.id ?? null}
+						selectedRiderId={store.selectedRiderId}
+						onClose={() => (store.ridersDrawerOpen = false)}
+						onFocusRider={(r) => {
+							store.focusRiderOnMap(r);
+							store.ridersDrawerOpen = false;
+						}}
+						onStartPlaceOnMap={(r) => {
+							store.startPlaceDriverOnMap({ id: r.id, name: r.name, zone_name: r.zone_name });
+							store.ridersDrawerOpen = false;
+						}}
+						onOpenChainOrder={(r) => store.openChainOrderForRider(r.id)}
+					/>
+				</div>
+			</div>
+		{:else if store.inspectorOpen}
 			<aside class="hidden w-[330px] shrink-0 xl:block">
 				<ZoneInspector {store} onRequestDelete={() => (deleteConfirmOpen = true)} />
 			</aside>
@@ -196,6 +274,21 @@
 		{/if}
 	</div>
 </div>
+
+<RiderOrderChainPopover
+	open={store.chainOrderRider !== null}
+	rider={store.chainOrderRider}
+	onClose={() => (store.chainOrderRider = null)}
+	onAssigned={async (riderId) => {
+		store.showLiveRiders = true;
+		store.showActiveRoutes = true;
+		store.selectedRiderId = riderId;
+		await store.loadLiveRiders();
+		if (store.chainOrderRider?.id === riderId) {
+			store.openChainOrderForRider(riderId);
+		}
+	}}
+/>
 
 <!-- Delete Zone Confirmation Dialog -->
 <Dialog.Root bind:open={deleteConfirmOpen}>

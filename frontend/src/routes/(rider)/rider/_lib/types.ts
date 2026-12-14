@@ -42,6 +42,11 @@ export interface Order {
 	delivery_address: string;
 	delivery_note?: string;
 	delivery_notes?: string;
+	route_sequence?: number;
+	pickup_lat?: number | null;
+	pickup_lng?: number | null;
+	dropoff_lat?: number | null;
+	dropoff_lng?: number | null;
 	created_at: string;
 	items?: OrderItem[];
 	distance_km?: number;
@@ -84,6 +89,10 @@ export interface DriverProfile {
 	current_active_orders?: number;
 	base_lat?: number;
 	base_lng?: number;
+	assigned_lat?: number | null;
+	assigned_lng?: number | null;
+	assigned_label?: string | null;
+	assigned_at?: string | null;
 	// Country & zone binding (set by riderDuty.load(), see rider-duty.svelte.ts).
 	country_id?: string;
 	country_code?: string;

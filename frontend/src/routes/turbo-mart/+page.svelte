@@ -2,6 +2,7 @@
 	import { Zap } from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import RestaurantCardsGrid from '$lib/components/food/restaurant-cards-grid.svelte';
@@ -86,9 +87,18 @@
 		loadError = '';
 		showingAllRegions = allRegions;
 		try {
-			const url = allRegions
-				? `/restaurants/nearby?business_type=grocery_mart,retail&limit=20`
-				: `/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart,retail&limit=20`;
+			const fallbackCenter = country.defaultCenter;
+			const lat = allRegions
+				? fallbackCenter.lat
+				: Number.isFinite(userLocation.lat)
+					? userLocation.lat
+					: fallbackCenter.lat;
+			const lng = allRegions
+				? fallbackCenter.lng
+				: Number.isFinite(userLocation.lng)
+					? userLocation.lng
+					: fallbackCenter.lng;
+			const url = `/restaurants/nearby?lat=${lat}&lng=${lng}&business_type=grocery_mart,retail&limit=20`;
 			const near = await api.get<MartStore[]>(url);
 			stores = Array.isArray(near?.data) ? near.data : [];
 		} catch (e) {
@@ -101,7 +111,11 @@
 
 	let lastLoadKey = '';
 	$effect(() => {
-		const key = `${userLocation.lat.toFixed(3)},${userLocation.lng.toFixed(3)}`;
+		const cc = country.code || 'BD';
+		const fallbackCenter = country.defaultCenter;
+		const lat = Number.isFinite(userLocation.lat) ? userLocation.lat : fallbackCenter.lat;
+		const lng = Number.isFinite(userLocation.lng) ? userLocation.lng : fallbackCenter.lng;
+		const key = `${cc}_${lat.toFixed(3)},${lng.toFixed(3)}`;
 		if (key !== lastLoadKey) {
 			lastLoadKey = key;
 			loadStores();

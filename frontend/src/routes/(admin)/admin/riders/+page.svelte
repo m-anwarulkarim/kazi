@@ -555,6 +555,7 @@
 									{/if}
 								</Table.TableCell>
 								<Table.TableCell class="text-right">
+									{@const isActive = d.status === 'online' || d.status === 'busy'}
 									<div class="flex items-center justify-end gap-1 flex-wrap">
 										<a href="/admin/riders/{d.id}">
 											<Button
@@ -567,32 +568,24 @@
 												View
 											</Button>
 										</a>
-										{#if d.status !== 'online'}
-											<Button
-												variant="outline"
-												size="sm"
-												class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 cursor-pointer shadow-2xs"
-												onclick={() => setDriverStatus(d, 'online')}
-												disabled={actionInProgress === d.id}
-												title="Set Active / Online"
-											>
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer shadow-2xs {isActive
+												? 'border-emerald-300 text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100'
+												: 'border-slate-200 text-slate-600 bg-slate-50 hover:bg-slate-100'}"
+											onclick={() => setDriverStatus(d, isActive ? 'inactive' : 'online')}
+											disabled={actionInProgress === d.id}
+											title={isActive ? 'Active — click to set Inactive' : 'Inactive — click to set Active'}
+										>
+											{#if isActive}
 												<Radio class="w-3.5 h-3.5 mr-1 text-emerald-600" />
 												Active
-											</Button>
-										{/if}
-										{#if d.status !== 'inactive'}
-											<Button
-												variant="outline"
-												size="sm"
-												class="h-8 px-2 rounded-xl text-xs font-bold cursor-pointer shadow-2xs"
-												onclick={() => setDriverStatus(d, 'inactive')}
-												disabled={actionInProgress === d.id}
-												title="Set Temporarily Inactive"
-											>
+											{:else}
 												<PauseCircle class="w-3.5 h-3.5 mr-1 text-slate-500" />
 												Inactive
-											</Button>
-										{/if}
+											{/if}
+										</Button>
 										{#if d.status !== 'suspended'}
 											<Button
 												variant="outline"

@@ -607,6 +607,11 @@ func (h *Handler) fpLoadSettings(ctx context.Context, mid uuid.UUID) (fpSettings
 	}
 	if len(rows) == 0 {
 		def := fpDefaultSettings()
+		if st, stErr := tablebooking.ResolveMerchantDineInState(ctx, h.db, mid); stErr == nil {
+			def.Enabled = st.Enabled
+		} else {
+			def.Enabled = false
+		}
 		var tzRow struct {
 			Timezone string `gorm:"column:timezone"`
 		}
@@ -622,8 +627,12 @@ func (h *Handler) fpLoadSettings(ctx context.Context, mid uuid.UUID) (fpSettings
 		return def, nil
 	}
 	r := rows[0]
+	resolvedEnabled := r.Enabled
+	if st, stErr := tablebooking.ResolveMerchantDineInState(ctx, h.db, mid); stErr == nil {
+		resolvedEnabled = st.Enabled
+	}
 	s := fpSettings{
-		Enabled: r.Enabled, Timezone: r.Timezone, SlotIntervalMin: r.SlotIntervalMin, BufferMin: r.BufferMin,
+		Enabled: resolvedEnabled, Timezone: r.Timezone, SlotIntervalMin: r.SlotIntervalMin, BufferMin: r.BufferMin,
 		MaxCoversPerSlot: r.MaxCoversPerSlot, MinLeadMin: r.MinLeadMin, MaxAdvanceDays: r.MaxAdvanceDays,
 		HoldNoShowMin: r.HoldNoShowMin, MaxPartySize: r.MaxPartySize, AllowTableChoice: r.AllowTableChoice, AutoConfirm: r.AutoConfirm,
 	}
@@ -639,7 +648,7 @@ func (h *Handler) fpLoadSettings(ctx context.Context, mid uuid.UUID) (fpSettings
 func (h *Handler) fpSaveSettings(ctx context.Context, mid uuid.UUID, s fpSettings) error {
 	turns, _ := json.Marshal(s.TurnTimes)
 	hours, _ := json.Marshal(s.ServiceHours)
-	return h.db.WithContext(ctx).Exec(`
+	if err := h.db.WithContext(ctx).Exec(`
 		INSERT INTO merchant_booking_settings
 			(merchant_id, enabled, timezone, slot_interval_min, turn_times, buffer_min, max_covers_per_slot, min_lead_min,
 			 max_advance_days, hold_no_show_min, max_party_size, allow_table_choice, auto_confirm, service_hours, updated_at)
@@ -653,7 +662,10 @@ func (h *Handler) fpSaveSettings(ctx context.Context, mid uuid.UUID, s fpSetting
 			service_hours = EXCLUDED.service_hours, updated_at = now()`,
 		mid, s.Enabled, s.Timezone, s.SlotIntervalMin, string(turns), s.BufferMin, s.MaxCoversPerSlot, s.MinLeadMin,
 		s.MaxAdvanceDays, s.HoldNoShowMin, s.MaxPartySize, s.AllowTableChoice, s.AutoConfirm, string(hours),
-	).Error
+	).Error; err != nil {
+		return err
+	}
+	return tablebooking.SyncMerchantDineInEnabled(ctx, h.db, mid, s.Enabled, false)
 }
 
 func fpLock(tx *gorm.DB, mid uuid.UUID) error {

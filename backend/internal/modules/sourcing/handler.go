@@ -73,9 +73,17 @@ type CustomerSourcingCard struct {
 	ImageURL               string  `json:"image_url,omitempty"`
 	InStock                bool    `json:"in_stock"`
 	Badge                  string  `json:"badge"`
+	OriginCountry          string  `json:"origin_country,omitempty"`
+	DeliveryMethod         string  `json:"delivery_method,omitempty"`
 	ETALabel               string  `json:"eta_label"`
+	ItemPriceMinor         int64   `json:"item_price_minor"`
+	DeliveryChargeMinor    int64   `json:"delivery_charge_minor"`
 	TotalPriceMinor        int64   `json:"total_price_minor"`
 	Currency               string  `json:"currency"`
+	AdvanceMode            string  `json:"advance_mode"`
+	RequiresAdminQuote     bool    `json:"requires_admin_quote,omitempty"`
+	GapSharingApplied      bool    `json:"gap_sharing_applied,omitempty"`
+	GapDiscountMinor       int64   `json:"gap_discount_minor,omitempty"`
 	AdvancePct             float64 `json:"advance_pct"`
 	AdvanceRequiredMinor   int64   `json:"advance_required_minor"`
 	BalanceOnDeliveryMinor int64   `json:"balance_on_delivery_minor"`
@@ -140,11 +148,18 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var customerIDPtr *uuid.UUID
+	if uid := middleware.GetUserID(r); uid != uuid.Nil {
+		u := uid
+		customerIDPtr = &u
+	}
+
 	res, err := h.engine.Search(r.Context(), SearchRequest{
 		Query:         q,
 		CountryID:     countryID,
 		CountryCode:   countryCode,
 		ZoneID:        zoneID,
+		CustomerID:    customerIDPtr,
 		ExternalOnly:  true,
 		ForceAllTiers: false,
 		MaxResults:    req.MaxResults,
@@ -167,9 +182,12 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 		if item.Tier == 1 || item.Pricing == nil || item.Pricing.TotalPriceMinor <= 0 {
 			continue
 		}
-		eta := "3–7 days"
-		if item.Tier == 2 {
-			eta = "2–4 days"
+		eta := strings.TrimSpace(item.ETALabel)
+		if eta == "" {
+			eta = "3–7 days"
+			if item.Tier == 2 {
+				eta = "2–4 days"
+			}
 		}
 		key := makeCandidateKey(item.SourceURL, item.Title)
 		if h.engine.rdb != nil {
@@ -192,9 +210,17 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 			ImageURL:               proxyImageURL,
 			InStock:                item.InStock,
 			Badge:                  badge,
+			OriginCountry:          item.OriginCountry,
+			DeliveryMethod:         item.DeliveryMethod,
 			ETALabel:               eta,
+			ItemPriceMinor:         item.Pricing.ItemPriceMinor,
+			DeliveryChargeMinor:    item.Pricing.DeliveryChargeMinor,
 			TotalPriceMinor:        item.Pricing.TotalPriceMinor,
 			Currency:               item.Pricing.TargetCurrency,
+			AdvanceMode:            item.Pricing.AdvanceMode,
+			RequiresAdminQuote:     item.Pricing.RequiresAdminQuote,
+			GapSharingApplied:      item.Pricing.GapSharingApplied,
+			GapDiscountMinor:       item.Pricing.GapDiscountMinor,
 			AdvancePct:             item.Pricing.AdvancePct,
 			AdvanceRequiredMinor:   item.Pricing.AdvanceRequiredMinor,
 			BalanceOnDeliveryMinor: item.Pricing.BalanceOnDeliveryMinor,
@@ -205,10 +231,12 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "Verified sourcing results", map[string]any{
-		"enabled":          true,
-		"normalized_query": res.NormalizedQuery,
-		"currency":         res.TargetCurrency,
-		"items":            cards,
+		"enabled":              true,
+		"normalized_query":     res.NormalizedQuery,
+		"currency":             res.TargetCurrency,
+		"delivery_unavailable": res.DeliveryUnavailable,
+		"undeliverable_count":  res.UndeliverableCount,
+		"items":                cards,
 	})
 }
 
@@ -338,6 +366,10 @@ type MerchantSourcingCandidate struct {
 	InStock              bool   `json:"in_stock"`
 	ConfidenceScore      int    `json:"confidence_score"`
 	SourceCostMinor      int64  `json:"source_cost_minor"`
+	DeliveryChargeMinor  int64  `json:"delivery_charge_minor"`
+	OriginCountry        string `json:"origin_country,omitempty"`
+	DeliveryMethod       string `json:"delivery_method,omitempty"`
+	ETALabel             string `json:"eta_label,omitempty"`
 	SuggestedPriceMinor  int64  `json:"suggested_price_minor"`
 	MaxAllowedPriceMinor int64  `json:"max_allowed_price_minor"`
 	Currency             string `json:"currency"`
@@ -411,33 +443,56 @@ func (h *Handler) MerchantSearch(w http.ResponseWriter, r *http.Request) {
 			InStock:              c.InStock,
 			ConfidenceScore:      c.ConfidenceScore,
 			SourceCostMinor:      srcCost,
+			DeliveryChargeMinor:  c.Pricing.DeliveryChargeMinor,
+			OriginCountry:        c.OriginCountry,
+			DeliveryMethod:       c.DeliveryMethod,
+			ETALabel:             c.ETALabel,
 			SuggestedPriceMinor:  suggPrice,
 			MaxAllowedPriceMinor: maxPrice,
 			Currency:             c.Pricing.TargetCurrency,
 		})
 	}
 
+	var autoApproveLimitConverted *int64
+	if settings.AutoApproveLimitMinor != nil {
+		if *settings.AutoApproveLimitMinor <= 0 {
+			zero := int64(0)
+			autoApproveLimitConverted = &zero
+		} else {
+			fxCfg := LoadFXConfig(r.Context(), h.engine.db)
+			conv, _ := ConvertMinorWithConfig(*settings.AutoApproveLimitMinor, settings.SettingsCurrency, res.TargetCurrency, fxCfg)
+			autoApproveLimitConverted = &conv
+		}
+	}
+
 	response.Success(w, http.StatusOK, "External products found", map[string]any{
-		"normalized_query": res.NormalizedQuery,
-		"currency":         res.TargetCurrency,
-		"max_markup_pct":   maxMarkup,
-		"approval_mode":    settings.MerchantImportApprovalMode,
-		"items":            items,
+		"normalized_query":         res.NormalizedQuery,
+		"currency":                 res.TargetCurrency,
+		"max_markup_pct":           maxMarkup,
+		"approval_mode":            settings.MerchantImportApprovalMode,
+		"auto_approve_limit_minor": autoApproveLimitConverted,
+		"delivery_unavailable":     res.DeliveryUnavailable,
+		"undeliverable_count":      res.UndeliverableCount,
+		"items":                    items,
 	})
 }
 
 type merchantImportReq struct {
-	Title             string `json:"title"`
-	Brand             string `json:"brand"`
-	Description       string `json:"description"`
-	ImageURL          string `json:"image_url"`
-	CategoryID        string `json:"category_id"`
-	SourceURL         string `json:"source_url"`
-	SourceDomain      string `json:"source_domain"`
-	SourceCostMinor   int64  `json:"source_cost_minor"`
-	SellingPriceMinor int64  `json:"selling_price_minor"`
-	Currency          string `json:"currency"`
-	SourceTier        int    `json:"source_tier"`
+	Title               string `json:"title"`
+	Brand               string `json:"brand"`
+	Description         string `json:"description"`
+	ImageURL            string `json:"image_url"`
+	CategoryID          string `json:"category_id"`
+	SourceURL           string `json:"source_url"`
+	SourceDomain        string `json:"source_domain"`
+	SourceCostMinor     int64  `json:"source_cost_minor"`
+	SellingPriceMinor   int64  `json:"selling_price_minor"`
+	Currency            string `json:"currency"`
+	SourceTier          int    `json:"source_tier"`
+	OriginCountry       string `json:"origin_country"`
+	DeliveryMethod      string `json:"delivery_method"`
+	ETALabel            string `json:"eta_label"`
+	DeliveryChargeMinor int64  `json:"delivery_charge_minor"`
 }
 
 // MerchantImport adds a sourced external product to the merchant's store catalog,
@@ -524,13 +579,43 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	fxCfg := LoadFXConfig(r.Context(), h.engine.db)
+	autoApprove, limitConverted, approveReason := EvaluateMerchantAutoApprove(req.SellingPriceMinor, cur, settings, fxCfg)
+
 	approvalStatus := "pending_review"
 	isAvailable := false
 	prodStatus := "draft"
-	if settings.MerchantImportApprovalMode == "auto_approve" {
+	if autoApprove {
 		approvalStatus = "approved"
 		isAvailable = true
 		prodStatus = "active"
+	}
+
+	_, targetCountry, _ := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
+		CountryID: merchant.CountryID,
+	})
+	originCountry := strings.ToUpper(strings.TrimSpace(req.OriginCountry))
+	if originCountry == "" {
+		domOrURL := req.SourceURL
+		if strings.TrimSpace(domOrURL) == "" {
+			domOrURL = dom
+		}
+		originCountry = InferOriginCountry(domOrURL, cur, targetCountry)
+	}
+	_, defaultMethod, defaultETA, _ := EvaluateDeliveryFeasibility(originCountry, targetCountry, settings)
+	deliveryMethod := strings.ToLower(strings.TrimSpace(req.DeliveryMethod))
+	switch deliveryMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		deliveryMethod = defaultMethod
+	}
+	etaLabel := strings.TrimSpace(req.ETALabel)
+	if etaLabel == "" {
+		etaLabel = defaultETA
+	}
+	deliveryCharge := req.DeliveryChargeMinor
+	if deliveryCharge < 0 {
+		deliveryCharge = 0
 	}
 
 	imgArr := "{}"
@@ -547,6 +632,7 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 			is_available, status, translations,
 			sourcing_cache_id, sourcing_source_url, sourcing_source_domain,
 			sourcing_source_cost_minor, sourcing_markup_pct, sourcing_approval_status,
+			sourcing_origin_country, sourcing_delivery_method, sourcing_eta_label, sourcing_delivery_charge_minor,
 			created_at, updated_at
 		) VALUES (
 			?, ?, ?, NULLIF(?, ''), NULLIF(?, ''),
@@ -554,6 +640,7 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 			?, ?, '{}'::jsonb,
 			?, NULLIF(?, ''), NULLIF(?, ''),
 			?, ?, ?,
+			NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?,
 			now(), now()
 		)
 		RETURNING id
@@ -563,6 +650,7 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		isAvailable, prodStatus,
 		cacheID, strings.TrimSpace(req.SourceURL), dom,
 		req.SourceCostMinor, math.Round(markupPct*100)/100, approvalStatus,
+		originCountry, deliveryMethod, etaLabel, deliveryCharge,
 	).Scan(&newProductIDStr).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to import product into your store")
 		return
@@ -580,12 +668,20 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 	msg := "Product imported and submitted for Admin review"
 	if approvalStatus == "approved" {
 		msg = "Product imported and published to your store"
+	} else if approveReason != "" {
+		msg = approveReason
 	}
 	response.Success(w, http.StatusCreated, msg, map[string]any{
-		"product_id":      newProductID,
-		"approval_status": approvalStatus,
-		"is_available":    isAvailable,
-		"markup_pct":      math.Round(markupPct*100) / 100,
+		"product_id":               newProductID,
+		"approval_status":          approvalStatus,
+		"approval_reason":          approveReason,
+		"auto_approve_limit_minor": limitConverted,
+		"is_available":             isAvailable,
+		"markup_pct":               math.Round(markupPct*100) / 100,
+		"origin_country":           originCountry,
+		"delivery_method":          deliveryMethod,
+		"eta_label":                etaLabel,
+		"delivery_charge_minor":    deliveryCharge,
 	})
 }
 
@@ -611,6 +707,12 @@ type CustomerConciergeOrderDTO struct {
 	Brand                  string     `json:"brand,omitempty"`
 	ImageURL               string     `json:"image_url,omitempty"`
 	Quantity               int        `json:"quantity"`
+	OriginCountry          string     `json:"origin_country,omitempty"`
+	DeliveryMethod         string     `json:"delivery_method,omitempty"`
+	ETALabel               string     `json:"eta_label,omitempty"`
+	DeliveryChargeMinor    int64      `json:"delivery_charge_minor,omitempty"`
+	AdvancePct             float64    `json:"advance_pct,omitempty"`
+	RequiresAdminQuote     bool       `json:"requires_admin_quote,omitempty"`
 	TotalPriceMinor        int64      `json:"total_price_minor"`
 	AdvanceRequiredMinor   int64      `json:"advance_required_minor"`
 	AdvancePaidMinor       int64      `json:"advance_paid_minor"`
@@ -750,7 +852,7 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	resolvedCountryID, _, targetCurrency := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
+	resolvedCountryID, targetCountry, targetCurrency := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
 		CountryID:   countryID,
 		CountryCode: countryCode,
 	})
@@ -767,6 +869,29 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		settings,
 		rates,
 	)
+	if settings.GapSharingEnabled && cand.Pricing.PriorBaselineMinor > 0 {
+		ApplyPricingBrain(pricing, cand.Pricing.PriorBaselineMinor*int64(qty), targetCurrency, settings, rates)
+	}
+
+	originCountry := strings.ToUpper(strings.TrimSpace(cand.OriginCountry))
+	if originCountry == "" {
+		domOrURL := cand.SourceURL
+		if strings.TrimSpace(domOrURL) == "" {
+			domOrURL = cand.SourceDomain
+		}
+		originCountry = InferOriginCountry(domOrURL, cand.Pricing.SourceCurrency, targetCountry)
+	}
+	_, defaultMethod, defaultETA, _ := EvaluateDeliveryFeasibility(originCountry, targetCountry, settings)
+	deliveryMethod := strings.ToLower(strings.TrimSpace(cand.DeliveryMethod))
+	switch deliveryMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		deliveryMethod = defaultMethod
+	}
+	etaLabel := strings.TrimSpace(cand.ETALabel)
+	if etaLabel == "" {
+		etaLabel = defaultETA
+	}
 
 	snapshotJSON, _ := json.Marshal(map[string]any{
 		"title":     cand.Title,
@@ -794,7 +919,9 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 	var advancePaid int64 = 0
 
 	txErr := h.engine.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		if pricing.AdvanceRequiredMinor <= 0 {
+		if pricing.RequiresAdminQuote {
+			status = "quoted"
+		} else if pricing.AdvanceRequiredMinor <= 0 {
 			status = "advance_paid"
 		} else if payMethod == "wallet" && !isGuest {
 			var wRow struct {
@@ -836,6 +963,8 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 				source_tier, partner_source_id, source_url, source_domain,
 				product_snapshot, quantity,
 				source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
+				delivery_charge_minor, advance_pct, requires_admin_quote,
+				origin_country, delivery_method, eta_label,
 				total_price_minor, advance_required_minor, advance_paid_minor,
 				currency, status, payment_method, delivery_address, delivery_notes, customer_phone,
 				created_at, updated_at
@@ -846,6 +975,8 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 				?::jsonb, ?,
 				?, ?, ?, ?,
 				?, ?, ?,
+				NULLIF(?, ''), ?, NULLIF(?, ''),
+				?, ?, ?,
 				?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''),
 				now(), now()
 			)
@@ -855,6 +986,8 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 			sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
 			string(snapshotJSON), qty,
 			pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
+			pricing.DeliveryChargeMinor, pricing.AdvancePct, pricing.RequiresAdminQuote,
+			originCountry, deliveryMethod, etaLabel,
 			pricing.TotalPriceMinor, pricing.AdvanceRequiredMinor, advancePaid,
 			pricing.TargetCurrency, status, payMethod, address, strings.TrimSpace(req.DeliveryNotes), effectivePhone,
 		).Error
@@ -877,6 +1010,12 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		Brand:                  cand.Brand,
 		ImageURL:               cand.ImageURL,
 		Quantity:               qty,
+		OriginCountry:          originCountry,
+		DeliveryMethod:         deliveryMethod,
+		ETALabel:               etaLabel,
+		DeliveryChargeMinor:    pricing.DeliveryChargeMinor,
+		AdvancePct:             pricing.AdvancePct,
+		RequiresAdminQuote:     pricing.RequiresAdminQuote,
 		TotalPriceMinor:        pricing.TotalPriceMinor,
 		AdvanceRequiredMinor:   pricing.AdvanceRequiredMinor,
 		AdvancePaidMinor:       advancePaid,

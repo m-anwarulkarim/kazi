@@ -475,7 +475,7 @@
                 onclick={() => trackSponsoredClick(ad)}
               >
                 <img
-                  src={mediaUrl(ad.media_url || ad.banner_url) || PLACEHOLDER_IMG}
+                  src={mediaUrl(ad.media_url || (ad as { cover_image_url?: string }).cover_image_url || ad.banner_url) || PLACEHOLDER_IMG}
                   alt={ad.merchant_name}
                   class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
                   onerror={(e) => ((e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG)}

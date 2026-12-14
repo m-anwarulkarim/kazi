@@ -89,7 +89,38 @@ export class ZoneStudioStore {
 
 	// Live Fleet Riders, Active Stores, Routes & Zoom>=16 Deep Address Layer state
 	liveRiders = $state<LiveFleetRider[]>([]);
+	driverActiveJobs = $state<
+		Record<
+			string,
+			Array<{
+				id: string;
+				kind?: string;
+				ref: string;
+				status: string;
+				route_sequence?: number;
+				pickup_label: string;
+				dropoff_label: string;
+				pickup_lat?: number | null;
+				pickup_lng?: number | null;
+				dropoff_lat?: number | null;
+				dropoff_lng?: number | null;
+			}>
+		>
+	>({});
 	showLiveRiders = $state(true);
+	ridersDrawerOpen = $state(false);
+	placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
+	chainOrderRider = $state<{
+		id: string;
+		name: string;
+		status?: string;
+		is_online?: boolean;
+		lat?: number | null;
+		lng?: number | null;
+		zone_name?: string;
+		activeCount?: number;
+		maxCapacity?: number;
+	} | null>(null);
 	stores = $state<ZoneMapStoreItem[]>([]);
 	showStores = $state(true);
 	movingStoreId = $state<string | null>(null);
@@ -207,6 +238,7 @@ export class ZoneStudioStore {
 	selectZone(z: ZoneRow, flyTo = true) {
 		this.isCreating = false;
 		this.selectedZoneId = z.id;
+		this.ridersDrawerOpen = false;
 		this.inspectorOpen = true;
 		this.inspectorTab = 'details';
 		this.activeTool = 'select';
@@ -246,6 +278,7 @@ export class ZoneStudioStore {
 	startNewZone(initialTool: DrawTool = 'polygon') {
 		this.selectedZoneId = null;
 		this.isCreating = true;
+		this.ridersDrawerOpen = false;
 		this.inspectorOpen = true;
 		this.inspectorTab = 'details';
 		this.activeTool = initialTool;
@@ -672,6 +705,65 @@ export class ZoneStudioStore {
 		}
 	}
 
+	async pinpointDriverPosition(
+		driverId: string,
+		driverName: string,
+		lat: number,
+		lng: number,
+		targetZoneId?: string | null
+	) {
+		const prevLiveRiders = this.liveRiders.map((r) => ({ ...r }));
+		const targetZone = targetZoneId ? this.zones.find((z) => z.id === targetZoneId) : null;
+		const optimisticLabel = targetZone ? `Pinned in ${targetZone.name}` : 'Pinned Out-of-Zone';
+
+		this.liveRiders = this.liveRiders.map((lr) =>
+			lr.id === driverId
+				? {
+						...lr,
+						lat,
+						lng,
+						assigned_lat: lat,
+						assigned_lng: lng,
+						assigned_label: optimisticLabel,
+						zone_id: targetZone ? targetZone.id : null,
+						zone_name: targetZone ? targetZone.name : ''
+					}
+				: lr
+		);
+
+		try {
+			const res = await api.put<{
+				zone_id?: string | null;
+				zone_name?: string;
+				out_of_zone?: boolean;
+				assigned_label?: string;
+			}>(`/admin/fleet/drivers/${driverId}/position`, {
+				lat,
+				lng,
+				...(targetZoneId ? { zone_id: targetZoneId } : {})
+			});
+			if (res.success) {
+				const zName = res.data?.zone_name || targetZone?.name || '';
+				if (zName) {
+					toast.success(`Pinned "${driverName}" in ${zName}`);
+				} else {
+					toast.success(`Pinned "${driverName}" Out-of-Zone (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+				}
+				await this.loadAll(true);
+				await this.loadLiveRiders();
+				if (this.selectedZoneId) {
+					await this.loadZoneOps(this.selectedZoneId);
+				}
+			} else {
+				this.liveRiders = prevLiveRiders;
+				toast.error(res.message || 'Failed to pinpoint rider position');
+			}
+		} catch {
+			this.liveRiders = prevLiveRiders;
+			toast.error('Failed to pinpoint rider position');
+		}
+	}
+
 	private async revertDriverZone(
 		driver: ZoneDriver,
 		originalZoneId: string,
@@ -790,31 +882,134 @@ export class ZoneStudioStore {
 		}
 	}
 
+	startPlaceDriverOnMap(driver: { id: string; name: string; zone_name?: string }) {
+		this.activeTool = 'select';
+		this.inspectAddressMode = false;
+		this.showLiveRiders = true;
+		this.placingDriver = {
+			id: driver.id,
+			name: driver.name,
+			currentZoneLabel: driver.zone_name || ''
+		};
+	}
+
+	cancelPlaceDriverOnMap() {
+		this.placingDriver = null;
+	}
+
+	focusRiderOnMap(rider: { id: string; name: string; lat?: number | null; lng?: number | null; zone_name?: string }) {
+		this.showLiveRiders = true;
+		this.selectedRiderId = rider.id;
+		if (
+			typeof rider.lat === 'number' &&
+			typeof rider.lng === 'number' &&
+			Number.isFinite(rider.lat) &&
+			Number.isFinite(rider.lng) &&
+			(rider.lat !== 0 || rider.lng !== 0)
+		) {
+			this.focusTarget = {
+				lat: rider.lat,
+				lng: rider.lng,
+				zoom: 15,
+				ts: Date.now()
+			};
+		} else {
+			this.startPlaceDriverOnMap({ id: rider.id, name: rider.name, zone_name: rider.zone_name });
+			toast.info(`"${rider.name}" has no pin yet — click anywhere on the map to place them`);
+		}
+	}
+
+	openChainOrderForRider(riderId: string) {
+		const lr = this.liveRiders.find((x) => x.id === riderId);
+		if (lr) {
+			const jobsCount = this.driverActiveJobs[lr.id]?.length ?? lr.active_order_count ?? (lr.order_id ? 1 : 0);
+			this.chainOrderRider = {
+				id: lr.id,
+				name: lr.name,
+				status: lr.status,
+				is_online: lr.is_online,
+				lat: lr.lat,
+				lng: lr.lng,
+				zone_name: lr.zone_name,
+				activeCount: jobsCount,
+				maxCapacity: lr.max_capacity ?? 3
+			};
+			return;
+		}
+		const zd = this.zoneDrivers.find((x) => x.id === riderId);
+		if (zd) {
+			this.chainOrderRider = {
+				id: zd.id,
+				name: zd.name,
+				is_online: zd.is_online,
+				zone_name: this.selectedZone?.name || '',
+				activeCount: this.driverActiveJobs[zd.id]?.length ?? 0,
+				maxCapacity: 3
+			};
+		}
+	}
+
 	async loadLiveRiders() {
-		try {
-			const res = await api.get<LiveFleetRider[]>('/admin/fleet/live-riders-with-routes');
-			if (res.success && Array.isArray(res.data)) {
-				this.liveRiders = res.data;
-				return;
+		const [liveRes, fleetRes] = await Promise.allSettled([
+			api.get<LiveFleetRider[]>('/admin/fleet/live-riders-with-routes'),
+			api.get<any[]>('/admin/fleet/drivers')
+		]);
+
+		const jobsMap: ZoneStudioStore['driverActiveJobs'] = {};
+		const fleetList: any[] =
+			fleetRes.status === 'fulfilled' && fleetRes.value.success && Array.isArray(fleetRes.value.data)
+				? fleetRes.value.data
+				: [];
+
+		for (const d of fleetList) {
+			if (d?.id && Array.isArray(d.active_jobs) && d.active_jobs.length > 0) {
+				jobsMap[String(d.id)] = [...d.active_jobs].sort(
+					(a: any, b: any) => (a.route_sequence || 0) - (b.route_sequence || 0)
+				);
 			}
-		} catch {
-			try {
-				const fb = await api.get<any[]>('/admin/fleet/drivers');
-				if (fb.success && Array.isArray(fb.data)) {
-					this.liveRiders = fb.data.map((d: any) => ({
-						id: d.id,
-						name: d.name || d.full_name || d.phone || 'Rider',
-						phone: d.phone || '',
-						vehicle_type: d.vehicle_type || 'motorcycle',
-						is_online: Boolean(d.is_online),
-						status: d.status || (d.is_online ? 'online' : 'offline'),
-						zone_id: d.zone_id,
-						zone_name: d.zone_name || '',
-						lat: typeof d.lat === 'number' ? d.lat : (typeof d.current_lat === 'number' ? d.current_lat : null),
-						lng: typeof d.lng === 'number' ? d.lng : (typeof d.current_lng === 'number' ? d.current_lng : null)
-					}));
+		}
+		this.driverActiveJobs = jobsMap;
+
+		if (liveRes.status === 'fulfilled' && liveRes.value.success && Array.isArray(liveRes.value.data)) {
+			const merged = liveRes.value.data.map((lr) => {
+				const jobs = jobsMap[lr.id];
+				if (jobs && jobs.length > (lr.active_order_count ?? 0)) {
+					return { ...lr, active_order_count: jobs.length };
 				}
-			} catch {}
+				return lr;
+			});
+			this.liveRiders = merged;
+			return;
+		}
+
+		if (fleetList.length > 0) {
+			this.liveRiders = fleetList.map((d: any) => ({
+				id: d.id,
+				name: d.user?.full_name || d.name || d.full_name || d.phone || 'Rider',
+				phone: d.user?.phone || d.phone || '',
+				vehicle_type: d.vehicle_type || 'motorcycle',
+				is_online: d.status === 'online' || d.status === 'busy' || Boolean(d.is_online),
+				status: d.status || (d.is_online ? 'online' : 'offline'),
+				zone_id: d.zone_id,
+				zone_name: d.zone_name || '',
+				lat:
+					typeof d.current_location?.lat === 'number'
+						? d.current_location.lat
+						: typeof d.assigned_lat === 'number'
+							? d.assigned_lat
+							: null,
+				lng:
+					typeof d.current_location?.lng === 'number'
+						? d.current_location.lng
+						: typeof d.assigned_lng === 'number'
+							? d.assigned_lng
+							: null,
+				assigned_lat: typeof d.assigned_lat === 'number' ? d.assigned_lat : null,
+				assigned_lng: typeof d.assigned_lng === 'number' ? d.assigned_lng : null,
+				assigned_label: d.assigned_label || '',
+				active_order_count: jobsMap[d.id]?.length ?? d.active_total ?? 0,
+				max_capacity: d.max_capacity ?? d.max_concurrent_orders ?? 3
+			}));
 		}
 	}
 

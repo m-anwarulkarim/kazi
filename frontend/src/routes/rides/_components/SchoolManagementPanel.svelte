@@ -58,10 +58,12 @@
 	let {
 		children = [],
 		selectedChildId = $bindable(''),
+		allowChildProfiles = true,
 		onOpenAddChild
 	}: {
 		children: any[];
 		selectedChildId?: string;
+		allowChildProfiles?: boolean;
 		onOpenAddChild?: () => void;
 	} = $props();
 
@@ -341,9 +343,11 @@
 		{:else if children.length === 0}
 			<div class="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-5 text-center space-y-2.5">
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					{t('ui_add_a_child_profile_first_to_activate_scho')}
+					{allowChildProfiles
+						? t('ui_add_a_child_profile_first_to_activate_scho')
+						: 'Child profile registration is currently disabled by administrator.'}
 				</p>
-				{#if onOpenAddChild}
+				{#if allowChildProfiles && onOpenAddChild}
 					<Button size="sm" onclick={onOpenAddChild} class="bg-[#00EB79] text-[#04110D] font-bold text-xs rounded-xl cursor-pointer">
 						<Plus class="w-3.5 h-3.5 mr-1" />
 						{t('ui_add_child_profile_3')}

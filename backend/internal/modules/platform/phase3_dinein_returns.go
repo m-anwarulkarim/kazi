@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/tablebooking"
 	"gorm.io/gorm"
 )
 
@@ -226,6 +227,11 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if bType == "dine_in" {
+		dineInState, stErr := tablebooking.ResolveMerchantDineInState(r.Context(), h.db, mid)
+		if stErr == nil && !dineInState.Enabled {
+			response.Error(w, http.StatusForbidden, "Dine-in table booking is not enabled for this store")
+			return
+		}
 		// Merchants with a floor plan get real table assignment + availability checks.
 		result, handled, ferr := h.fpReserve(r.Context(), mid, fpReserveInput{
 			UserID: uid, GuestName: guestName, GuestPhone: guestPhone, PartySize: req.PartySize, Time: resTime,
@@ -391,7 +397,7 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 
 func (h *Handler) MerchantGetDineInTables(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleAdmin) {
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleCashier, merchantFixRoleAdmin) {
 		return
 	}
 	var m struct {

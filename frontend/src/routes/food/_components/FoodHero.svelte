@@ -91,60 +91,70 @@
         {t('your_favourite_restaurants_delivered_in_minutes')}
       </p>
 
-      <!-- Careem Signature White Pill Location + Search Bar -->
+      <!-- Flagship Luminous Double-Bezel Location + Search Pill -->
       <form
         onsubmit={handleFoodHeroSearch}
-        data-keep-light
-        class="w-full max-w-[600px] h-14 sm:h-[58px] rounded-full bg-white shadow-[0_18px_45px_rgba(0,0,0,0.48)] flex items-center pl-2 pr-2.5 border border-white/85 focus-within:ring-4 focus-within:ring-[#00EB79]/35 transition-all"
+        class="group relative w-full max-w-[680px]"
+        role="search"
+        aria-label="Search restaurants and dishes"
       >
-        <!-- Location Selector Inside Pill -->
-        <button
-          type="button"
-          onclick={() => (showLocationModal = true)}
-          data-keep-light
-          class="flex items-center gap-1.5 pl-3.5 pr-3 h-10 rounded-full hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer"
+        <div
+          class="pointer-events-none absolute -inset-1.5 rounded-full bg-gradient-to-r from-[#00EB79]/40 via-emerald-300/20 to-teal-400/35 blur-xl opacity-50 transition-all duration-500 group-hover:opacity-80 group-focus-within:opacity-100 group-focus-within:blur-2xl"
+          aria-hidden="true"
+        ></div>
+        <div
+          class="relative rounded-full p-[1.5px] bg-gradient-to-r from-[#00EB79]/75 via-white/30 to-emerald-300/55 transition-all duration-300 group-focus-within:from-[#00EB79] group-focus-within:via-[#7CFFB9]/80 group-focus-within:to-[#00EB79]"
         >
-          <MapPin class="w-4 h-4 text-[#00B860] shrink-0" />
-          <span class="truncate max-w-[85px] sm:max-w-[125px]"
-            >{userLocation.areaName || currentLocationName}</span
+          <div
+            class="relative w-full h-14 sm:h-[60px] rounded-full bg-[#061A13]/88 backdrop-blur-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.16)] flex items-center pl-2 pr-2 sm:pr-2.5 gap-1"
           >
-          <ChevronDown class="w-3.5 h-3.5 text-slate-500 shrink-0" />
-        </button>
+            <!-- Location Selector Inside Pill -->
+            <button
+              type="button"
+              onclick={() => (showLocationModal = true)}
+              class="flex items-center gap-1.5 pl-3 pr-2.5 h-10 rounded-full bg-white/[0.07] hover:bg-[#00EB79]/18 border border-white/12 hover:border-[#00EB79]/45 text-white text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer"
+            >
+              <MapPin class="w-4 h-4 text-[#00EB79] shrink-0" />
+              <span class="truncate max-w-[85px] sm:max-w-[125px]"
+                >{userLocation.areaName || currentLocationName}</span
+              >
+              <ChevronDown class="w-3.5 h-3.5 text-white/65 shrink-0" />
+            </button>
 
-        <span class="w-px h-6 bg-slate-200 shrink-0 mx-1"></span>
+            <span class="w-px h-6 bg-white/15 shrink-0 mx-1" aria-hidden="true"></span>
 
-        <!-- Search Input -->
-        <input
-          type="text"
-          bind:value={searchQuery}
-          onpaste={handleSearchPaste}
-          placeholder={t('search_for_restaurants_or_dish')}
-          data-keep-light
-          class="flex-1 min-w-0 bg-transparent border-0 outline-none px-2.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"
-        />
+            <!-- Search Input -->
+            <input
+              type="text"
+              bind:value={searchQuery}
+              onpaste={handleSearchPaste}
+              placeholder={t('search_for_restaurants_or_dish')}
+              class="flex-1 min-w-0 bg-transparent border-0 outline-none px-2 text-xs sm:text-[15px] font-medium text-white placeholder:text-white/55"
+            />
 
-        {#if searchQuery}
-          <button
-            type="button"
-            onclick={clearSearch}
-            aria-label="Clear search"
-            data-keep-light
-            class="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer mr-1"
-          >
-            <X class="w-3.5 h-3.5" />
-          </button>
-        {/if}
+            {#if searchQuery}
+              <button
+                type="button"
+                onclick={clearSearch}
+                aria-label="Clear search"
+                class="w-7 h-7 rounded-full hover:bg-white/12 text-white/60 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            {/if}
 
-        <SearchAssistButtons buttonClass="text-slate-500 hover:text-emerald-700" />
+            <SearchAssistButtons buttonClass="h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-white/[0.07] hover:bg-[#00EB79]/18 border border-white/12 hover:border-[#00EB79]/45 text-white/85 hover:text-[#00EB79] transition-all" />
 
-        <button
-          type="submit"
-          aria-label="Search food"
-          data-keep-light
-          class="w-10 h-10 rounded-full hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-        >
-          <Search class="w-5 h-5" />
-        </button>
+            <button
+              type="submit"
+              aria-label="Search food"
+              class="h-10 sm:h-11 px-3.5 sm:px-5 rounded-full bg-gradient-to-r from-[#00EB79] via-[#1AF58D] to-[#00D676] hover:from-[#12F586] hover:to-[#00E07C] text-[#041811] font-black text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_6px_22px_rgba(0,235,121,0.42)] hover:shadow-[0_8px_28px_rgba(0,235,121,0.65)] active:scale-[0.97] transition-all shrink-0 cursor-pointer"
+            >
+              <Search class="w-4 h-4" strokeWidth={2.5} />
+              <span class="hidden sm:inline">{i18n.isBangla ? 'খুঁজুন' : 'Search'}</span>
+            </button>
+          </div>
+        </div>
       </form>
 
       <!-- Two Translucent Dark Highlight Pills -->

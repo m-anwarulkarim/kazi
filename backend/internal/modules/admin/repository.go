@@ -297,18 +297,19 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 			driverIDs = append(driverIDs, d.ID)
 		}
 		var jobRows []struct {
-			DriverID     uuid.UUID `gorm:"column:driver_id"`
-			ID           uuid.UUID `gorm:"column:id"`
-			Kind         string    `gorm:"column:kind"`
-			Ref          string    `gorm:"column:ref"`
-			Status       string    `gorm:"column:status"`
-			PickupLabel  string    `gorm:"column:pickup_label"`
-			DropoffLabel string    `gorm:"column:dropoff_label"`
-			PickupLat    *float64  `gorm:"column:pickup_lat"`
-			PickupLng    *float64  `gorm:"column:pickup_lng"`
-			DropoffLat   *float64  `gorm:"column:dropoff_lat"`
-			DropoffLng   *float64  `gorm:"column:dropoff_lng"`
-			Href         string    `gorm:"column:href"`
+			DriverID      uuid.UUID `gorm:"column:driver_id"`
+			ID            uuid.UUID `gorm:"column:id"`
+			Kind          string    `gorm:"column:kind"`
+			Ref           string    `gorm:"column:ref"`
+			Status        string    `gorm:"column:status"`
+			RouteSequence int       `gorm:"column:route_sequence"`
+			PickupLabel   string    `gorm:"column:pickup_label"`
+			DropoffLabel  string    `gorm:"column:dropoff_label"`
+			PickupLat     *float64  `gorm:"column:pickup_lat"`
+			PickupLng     *float64  `gorm:"column:pickup_lng"`
+			DropoffLat    *float64  `gorm:"column:dropoff_lat"`
+			DropoffLng    *float64  `gorm:"column:dropoff_lng"`
+			Href          string    `gorm:"column:href"`
 		}
 		_ = r.db.WithContext(ctx).Raw(`
 			SELECT
@@ -317,12 +318,13 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 				'order' AS kind,
 				COALESCE(NULLIF(o.order_number, ''), 'ORD-' || UPPER(LEFT(o.id::text, 6))) AS ref,
 				o.status,
+				COALESCE(o.route_sequence, 0) AS route_sequence,
 				COALESCE(NULLIF(m.business_name, ''), 'Store') AS pickup_label,
 				COALESCE(NULLIF(o.delivery_address, ''), NULLIF(cu.full_name, ''), 'Customer') AS dropoff_label,
 				CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS pickup_lat,
 				CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS pickup_lng,
-				CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END AS dropoff_lat,
-				CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END AS dropoff_lng,
+				COALESCE(o.delivery_lat, CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END) AS dropoff_lat,
+				COALESCE(o.delivery_lng, CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END) AS dropoff_lng,
 				'/admin/orders/' || o.id::text AS href,
 				o.created_at
 			FROM orders o
@@ -338,6 +340,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 				'ride' AS kind,
 				'RID-' || UPPER(LEFT(rt.id::text, 6)) AS ref,
 				rt.status,
+				0 AS route_sequence,
 				COALESCE(NULLIF(rt.pickup_address, ''), 'Pickup') AS pickup_label,
 				COALESCE(NULLIF(rt.dropoff_address, ''), 'Dropoff') AS dropoff_label,
 				CASE WHEN rt.pickup_location IS NOT NULL THEN ST_Y(rt.pickup_location::geometry) END AS pickup_lat,
@@ -357,6 +360,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 				'parcel' AS kind,
 				COALESCE(NULLIF(p.tracking_code, ''), 'PRC-' || UPPER(LEFT(p.id::text, 6))) AS ref,
 				p.status,
+				0 AS route_sequence,
 				COALESCE(NULLIF(p.pickup_address, ''), NULLIF(p.sender_name, ''), 'Pickup') AS pickup_label,
 				COALESCE(NULLIF(p.dropoff_address, ''), NULLIF(p.receiver_name, ''), 'Dropoff') AS dropoff_label,
 				p.pickup_lat::float8 AS pickup_lat,
@@ -368,22 +372,23 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 			FROM parcel_orders p
 			WHERE p.driver_id IN ? AND p.status NOT IN ('delivered','cancelled')
 
-			ORDER BY created_at ASC
+			ORDER BY route_sequence ASC, created_at ASC
 		`, driverIDs, driverIDs, driverIDs).Scan(&jobRows).Error
 
 		for _, j := range jobRows {
 			jobsByDriver[j.DriverID] = append(jobsByDriver[j.DriverID], LiveDriverActiveJob{
-				ID:           j.ID,
-				Kind:         j.Kind,
-				Ref:          j.Ref,
-				Status:       j.Status,
-				PickupLabel:  j.PickupLabel,
-				DropoffLabel: j.DropoffLabel,
-				PickupLat:    j.PickupLat,
-				PickupLng:    j.PickupLng,
-				DropoffLat:   j.DropoffLat,
-				DropoffLng:   j.DropoffLng,
-				Href:         j.Href,
+				ID:            j.ID,
+				Kind:          j.Kind,
+				Ref:           j.Ref,
+				Status:        j.Status,
+				RouteSequence: j.RouteSequence,
+				PickupLabel:   j.PickupLabel,
+				DropoffLabel:  j.DropoffLabel,
+				PickupLat:     j.PickupLat,
+				PickupLng:     j.PickupLng,
+				DropoffLat:    j.DropoffLat,
+				DropoffLng:    j.DropoffLng,
+				Href:          j.Href,
 			})
 		}
 	}

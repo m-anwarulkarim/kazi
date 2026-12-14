@@ -13,6 +13,13 @@ type CommissionTier struct {
 	FlatMinor      int64   `json:"flat_minor"`
 }
 
+type AdvanceTier struct {
+	MinAmountMinor int64   `json:"min_amount_minor"`
+	MaxAmountMinor *int64  `json:"max_amount_minor,omitempty"`
+	AdvancePct     float64 `json:"advance_pct"`
+	Mode           string  `json:"mode"` // "full_payment" | "advance" | "admin_quote"
+}
+
 type ResolvedSettings struct {
 	ID                         uuid.UUID        `json:"id"`
 	ScopeType                  string           `json:"scope_type"`
@@ -34,6 +41,19 @@ type ResolvedSettings struct {
 	CustomerAdvancePct         float64          `json:"customer_advance_pct"`
 	MerchantMaxMarkupPct       float64          `json:"merchant_max_markup_pct"`
 	MerchantImportApprovalMode string           `json:"merchant_import_approval_mode"`
+	AutoApproveLimitMinor      *int64           `json:"auto_approve_limit_minor"`
+	GapSharingEnabled          bool             `json:"gap_sharing_enabled"`
+	GapShareMode               string           `json:"gap_share_mode"`
+	GapBuyerSharePct           float64          `json:"gap_buyer_share_pct"`
+	GapBuyerFixedMinor         int64            `json:"gap_buyer_fixed_minor"`
+	GapMinMarginPct            float64          `json:"gap_min_margin_pct"`
+	AdvanceTiersEnabled        bool             `json:"advance_tiers_enabled"`
+	AdvanceTiers               []AdvanceTier    `json:"advance_tiers"`
+	DeliverableOriginCountries []string         `json:"deliverable_origin_countries"`
+	BlockedOriginCountries     []string         `json:"blocked_origin_countries"`
+	DefaultDeliveryMethod      string           `json:"default_delivery_method"`
+	DefaultETADaysMin          int              `json:"default_eta_days_min"`
+	DefaultETADaysMax          int              `json:"default_eta_days_max"`
 }
 
 type PriceBreakdown struct {
@@ -46,7 +66,14 @@ type PriceBreakdown struct {
 	CommissionMinor        int64   `json:"commission_minor"`
 	InboundShippingMinor   int64   `json:"inbound_shipping_minor"`
 	LastMileFeeMinor       int64   `json:"last_mile_fee_minor"`
+	ItemPriceMinor         int64   `json:"item_price_minor"`
+	DeliveryChargeMinor    int64   `json:"delivery_charge_minor"`
+	PriorBaselineMinor     int64   `json:"prior_baseline_minor,omitempty"`
+	GapDiscountMinor       int64   `json:"gap_discount_minor,omitempty"`
+	GapSharingApplied      bool    `json:"gap_sharing_applied,omitempty"`
 	TotalPriceMinor        int64   `json:"total_price_minor"`
+	AdvanceMode            string  `json:"advance_mode"`
+	RequiresAdminQuote     bool    `json:"requires_admin_quote,omitempty"`
 	AdvancePct             float64 `json:"advance_pct"`
 	AdvanceRequiredMinor   int64   `json:"advance_required_minor"`
 	BalanceOnDeliveryMinor int64   `json:"balance_on_delivery_minor"`
@@ -67,12 +94,16 @@ type SourcingCandidate struct {
 	ImageURL        string          `json:"image_url,omitempty"`
 	InStock         bool            `json:"in_stock"`
 	ConfidenceScore int             `json:"confidence_score"` // 0-100
+	OriginCountry   string          `json:"origin_country,omitempty"`
+	DeliveryMethod  string          `json:"delivery_method,omitempty"`
+	ETALabel        string          `json:"eta_label,omitempty"`
+	Deliverable     bool            `json:"deliverable"`
 	Pricing         *PriceBreakdown `json:"pricing"`
 }
 
 type FilteredCandidate struct {
 	Tier         int    `json:"tier"`
-	Stage        string `json:"stage"` // "domain_blacklist" | "domain_whitelist" | "ai_match_guard" | "crawl_error" | "partner_error" | "tier_disabled"
+	Stage        string `json:"stage"` // "domain_blacklist" | "domain_whitelist" | "ai_match_guard" | "crawl_error" | "partner_error" | "tier_disabled" | "delivery_feasibility"
 	SourceDomain string `json:"source_domain"`
 	SourceURL    string `json:"source_url,omitempty"`
 	Title        string `json:"title,omitempty"`
@@ -87,6 +118,7 @@ type SearchRequest struct {
 	CountryCode   string     `json:"country_code,omitempty"`
 	ZoneID        *uuid.UUID `json:"zone_id,omitempty"`
 	MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
+	CustomerID    *uuid.UUID `json:"customer_id,omitempty"`
 	ForceAllTiers bool       `json:"force_all_tiers,omitempty"`
 	ExternalOnly  bool       `json:"external_only,omitempty"`
 	BypassCache   bool       `json:"bypass_cache,omitempty"`
@@ -102,19 +134,21 @@ type TierTimings struct {
 }
 
 type SearchResponse struct {
-	RawQuery        string              `json:"raw_query"`
-	NormalizedQuery string              `json:"normalized_query"`
-	CoreProduct     string              `json:"core_product"`
-	ExcludedTerms   []string            `json:"excluded_terms"`
-	TargetCurrency  string              `json:"target_currency"`
-	TargetCountry   string              `json:"target_country"`
-	CacheHit        bool                `json:"cache_hit"`
-	ResolvedScope   *ResolvedSettings   `json:"resolved_scope"`
-	Tier1Results    []SourcingCandidate `json:"tier1_results"`
-	Tier2Results    []SourcingCandidate `json:"tier2_results"`
-	Tier3Results    []SourcingCandidate `json:"tier3_results"`
-	Accepted        []SourcingCandidate `json:"accepted"`
-	Filtered        []FilteredCandidate `json:"filtered"`
-	Timings         TierTimings         `json:"timings"`
-	SearchedAt      time.Time           `json:"searched_at"`
+	RawQuery            string              `json:"raw_query"`
+	NormalizedQuery     string              `json:"normalized_query"`
+	CoreProduct         string              `json:"core_product"`
+	ExcludedTerms       []string            `json:"excluded_terms"`
+	TargetCurrency      string              `json:"target_currency"`
+	TargetCountry       string              `json:"target_country"`
+	CacheHit            bool                `json:"cache_hit"`
+	ResolvedScope       *ResolvedSettings   `json:"resolved_scope"`
+	Tier1Results        []SourcingCandidate `json:"tier1_results"`
+	Tier2Results        []SourcingCandidate `json:"tier2_results"`
+	Tier3Results        []SourcingCandidate `json:"tier3_results"`
+	Accepted            []SourcingCandidate `json:"accepted"`
+	Filtered            []FilteredCandidate `json:"filtered"`
+	UndeliverableCount  int                 `json:"undeliverable_count"`
+	DeliveryUnavailable bool                `json:"delivery_unavailable"`
+	Timings             TierTimings         `json:"timings"`
+	SearchedAt          time.Time           `json:"searched_at"`
 }

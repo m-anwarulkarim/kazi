@@ -177,6 +177,9 @@ type ProductCategory struct {
 	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
 	Schedule                   JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
 	Translations               JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	MetaTitle                  *string    `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription            *string    `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords               StringArr  `gorm:"type:text[];column:meta_keywords" json:"meta_keywords,omitempty"`
 
 	Children []ProductCategory `gorm:"foreignKey:ParentID" json:"children,omitempty"`
 	Products []Product         `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
@@ -252,6 +255,10 @@ type Product struct {
 	ArchivedBy      *uuid.UUID     `gorm:"type:uuid" json:"archived_by,omitempty"`
 	ArchiveReason   *string        `json:"archive_reason,omitempty"`
 	Translations    JSON           `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	Slug            *string        `gorm:"size:220;column:slug" json:"slug,omitempty"`
+	MetaTitle       *string        `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription *string        `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords    StringArr      `gorm:"type:text[];column:meta_keywords" json:"meta_keywords,omitempty"`
 	CreatedAt       time.Time      `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
@@ -312,6 +319,10 @@ type MasterProduct struct {
 	DefaultModifierGroups JSON       `gorm:"type:jsonb;column:default_modifier_groups;not null;default:'[]'" json:"default_modifier_groups,omitempty"`
 	DefaultAddons         JSON       `gorm:"type:jsonb;column:default_addons;not null;default:'[]'" json:"default_addons,omitempty"`
 	DefaultSKUVariants    JSON       `gorm:"type:jsonb;column:default_sku_variants;not null;default:'[]'" json:"default_sku_variants,omitempty"`
+	Slug                  *string    `gorm:"size:220;column:slug" json:"slug,omitempty"`
+	MetaTitle             *string    `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription       *string    `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords          StringArr  `gorm:"type:text[];column:meta_keywords" json:"meta_keywords,omitempty"`
 	IsActive              bool       `gorm:"not null;default:true;column:is_active" json:"is_active"`
 	CreatedBy        *uuid.UUID `gorm:"type:uuid;column:created_by" json:"created_by,omitempty"`
 	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`

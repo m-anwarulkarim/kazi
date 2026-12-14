@@ -35,12 +35,20 @@
 		Zap,
 		Clock,
 		ShoppingBag,
-		Bike
+		Bike,
+		Truck,
+		Sparkles,
+		ChevronDown,
+		ChevronUp,
+		SlidersHorizontal
 	} from 'lucide-svelte';
 
 	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
 	type CommissionType = 'fixed' | 'percentage' | 'tiered';
 	type ApprovalMode = 'auto_approve' | 'admin_review';
+	type GapShareMode = 'percentage' | 'fixed';
+	type AdvanceTierMode = 'full_payment' | 'advance' | 'admin_quote';
+	type DeliveryMethod = 'seller_direct' | 'own_fleet' | 'courier_api';
 	type AdapterType =
 		| 'shopify'
 		| 'woocommerce'
@@ -50,6 +58,19 @@
 		| 'serpapi_amazon'
 		| 'custom';
 	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports' | 'orders';
+
+	const DELIVERY_METHOD_OPTIONS: Array<{ value: DeliveryMethod; label: string }> = [
+		{ value: 'seller_direct', label: 'Seller Direct' },
+		{ value: 'own_fleet', label: 'Own Fleet' },
+		{ value: 'courier_api', label: 'Courier API' }
+	];
+
+	function formatDeliveryMethod(method?: string): string {
+		if (method === 'seller_direct') return 'Seller Direct';
+		if (method === 'own_fleet') return 'Own Fleet';
+		if (method === 'courier_api') return 'Courier API';
+		return method ? method.replace(/_/g, ' ') : '';
+	}
 
 	interface AdminConciergeOrder {
 		id: string;
@@ -68,7 +89,14 @@
 		commission_minor: number;
 		inbound_shipping_minor: number;
 		last_mile_fee_minor: number;
+		delivery_charge_minor?: number;
 		total_price_minor: number;
+		advance_pct?: number;
+		advance_mode?: AdvanceTierMode;
+		requires_admin_quote?: boolean;
+		origin_country?: string;
+		delivery_method?: string;
+		eta_label?: string;
 		advance_required_minor: number;
 		advance_paid_minor: number;
 		balance_on_delivery_minor: number;
@@ -100,6 +128,11 @@
 		image_url?: string;
 		price_minor: number;
 		source_cost_minor: number;
+		commission_minor?: number;
+		delivery_charge_minor?: number;
+		origin_country?: string;
+		delivery_method?: string;
+		eta_label?: string;
 		markup_pct: number;
 		currency: string;
 		source_domain: string;
@@ -120,8 +153,14 @@
 		commission_minor: number;
 		inbound_shipping_minor: number;
 		last_mile_fee_minor: number;
+		item_price_minor?: number;
+		delivery_charge_minor?: number;
 		total_price_minor: number;
 		advance_pct: number;
+		advance_mode?: AdvanceTierMode;
+		requires_admin_quote?: boolean;
+		gap_sharing_applied?: boolean;
+		gap_discount_minor?: number;
 		advance_required_minor: number;
 		balance_on_delivery_minor: number;
 	}
@@ -137,6 +176,15 @@
 		image_url?: string;
 		in_stock: boolean;
 		confidence_score: number;
+		origin_country?: string;
+		delivery_method?: string;
+		eta_label?: string;
+		item_price_minor?: number;
+		delivery_charge_minor?: number;
+		advance_mode?: AdvanceTierMode;
+		requires_admin_quote?: boolean;
+		gap_sharing_applied?: boolean;
+		gap_discount_minor?: number;
 		pricing?: TestPriceBreakdown;
 	}
 
@@ -157,6 +205,8 @@
 		target_currency: string;
 		target_country: string;
 		cache_hit: boolean;
+		delivery_unavailable?: boolean;
+		undeliverable_count?: number;
 		resolved_scope?: SourcingSettingsItem;
 		tier1_results: TestSourcingCandidate[];
 		tier2_results: TestSourcingCandidate[];
@@ -177,6 +227,13 @@
 		max_amount_minor?: number | null;
 		rate_pct: number;
 		flat_minor: number;
+	}
+
+	interface AdvanceTier {
+		min_amount_minor: number;
+		max_amount_minor?: number | null;
+		advance_pct: number;
+		mode: AdvanceTierMode;
 	}
 
 	interface SourcingSettingsItem {
@@ -200,6 +257,19 @@
 		customer_advance_pct: number;
 		merchant_max_markup_pct: number;
 		merchant_import_approval_mode: ApprovalMode;
+		auto_approve_limit_minor?: number | null;
+		gap_sharing_enabled?: boolean;
+		gap_share_mode?: GapShareMode;
+		gap_buyer_share_pct?: number;
+		gap_buyer_fixed_minor?: number;
+		gap_min_margin_pct?: number;
+		advance_tiers_enabled?: boolean;
+		advance_tiers?: AdvanceTier[];
+		deliverable_origin_countries?: string[];
+		blocked_origin_countries?: string[];
+		default_delivery_method?: DeliveryMethod;
+		default_eta_days_min?: number;
+		default_eta_days_max?: number;
 		updated_at: string;
 	}
 
@@ -311,6 +381,25 @@
 
 	let merchantMaxMarkupPct = $state<number>(25);
 	let merchantApprovalMode = $state<ApprovalMode>('admin_review');
+	let autoApproveLimitMajor = $state<string>('');
+
+	// Batch 3: Pricing Brain (Gap Sharing), Tiered Advance Slots, Delivery Feasibility & Origin Rules
+	let gapSharingEnabled = $state(false);
+	let gapShareMode = $state<GapShareMode>('percentage');
+	let gapBuyerSharePct = $state<number>(50);
+	let gapBuyerFixedMajor = $state<number>(0);
+	let gapMinMarginPct = $state<number>(5);
+
+	let advanceTiersEnabled = $state(false);
+	let advanceTiers = $state<Array<{ minMajor: number; maxMajor: string; advancePct: number; mode: AdvanceTierMode }>>([]);
+
+	let deliverableOriginCountries = $state<string[]>([]);
+	let deliverableOriginInput = $state('');
+	let blockedOriginCountries = $state<string[]>([]);
+	let blockedOriginInput = $state('');
+	let defaultDeliveryMethod = $state<DeliveryMethod>('own_fleet');
+	let defaultEtaDaysMin = $state<number>(2);
+	let defaultEtaDaysMax = $state<number>(5);
 
 	// Live price simulator
 	let simSourcePriceMajor = $state<number>(1500);
@@ -346,6 +435,16 @@
 	let importPriceOverrides = $state<Record<string, string>>({});
 	let importRejectReasons = $state<Record<string, string>>({});
 	let actingImportId = $state<string | null>(null);
+	let expandedImportQuoteId = $state<string | null>(null);
+	interface ImportQuoteDraft {
+		overridePriceMajor: string;
+		commissionMajor: string;
+		deliveryChargeMajor: string;
+		originCountry: string;
+		deliveryMethod: DeliveryMethod;
+		etaLabel: string;
+	}
+	let importQuoteDrafts = $state<Record<string, ImportQuoteDraft>>({});
 
 	// Concierge Order Desk state
 	let conciergeFilter = $state<string>('all');
@@ -358,6 +457,19 @@
 	let priceOverrideDrafts = $state<Record<string, string>>({});
 	let riderDrafts = $state<Record<string, string>>({});
 	let actingOrderId = $state<string | null>(null);
+	let expandedOrderQuoteId = $state<string | null>(null);
+	interface OrderQuoteDraft {
+		quotedTotalMajor: string;
+		commissionMajor: string;
+		deliveryChargeMajor: string;
+		advancePct: string;
+		originCountry: string;
+		deliveryMethod: DeliveryMethod;
+		etaLabel: string;
+		adminNotes: string;
+		requiresAdminQuote: boolean;
+	}
+	let orderQuoteDrafts = $state<Record<string, OrderQuoteDraft>>({});
 
 	const CONCIERGE_STATUS_OPTIONS = [
 		'quoted',
@@ -439,6 +551,83 @@
 		}
 	}
 
+	function toggleOrderQuoteEditor(ord: AdminConciergeOrder) {
+		if (expandedOrderQuoteId === ord.id) {
+			expandedOrderQuoteId = null;
+			return;
+		}
+		const deliveryMinor =
+			ord.delivery_charge_minor != null
+				? ord.delivery_charge_minor
+				: (ord.inbound_shipping_minor || 0) + (ord.last_mile_fee_minor || 0);
+		const derivedAdvPct =
+			ord.advance_pct != null
+				? ord.advance_pct
+				: ord.total_price_minor > 0
+					? Math.round((ord.advance_required_minor / ord.total_price_minor) * 100)
+					: 30;
+		const dm = (ord.delivery_method as DeliveryMethod) || defaultDeliveryMethod || 'own_fleet';
+		orderQuoteDrafts = {
+			...orderQuoteDrafts,
+			[ord.id]: {
+				quotedTotalMajor: ((ord.total_price_minor || 0) / 100).toFixed(2),
+				commissionMajor: ((ord.commission_minor || 0) / 100).toFixed(2),
+				deliveryChargeMajor: (deliveryMinor / 100).toFixed(2),
+				advancePct: String(derivedAdvPct),
+				originCountry: (ord.origin_country || '').toUpperCase(),
+				deliveryMethod: DELIVERY_METHOD_OPTIONS.some((o) => o.value === dm) ? dm : 'own_fleet',
+				etaLabel: ord.eta_label || '',
+				adminNotes: noteDrafts[ord.id] ?? ord.admin_notes ?? '',
+				requiresAdminQuote: Boolean(ord.requires_admin_quote)
+			}
+		};
+		expandedOrderQuoteId = ord.id;
+	}
+
+	async function saveOrderQuoteOverride(ord: AdminConciergeOrder) {
+		if (!canEdit || actingOrderId) return;
+		const draft = orderQuoteDrafts[ord.id];
+		if (!draft) return;
+		const body: Record<string, unknown> = {
+			admin_notes: draft.adminNotes.trim(),
+			requires_admin_quote: draft.requiresAdminQuote,
+			delivery_method: draft.deliveryMethod
+		};
+		if (draft.quotedTotalMajor.trim() !== '' && Number.isFinite(Number(draft.quotedTotalMajor)) && Number(draft.quotedTotalMajor) > 0) {
+			body.quoted_total_minor = Math.round(Number(draft.quotedTotalMajor) * 100);
+		}
+		if (draft.commissionMajor.trim() !== '' && Number.isFinite(Number(draft.commissionMajor)) && Number(draft.commissionMajor) >= 0) {
+			body.commission_minor = Math.round(Number(draft.commissionMajor) * 100);
+		}
+		if (draft.deliveryChargeMajor.trim() !== '' && Number.isFinite(Number(draft.deliveryChargeMajor)) && Number(draft.deliveryChargeMajor) >= 0) {
+			body.delivery_charge_minor = Math.round(Number(draft.deliveryChargeMajor) * 100);
+		}
+		if (draft.advancePct.trim() !== '' && Number.isFinite(Number(draft.advancePct)) && Number(draft.advancePct) >= 0 && Number(draft.advancePct) <= 100) {
+			body.advance_pct = Number(draft.advancePct);
+		}
+		if (draft.originCountry.trim()) {
+			body.origin_country = draft.originCountry.trim().toUpperCase();
+		}
+		if (draft.etaLabel.trim()) {
+			body.eta_label = draft.etaLabel.trim();
+		}
+		actingOrderId = ord.id;
+		try {
+			const res = await api.post(`/admin/sourcing/orders/${ord.id}/override-price`, body);
+			if (res.success) {
+				toast.success(`Quote saved for ${ord.order_code}`);
+				expandedOrderQuoteId = null;
+				await loadConciergeOrders();
+			} else {
+				toast.error(res.message || 'Failed to save quote override');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to save quote override');
+		} finally {
+			actingOrderId = null;
+		}
+	}
+
 	async function overrideConciergePrice(ord: AdminConciergeOrder) {
 		if (!canEdit || actingOrderId) return;
 		const raw = (priceOverrideDrafts[ord.id] || '').trim();
@@ -449,7 +638,7 @@
 		actingOrderId = ord.id;
 		try {
 			const res = await api.post(`/admin/sourcing/orders/${ord.id}/override-price`, {
-				total_price_minor: Math.round(Number(raw) * 100),
+				quoted_total_minor: Math.round(Number(raw) * 100),
 				admin_notes: noteDrafts[ord.id] || ''
 			});
 			if (res.success) {
@@ -508,18 +697,59 @@
 		}
 	}
 
-	async function approveImport(item: AdminSourcingImportItem) {
+	function toggleImportQuoteEditor(imp: AdminSourcingImportItem) {
+		if (expandedImportQuoteId === imp.id) {
+			expandedImportQuoteId = null;
+			return;
+		}
+		const dm = (imp.delivery_method as DeliveryMethod) || defaultDeliveryMethod || 'own_fleet';
+		importQuoteDrafts = {
+			...importQuoteDrafts,
+			[imp.id]: {
+				overridePriceMajor: ((imp.price_minor || 0) / 100).toFixed(2),
+				commissionMajor: imp.commission_minor != null ? (imp.commission_minor / 100).toFixed(2) : '',
+				deliveryChargeMajor: imp.delivery_charge_minor != null ? (imp.delivery_charge_minor / 100).toFixed(2) : '0',
+				originCountry: (imp.origin_country || '').toUpperCase(),
+				deliveryMethod: DELIVERY_METHOD_OPTIONS.some((o) => o.value === dm) ? dm : 'own_fleet',
+				etaLabel: imp.eta_label || ''
+			}
+		};
+		expandedImportQuoteId = imp.id;
+	}
+
+	async function approveImport(item: AdminSourcingImportItem, useQuoteDraft = false) {
 		if (!canEdit || actingImportId) return;
 		actingImportId = item.id;
 		try {
-			const rawOv = (importPriceOverrides[item.id] || '').trim();
 			const body: Record<string, unknown> = {};
-			if (rawOv !== '' && Number.isFinite(Number(rawOv)) && Number(rawOv) > 0) {
-				body.override_price_minor = Math.round(Number(rawOv) * 100);
+			if (useQuoteDraft && importQuoteDrafts[item.id]) {
+				const d = importQuoteDrafts[item.id];
+				if (d.overridePriceMajor.trim() !== '' && Number.isFinite(Number(d.overridePriceMajor)) && Number(d.overridePriceMajor) > 0) {
+					body.override_price_minor = Math.round(Number(d.overridePriceMajor) * 100);
+				}
+				if (d.commissionMajor.trim() !== '' && Number.isFinite(Number(d.commissionMajor)) && Number(d.commissionMajor) >= 0) {
+					body.commission_minor = Math.round(Number(d.commissionMajor) * 100);
+				}
+				if (d.deliveryChargeMajor.trim() !== '' && Number.isFinite(Number(d.deliveryChargeMajor)) && Number(d.deliveryChargeMajor) >= 0) {
+					body.delivery_charge_minor = Math.round(Number(d.deliveryChargeMajor) * 100);
+				}
+				if (d.originCountry.trim()) {
+					body.origin_country = d.originCountry.trim().toUpperCase();
+				}
+				body.delivery_method = d.deliveryMethod;
+				if (d.etaLabel.trim()) {
+					body.eta_label = d.etaLabel.trim();
+				}
+			} else {
+				const rawOv = (importPriceOverrides[item.id] || '').trim();
+				if (rawOv !== '' && Number.isFinite(Number(rawOv)) && Number(rawOv) > 0) {
+					body.override_price_minor = Math.round(Number(rawOv) * 100);
+				}
 			}
 			const res = await api.post(`/admin/sourcing/imports/${item.id}/approve`, body);
 			if (res.success) {
 				toast.success(`Approved "${item.name}"`);
+				if (expandedImportQuoteId === item.id) expandedImportQuoteId = null;
 				await loadImports();
 			} else {
 				toast.error(res.message || 'Failed to approve import');
@@ -688,6 +918,39 @@
 		customerAdvancePct = Number(item.customer_advance_pct ?? 30);
 		merchantMaxMarkupPct = Number(item.merchant_max_markup_pct ?? 25);
 		merchantApprovalMode = item.merchant_import_approval_mode || 'admin_review';
+		autoApproveLimitMajor =
+			item.auto_approve_limit_minor != null
+				? String(Number((item.auto_approve_limit_minor / 100).toFixed(2)))
+				: '';
+
+		gapSharingEnabled = Boolean(item.gap_sharing_enabled);
+		gapShareMode = item.gap_share_mode === 'fixed' ? 'fixed' : 'percentage';
+		gapBuyerSharePct = Number(item.gap_buyer_share_pct ?? 50);
+		gapBuyerFixedMajor = Number(((item.gap_buyer_fixed_minor || 0) / 100).toFixed(2));
+		gapMinMarginPct = Number(item.gap_min_margin_pct ?? 5);
+
+		advanceTiersEnabled = Boolean(item.advance_tiers_enabled);
+		advanceTiers = (item.advance_tiers || []).map((t) => ({
+			minMajor: Number(((t.min_amount_minor || 0) / 100).toFixed(2)),
+			maxMajor: t.max_amount_minor != null ? String(Number((t.max_amount_minor / 100).toFixed(2))) : '',
+			advancePct: Number(t.advance_pct ?? (t.mode === 'full_payment' ? 100 : t.mode === 'admin_quote' ? 0 : 30)),
+			mode: t.mode || 'advance'
+		}));
+
+		deliverableOriginCountries = Array.isArray(item.deliverable_origin_countries)
+			? [...item.deliverable_origin_countries]
+			: [];
+		blockedOriginCountries = Array.isArray(item.blocked_origin_countries)
+			? [...item.blocked_origin_countries]
+			: [];
+		defaultDeliveryMethod =
+			item.default_delivery_method === 'seller_direct' ||
+			item.default_delivery_method === 'own_fleet' ||
+			item.default_delivery_method === 'courier_api'
+				? item.default_delivery_method
+				: 'own_fleet';
+		defaultEtaDaysMin = Number(item.default_eta_days_min ?? 2);
+		defaultEtaDaysMax = Number(item.default_eta_days_max ?? 5);
 	}
 
 	function selectScope(nextType: ScopeType, nextId = '') {
@@ -735,6 +998,37 @@
 
 	function removeTierRow(idx: number) {
 		commissionTiers = commissionTiers.filter((_, i) => i !== idx);
+	}
+
+	function addAdvanceTierRow() {
+		advanceTiers = [...advanceTiers, { minMajor: 0, maxMajor: '', advancePct: 30, mode: 'advance' }];
+	}
+
+	function removeAdvanceTierRow(idx: number) {
+		advanceTiers = advanceTiers.filter((_, i) => i !== idx);
+	}
+
+	function addOriginCountries(kind: 'deliverable' | 'blocked') {
+		const raw = kind === 'deliverable' ? deliverableOriginInput : blockedOriginInput;
+		const parsed = raw
+			.split(/[,\s]+/)
+			.map((s) => s.trim().toUpperCase())
+			.filter((s) => /^[A-Z]{2,3}$/.test(s));
+		if (parsed.length === 0) {
+			toast.error('Enter 2-letter ISO country codes (e.g. BD, GB, US, AE)');
+			return;
+		}
+		if (kind === 'deliverable') {
+			const next = [...deliverableOriginCountries];
+			for (const c of parsed) if (!next.includes(c)) next.push(c);
+			deliverableOriginCountries = next;
+			deliverableOriginInput = '';
+		} else {
+			const next = [...blockedOriginCountries];
+			for (const c of parsed) if (!next.includes(c)) next.push(c);
+			blockedOriginCountries = next;
+			blockedOriginInput = '';
+		}
 	}
 
 	async function loadHealth() {
@@ -825,7 +1119,39 @@
 				last_mile_delivery_fee: Math.round((Number(lastMileFeeMajor) || 0) * 100),
 				customer_advance_pct: Number(customerAdvancePct) || 0,
 				merchant_max_markup_pct: Number(merchantMaxMarkupPct) || 0,
-				merchant_import_approval_mode: merchantApprovalMode
+				merchant_import_approval_mode: merchantApprovalMode,
+				auto_approve_limit_minor:
+					autoApproveLimitMajor.trim() === '' || !Number.isFinite(Number(autoApproveLimitMajor))
+						? null
+						: Math.max(0, Math.round(Number(autoApproveLimitMajor) * 100)),
+				gap_sharing_enabled: gapSharingEnabled,
+				gap_share_mode: gapShareMode,
+				gap_buyer_share_pct: Math.min(100, Math.max(0, Number(gapBuyerSharePct) || 0)),
+				gap_buyer_fixed_minor: Math.max(0, Math.round((Number(gapBuyerFixedMajor) || 0) * 100)),
+				gap_min_margin_pct: Math.min(100, Math.max(0, Number(gapMinMarginPct) || 0)),
+				advance_tiers_enabled: advanceTiersEnabled,
+				advance_tiers: advanceTiers.map((t) => ({
+					min_amount_minor: Math.max(0, Math.round((Number(t.minMajor) || 0) * 100)),
+					max_amount_minor:
+						t.maxMajor.trim() === '' || !Number.isFinite(Number(t.maxMajor))
+							? null
+							: Math.max(0, Math.round(Number(t.maxMajor) * 100)),
+					advance_pct:
+						t.mode === 'full_payment'
+							? 100
+							: t.mode === 'admin_quote'
+								? 0
+								: Math.min(100, Math.max(0, Number(t.advancePct) || 0)),
+					mode: t.mode
+				})),
+				deliverable_origin_countries: deliverableOriginCountries,
+				blocked_origin_countries: blockedOriginCountries,
+				default_delivery_method: defaultDeliveryMethod,
+				default_eta_days_min: Math.max(0, Math.round(Number(defaultEtaDaysMin) || 0)),
+				default_eta_days_max: Math.max(
+					Math.max(0, Math.round(Number(defaultEtaDaysMin) || 0)),
+					Math.round(Number(defaultEtaDaysMax) || 0)
+				)
 			};
 			const res = await api.put<SourcingSettingsItem>('/admin/sourcing/settings', payload);
 			if (res.success && res.data) {
@@ -1498,6 +1824,287 @@
 				</div>
 			</section>
 		</div>
+
+		<!-- Batch 3: Pricing Brain, Tiered Advance Slots & Delivery Feasibility -->
+		<div class="grid grid-cols-1 gap-5 lg:grid-cols-2 mt-5">
+			<!-- Pricing Brain (Purchase-History Gap Sharing) -->
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
+				<div class="flex items-start justify-between gap-3">
+					<div class="space-y-0.5">
+						<div class="flex items-center gap-2">
+							<Sparkles class="h-4 w-4 text-emerald-600" />
+							<h3 class="text-sm font-black text-slate-900 dark:text-white">Pricing Brain (Purchase-History Gap Sharing)</h3>
+						</div>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							Share procurement savings with buyers when KAZI sources below historical market price, while protecting minimum margin.
+						</p>
+					</div>
+					<Switch bind:checked={gapSharingEnabled} disabled={!canEdit} />
+				</div>
+
+				<div class="space-y-3 {gapSharingEnabled ? '' : 'opacity-60'}">
+					<div class="space-y-1.5">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Gap Share Mode</span>
+						<div class="grid grid-cols-2 gap-2">
+							<button
+								type="button"
+								disabled={!canEdit}
+								onclick={() => (gapShareMode = 'percentage')}
+								class="rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer {gapShareMode === 'percentage'
+									? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF] dark:bg-indigo-950/60 dark:text-indigo-300'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+							>
+								Percentage of Gap
+							</button>
+							<button
+								type="button"
+								disabled={!canEdit}
+								onclick={() => (gapShareMode = 'fixed')}
+								class="rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer {gapShareMode === 'fixed'
+									? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF] dark:bg-indigo-950/60 dark:text-indigo-300'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+							>
+								Fixed Discount ({pricingCurrSymbol.trim()})
+							</button>
+						</div>
+					</div>
+
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						{#if gapShareMode === 'percentage'}
+							<div class="space-y-1">
+								<label for="gap-buyer-pct" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+									Buyer Share of Gap (%)
+								</label>
+								<Input id="gap-buyer-pct" type="number" min="0" max="100" step="1" bind:value={gapBuyerSharePct} disabled={!canEdit} />
+							</div>
+						{:else}
+							<div class="space-y-1">
+								<label for="gap-buyer-fixed" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+									Fixed Buyer Discount ({pricingCurrSymbol.trim()})
+								</label>
+								<Input id="gap-buyer-fixed" type="number" min="0" step="1" bind:value={gapBuyerFixedMajor} disabled={!canEdit} />
+							</div>
+						{/if}
+						<div class="space-y-1">
+							<label for="gap-min-margin" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+								Min Margin Floor (%)
+							</label>
+							<Input id="gap-min-margin" type="number" min="0" max="100" step="0.5" bind:value={gapMinMarginPct} disabled={!canEdit} />
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- Delivery Feasibility & Origin Rules -->
+			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
+				<div class="space-y-0.5">
+					<div class="flex items-center gap-2">
+						<Truck class="h-4 w-4 text-[#5B4DFF]" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Delivery Feasibility &amp; Origin Rules</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Control which supplier origin countries can be fulfilled, default delivery channel, and fallback ETA window.
+					</p>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<!-- Deliverable Origin Countries -->
+					<div class="space-y-1.5">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Deliverable Origin Countries</span>
+						<div class="flex gap-1.5">
+							<Input
+								bind:value={deliverableOriginInput}
+								placeholder="e.g. BD, GB, US, AE"
+								disabled={!canEdit}
+								class="h-8 text-xs uppercase"
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addOriginCountries('deliverable');
+									}
+								}}
+							/>
+							<Button type="button" size="sm" variant="outline" disabled={!canEdit} onclick={() => addOriginCountries('deliverable')} class="h-8 shrink-0 text-xs cursor-pointer">
+								<Plus class="h-3.5 w-3.5" />
+							</Button>
+						</div>
+						<div class="flex flex-wrap gap-1 min-h-[1.75rem]">
+							{#each deliverableOriginCountries as cc (cc)}
+								<span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+									<span>{cc}</span>
+									{#if canEdit}
+										<button
+											type="button"
+											onclick={() => (deliverableOriginCountries = deliverableOriginCountries.filter((c) => c !== cc))}
+											aria-label={`Remove ${cc}`}
+											class="text-emerald-600 hover:text-rose-600 cursor-pointer"
+										>
+											<X class="h-3 w-3" />
+										</button>
+									{/if}
+								</span>
+							{:else}
+								<span class="text-[11px] text-slate-400 italic">Blank = all non-blocked origins allowed</span>
+							{/each}
+						</div>
+					</div>
+
+					<!-- Blocked Origin Countries -->
+					<div class="space-y-1.5">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Blocked Origin Countries</span>
+						<div class="flex gap-1.5">
+							<Input
+								bind:value={blockedOriginInput}
+								placeholder="e.g. CN, RU"
+								disabled={!canEdit}
+								class="h-8 text-xs uppercase"
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addOriginCountries('blocked');
+									}
+								}}
+							/>
+							<Button type="button" size="sm" variant="outline" disabled={!canEdit} onclick={() => addOriginCountries('blocked')} class="h-8 shrink-0 text-xs cursor-pointer">
+								<Plus class="h-3.5 w-3.5" />
+							</Button>
+						</div>
+						<div class="flex flex-wrap gap-1 min-h-[1.75rem]">
+							{#each blockedOriginCountries as cc (cc)}
+								<span class="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/40 px-2 py-0.5 text-[11px] font-bold text-rose-800 dark:text-rose-200">
+									<span>{cc}</span>
+									{#if canEdit}
+										<button
+											type="button"
+											onclick={() => (blockedOriginCountries = blockedOriginCountries.filter((c) => c !== cc))}
+											aria-label={`Remove ${cc}`}
+											class="text-rose-600 hover:text-rose-800 cursor-pointer"
+										>
+											<X class="h-3 w-3" />
+										</button>
+									{/if}
+								</span>
+							{:else}
+								<span class="text-[11px] text-slate-400 italic">No origin countries blocked</span>
+							{/each}
+						</div>
+					</div>
+				</div>
+
+				<div class="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+					<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Default Delivery Method</span>
+					<div class="grid grid-cols-3 gap-2">
+						{#each DELIVERY_METHOD_OPTIONS as opt (opt.value)}
+							<button
+								type="button"
+								disabled={!canEdit}
+								onclick={() => (defaultDeliveryMethod = opt.value)}
+								class="rounded-xl border px-2.5 py-2 text-xs font-bold transition-all cursor-pointer {defaultDeliveryMethod === opt.value
+									? 'border-[#5B4DFF] bg-indigo-50 text-[#5B4DFF] dark:bg-indigo-950/60 dark:text-indigo-300'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+							>
+								{opt.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div class="grid grid-cols-2 gap-3">
+					<div class="space-y-1">
+						<label for="eta-min" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Default ETA Min (Days)</label>
+						<Input id="eta-min" type="number" min="0" step="1" bind:value={defaultEtaDaysMin} disabled={!canEdit} />
+					</div>
+					<div class="space-y-1">
+						<label for="eta-max" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Default ETA Max (Days)</label>
+						<Input id="eta-max" type="number" min="0" step="1" bind:value={defaultEtaDaysMax} disabled={!canEdit} />
+					</div>
+				</div>
+			</section>
+		</div>
+
+		<!-- Tiered Advance Payment Slots -->
+		<section class="mt-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div class="space-y-0.5">
+					<div class="flex items-center gap-2">
+						<BadgeDollarSign class="h-4 w-4 text-[#5B4DFF]" />
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Tiered Advance Payment Slots</h3>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Define amount brackets ({pricingCurrSymbol.trim()}) that dynamically switch between 100% Full Payment, partial Advance %, or manual Admin Quote.
+					</p>
+				</div>
+				<div class="flex items-center gap-3">
+					{#if canEdit}
+						<Button type="button" size="sm" variant="outline" onclick={addAdvanceTierRow} class="h-8 rounded-xl text-xs font-bold cursor-pointer">
+							<Plus class="h-3.5 w-3.5 mr-1" /> Add Slot
+						</Button>
+					{/if}
+					<Switch bind:checked={advanceTiersEnabled} disabled={!canEdit} />
+				</div>
+			</div>
+
+			<div class="space-y-2.5 {advanceTiersEnabled ? '' : 'opacity-60'}">
+				{#each advanceTiers as slot, idx (idx)}
+					<div class="grid grid-cols-1 gap-2.5 lg:grid-cols-12 items-end rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-3">
+						<div class="lg:col-span-2">
+							<span class="block text-[10px] font-bold text-slate-400 mb-0.5">Min ({pricingCurrSymbol.trim()})</span>
+							<Input type="number" min="0" bind:value={slot.minMajor} disabled={!canEdit} class="h-8 text-xs font-mono" />
+						</div>
+						<div class="lg:col-span-2">
+							<span class="block text-[10px] font-bold text-slate-400 mb-0.5">Max (blank = ∞)</span>
+							<Input type="text" bind:value={slot.maxMajor} placeholder="∞" disabled={!canEdit} class="h-8 text-xs font-mono" />
+						</div>
+						<div class="lg:col-span-5">
+							<span class="block text-[10px] font-bold text-slate-400 mb-0.5">Payment Mode</span>
+							<div class="grid grid-cols-3 gap-1">
+								{#each ([
+									{ value: 'full_payment', label: 'Full Payment 100%' },
+									{ value: 'advance', label: 'Advance %' },
+									{ value: 'admin_quote', label: 'Admin Quote' }
+								] as const) as modeOpt (modeOpt.value)}
+									<button
+										type="button"
+										disabled={!canEdit}
+										onclick={() => {
+											slot.mode = modeOpt.value;
+											if (modeOpt.value === 'full_payment') slot.advancePct = 100;
+											if (modeOpt.value === 'admin_quote') slot.advancePct = 0;
+										}}
+										class="rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-all cursor-pointer truncate {slot.mode === modeOpt.value
+											? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+											: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50'}"
+									>
+										{modeOpt.label}
+									</button>
+								{/each}
+							</div>
+						</div>
+						<div class="lg:col-span-2">
+							<span class="block text-[10px] font-bold text-slate-400 mb-0.5">Advance %</span>
+							<Input
+								type="number"
+								min="0"
+								max="100"
+								step="1"
+								bind:value={slot.advancePct}
+								disabled={!canEdit || slot.mode !== 'advance'}
+								class="h-8 text-xs font-mono"
+							/>
+						</div>
+						<div class="lg:col-span-1 flex justify-end">
+							{#if canEdit}
+								<Button type="button" size="sm" variant="ghost" onclick={() => removeAdvanceTierRow(idx)} class="h-8 text-rose-600 cursor-pointer">
+									<Trash2 class="h-3.5 w-3.5" />
+								</Button>
+							{/if}
+						</div>
+					</div>
+				{:else}
+					<p class="text-xs text-slate-400 italic">No advance slots configured yet — click "+ Add Slot" to add amount-based payment rules.</p>
+				{/each}
+			</div>
+		</section>
 	{:else if activeTab === 'merchant'}
 		<!-- TAB 4: Merchant Import Controls -->
 		<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1555,8 +2162,44 @@
 							: 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 					>
 						<div class="text-xs font-black text-slate-900 dark:text-white">Auto-Approve</div>
-						<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publish immediately when within markup & domain rules.</div>
+						<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Publish immediately when within markup &amp; domain rules.</div>
 					</button>
+				</div>
+			</section>
+
+			<!-- Auto-Approve Amount Limit (Global default + Merchant override) -->
+			<section class="lg:col-span-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-2xs">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Auto-Approve Amount Limit</h3>
+					<Badge variant="outline" class="text-[10px] font-bold">
+						Scope: {scopeType === 'global' ? 'Global Default' : `${scopeType.toUpperCase()} Override`} ({activeSettingsCurrency})
+					</Badge>
+				</div>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					Cap the maximum selling price a merchant can auto-publish without Admin review. Items above this threshold are routed to the Admin Approval &amp; Quotation Queue.
+				</p>
+				<div class="max-w-sm space-y-1.5">
+					<label for="m-auto-limit" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						Auto-Approve Threshold ({pricingCurrSymbol.trim()})
+					</label>
+					<div class="relative">
+						<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
+							{pricingCurrSymbol.trim()}
+						</span>
+						<Input
+							id="m-auto-limit"
+							type="number"
+							min="0"
+							step="1"
+							bind:value={autoApproveLimitMajor}
+							placeholder="Unlimited"
+							disabled={!canEdit}
+							class="pl-8 font-mono"
+						/>
+					</div>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400">
+						Leave blank = Unlimited, 0 = All require Admin review, &gt; 0 = Auto-approve up to this amount
+					</p>
 				</div>
 			</section>
 		</div>
@@ -1635,6 +2278,22 @@
 					</span>
 				</div>
 
+				{#if testResult.delivery_unavailable}
+					<div class="flex items-start gap-3 rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">
+						<AlertTriangle class="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+						<div>
+							<p class="font-black">
+								Found undeliverable candidates only — customers will see 'We're currently unable to deliver this item to your area'
+							</p>
+							{#if (testResult.undeliverable_count ?? 0) > 0}
+								<p class="mt-0.5 text-[11px] opacity-85">
+									{testResult.undeliverable_count} candidate{testResult.undeliverable_count === 1 ? '' : 's'} filtered due to Origin Country / Delivery Feasibility rules.
+								</p>
+							{/if}
+						</div>
+					</div>
+				{/if}
+
 				<!-- Accepted Candidates -->
 				<section class="space-y-3">
 					<div class="flex items-center justify-between">
@@ -1651,6 +2310,12 @@
 
 					<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
 						{#each testResult.accepted as item, idx (idx + (item.source_url || item.title))}
+							{@const delMinor = item.pricing?.delivery_charge_minor ?? item.delivery_charge_minor}
+							{@const itemPriceMinor = item.pricing?.item_price_minor ?? item.item_price_minor}
+							{@const advMode = item.pricing?.advance_mode ?? item.advance_mode}
+							{@const reqAdminQuote = Boolean(item.pricing?.requires_admin_quote ?? item.requires_admin_quote)}
+							{@const gapApplied = Boolean(item.pricing?.gap_sharing_applied ?? item.gap_sharing_applied)}
+							{@const gapDiscount = item.pricing?.gap_discount_minor ?? item.gap_discount_minor ?? 0}
 							<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-2xs">
 								<div class="flex gap-3">
 									{#if item.image_url}
@@ -1679,6 +2344,29 @@
 											<Badge variant="outline" class="text-[10px] font-bold">
 												Match {item.confidence_score}%
 											</Badge>
+											{#if item.origin_country}
+												<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
+													Origin: {item.origin_country}
+												</Badge>
+											{/if}
+											{#if item.delivery_method}
+												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+													<Truck class="h-2.5 w-2.5" />
+													{formatDeliveryMethod(item.delivery_method)}
+												</Badge>
+											{/if}
+											{#if item.eta_label}
+												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+													<Clock class="h-2.5 w-2.5" />
+													{item.eta_label}
+												</Badge>
+											{/if}
+											{#if gapApplied}
+												<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold gap-0.5">
+													<Sparkles class="h-2.5 w-2.5" />
+													Gap Shared{gapDiscount > 0 ? ` (-${fmtMinor(gapDiscount, item.pricing?.target_currency || testResult.target_currency)})` : ''}
+												</Badge>
+											{/if}
 										</div>
 										<p class="text-xs font-black text-slate-900 dark:text-white line-clamp-2">{item.title}</p>
 										{#if item.merchant_name || item.brand}
@@ -1688,12 +2376,32 @@
 								</div>
 
 								{#if item.pricing}
-									<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 p-2.5 text-[11px]">
+									<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 p-2.5 text-[11px]">
 										<div>
-											<div class="text-slate-400">Source Cost</div>
+											<div class="text-slate-400">Item Price</div>
 											<div class="font-mono font-bold text-slate-800 dark:text-slate-100">
-												{fmtMinor(item.pricing.source_cost_minor, item.pricing.target_currency)}
+												{fmtMinor(
+													itemPriceMinor != null && itemPriceMinor > 0
+														? itemPriceMinor
+														: item.pricing.source_cost_minor + item.pricing.commission_minor,
+													item.pricing.target_currency
+												)}
 											</div>
+										</div>
+										<div>
+											<div class="text-slate-400">Delivery</div>
+											{#if delMinor === 0}
+												<span class="inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300 mt-0.5">
+													Free Delivery
+												</span>
+											{:else}
+												<div class="font-mono font-bold text-slate-800 dark:text-slate-100">
+													{fmtMinor(
+														delMinor ?? item.pricing.inbound_shipping_minor + item.pricing.last_mile_fee_minor,
+														item.pricing.target_currency
+													)}
+												</div>
+											{/if}
 										</div>
 										<div>
 											<div class="text-slate-400">Commission</div>
@@ -1708,10 +2416,20 @@
 											</div>
 										</div>
 										<div>
-											<div class="text-slate-400">Advance ({item.pricing.advance_pct}%)</div>
-											<div class="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-												{fmtMinor(item.pricing.advance_required_minor, item.pricing.target_currency)}
-											</div>
+											<div class="text-slate-400">Advance Mode</div>
+											{#if reqAdminQuote || advMode === 'admin_quote'}
+												<span class="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 mt-0.5">
+													Admin Quote
+												</span>
+											{:else if advMode === 'full_payment' || item.pricing.advance_pct >= 100}
+												<span class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 mt-0.5">
+													100% Full Payment
+												</span>
+											{:else}
+												<div class="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+													{item.pricing.advance_pct}% ({fmtMinor(item.pricing.advance_required_minor, item.pricing.target_currency)})
+												</div>
+											{/if}
 										</div>
 									</div>
 								{/if}
@@ -1868,12 +2586,30 @@
 											{#if imp.source_domain}
 												<Badge variant="outline" class="text-[10px] font-mono">{imp.source_domain}</Badge>
 											{/if}
+											{#if imp.origin_country}
+												<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
+													Origin: {imp.origin_country}
+												</Badge>
+											{/if}
+											{#if imp.eta_label}
+												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+													<Clock class="h-2.5 w-2.5" />
+													{imp.eta_label}
+												</Badge>
+											{/if}
 										</div>
 										<p class="text-sm font-black text-slate-900 dark:text-white">{imp.name}</p>
 										<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
 											<span>Source Cost: <strong class="font-mono text-slate-800 dark:text-slate-100">{fmtMinor(imp.source_cost_minor, imp.currency)}</strong></span>
 											<span>Merchant Price: <strong class="font-mono text-[#5B4DFF]">{fmtMinor(imp.price_minor, imp.currency)}</strong></span>
 											<span>Markup: <strong class="font-mono">{Number(imp.markup_pct || 0).toFixed(1)}%</strong></span>
+											{#if imp.delivery_charge_minor === 0}
+												<span class="inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+													Free Delivery
+												</span>
+											{:else if (imp.delivery_charge_minor ?? 0) > 0}
+												<span>Delivery: <strong class="font-mono text-slate-800 dark:text-slate-100">{fmtMinor(imp.delivery_charge_minor, imp.currency)}</strong></span>
+											{/if}
 										</div>
 										{#if imp.source_url}
 											<a href={imp.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
@@ -1889,19 +2625,26 @@
 								{#if canEdit}
 									<div class="flex flex-col gap-2 sm:w-72 shrink-0">
 										<div class="flex gap-1.5">
-											<Input
-												type="number"
-												min="0"
-												step="1"
-												bind:value={importPriceOverrides[imp.id]}
-												placeholder={`Override (${(imp.price_minor / 100).toFixed(0)})`}
-												class="h-8 text-xs font-mono"
-											/>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												onclick={() => toggleImportQuoteEditor(imp)}
+												class="h-8 flex-1 rounded-xl border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold gap-1 cursor-pointer"
+											>
+												<SlidersHorizontal class="h-3.5 w-3.5" />
+												<span>Edit Quote</span>
+												{#if expandedImportQuoteId === imp.id}
+													<ChevronUp class="h-3.5 w-3.5" />
+												{:else}
+													<ChevronDown class="h-3.5 w-3.5" />
+												{/if}
+											</Button>
 											<Button
 												type="button"
 												size="sm"
 												disabled={actingImportId === imp.id}
-												onclick={() => approveImport(imp)}
+												onclick={() => approveImport(imp, false)}
 												class="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
 											>
 												Approve
@@ -1928,6 +2671,77 @@
 									</div>
 								{/if}
 							</div>
+
+							{#if canEdit && expandedImportQuoteId === imp.id && importQuoteDrafts[imp.id]}
+								{@const draft = importQuoteDrafts[imp.id]}
+								<div class="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
+									<div class="flex items-center justify-between">
+										<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+											<SlidersHorizontal class="h-3.5 w-3.5 text-[#5B4DFF]" />
+											Inline Quote &amp; Delivery Override ({imp.currency})
+										</span>
+										<button
+											type="button"
+											onclick={() => (expandedImportQuoteId = null)}
+											class="text-slate-400 hover:text-slate-700 cursor-pointer"
+											aria-label="Close quote editor"
+										>
+											<X class="h-3.5 w-3.5" />
+										</button>
+									</div>
+
+									<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+										<div class="space-y-1">
+											<span class="block text-[10px] font-bold uppercase text-slate-500">Final Quoted Price</span>
+											<Input type="number" min="0" step="0.01" bind:value={draft.overridePriceMajor} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+										</div>
+										<div class="space-y-1">
+											<span class="block text-[10px] font-bold uppercase text-slate-500">Commission</span>
+											<Input type="number" min="0" step="0.01" bind:value={draft.commissionMajor} placeholder="Auto" class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+										</div>
+										<div class="space-y-1">
+											<span class="block text-[10px] font-bold uppercase text-slate-500">Delivery Charge (0=Free)</span>
+											<Input type="number" min="0" step="0.01" bind:value={draft.deliveryChargeMajor} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+										</div>
+										<div class="space-y-1">
+											<span class="block text-[10px] font-bold uppercase text-slate-500">Origin Country</span>
+											<Input type="text" bind:value={draft.originCountry} placeholder="e.g. GB, BD" class="h-8 text-xs uppercase bg-white dark:bg-slate-900" />
+										</div>
+										<div class="space-y-1">
+											<span class="block text-[10px] font-bold uppercase text-slate-500">ETA Label</span>
+											<Input type="text" bind:value={draft.etaLabel} placeholder="e.g. 2–4 days" class="h-8 text-xs bg-white dark:bg-slate-900" />
+										</div>
+									</div>
+
+									<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<span class="text-[10px] font-bold uppercase text-slate-500 mr-1">Delivery Method:</span>
+											{#each DELIVERY_METHOD_OPTIONS as opt (opt.value)}
+												<button
+													type="button"
+													onclick={() => (draft.deliveryMethod = opt.value)}
+													class="rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer {draft.deliveryMethod === opt.value
+														? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+														: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+												>
+													{opt.label}
+												</button>
+											{/each}
+										</div>
+
+										<Button
+											type="button"
+											size="sm"
+											disabled={actingImportId === imp.id}
+											onclick={() => approveImport(imp, true)}
+											class="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+										>
+											<CheckCircle2 class="h-3.5 w-3.5" />
+											<span>Save Quote &amp; Approve</span>
+										</Button>
+									</div>
+								</div>
+							{/if}
 						</div>
 					{/each}
 				</div>
@@ -1985,6 +2799,28 @@
 											<Badge variant="outline" class="text-[10px] font-bold">TIER {ord.source_tier}</Badge>
 											{#if ord.source_domain}
 												<Badge variant="outline" class="text-[10px] font-mono">{ord.source_domain}</Badge>
+											{/if}
+											{#if ord.origin_country}
+												<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
+													Origin: {ord.origin_country}
+												</Badge>
+											{/if}
+											{#if ord.delivery_method}
+												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+													<Truck class="h-2.5 w-2.5" />
+													{formatDeliveryMethod(ord.delivery_method)}
+												</Badge>
+											{/if}
+											{#if ord.eta_label}
+												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
+													<Clock class="h-2.5 w-2.5" />
+													{ord.eta_label}
+												</Badge>
+											{/if}
+											{#if ord.requires_admin_quote || ord.advance_mode === 'admin_quote'}
+												<Badge class="bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold">
+													Admin Quote Pending
+												</Badge>
 											{/if}
 										</div>
 										<p class="text-sm font-black text-slate-900 dark:text-white">{ord.title} × {ord.quantity}</p>
@@ -2046,44 +2882,41 @@
 										<Input bind:value={noteDrafts[ord.id]} placeholder="Admin notes (e.g. supplier order #)" class="h-8 text-xs" />
 									</div>
 
-									<!-- Price Override -->
+									<!-- Quote Editor Toggle + Quick Advance Action -->
 									<div class="space-y-1.5">
-										<span class="block text-[10px] font-bold uppercase text-slate-400">Override Quoted Total</span>
-										<div class="flex gap-1.5">
-											<Input
-												type="number"
-												min="0"
-												step="1"
-												bind:value={priceOverrideDrafts[ord.id]}
-												placeholder={`New total (${(ord.total_price_minor / 100).toFixed(0)})`}
-												class="h-8 text-xs font-mono"
-											/>
+										<span class="block text-[10px] font-bold uppercase text-slate-400">Quotation &amp; Pricing</span>
+										<div class="flex flex-wrap gap-1.5">
 											<Button
 												type="button"
 												size="sm"
 												variant="outline"
-												disabled={actingOrderId === ord.id}
-												onclick={() => overrideConciergePrice(ord)}
-												class="h-8 rounded-lg text-xs font-bold shrink-0 cursor-pointer"
+												onclick={() => toggleOrderQuoteEditor(ord)}
+												class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold gap-1 cursor-pointer"
 											>
-												Override
+												<SlidersHorizontal class="h-3.5 w-3.5" />
+												<span>Edit Quote</span>
+												{#if expandedOrderQuoteId === ord.id}
+													<ChevronUp class="h-3.5 w-3.5" />
+												{:else}
+													<ChevronDown class="h-3.5 w-3.5" />
+												{/if}
 											</Button>
+											{#if ord.advance_paid_minor < ord.advance_required_minor}
+												<Button
+													type="button"
+													size="sm"
+													variant="outline"
+													disabled={actingOrderId === ord.id}
+													onclick={() => {
+														statusDrafts[ord.id] = 'advance_paid';
+														void saveConciergeOrderStatus(ord, true);
+													}}
+													class="h-8 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold cursor-pointer"
+												>
+													Mark Advance Paid
+												</Button>
+											{/if}
 										</div>
-										{#if ord.advance_paid_minor < ord.advance_required_minor}
-											<Button
-												type="button"
-												size="sm"
-												variant="outline"
-												disabled={actingOrderId === ord.id}
-												onclick={() => {
-													statusDrafts[ord.id] = 'advance_paid';
-													void saveConciergeOrderStatus(ord, true);
-												}}
-												class="h-7 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold cursor-pointer"
-											>
-												Mark Advance Paid
-											</Button>
-										{/if}
 									</div>
 
 									<!-- Assign KAZI Rider -->
@@ -2119,6 +2952,89 @@
 										{/if}
 									</div>
 								</div>
+
+								{#if expandedOrderQuoteId === ord.id && orderQuoteDrafts[ord.id]}
+									{@const draft = orderQuoteDrafts[ord.id]}
+									<div class="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
+										<div class="flex items-center justify-between">
+											<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+												<SlidersHorizontal class="h-3.5 w-3.5 text-[#5B4DFF]" />
+												Inline Quote Editor — {ord.order_code} ({ord.currency})
+											</span>
+											<button
+												type="button"
+												onclick={() => (expandedOrderQuoteId = null)}
+												class="text-slate-400 hover:text-slate-700 cursor-pointer"
+												aria-label="Close quote editor"
+											>
+												<X class="h-3.5 w-3.5" />
+											</button>
+										</div>
+
+										<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">Final Quoted Price</span>
+												<Input type="number" min="0" step="0.01" bind:value={draft.quotedTotalMajor} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+											</div>
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">Commission</span>
+												<Input type="number" min="0" step="0.01" bind:value={draft.commissionMajor} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+											</div>
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">Delivery Charge</span>
+												<Input type="number" min="0" step="0.01" bind:value={draft.deliveryChargeMajor} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+											</div>
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">Advance (%)</span>
+												<Input type="number" min="0" max="100" step="1" bind:value={draft.advancePct} class="h-8 text-xs font-mono bg-white dark:bg-slate-900" />
+											</div>
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">Origin Country</span>
+												<Input type="text" bind:value={draft.originCountry} placeholder="e.g. GB, BD" class="h-8 text-xs uppercase bg-white dark:bg-slate-900" />
+											</div>
+											<div class="space-y-1">
+												<span class="block text-[10px] font-bold uppercase text-slate-500">ETA Label</span>
+												<Input type="text" bind:value={draft.etaLabel} placeholder="e.g. 3–5 days" class="h-8 text-xs bg-white dark:bg-slate-900" />
+											</div>
+										</div>
+
+										<div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+											<div class="lg:col-span-5 flex flex-wrap items-center gap-1.5">
+												<span class="text-[10px] font-bold uppercase text-slate-500 mr-1">Delivery Method:</span>
+												{#each DELIVERY_METHOD_OPTIONS as opt (opt.value)}
+													<button
+														type="button"
+														onclick={() => (draft.deliveryMethod = opt.value)}
+														class="rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer {draft.deliveryMethod === opt.value
+															? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+															: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+													>
+														{opt.label}
+													</button>
+												{/each}
+											</div>
+											<div class="lg:col-span-4">
+												<Input bind:value={draft.adminNotes} placeholder="Admin quotation notes..." class="h-8 text-xs bg-white dark:bg-slate-900" />
+											</div>
+											<div class="lg:col-span-3 flex items-center justify-end gap-2.5">
+												<label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+													<Switch bind:checked={draft.requiresAdminQuote} />
+													<span>Hold Quote</span>
+												</label>
+												<Button
+													type="button"
+													size="sm"
+													disabled={actingOrderId === ord.id}
+													onclick={() => saveOrderQuoteOverride(ord)}
+													class="h-8 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1 shrink-0 cursor-pointer"
+												>
+													<Save class="h-3.5 w-3.5" />
+													<span>Save Quote</span>
+												</Button>
+											</div>
+										</div>
+									</div>
+								{/if}
 							{/if}
 						</div>
 					{/each}

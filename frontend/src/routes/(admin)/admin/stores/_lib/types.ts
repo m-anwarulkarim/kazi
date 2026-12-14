@@ -53,6 +53,9 @@ export interface AdminStoreItem {
   landmark?: string;
   cod_enabled?: boolean;
   cod_status?: string;
+  dine_in_enabled?: boolean;
+  delivery_enabled?: boolean;
+  pickup_enabled?: boolean;
   drug_license_number?: string;
   logo_url?: string;
   cover_image_url?: string;

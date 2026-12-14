@@ -148,6 +148,11 @@ func buildDiscoveryGeoAndTypeFilter(ctx context.Context, db *gorm.DB, lat, lng, 
 	var clauses []string
 	var args []interface{}
 
+	if countryID := resolveCountryIDFromCtx(ctx); countryID != nil {
+		clauses = append(clauses, "m.country_id = ?")
+		args = append(args, *countryID)
+	}
+
 	bt := strings.ToLower(strings.TrimSpace(businessType))
 	if bt == "" {
 		bt = "food"
@@ -310,7 +315,7 @@ func mergePinnedFirst(pinned []DiscoveryPinItemDTO, auto []DiscoveryPinItemDTO, 
 // - Global Favourite Brands (top 10 by likes + orders, with admin pins first)
 // - Recommended pins (to prepend #1 admin pins on Recommended for You)
 func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	ctx := h.withRequestCountryContext(r)
 	db := h.service.GetDB()
 	cfg := loadDiscoverySettings(db)
 
@@ -331,6 +336,27 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 	}
 	businessType := r.URL.Query().Get("business_type")
 	extraWhere, extraArgs := buildDiscoveryGeoAndTypeFilter(ctx, db, lat, lng, radiusKm, hasCoords, businessType)
+
+	// Country-scoped geo-fallback: when strict radiusKm yields fewer than 4 active merchants
+	// in the resolved country, gracefully widen to all active merchants in m.country_id so
+	// Premium Picks, Top Trending, Popular, and Top 10 Brands never render empty or 1-card stubs.
+	if hasCoords && resolveCountryIDFromCtx(ctx) != nil {
+		var localCount int64
+		_ = db.WithContext(ctx).Raw(
+			`SELECT COUNT(*) FROM merchants m WHERE m.deleted_at IS NULL AND m.status = 'active'`+extraWhere,
+			extraArgs...,
+		).Scan(&localCount).Error
+		if localCount < 4 {
+			extraWhere, extraArgs = buildDiscoveryGeoAndTypeFilter(ctx, db, lat, lng, radiusKm, false, businessType)
+		}
+	}
+
+	distOrderExpr := ""
+	var distOrderArgs []interface{}
+	if hasCoords {
+		distOrderExpr = `, CASE WHEN m.location IS NOT NULL THEN ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) ELSE 1e12 END ASC`
+		distOrderArgs = []interface{}{lng, lat}
+	}
 
 	windowSince := time.Now().Add(-time.Duration(cfg.TrendingWindowHours) * time.Hour)
 
@@ -388,10 +414,11 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
 			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
-			ORDER BY (COALESCE(rec_ord.cnt, 0) * 5 + COALESCE(rec_vw.cnt, 0)) DESC, m.rating_count DESC
+			ORDER BY (COALESCE(rec_ord.cnt, 0) * 5 + COALESCE(rec_vw.cnt, 0)) DESC, m.rating_count DESC` + distOrderExpr + `
 			LIMIT 12
 		`
 		topArgs := append([]interface{}{windowSince, windowSince}, extraArgs...)
+		topArgs = append(topArgs, distOrderArgs...)
 		_ = db.WithContext(ctx).Raw(topQ, topArgs...).Scan(&auto).Error
 		topTrending = mergePinnedFirst(pinned, auto, 12)
 	} else {
@@ -432,10 +459,12 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
 			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
-			ORDER BY (COALESCE(tot_ord.cnt, 0) * 3 + COALESCE(tot_vw.cnt, 0) + COALESCE(m.rating_count, 0) * 2) DESC, m.rating_avg DESC
+			ORDER BY (COALESCE(tot_ord.cnt, 0) * 3 + COALESCE(tot_vw.cnt, 0) + COALESCE(m.rating_count, 0) * 2) DESC, m.rating_avg DESC` + distOrderExpr + `
 			LIMIT 12
 		`
-		_ = db.WithContext(ctx).Raw(popQ, extraArgs...).Scan(&auto).Error
+		popArgs := append([]interface{}{}, extraArgs...)
+		popArgs = append(popArgs, distOrderArgs...)
+		_ = db.WithContext(ctx).Raw(popQ, popArgs...).Scan(&auto).Error
 		popular = mergePinnedFirst(pinned, auto, 12)
 	} else {
 		popular = []DiscoveryPinItemDTO{}
@@ -479,10 +508,12 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
 			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
-			ORDER BY (COALESCE(fav.cnt, 0) * 4 + COALESCE(tot_ord.cnt, 0) * 2 + COALESCE(m.rating_avg, 0) * 5) DESC
+			ORDER BY (COALESCE(fav.cnt, 0) * 4 + COALESCE(tot_ord.cnt, 0) * 2 + COALESCE(m.rating_avg, 0) * 5) DESC` + distOrderExpr + `
 			LIMIT 10
 		`
-		_ = db.WithContext(ctx).Raw(favQ, extraArgs...).Scan(&auto).Error
+		favArgs := append([]interface{}{}, extraArgs...)
+		favArgs = append(favArgs, distOrderArgs...)
+		_ = db.WithContext(ctx).Raw(favQ, favArgs...).Scan(&auto).Error
 		favouriteBrands = mergePinnedFirst(pinned, auto, 10)
 	} else {
 		favouriteBrands = []DiscoveryPinItemDTO{}

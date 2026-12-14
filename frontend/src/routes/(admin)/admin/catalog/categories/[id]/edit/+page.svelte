@@ -13,6 +13,7 @@
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { buildTree, descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
@@ -42,6 +43,9 @@
 		name: string;
 		name_bn?: string;
 		slug?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 		icon_url?: string;
 		sort_order: number;
 		is_active: boolean;
@@ -66,6 +70,10 @@
 
 	// Form values
 	let name = $state('');
+	let slug = $state('');
+	let metaTitle = $state('');
+	let metaDescription = $state('');
+	let metaKeywords = $state<string[]>([]);
 	let merchantId = $state<string>('');
 	let parentId = $state<string>('');
 	let iconUrl = $state<string>('');
@@ -131,6 +139,10 @@
 			if (catRes.success && catRes.data) {
 				category = catRes.data;
 				name = category.name || '';
+				slug = category.slug || '';
+				metaTitle = category.meta_title || '';
+				metaDescription = category.meta_description || '';
+				metaKeywords = Array.isArray(category.meta_keywords) ? [...category.meta_keywords] : [];
 				merchantId = category.merchant_id || '';
 				parentId = category.parent_id || '';
 				iconUrl = category.icon_url || '';
@@ -165,6 +177,10 @@
 				parent_id: parentId || null,
 				name: name.trim(),
 				name_bn: category?.name_bn || undefined,
+				slug: slug.trim() || undefined,
+				meta_title: metaTitle.trim(),
+				meta_description: metaDescription.trim(),
+				meta_keywords: metaKeywords,
 				icon_url: iconUrl.trim(),
 				sort_order: Math.max(0, Number(sortOrder) || 0),
 				is_active: Boolean(isActive),
@@ -438,6 +454,15 @@
 						</div>
 					</CardContent>
 				</Card>
+
+				<SeoMetadataSection
+					bind:slug
+					bind:metaTitle
+					bind:metaDescription
+					bind:metaKeywords
+					sourceName={name}
+					urlPrefix="https://kazi.com.bd/categories/"
+				/>
 
 				<!-- Attached Products Card -->
 				<Card

@@ -19,6 +19,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -840,71 +841,17 @@
 
 			{#if seoOpen}
 				<div class="border-t border-slate-100 p-5 space-y-4">
-					<div>
-						<label for="gc-meta-title" class="mb-1.5 block text-xs font-bold text-slate-700">
-							Meta Title
-						</label>
-						<Input
-							id="gc-meta-title"
-							bind:value={metaTitle}
-							maxlength={160}
-							placeholder="e.g. Fresh Groceries & Daily Essentials Delivered Fast | KAZI"
-							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-900"
-						/>
-						<p class="mt-1 text-[11px] text-slate-400">{metaTitle.length}/160 characters</p>
-					</div>
-
-					<div>
-						<label for="gc-meta-desc" class="mb-1.5 block text-xs font-bold text-slate-700">
-							Meta Description
-						</label>
-						<textarea
-							id="gc-meta-desc"
-							rows="2"
-							bind:value={metaDescription}
-							placeholder="Concise search engine summary for this category page..."
-							class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
-						></textarea>
-					</div>
-
-					<div>
-						<label for="gc-meta-kw" class="mb-1.5 block text-xs font-bold text-slate-700">
-							SEO Keywords
-						</label>
-						<div class="flex gap-2">
-							<Input
-								id="gc-meta-kw"
-								bind:value={keywordInput}
-								onkeydown={(e: KeyboardEvent) => {
-									if (e.key === 'Enter') {
-										e.preventDefault();
-										addKeyword();
-									}
-								}}
-								placeholder="Type keyword(s) separated by commas and press Enter"
-								class="h-9 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
-							/>
-							<button
-								type="button"
-								onclick={addKeyword}
-								class="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-							>
-								<Plus class="h-3.5 w-3.5" /> Add
-							</button>
-						</div>
-						{#if metaKeywords.length > 0}
-							<div class="mt-2 flex flex-wrap gap-1.5">
-								{#each metaKeywords as kw (kw)}
-									<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-										{kw}
-										<button type="button" onclick={() => removeKeyword(kw)} class="text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Remove {kw}">
-											<X class="h-3 w-3" />
-										</button>
-									</span>
-								{/each}
-							</div>
-						{/if}
-					</div>
+					<SeoMetadataSection
+						bind:slug
+						bind:metaTitle
+						bind:metaDescription
+						bind:metaKeywords
+						sourceName={name}
+						sourceDescription={description}
+						showSlug={false}
+						urlPrefix="https://kazi.com.bd/categories/"
+						defaultOpen={true}
+					/>
 
 					<div>
 						<label for="gc-filter-attr" class="mb-1.5 block text-xs font-bold text-slate-700">

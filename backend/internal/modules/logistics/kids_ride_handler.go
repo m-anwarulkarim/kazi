@@ -12,8 +12,9 @@ import (
 
 // RegisterKidsRideRoutes registers customer/parent and driver kids ride endpoints
 func (h *LogisticsHandler) RegisterKidsRideRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public verified school directory
+	// Public verified school directory & kids rides feature config
 	r.Get("/kids/schools", h.ListSchoolInstitutions)
+	r.Get("/kids/config", h.GetKidsRidesConfig)
 
 	r.Group(func(p chi.Router) {
 		p.Use(authMiddleware)
@@ -53,7 +54,44 @@ func (h *LogisticsHandler) RegisterKidsRideAdminRoutes(r chi.Router, authMiddlew
 		adminOnly.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
 
 		adminOnly.Get("/kids-rides/live", h.AdminListKidsRidesLive)
+		adminOnly.Get("/kids-rides/settings", h.AdminGetKidsRidesSettings)
+		adminOnly.Put("/kids-rides/settings", h.AdminUpdateKidsRidesSettings)
 		adminOnly.Post("/drivers/{id}/care-cert", h.AdminCertifyDriver)
+	})
+}
+
+// -----------------------------------------------------------------------------
+// Kids Rides Feature Config (Public + Admin Toggle)
+// -----------------------------------------------------------------------------
+
+func (h *LogisticsHandler) GetKidsRidesConfig(w http.ResponseWriter, r *http.Request) {
+	enabled := h.service.IsChildProfilesEnabled(r.Context())
+	response.Success(w, http.StatusOK, "Kids rides config", map[string]interface{}{
+		"allow_child_profiles": enabled,
+	})
+}
+
+func (h *LogisticsHandler) AdminGetKidsRidesSettings(w http.ResponseWriter, r *http.Request) {
+	enabled := h.service.IsChildProfilesEnabled(r.Context())
+	response.Success(w, http.StatusOK, "Kids rides settings", map[string]interface{}{
+		"allow_child_profiles": enabled,
+	})
+}
+
+func (h *LogisticsHandler) AdminUpdateKidsRidesSettings(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AllowChildProfiles bool `json:"allow_child_profiles"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if err := h.service.SetChildProfilesEnabled(r.Context(), body.AllowChildProfiles); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update kids rides settings")
+		return
+	}
+	response.Success(w, http.StatusOK, "Kids rides settings updated", map[string]interface{}{
+		"allow_child_profiles": body.AllowChildProfiles,
 	})
 }
 

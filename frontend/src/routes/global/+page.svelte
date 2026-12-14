@@ -39,10 +39,11 @@
 	let sendingSms = $state(false);
 
 	onMount(async () => {
-		const res = await api.get<{ currencies: any[] }>('/localization/currencies').catch(() => null);
+		const res = await api.get<{ currencies: any[]; fx_conversion_mode?: string; pair_rates?: any[] }>('/localization/currencies').catch(() => null);
 		if (res?.success && res.data?.currencies) {
 			currencies = res.data.currencies;
 			i18n.setFXRates(currencies);
+			i18n.setFXConfig(res.data.fx_conversion_mode, res.data.pair_rates);
 		}
 		await loadQuote();
 	});

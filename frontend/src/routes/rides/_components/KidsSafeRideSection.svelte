@@ -88,6 +88,7 @@
 	// Data
 	let children = $state<any[]>([]);
 	let selectedChildId = $state<string>('');
+	let allowChildProfiles = $state(true);
 	let selectedGuardianId = $state<string>('');
 
 	const CODEWORD_POOL = [
@@ -173,10 +174,26 @@
 	}
 
 	onMount(async () => {
+		try {
+			const cfgRes = await api.get<{ allow_child_profiles: boolean }>('/kids/config');
+			if (cfgRes.success && cfgRes.data && typeof cfgRes.data.allow_child_profiles === 'boolean') {
+				allowChildProfiles = cfgRes.data.allow_child_profiles;
+			}
+		} catch {
+			// keep default true
+		}
 		if (auth.isLoggedIn) {
 			await loadChildren();
 		}
 	});
+
+	function openAddChildModal() {
+		if (!allowChildProfiles) {
+			toast.error('Adding child profiles is currently disabled by administrator');
+			return;
+		}
+		showAddChildModal = true;
+	}
 
 	async function loadChildren() {
 		loadingChildren = true;
@@ -196,6 +213,11 @@
 	}
 
 	async function handleSaveChild() {
+		if (!allowChildProfiles) {
+			toast.error('Adding child profiles is currently disabled by administrator');
+			showAddChildModal = false;
+			return;
+		}
 		if (!newChildName.trim() || !newSchoolName.trim() || !newEmergencyPhone.trim()) {
 			toast.error(t('ui_full_name_school_and_emergency_phone_are_r'));
 			return;
@@ -403,7 +425,8 @@
 		<SchoolManagementPanel
 			{children}
 			bind:selectedChildId
-			onOpenAddChild={() => (showAddChildModal = true)}
+			{allowChildProfiles}
+			onOpenAddChild={openAddChildModal}
 		/>
 	{:else if subTab === 'profiles'}
 		<!-- Profiles Management Card -->
@@ -419,13 +442,20 @@
 							{t('ui_safe_pickup_details_and_school_gate_handov')}
 						</p>
 					</div>
-					<Button
-						onclick={() => (showAddChildModal = true)}
-						class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl h-9 px-4 cursor-pointer"
-					>
-						<Plus class="w-4 h-4 mr-1" />
-						{t('ui_add_child')}
-					</Button>
+					{#if allowChildProfiles}
+						<Button
+							onclick={openAddChildModal}
+							class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl h-9 px-4 cursor-pointer"
+						>
+							<Plus class="w-4 h-4 mr-1" />
+							{t('ui_add_child')}
+						</Button>
+					{:else}
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+							<AlertCircle class="w-3.5 h-3.5" />
+							Disabled by Admin
+						</span>
+					{/if}
 				</div>
 
 				{#if loadingChildren}
@@ -439,9 +469,16 @@
 						<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
 							{t('ui_no_children_added_yet_add_your_child_profi')}
 						</p>
-						<Button onclick={() => (showAddChildModal = true)} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl">
-							<Plus class="w-4 h-4 mr-1" /> {t('ui_add_child_profile')}
-						</Button>
+						{#if allowChildProfiles}
+							<Button onclick={openAddChildModal} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl">
+								<Plus class="w-4 h-4 mr-1" /> {t('ui_add_child_profile')}
+							</Button>
+						{:else}
+							<p class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400">
+								<AlertCircle class="w-4 h-4 shrink-0" />
+								Child profile registration is currently disabled by administrator.
+							</p>
+						{/if}
 					</div>
 				{:else}
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -652,17 +689,26 @@
 				<div>
 					<div class="flex items-center justify-between mb-2">
 						<Label class="text-xs font-bold text-slate-700 dark:text-slate-300">{t('ui_who_is_riding_select_child')}</Label>
-						<button type="button" onclick={() => (showAddChildModal = true)} class="text-xs font-bold text-[#00EB79] hover:underline cursor-pointer">
-							+ {t('ui_add_child_2')}
-						</button>
+						{#if allowChildProfiles}
+							<button type="button" onclick={openAddChildModal} class="text-xs font-bold text-[#00EB79] hover:underline cursor-pointer">
+								+ {t('ui_add_child_2')}
+							</button>
+						{/if}
 					</div>
 
 					{#if children.length === 0}
-						<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between text-xs text-amber-800 dark:text-amber-200">
-							<span class="flex items-center gap-1.5"><AlertCircle class="w-4 h-4 shrink-0 text-amber-600" /> {t('ui_add_a_child_profile_before_requesting_a_sa')}</span>
-							<Button size="sm" onclick={() => (showAddChildModal = true)} class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg h-7 px-2">
-								{t('ui_add_now')}
-							</Button>
+						<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+							<span class="flex items-center gap-1.5">
+								<AlertCircle class="w-4 h-4 shrink-0 text-amber-600" />
+								{allowChildProfiles
+									? t('ui_add_a_child_profile_before_requesting_a_sa')
+									: 'Child profile registration is currently disabled by administrator.'}
+							</span>
+							{#if allowChildProfiles}
+								<Button size="sm" onclick={openAddChildModal} class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg h-7 px-2">
+									{t('ui_add_now')}
+								</Button>
+							{/if}
 						</div>
 					{:else}
 						<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">

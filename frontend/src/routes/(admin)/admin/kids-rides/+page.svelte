@@ -57,6 +57,9 @@
 	let rides = $state<KidsRideLiveItem[]>([]);
 	let loading = $state(true);
 	let searchQuery = $state('');
+	let allowChildProfiles = $state(true);
+	let loadingSettings = $state(true);
+	let savingChildToggle = $state(false);
 
 	// Photo modal
 	let previewPhotoUrl = $state<string | null>(null);
@@ -92,7 +95,47 @@
 
 	onMount(() => {
 		loadLiveRides();
+		loadKidsSettings();
 	});
+
+	async function loadKidsSettings() {
+		loadingSettings = true;
+		try {
+			const res = await api.get<{ allow_child_profiles: boolean }>('/admin/kids-rides/settings');
+			if (res.success && res.data && typeof res.data.allow_child_profiles === 'boolean') {
+				allowChildProfiles = res.data.allow_child_profiles;
+			}
+		} catch {
+			// keep default true
+		} finally {
+			loadingSettings = false;
+		}
+	}
+
+	async function toggleChildProfiles() {
+		if (savingChildToggle) return;
+		const next = !allowChildProfiles;
+		savingChildToggle = true;
+		try {
+			const res = await api.put<{ allow_child_profiles: boolean }>('/admin/kids-rides/settings', {
+				allow_child_profiles: next
+			});
+			if (res.success) {
+				allowChildProfiles = next;
+				toast.success(
+					next
+						? 'Child profile registration enabled for customers'
+						: 'Child profile registration disabled — customers can no longer add child profiles'
+				);
+			} else {
+				toast.error(res.error || res.message || 'Failed to update setting');
+			}
+		} catch (e: any) {
+			toast.error(e?.message || 'Failed to update setting');
+		} finally {
+			savingChildToggle = false;
+		}
+	}
 
 	async function loadLiveRides() {
 		loading = true;
@@ -180,6 +223,61 @@
 			</Button>
 		</div>
 	</div>
+
+	<!-- Child Profile Creation Admin Control -->
+	<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#051811] shadow-2xs">
+		<CardContent class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+			<div class="flex items-start gap-3.5">
+				<div
+					class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {allowChildProfiles
+						? 'bg-emerald-500/15 text-emerald-600 dark:text-[#00EB79]'
+						: 'bg-rose-500/15 text-rose-600 dark:text-rose-400'}"
+				>
+					<Baby class="w-5 h-5" />
+				</div>
+				<div class="min-w-0">
+					<div class="flex flex-wrap items-center gap-2">
+						<h2 class="text-sm font-black text-slate-900 dark:text-white">
+							Child Profile Registration
+						</h2>
+						<span
+							class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold {allowChildProfiles
+								? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+								: 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'}"
+						>
+							<span class="size-1.5 rounded-full {allowChildProfiles ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+							{allowChildProfiles ? 'Enabled' : 'Disabled'}
+						</span>
+					</div>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						{allowChildProfiles
+							? 'Parents & customers can add new child profiles from Rides / School Hub.'
+							: 'Blocked: customers cannot add new child profiles until you turn this back ON.'}
+					</p>
+				</div>
+			</div>
+
+			<div class="flex items-center gap-3 shrink-0">
+				<button
+					type="button"
+					role="switch"
+					aria-checked={allowChildProfiles}
+					aria-label="Toggle child profile registration"
+					disabled={loadingSettings || savingChildToggle}
+					onclick={toggleChildProfiles}
+					class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-60 {allowChildProfiles
+						? 'bg-emerald-500'
+						: 'bg-slate-300 dark:bg-slate-700'}"
+				>
+					<span
+						class="inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform {allowChildProfiles
+							? 'translate-x-6'
+							: 'translate-x-1'}"
+					></span>
+				</button>
+			</div>
+		</CardContent>
+	</Card>
 
 	<!-- KPI Metric Cards -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

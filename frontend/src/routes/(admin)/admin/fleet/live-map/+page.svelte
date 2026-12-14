@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
-	import LeafletMap, { type MapMarker, type MapPolygon } from '$lib/components/map/leaflet-map.svelte';
+	import LeafletMap, { type MapMarker, type MapPolygon, type MapRouteLeg } from '$lib/components/map/leaflet-map.svelte';
 	import {
 		FLEET_TYPE_META,
 		RIDER_STATUS_META,
@@ -22,6 +22,10 @@
 	import { getRiderEta } from '$lib/utils/rider-eta';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import DeleteRiderModal from './_components/DeleteRiderModal.svelte';
+	import PlaceOnMapBanner from '$lib/components/admin/fleet/PlaceOnMapBanner.svelte';
+	import RiderOrderChainPopover, {
+		type ChainableRiderTarget
+	} from '$lib/components/admin/fleet/RiderOrderChainPopover.svelte';
 	import {
 		MapPin,
 		Bike,
@@ -37,6 +41,8 @@
 		Sparkles,
 		Power,
 		PackageCheck,
+		PackagePlus,
+		Crosshair,
 		Trash2,
 		Map as MapIcon,
 		EyeOff,
@@ -51,6 +57,7 @@
 		kind: 'order' | 'ride' | 'parcel' | string;
 		ref: string;
 		status: string;
+		route_sequence?: number;
 		pickup_label: string;
 		dropoff_label: string;
 		pickup_lat?: number | null;
@@ -58,6 +65,22 @@
 		dropoff_lat?: number | null;
 		dropoff_lng?: number | null;
 		href: string;
+	}
+
+	interface UnassignedOrderPin {
+		id: string;
+		order_number: string;
+		status: string;
+		merchant_name: string;
+		customer_name: string;
+		delivery_address: string;
+		pickup_lat?: number | null;
+		pickup_lng?: number | null;
+		dropoff_lat?: number | null;
+		dropoff_lng?: number | null;
+		total_amount: number;
+		currency: string;
+		created_at: string;
 	}
 
 	interface DriverItem {
@@ -72,6 +95,9 @@
 		total_deliveries: number;
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
+		assigned_lat?: number | null;
+		assigned_lng?: number | null;
+		assigned_label?: string | null;
 		max_capacity?: number;
 		max_concurrent_orders?: number;
 		active_total?: number;
@@ -118,13 +144,19 @@
 	let nowMs = $state(Date.now());
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let autoRefresh = $state(true);
-	let showMap = $state(false);
+	let showMap = $state(true);
+	let placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
+	let chainOrderRider = $state<ChainableRiderTarget | null>(null);
 	let zonePolygons = $state<MapPolygon[]>([]);
 	let activeRouteDriverId = $state<string | null>(null);
 	let activeRoutePoints = $state<[number, number][]>([]);
+	let activeRouteLegs = $state<MapRouteLeg[]>([]);
 	let activeRouteDriverName = $state('');
 	let activeRouteStopMarkers = $state<MapMarker[]>([]);
 	let activeRouteStopCount = $state(0);
+	let unassignedOrders = $state<UnassignedOrderPin[]>([]);
+	let selectedUnassignedOrder = $state<UnassignedOrderPin | null>(null);
+	let assigningOrderId = $state<string | null>(null);
 
 	function pointInPolygon(lat: number, lng: number, pts: [number, number][]): boolean {
 		let inside = false;
@@ -164,23 +196,118 @@
 	}
 
 	async function handleMarkerDragEnd(driverId: string, lat: number, lng: number) {
+		if (driverId.startsWith('route-') || driverId.startsWith('unassigned-')) return;
 		const target = zonePolygons.find((z) => pointInPolygon(lat, lng, z.points));
-		if (!target) {
-			toast.info(t('ui_drop_the_rider_inside_an_active_zone_bound'));
-			return;
-		}
 		try {
-			const res = await api.put(`/admin/fleet/drivers/${driverId}/zone`, { zone_id: target.id });
+			const res = await api.put<{ zone_name?: string; out_of_zone?: boolean }>(`/admin/fleet/drivers/${driverId}/position`, {
+				lat,
+				lng,
+				...(target ? { zone_id: target.id } : {})
+			});
 			if (res.success) {
-				toast.success(
-					t('ui_rider_reassigned_to_zone', { p0: target.popup })
-				);
+				const zName = res.data?.zone_name || target?.popup || '';
+				if (zName) {
+					toast.success(`Pinned rider in ${zName}`);
+				} else {
+					toast.success(`Pinned rider Out-of-Zone (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+				}
 				await loadFleet(true);
 			} else {
-				toast.error(res.error || 'Failed to reassign rider zone');
+				toast.error(res.error || 'Failed to update rider position');
 			}
 		} catch {
-			toast.error('Failed to reassign rider zone');
+			toast.error('Failed to update rider position');
+		}
+	}
+
+	function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+		const R = 6371;
+		const dLat = ((lat2 - lat1) * Math.PI) / 180;
+		const dLng = ((lng2 - lng1) * Math.PI) / 180;
+		const a =
+			Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+			Math.cos((lat1 * Math.PI) / 180) *
+				Math.cos((lat2 * Math.PI) / 180) *
+				Math.sin(dLng / 2) *
+				Math.sin(dLng / 2);
+		return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+	}
+
+	function startPlaceRiderOnMap(d: DriverItem) {
+		showMap = true;
+		selectedUnassignedOrder = null;
+		const name = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
+		placingDriver = {
+			id: d.id,
+			name,
+			currentZoneLabel: d.assigned_label || ''
+		};
+		if (typeof window !== 'undefined') {
+			document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		}
+	}
+
+	function openChainOrderForDriver(d: DriverItem) {
+		const name = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
+		const rLat = d.current_location?.lat ?? d.assigned_lat ?? null;
+		const rLng = d.current_location?.lng ?? d.assigned_lng ?? null;
+		chainOrderRider = {
+			id: d.id,
+			name,
+			status: d.status,
+			is_online: d.status !== 'offline',
+			lat: rLat,
+			lng: rLng,
+			zone_name: d.assigned_label || '',
+			activeCount: getDriverActiveTotal(d),
+			maxCapacity: getDriverMaxCapacity(d)
+		};
+	}
+
+	async function handleMapClickForPlacement(lat: number, lng: number) {
+		if (!placingDriver) return;
+		const targetDriver = placingDriver;
+		placingDriver = null;
+		await handleMarkerDragEnd(targetDriver.id, lat, lng);
+	}
+
+	function handleMapMarkerClick(markerId: string) {
+		if (markerId.startsWith('unassigned-')) {
+			const orderId = markerId.slice('unassigned-'.length);
+			const found = unassignedOrders.find((o) => o.id === orderId) || null;
+			selectedUnassignedOrder = found;
+		}
+	}
+
+	async function assignOrChainOrder(order: UnassignedOrderPin, driver: DriverItem) {
+		assigningOrderId = order.id;
+		try {
+			const res = await api.post<{ chained?: boolean; route_sequence?: number }>('/admin/dispatch/assign', {
+				entity_type: 'order',
+				entity_id: order.id,
+				driver_id: driver.id,
+				force_offline: driver.status === 'offline'
+			});
+			if (res.success) {
+				const dName = driver.user?.full_name || `Rider #${driver.id.slice(0, 6)}`;
+				const wasChained = Boolean(res.data?.chained) || (driver.active_total ?? 0) > 0;
+				toast.success(
+					wasChained
+						? `Chained ${order.order_number} onto ${dName}'s active route (Stop #${res.data?.route_sequence || (driver.active_total ?? 0) + 1})`
+						: `Assigned ${order.order_number} to ${dName}`
+				);
+				selectedUnassignedOrder = null;
+				activeRouteDriverId = driver.id;
+				await loadFleet(true);
+				const refreshed = drivers.find((x) => x.id === driver.id);
+				if (refreshed) showDriverRoute(refreshed, false);
+			} else {
+				toast.error(res.error || 'Failed to assign order');
+			}
+		} catch {
+			toast.error('Failed to assign order');
+		} finally {
+			assigningOrderId = null;
 		}
 	}
 
@@ -209,23 +336,38 @@
 	function clearActiveRoute() {
 		activeRouteDriverId = null;
 		activeRoutePoints = [];
+		activeRouteLegs = [];
 		activeRouteDriverName = '';
 		activeRouteStopMarkers = [];
 		activeRouteStopCount = 0;
 	}
 
-	function buildRouteForDriver(d: DriverItem): { points: [number, number][]; stops: MapMarker[] } {
+	function buildRouteForDriver(d: DriverItem): { points: [number, number][]; legs: MapRouteLeg[]; stops: MapMarker[] } {
 		const pts: [number, number][] = [];
+		const legs: MapRouteLeg[] = [];
 		const stops: MapMarker[] = [];
+
+		let startPt: [number, number] | null = null;
 		if (d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)) {
-			pts.push([d.current_location.lat, d.current_location.lng]);
+			startPt = [d.current_location.lat, d.current_location.lng];
+		} else if (typeof d.assigned_lat === 'number' && typeof d.assigned_lng === 'number' && (d.assigned_lat !== 0 || d.assigned_lng !== 0)) {
+			startPt = [d.assigned_lat, d.assigned_lng];
 		}
-		const jobs = getDriverJobs(d);
+		if (startPt) pts.push(startPt);
+
+		const jobs = [...getDriverJobs(d)].sort((a, b) => (a.route_sequence || 0) - (b.route_sequence || 0));
+		const stopCoords: Array<{ pt: [number, number]; label: string }> = [];
+
 		jobs.forEach((job, idx) => {
 			const n = idx + 1;
 			const kindLabel = job.kind === 'ride' ? 'Ride' : job.kind === 'parcel' ? 'Parcel' : 'Order';
-			if (typeof job.pickup_lat === 'number' && typeof job.pickup_lng === 'number' && (job.pickup_lat !== 0 || job.pickup_lng !== 0)) {
-				pts.push([job.pickup_lat, job.pickup_lng]);
+			const st = (job.status || '').toLowerCase();
+			const alreadyPickedUp = st === 'picked_up' || st === 'on_the_way';
+
+			if (!alreadyPickedUp && typeof job.pickup_lat === 'number' && typeof job.pickup_lng === 'number' && (job.pickup_lat !== 0 || job.pickup_lng !== 0)) {
+				const pPt: [number, number] = [job.pickup_lat, job.pickup_lng];
+				pts.push(pPt);
+				stopCoords.push({ pt: pPt, label: `P${n} · ${job.pickup_label}` });
 				stops.push({
 					id: `route-p-${job.id}`,
 					lat: job.pickup_lat,
@@ -234,6 +376,7 @@
 					color: '#4F46E5',
 					ringColor: '#ffffff',
 					badgeText: `P${n}`,
+					pulse: idx === 0,
 					tooltip: `Pickup #${n} (${kindLabel} ${job.ref}): ${job.pickup_label}`,
 					popup: `<div class="kazi-fleet-popup" style="min-width:180px;">
 						<div class="kfp-stop-tag kfp-stop-pickup">Pickup #${n} · ${esc(kindLabel)}</div>
@@ -244,7 +387,9 @@
 				});
 			}
 			if (typeof job.dropoff_lat === 'number' && typeof job.dropoff_lng === 'number' && (job.dropoff_lat !== 0 || job.dropoff_lng !== 0)) {
-				pts.push([job.dropoff_lat, job.dropoff_lng]);
+				const dPt: [number, number] = [job.dropoff_lat, job.dropoff_lng];
+				pts.push(dPt);
+				stopCoords.push({ pt: dPt, label: `D${n} · ${job.dropoff_label}` });
 				stops.push({
 					id: `route-d-${job.id}`,
 					lat: job.dropoff_lat,
@@ -253,6 +398,7 @@
 					color: '#059669',
 					ringColor: '#ffffff',
 					badgeText: `D${n}`,
+					pulse: idx === 0 && alreadyPickedUp,
 					tooltip: `Dropoff #${n} (${kindLabel} ${job.ref}): ${job.dropoff_label}`,
 					popup: `<div class="kazi-fleet-popup" style="min-width:180px;">
 						<div class="kfp-stop-tag kfp-stop-drop">Dropoff #${n} · ${esc(kindLabel)}</div>
@@ -263,7 +409,45 @@
 				});
 			}
 		});
-		return { points: pts, stops };
+
+		// Build colored multi-leg route: active immediate leg (#00EB79) + queued chained legs (#6366F1)
+		if (startPt && stopCoords.length > 0) {
+			legs.push({
+				id: 'leg-current',
+				points: [startPt, stopCoords[0].pt],
+				color: '#00EB79',
+				label: `Current Leg → ${stopCoords[0].label}`,
+				animated: true
+			});
+			if (stopCoords.length > 1) {
+				legs.push({
+					id: 'leg-queued',
+					points: stopCoords.map((s) => s.pt),
+					color: '#6366F1',
+					label: `Queued Chained Stops (${stopCoords.length - 1} more)`,
+					animated: true
+				});
+			}
+		} else if (
+			startPt &&
+			jobs.length === 0 &&
+			typeof d.assigned_lat === 'number' &&
+			typeof d.assigned_lng === 'number' &&
+			(Math.abs(startPt[0] - d.assigned_lat) > 0.0002 || Math.abs(startPt[1] - d.assigned_lng) > 0.0002)
+		) {
+			const pinPt: [number, number] = [d.assigned_lat, d.assigned_lng];
+			pts.push(pinPt);
+			legs.push({
+				id: 'leg-standby',
+				points: [startPt, pinPt],
+				color: '#6366F1',
+				label: d.assigned_label || 'Standby Pin',
+				animated: true,
+				dashed: true
+			});
+		}
+
+		return { points: pts, legs, stops };
 	}
 
 	function showDriverRoute(d: DriverItem, toggle = true) {
@@ -271,7 +455,7 @@
 			clearActiveRoute();
 			return;
 		}
-		const { points, stops } = buildRouteForDriver(d);
+		const { points, legs, stops } = buildRouteForDriver(d);
 		if (points.length < 2) {
 			toast.info(t('ui_no_active_delivery_route_points_for_this_r'));
 			clearActiveRoute();
@@ -279,6 +463,7 @@
 		}
 		activeRouteDriverId = d.id;
 		activeRoutePoints = points;
+		activeRouteLegs = legs;
 		activeRouteStopMarkers = stops;
 		activeRouteStopCount = stops.length;
 		activeRouteDriverName = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
@@ -625,7 +810,17 @@
 						${jobsHtml}
 						<div class="kfp-gps ${stale ? 'kfp-gps-stale' : ''}">${esc(t('gps_last_seen'))}: ${esc(ageLabel(age))}${stale ? esc(t('location_may_be_outdated')) : ''}</div>
 						<div class="kfp-actions-primary">
-							<button type="button" onclick="window.__adminCallDriver('${esc(d.id)}')" class="kfp-btn kfp-btn-call">
+							<button type="button" onclick="window.__adminPlaceRiderOnMap('${esc(d.id)}')" class="kfp-btn kfp-btn-route">
+								<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+								<span>Place on Map</span>
+							</button>
+							<button type="button" onclick="window.__adminChainOrderForRider('${esc(d.id)}')" class="kfp-btn kfp-btn-call">
+								<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+								<span>${activeCount > 0 ? '+ Chain Order' : '+ Assign Order'}</span>
+							</button>
+						</div>
+						<div class="kfp-actions-primary" style="margin-top:5px;">
+							<button type="button" onclick="window.__adminCallDriver('${esc(d.id)}')" class="kfp-btn kfp-btn-muted">
 								<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2a9 9 0 0 1 9 9"/><path d="M13 6a5 5 0 0 1 5 5"/><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
 								<span>${esc(t('ui_call_rider'))}</span>
 							</button>
@@ -640,16 +835,62 @@
 					</div>`
 				};
 			}),
-		...activeRouteStopMarkers
+		...activeRouteStopMarkers,
+		...unassignedOrders
+			.filter(
+				(o) =>
+					(typeof o.pickup_lat === 'number' && typeof o.pickup_lng === 'number' && (o.pickup_lat !== 0 || o.pickup_lng !== 0)) ||
+					(typeof o.dropoff_lat === 'number' && typeof o.dropoff_lng === 'number' && (o.dropoff_lat !== 0 || o.dropoff_lng !== 0))
+			)
+			.map((o): MapMarker => {
+				const lat = o.pickup_lat || o.dropoff_lat || 0;
+				const lng = o.pickup_lng || o.dropoff_lng || 0;
+				return {
+					id: `unassigned-${o.id}`,
+					lat,
+					lng,
+					kind: 'hot',
+					color: '#f59e0b',
+					ringColor: '#ffffff',
+					pulse: true,
+					badgeText: 'NEW',
+					tooltip: `Pending ${o.order_number} · ${o.merchant_name} — Click to Assign / Chain onto Rider`
+				};
+			})
 	]);
+
+	let candidateRidersForOrder = $derived.by(() => {
+		const order = selectedUnassignedOrder;
+		if (!order) return [];
+		const targetLat = order.pickup_lat ?? order.dropoff_lat ?? null;
+		const targetLng = order.pickup_lng ?? order.dropoff_lng ?? null;
+		return [...drivers]
+			.filter((d) => d.status !== 'suspended')
+			.map((d) => {
+				const rLat = d.current_location?.lat ?? d.assigned_lat ?? null;
+				const rLng = d.current_location?.lng ?? d.assigned_lng ?? null;
+				const distKm =
+					targetLat !== null && targetLng !== null && rLat !== null && rLng !== null
+						? haversineKm(rLat, rLng, targetLat, targetLng)
+						: null;
+				return { driver: d, distKm };
+			})
+			.sort((a, b) => {
+				const aOnline = a.driver.status !== 'offline' ? 0 : 1;
+				const bOnline = b.driver.status !== 'offline' ? 0 : 1;
+				if (aOnline !== bOnline) return aOnline - bOnline;
+				return (a.distKm ?? 9999) - (b.distKm ?? 9999);
+			});
+	});
 
 	async function loadFleet(silent = false) {
 		const reqId = ++activeRequestId;
 		if (!silent) loading = true;
 		try {
-			const [res, overview] = await Promise.all([
+			const [res, overview, unassignedRes] = await Promise.all([
 				api.get<DriverItem[]>('/admin/fleet/drivers'),
-				api.get<{ orders?: ActiveOrder[] }>('/admin/dispatch/overview').catch(() => null)
+				api.get<{ orders?: ActiveOrder[] }>('/admin/dispatch/overview').catch(() => null),
+				api.get<UnassignedOrderPin[]>('/admin/fleet/unassigned-orders').catch(() => null)
 			]);
 			if (reqId !== activeRequestId) return;
 			if (res.success && Array.isArray(res.data)) {
@@ -662,13 +903,17 @@
 			if (overview?.success && Array.isArray(overview.data?.orders)) {
 				activeOrders = overview.data.orders;
 			}
+			if (unassignedRes?.success && Array.isArray(unassignedRes.data)) {
+				unassignedOrders = unassignedRes.data;
+			}
 			// Keep active route live as rider GPS & assigned jobs refresh
 			if (activeRouteDriverId) {
 				const tracked = drivers.find((x) => x.id === activeRouteDriverId);
 				if (tracked) {
-					const { points, stops } = buildRouteForDriver(tracked);
+					const { points, legs, stops } = buildRouteForDriver(tracked);
 					if (points.length >= 2) {
 						activeRoutePoints = points;
+						activeRouteLegs = legs;
 						activeRouteStopMarkers = stops;
 						activeRouteStopCount = stops.length;
 						activeRouteDriverName = tracked.user?.full_name || `Rider #${tracked.id.slice(0, 6)}`;
@@ -719,6 +964,14 @@
 				const d = drivers.find((x) => x.id === id);
 				if (d) showDriverRoute(d);
 			};
+			(window as any).__adminPlaceRiderOnMap = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) startPlaceRiderOnMap(d);
+			};
+			(window as any).__adminChainOrderForRider = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) openChainOrderForDriver(d);
+			};
 		}
 	});
 
@@ -731,6 +984,8 @@
 			delete (window as any).__adminToggleDriverStatus;
 			delete (window as any).__adminCallDriver;
 			delete (window as any).__adminShowDriverRoute;
+			delete (window as any).__adminPlaceRiderOnMap;
+			delete (window as any).__adminChainOrderForRider;
 		}
 	});
 
@@ -766,6 +1021,26 @@
 			{#if updatedLabel}
 				<span class="text-[11px] text-slate-400" aria-live="polite">{updatedLabel}</span>
 			{/if}
+			<Button
+				variant="outline"
+				size="sm"
+				href="/admin/zones"
+				class="rounded-xl text-xs font-semibold"
+				title="Open Visual Zone Studio (Draw polygons & inspect zones)"
+			>
+				<MapIcon class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+				Zone Studio
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				href="/admin/dispatch"
+				class="rounded-xl text-xs font-semibold"
+				title="Open Dispatch Control Center"
+			>
+				<Bike class="w-3.5 h-3.5 mr-1.5 text-[#5B4DFF]" />
+				Dispatch Center
+			</Button>
 			<Button
 				variant={showMap ? 'default' : 'outline'}
 				size="sm"
@@ -878,8 +1153,8 @@
 		{/each}
 	</div>
 
-	<!-- Real Leaflet Live Fleet Map (OFF by default, toggleable by Admin) -->
-	<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
+	<!-- Real Leaflet Live Fleet Map (ON by default, toggleable by Admin) -->
+	<Card id="live-fleet-map-card" class="rounded-3xl border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
 		{#if showMap}
 			<CardContent class="p-3">
 				<div class="flex items-center justify-between gap-2 mb-2 px-1">
@@ -892,6 +1167,15 @@
 						{t('ui_turn_off_map')}
 					</Button>
 				</div>
+				{#if placingDriver}
+					<div class="mb-2.5">
+						<PlaceOnMapBanner
+							riderName={placingDriver.name}
+							currentZoneLabel={placingDriver.currentZoneLabel}
+							onCancel={() => (placingDriver = null)}
+						/>
+					</div>
+				{/if}
 				{#if activeRoutePoints.length >= 2}
 					<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 text-xs shadow-2xs">
 						<div class="flex items-center gap-2 min-w-0">
@@ -917,6 +1201,58 @@
 						</button>
 					</div>
 				{/if}
+				{#if selectedUnassignedOrder}
+					<div class="mb-2.5 rounded-2xl bg-amber-50/95 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800/80 p-3 text-xs shadow-sm">
+						<div class="flex items-start justify-between gap-2 mb-2">
+							<div class="min-w-0">
+								<div class="flex items-center gap-1.5 font-extrabold text-amber-950 dark:text-amber-100">
+									<span class="px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px]">PENDING</span>
+									<span>{selectedUnassignedOrder.order_number}</span>
+									<span class="font-medium text-amber-700 dark:text-amber-300 truncate">· {selectedUnassignedOrder.merchant_name}</span>
+								</div>
+								<div class="text-[11px] text-amber-800/90 dark:text-amber-200/80 truncate mt-0.5">
+									Dropoff: {selectedUnassignedOrder.delivery_address || selectedUnassignedOrder.customer_name}
+								</div>
+							</div>
+							<button
+								type="button"
+								onclick={() => (selectedUnassignedOrder = null)}
+								class="p-1 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 cursor-pointer"
+								aria-label="Close assign panel"
+							>
+								<X class="w-3.5 h-3.5" />
+							</button>
+						</div>
+						<div class="text-[10.5px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 mb-1.5">
+							Assign or Chain onto Rider (active riders can stack multiple stops):
+						</div>
+						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
+							{#each candidateRidersForOrder as { driver: cand, distKm } (cand.id)}
+								{@const candLoad = cand.active_total ?? cand.active_jobs?.length ?? 0}
+								{@const candMax = cand.max_capacity ?? cand.max_concurrent_orders ?? 3}
+								<button
+									type="button"
+									disabled={assigningOrderId === selectedUnassignedOrder.id}
+									onclick={() => selectedUnassignedOrder && assignOrChainOrder(selectedUnassignedOrder, cand)}
+									class="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 hover:border-indigo-500 px-2.5 py-1.5 text-left transition-all cursor-pointer disabled:opacity-50"
+								>
+									<div class="min-w-0">
+										<div class="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+											<span class="w-2 h-2 rounded-full shrink-0 {cand.status === 'busy' ? 'bg-amber-500' : cand.status === 'online' ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+											<span class="truncate">{cand.user?.full_name || `Rider #${cand.id.slice(0, 6)}`}</span>
+										</div>
+										<div class="text-[10px] text-slate-500 dark:text-slate-400">
+											{candLoad}/{candMax} orders{distKm !== null ? ` · ~${distKm.toFixed(1)} km` : ''}
+										</div>
+									</div>
+									<span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold {candLoad > 0 ? 'bg-indigo-600 text-white' : 'bg-emerald-600 text-white'}">
+										{candLoad > 0 ? 'Chain +1' : 'Assign'}
+									</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 				<LeafletMap
 					center={[
 						Number((country.current as { default_lat?: number } | null)?.default_lat) || 23.7771,
@@ -927,8 +1263,13 @@
 					markers={mapMarkers}
 					polygons={zonePolygons}
 					polyline={activeRoutePoints}
+					routeLegs={activeRouteLegs}
+					animatedRoute={true}
 					height="h-[460px]"
-					fitBounds={mapMarkers.length > 1}
+					fitBounds={!placingDriver && mapMarkers.length > 1}
+					crosshairMode={placingDriver !== null}
+					onMapClick={handleMapClickForPlacement}
+					onMarkerClick={handleMapMarkerClick}
 					onMarkerDragEnd={handleMarkerDragEnd}
 				/>
 				<div class="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
@@ -936,8 +1277,14 @@
 						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.free.dotClass}"></span>Free / Online</span>
 						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.engaged.dotClass}"></span>Engaged / Busy</span>
 						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.offline.dotClass}"></span>Signed Off / Offline</span>
+						{#if unassignedOrders.length > 0}
+							<span class="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
+								<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+								{unassignedOrders.length} Pending Order{unassignedOrders.length === 1 ? '' : 's'} (click pin to Assign / Chain)
+							</span>
+						{/if}
 					</div>
-					<span class="text-[10px] text-slate-400">Drag a rider marker into an active zone polygon to reassign zone.</span>
+					<span class="text-[10px] text-slate-400">Drag any rider pin anywhere (in-zone or out-of-zone) to pinpoint standby location.</span>
 				</div>
 			</CardContent>
 		{:else}
@@ -1107,7 +1454,29 @@
 									{/if}
 								</Table.TableCell>
 								<Table.TableCell class="text-right">
-									<div class="flex items-center justify-end gap-1.5">
+									<div class="flex items-center justify-end gap-1.5 flex-wrap">
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer shadow-2xs {placingDriver?.id === d.id
+												? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+												: 'border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-200'}"
+											onclick={() => startPlaceRiderOnMap(d)}
+											title="Click anywhere on the map to pin this rider (in-zone or out-of-zone)"
+										>
+											<Crosshair class="w-3.5 h-3.5 mr-1" />
+											{placingDriver?.id === d.id ? 'Click Map...' : 'Place on Map'}
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold border-indigo-300 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 hover:border-indigo-400 dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 cursor-pointer shadow-2xs"
+											onclick={() => openChainOrderForDriver(d)}
+											title="Assign or chain an unassigned order onto this rider's route"
+										>
+											<PackagePlus class="w-3.5 h-3.5 mr-1" />
+											{activeCount > 0 ? '+ Chain Order' : '+ Assign Order'}
+										</Button>
 										<Button
 											variant="outline"
 											size="sm"
@@ -1157,6 +1526,24 @@
 </div>
 
 <DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />
+
+<RiderOrderChainPopover
+	open={chainOrderRider !== null}
+	rider={chainOrderRider}
+	onClose={() => (chainOrderRider = null)}
+	onAssigned={async (riderId) => {
+		showMap = true;
+		activeRouteDriverId = riderId;
+		await loadFleet(true);
+		const refreshed = drivers.find((x) => x.id === riderId);
+		if (refreshed) {
+			showDriverRoute(refreshed, false);
+			if (chainOrderRider?.id === riderId) {
+				openChainOrderForDriver(refreshed);
+			}
+		}
+	}}
+/>
 
 <style>
 	:global(.kazi-fleet-popup) {

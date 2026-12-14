@@ -62,75 +62,93 @@ type homeProduct struct {
 const homeGlobalCond = `(p.is_global_shippable = true AND m.global_shipping_enabled = true)`
 const homeCollectionCond = `((m.business_type IS NULL OR m.business_type IN ('restaurant', 'cloud_kitchen')) OR ` + homeGlobalCond + `)`
 
-func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, lng float64, hasGeo bool, radiusKm float64, businessType string, rule *relevanceRule, userID *uuid.UUID) ([]homeProduct, error) {
-	args := []interface{}{}
+func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, lng float64, hasGeo bool, radiusKm float64, businessType string, rule *relevanceRule, countryID *uuid.UUID, userID *uuid.UUID) ([]homeProduct, error) {
+	queryProducts := func(applyStrictRadius bool) ([]homeProduct, error) {
+		args := []interface{}{}
 
-	// distance and the "is this store in the local area" flag
-	dist := `NULL::float8`
-	localExpr := `false`
-	if hasGeo {
-		dist = `ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
-		args = append(args, lng, lat)
-		localExpr = `ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`
-		args = append(args, lng, lat, radiusKm*1000)
-	}
-
-	// the global scope shows the global price when the product has one
-	// Prices are entered in the store's own currency: its country's currency is the base, never a global default.
-	baseCur := `COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT')`
-	priceExpr, curExpr := `p.price`, baseCur
-	if scope == "global" {
-		// a global price of 0 means "not set", not "free": fall back to the normal price
-		priceExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN p.global_price ELSE p.price END`
-		curExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN COALESCE(NULLIF(p.global_currency, ''), ` + baseCur + `) ELSE ` + baseCur + ` END`
-	}
-
-	where := []string{
-		`p.is_available = true`, `p.status = 'active'`, `p.deleted_at IS NULL`, `p.archived_at IS NULL`,
-		`m.status = 'active'`, `m.deleted_at IS NULL`,
-	}
-	switch scope {
-	case "local":
+		// distance and the "is this store in the local area" flag
+		dist := `NULL::float8`
+		localExpr := `false`
 		if hasGeo {
-			where = append(where, `ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
-			args = append(args, lng, lat, radiusKm*1000)
-		} else {
-			where = append(where, `false`) // "local" needs a position
-		}
-	case "global":
-		where = append(where, homeGlobalCond)
-		if hasGeo { // stores already shown in the Local part are not repeated
-			where = append(where, `NOT ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
+			dist = `CASE WHEN m.location IS NOT NULL THEN ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 ELSE NULL::float8 END`
+			args = append(args, lng, lat)
+			localExpr = `COALESCE(ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?), false)`
 			args = append(args, lng, lat, radiusKm*1000)
 		}
-	default: // collection
-		switch {
-		case businessType == "" && rule == nil:
-			where = append(where, homeCollectionCond)
-		case hasGeo: // a service page: what is deliverable here, plus what ships worldwide
-			where = append(where, `(ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?) OR `+homeGlobalCond+`)`)
-			args = append(args, lng, lat, radiusKm*1000)
-		default:
+
+		// the global scope shows the global price when the product has one
+		// Prices are entered in the store's own currency: its country's currency is the base, never a global default.
+		baseCur := `COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT')`
+		priceExpr, curExpr := `p.price`, baseCur
+		if scope == "global" {
+			// a global price of 0 means "not set", not "free": fall back to the normal price
+			priceExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN p.global_price ELSE p.price END`
+			curExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN COALESCE(NULLIF(p.global_currency, ''), ` + baseCur + `) ELSE ` + baseCur + ` END`
+		}
+
+		where := []string{
+			`p.is_available = true`, `p.status = 'active'`, `p.deleted_at IS NULL`, `p.archived_at IS NULL`,
+			`m.status = 'active'`, `m.deleted_at IS NULL`,
+		}
+		switch scope {
+		case "local":
+			if countryID != nil {
+				where = append(where, `m.country_id = ?`)
+				args = append(args, *countryID)
+			}
+			if hasGeo && applyStrictRadius {
+				where = append(where, `m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
+				args = append(args, lng, lat, radiusKm*1000)
+			} else if !hasGeo && countryID == nil {
+				where = append(where, `false`) // "local" needs a position or country
+			}
+		case "global":
 			where = append(where, homeGlobalCond)
+			if hasGeo { // stores already shown in the Local part are not repeated
+				where = append(where, `(m.location IS NULL OR NOT ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?))`)
+				args = append(args, lng, lat, radiusKm*1000)
+			}
+		default: // collection
+			switch {
+			case businessType == "" && rule == nil:
+				if countryID != nil {
+					where = append(where, `((m.country_id = ? AND (m.business_type IS NULL OR m.business_type IN ('restaurant', 'cloud_kitchen'))) OR `+homeGlobalCond+`)`)
+					args = append(args, *countryID)
+				} else {
+					where = append(where, homeCollectionCond)
+				}
+			case hasGeo && applyStrictRadius: // a service page: what is deliverable here, plus what ships worldwide
+				if countryID != nil {
+					where = append(where, `((m.country_id = ? AND m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)) OR `+homeGlobalCond+`)`)
+					args = append(args, *countryID, lng, lat, radiusKm*1000)
+				} else {
+					where = append(where, `(m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?) OR `+homeGlobalCond+`)`)
+					args = append(args, lng, lat, radiusKm*1000)
+				}
+			case countryID != nil:
+				where = append(where, `(m.country_id = ? OR `+homeGlobalCond+`)`)
+				args = append(args, *countryID)
+			default:
+				where = append(where, homeGlobalCond)
+			}
 		}
-	}
-	if rule != nil { // a service page: the stores that really serve it, which replaces the plain business-type filter
-		cond, rargs := rule.cond()
-		where = append(where, cond)
-		args = append(args, rargs...)
-	} else if businessType != "" {
-		cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
-		where = append(where, cond)
-		args = append(args, bargs...)
-	}
+		if rule != nil { // a service page: the stores that really serve it, which replaces the plain business-type filter
+			cond, rargs := rule.cond()
+			where = append(where, cond)
+			args = append(args, rargs...)
+		} else if businessType != "" {
+			cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
+			where = append(where, cond)
+			args = append(args, bargs...)
+		}
 
-	userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`
-	if userID != nil {
-		userJoin = `LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS cnt FROM orders ox WHERE ox.user_id = ? AND ox.merchant_id = c.merchant_id AND ox.status = 'delivered') uo ON true`
-	}
+		userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`
+		if userID != nil {
+			userJoin = `LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS cnt FROM orders ox WHERE ox.user_id = ? AND ox.merchant_id = c.merchant_id AND ox.status = 'delivered') uo ON true`
+		}
 
-	// Placeholder order in the SQL text: distance, local flag, then the WHERE clauses, then the user join.
-	sql := fmt.Sprintf(`
+		// Placeholder order in the SQL text: distance, local flag, then the WHERE clauses, then the user join.
+		sql := fmt.Sprintf(`
 		WITH base AS (
 			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, %s AS price, %s AS currency, p.image_urls,
 			       m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug, m.logo_url AS merchant_logo,
@@ -156,12 +174,36 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 		) s ON true
 		%s`, priceExpr, curExpr, dist, localExpr, homeGlobalCond, baseTypeExpr, strings.Join(where, " AND "), homeProductPerStoreSQL, homeProductPool, userJoin)
 
-	if userID != nil {
-		args = append(args, *userID)
+		if userID != nil {
+			args = append(args, *userID)
+		}
+		var rows []homeProduct
+		if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		return rows, nil
 	}
-	var rows []homeProduct
-	if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+
+	rows, err := queryProducts(hasGeo)
+	if err != nil {
 		return nil, err
+	}
+	if hasGeo && countryID != nil && (scope == "local" || (scope == "collection" && (businessType != "" || rule != nil))) && len(rows) < 4 {
+		if fbRows, fbErr := queryProducts(false); fbErr == nil && len(fbRows) > 0 {
+			seen := make(map[uuid.UUID]bool, len(rows))
+			for _, p := range rows {
+				seen[p.ID] = true
+			}
+			for _, p := range fbRows {
+				if len(rows) >= homeProductPool {
+					break
+				}
+				if !seen[p.ID] {
+					seen[p.ID] = true
+					rows = append(rows, p)
+				}
+			}
+		}
 	}
 	return rows, nil
 }
@@ -251,9 +293,10 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 		}
 		rule = &rl
 	}
+	countryID, countryKey := h.resolveHomeCountry(r)
 	cacheKey := ""
 	if h.rdb != nil && userID == nil {
-		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%s:%.2f:%.2f:%t:%d", scope, mode, businessType, service, lat, lng, hasGeo, limit)
+		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%s:%s:%.2f:%.2f:%t:%d", countryKey, scope, mode, businessType, service, lat, lng, hasGeo, limit)
 		if raw, err := h.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Cache", "HIT")
@@ -263,7 +306,7 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	radius := h.homeRadiusKm(ctx)
-	cands, err := h.homeProductCandidates(ctx, scope, lat, lng, hasGeo, radius, businessType, rule, userID)
+	cands, err := h.homeProductCandidates(ctx, scope, lat, lng, hasGeo, radius, businessType, rule, countryID, userID)
 	if err != nil {
 		log.Printf("[home] products %s/%s: %v", scope, mode, err)
 		response.Error(w, http.StatusInternalServerError, "Failed to load products")

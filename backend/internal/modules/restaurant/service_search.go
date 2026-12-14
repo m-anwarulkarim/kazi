@@ -102,15 +102,34 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 		}
 	}
 
-	hits := make([]NearbyMerchant, 0)
+	type merchantSearchCandidate struct {
+		NearbyMerchant
+		MatchedProductName   string `gorm:"column:matched_product_name"`
+		MatchedProductNameBn string `gorm:"column:matched_product_name_bn"`
+	}
+	rawCandidates := make([]merchantSearchCandidate, 0)
 	cleanQ := strings.TrimSpace(query)
 	q := "%" + cleanQ + "%"
 	qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
 	if err := s.db.WithContext(ctx).Raw(`
-		SELECT *,
-			CASE WHEN location IS NOT NULL THEN
-				ROUND((ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
-			ELSE 2.5 END AS distance_km
+		SELECT m.*,
+			CASE WHEN m.location IS NOT NULL THEN
+				ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+			ELSE 2.5 END AS distance_km,
+			COALESCE((
+				SELECT p.name FROM products p
+				WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
+					AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR COALESCE(p.brand, '') ILIKE ?)
+				ORDER BY CASE WHEN p.name ILIKE ? THEN 0 ELSE 1 END
+				LIMIT 1
+			), '') AS matched_product_name,
+			COALESCE((
+				SELECT p.name_bn FROM products p
+				WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
+					AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR COALESCE(p.brand, '') ILIKE ?)
+				ORDER BY CASE WHEN p.name ILIKE ? THEN 0 ELSE 1 END
+				LIMIT 1
+			), '') AS matched_product_name_bn
 		FROM merchants m
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
 			AND (?::uuid IS NULL OR m.country_id = ?)
@@ -118,17 +137,41 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 			AND (
 				m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?
-				OR m.description ILIKE ? OR m.full_address ILIKE ?
+				OR m.description ILIKE ?
 				OR EXISTS (
 					SELECT 1 FROM products p
 					WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
-						AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ?)
+						AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR COALESCE(p.brand, '') ILIKE ?)
 				)
 			)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
+	`, lng, lat,
+		q, q, q, q,
+		q, q, q, q,
+		nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm,
+		q, qNoApos, q,
+		q, q, q,
+		limit*2, offset).Scan(&rawCandidates).Error; err != nil {
 		log.Printf("SearchMerchants query failed for %q: %v", query, err)
+	}
+
+	hits := make([]NearbyMerchant, 0, len(rawCandidates))
+	for _, cand := range rawCandidates {
+		if cleanQ == "" || isStrongStoreMatch(cleanQ, cand.BusinessName) {
+			hits = append(hits, cand.NearbyMerchant)
+		} else if cand.MatchedProductName != "" || cand.MatchedProductNameBn != "" {
+			qMatch, _ := classifyProductMatch(cleanQ, productSearchHit{
+				Name:   cand.MatchedProductName,
+				NameBn: cand.MatchedProductNameBn,
+			}, false)
+			if qMatch == "exact" || qMatch == "strong" {
+				hits = append(hits, cand.NearbyMerchant)
+			}
+		}
+		if len(hits) >= limit {
+			break
+		}
 	}
 
 	return &search.SearchResult{
@@ -224,15 +267,16 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		q := "%" + cleanQ + "%"
 		qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
 		if len([]rune(cleanQ)) <= 4 {
-			// Short prefix queries (e.g. "ben") match product/store names strictly, not descriptions
-			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
-			args = append(args, q, qNoApos, q, q, qNoApos)
+			// Short item queries match product name/short_name/SKU/brand strictly (never store business_name)
+			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR COALESCE(p.short_name, '') ILIKE ? OR COALESCE(p.sku, '') ILIKE ? OR COALESCE(p.brand, '') ILIKE ?)"
+			args = append(args, q, qNoApos, q, q, q, q)
 		} else {
-			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
-			args = append(args, q, qNoApos, q, q, q, qNoApos)
+			// Product search matches product fields only — never m.business_name (stores are returned by SearchMerchants)
+			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR COALESCE(p.short_name, '') ILIKE ? OR COALESCE(p.sku, '') ILIKE ? OR COALESCE(p.brand, '') ILIKE ? OR p.description ILIKE ?)"
+			args = append(args, q, qNoApos, q, q, q, q, q)
 		}
-		sqlQuery += " ORDER BY CASE WHEN p.name ILIKE ? OR m.business_name ILIKE ? THEN 0 WHEN p.name ILIKE ? OR m.business_name ILIKE ? THEN 1 ELSE 2 END, distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
-		args = append(args, prefixQ, prefixQ, q, q, limit, offset)
+		sqlQuery += " ORDER BY CASE WHEN p.name ILIKE ? THEN 0 WHEN p.name ILIKE ? OR COALESCE(p.brand, '') ILIKE ? THEN 1 ELSE 2 END, distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
+		args = append(args, prefixQ, q, q, limit, offset)
 	} else {
 		sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
 		args = append(args, limit, offset)
@@ -259,6 +303,119 @@ var searchStopWords = map[string]bool{
 	"\u0985\u09b0\u09cd\u09a1\u09be\u09b0": true, "\u0995\u09b0\u09cb": true, "\u0995\u09b0\u09c1\u09a8": true, "\u098f\u0995\u099f\u09be": true, "\u098f\u0995\u099f\u09bf": true, "\u0995\u09bf\u099b\u09c1": true, "\u09aa\u09cd\u09b2\u09bf\u099c": true,
 }
 
+var storeIntentWords = map[string]bool{
+	"store": true, "stores": true, "shop": true, "shops": true,
+	"restaurant": true, "restaurants": true, "pharmacy": true, "pharmacies": true,
+	"mart": true, "supermarket": true, "superstore": true, "cafe": true,
+	"kitchen": true, "bakery": true, "outlet": true, "boutique": true, "market": true,
+	"দোকান": true, "রেস্টুরেন্ট": true, "ফার্মেসি": true, "মার্ট": true, "মার্কেট": true, "বেকারি": true,
+}
+
+func tokenizeStoreSearch(raw string) []string {
+	cleaned := strings.ToLower(strings.TrimSpace(raw))
+	if cleaned == "" {
+		return nil
+	}
+	repl := strings.NewReplacer("&", " ", "'", "", "’", "", "-", " ", "/", " ", ",", " ", ".", " ", "(", " ", ")", " ")
+	fields := strings.Fields(repl.Replace(cleaned))
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if f == "" || searchStopWords[f] {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// hasStoreIntent returns true when the query explicitly asks for a store/shop/restaurant/pharmacy/mart.
+func hasStoreIntent(query string) bool {
+	for _, tok := range tokenizeStoreSearch(query) {
+		if storeIntentWords[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// isStrongStoreMatch returns true when the query genuinely refers to businessName
+// (full normalized phrase match, or >=60% meaningful-token overlap after stripping store-intent suffixes),
+// preventing generic 1-word partial collisions like "TV Box" -> "Bento & Box".
+func isStrongStoreMatch(query, businessName string) bool {
+	qTokensAll := tokenizeStoreSearch(query)
+	bTokens := tokenizeStoreSearch(businessName)
+	if len(qTokensAll) == 0 || len(bTokens) == 0 {
+		return false
+	}
+
+	bNorm := strings.Join(bTokens, " ")
+	qNormAll := strings.Join(qTokensAll, " ")
+
+	// Strip trailing/explicit store-intent words if other tokens exist (e.g. "Bento Box restaurant" -> ["bento", "box"])
+	storeIntent := false
+	qTokens := make([]string, 0, len(qTokensAll))
+	for _, tok := range qTokensAll {
+		if storeIntentWords[tok] {
+			storeIntent = true
+			continue
+		}
+		qTokens = append(qTokens, tok)
+	}
+	if len(qTokens) == 0 {
+		// Query is purely a store keyword like "pharmacy" or "restaurant"
+		for _, bt := range bTokens {
+			if storeIntentWords[bt] && strings.Contains(bNorm, qNormAll) {
+				return true
+			}
+		}
+		return false
+	}
+
+	qNorm := strings.Join(qTokens, " ")
+	// Full phrase match (e.g. "Bento & Box" or "Kazi Care Pharmacy" or "Trolley")
+	if bNorm == qNorm || bNorm == qNormAll || strings.HasPrefix(bNorm, qNorm+" ") || strings.HasPrefix(bNorm, qNormAll+" ") {
+		return true
+	}
+
+	// Single-token query: match only if it's a prefix/exact token of businessName, >= 4 chars, and not a generic store suffix
+	if len(qTokens) == 1 {
+		tok := qTokens[0]
+		if genericStoreSuffixWords[tok] && bNorm != tok {
+			return false
+		}
+		if !storeIntent && len([]rune(tok)) < 4 {
+			return false
+		}
+		for _, bt := range bTokens {
+			if bt == tok || (len([]rune(tok)) >= 4 && strings.HasPrefix(bt, tok)) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Multi-token query: require >= 60% of meaningful query tokens to appear in businessName
+	// (so "TV Box" -> only 1/2 = 50% overlap with "Bento & Box" -> REJECTED;
+	//  "Bento Box restaurant" -> 2/2 = 100% overlap with "Bento & Box" -> ACCEPTED;
+	//  "Kazi Care Pharmacy" -> 2/2 (plus pharmacy) = 100% overlap -> ACCEPTED)
+	matched := 0
+	for _, qt := range qTokens {
+		for _, bt := range bTokens {
+			if bt == qt || (len([]rune(qt)) >= 4 && strings.HasPrefix(bt, qt)) {
+				matched++
+				break
+			}
+		}
+	}
+	overlap := float64(matched) / float64(len(qTokens))
+	if overlap >= 0.60 {
+		return true
+	}
+	// If store intent is explicit (e.g. "TV Box store" against "TV Box Electronics"), still require >= 60% overlap
+	_ = storeIntent
+	return false
+}
+
 // cleanSearchQuery trims the punctuation speech recognition adds (e.g. "Burger.").
 func cleanSearchQuery(q string) string {
 	q = strings.TrimSpace(q)
@@ -266,8 +423,30 @@ func cleanSearchQuery(q string) string {
 	return strings.Join(strings.Fields(q), " ")
 }
 
+// genericStoreSuffixWords are generic store-name suffixes that should not match a multi-word store name alone.
+var genericStoreSuffixWords = map[string]bool{
+	"box": true, "plus": true, "mart": true, "store": true, "shop": true,
+	"kitchen": true, "cafe": true, "restaurant": true, "pharmacy": true,
+	"grocery": true, "care": true, "valley": true, "express": true,
+	"central": true, "house": true, "corner": true, "point": true, "hub": true,
+}
+
+// genericFallbackSkipWords are packaging/container & store-suffix words that must NEVER be searched
+// alone when splitting a multi-word product query (so "Android TV Box" never falls back to "box").
+var genericFallbackSkipWords = map[string]bool{
+	"box": true, "boxes": true, "pack": true, "packet": true, "packets": true,
+	"bottle": true, "bottles": true, "jar": true, "jars": true, "can": true, "cans": true,
+	"tin": true, "bag": true, "bags": true, "pouch": true, "set": true, "sets": true,
+	"kit": true, "kits": true, "combo": true, "combos": true, "piece": true, "pieces": true,
+	"pcs": true, "pair": true, "tube": true, "strip": true, "strips": true,
+	"tablet": true, "tablets": true, "capsule": true, "capsules": true,
+	"plus": true, "mart": true, "store": true, "shop": true, "kitchen": true,
+	"cafe": true, "restaurant": true, "pharmacy": true, "grocery": true,
+}
+
 // searchFallbackTerms returns the meaningful words of a multi-word query, longest first,
-// so "I want kacchi biryani" can still find "Kacchi" when the whole phrase matches nothing.
+// so "I want kacchi biryani" can still find "Kacchi" when the whole phrase matches nothing,
+// while never splitting "TV Box" into generic packaging word "box".
 func searchFallbackTerms(q string) []string {
 	words := strings.Fields(q)
 	if len(words) < 2 {
@@ -278,7 +457,7 @@ func searchFallbackTerms(q string) []string {
 	for _, w := range words {
 		w = strings.Trim(w, " .,!?;:।\"'`")
 		lw := strings.ToLower(w)
-		if len([]rune(w)) < 2 || searchStopWords[lw] || seen[lw] {
+		if len([]rune(w)) < 2 || searchStopWords[lw] || genericFallbackSkipWords[lw] || genericImageTerms[lw] || seen[lw] {
 			continue
 		}
 		seen[lw] = true
@@ -355,18 +534,51 @@ func dedupTerms(lists ...[]string) []string {
 }
 
 // SearchMerchants searches active stores by the whole query, then by known dish-name
-// synonyms (so Bangla voice-search spelling variants still match), then word by word.
+// synonyms (so Bangla voice-search spelling variants still match). When store intent is explicit
+// (e.g. "Bento Box restaurant"), it also checks stripped brand tokens while still enforcing
+// isStrongStoreMatch against the original query so multi-word product queries like "Android TV Box"
+// never split into generic words like "box" to match "Bento & Box".
 func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	clean := cleanSearchQuery(query)
 	res, err := s.searchMerchantsTerm(ctx, clean, limit, offset, coords...)
 	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 {
 		return res, err
 	}
-	for _, term := range dedupTerms(synonymFallbackTerms(clean), searchFallbackTerms(clean)) {
-		if r, e := s.searchMerchantsTerm(ctx, term, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
-			r.Query = query
-			return r, nil
+	fallbackCandidates := synonymFallbackTerms(clean)
+	if hasStoreIntent(clean) {
+		// Strip store-intent words ("Bento Box restaurant" -> "Bento Box") and try as a phrase first
+		var core []string
+		for _, tok := range tokenizeStoreSearch(clean) {
+			if !storeIntentWords[tok] {
+				core = append(core, tok)
+			}
 		}
+		if len(core) > 0 {
+			fallbackCandidates = append([]string{strings.Join(core, " ")}, fallbackCandidates...)
+		}
+		fallbackCandidates = dedupTerms(fallbackCandidates, searchFallbackTerms(clean))
+	}
+	for _, term := range dedupTerms(fallbackCandidates) {
+		r, e := s.searchMerchantsTerm(ctx, term, limit, offset, coords...)
+		if e != nil || r == nil || r.TotalHits == 0 {
+			continue
+		}
+		// Re-verify store name hits against the FULL original query so single-word fallbacks never leak unrelated stores
+		if hits, ok := r.Hits.([]NearbyMerchant); ok && hasStoreIntent(clean) {
+			kept := make([]NearbyMerchant, 0, len(hits))
+			for _, h := range hits {
+				if isStrongStoreMatch(clean, h.BusinessName) {
+					kept = append(kept, h)
+				}
+			}
+			if len(kept) == 0 {
+				continue
+			}
+			r.Hits = kept
+			r.TotalHits = int64(len(kept))
+		}
+		r.Query = query
+		return r, nil
 	}
 	return res, nil
 }
@@ -901,6 +1113,7 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 
 	resp := &ImageSearchResponse{
 		DetectedFoods: detectedFoods,
+		DetectedItems: detectedFoods,
 		QueryUsed:     bestQuery,
 		IsFallback:    isFallback,
 		Products: &search.SearchResult{
@@ -938,8 +1151,8 @@ func (s *restaurantService) TranscribeVoice(ctx context.Context, audioBase64, mi
 	}
 
 	prompt := fmt.Sprintf(
-		"Transcribe the exact words spoken in this audio clip (likely a food, grocery, dish, or restaurant search in %s). "+
-			"Return ONLY the clean spoken search words (e.g. chicken biryani or kacchi biryani) with no quotes, punctuation wrapper, markdown, or explanation. "+
+		"Transcribe the exact words spoken in this audio clip (likely a product, dish, medicine, electronics, grocery, fashion, cosmetics, or store search in %s). "+
+			"Return ONLY the clean spoken search words (e.g. Android TV Box, Napa Extra, Sony headphones, or chicken biryani) with no quotes, punctuation wrapper, markdown, or explanation. "+
 			"If only silence or unintelligible background noise is heard, return exact token: NONE",
 		langHint,
 	)
@@ -1056,7 +1269,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 						},
 					},
 					{
-						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords: the specific dish or product names actually visible in English (e.g., ["kacchi", "biryani", "mutton"]). Do NOT include generic words such as food, dish, meal, cuisine, comfort, snack or a nationality; if you cannot name a specific item return []. Return ONLY the JSON array, no markdown fences or explanation.`,
+						Text: `Identify the main product, consumer item, electronics device, medicine, cosmetics, fashion/apparel, grocery, drink, or food dish visible in this photo. Return a JSON array of up to 6 concise English search keywords ordered from the clearest 1-4 word searchable product/dish name first (e.g., ["Android TV Box", "TV Box", "streaming media player"] or ["Napa Extra 500mg", "paracetamol"] or ["Sony WH-1000XM5", "wireless headphones"] or ["Olay face cream", "moisturizer"] or ["mutton kacchi biryani", "biryani"]). Do NOT include generic filler words like item, product, photo, image, food, dish, meal, or thing; if nothing identifiable is visible return []. Return ONLY the JSON array, no markdown fences or explanation.`,
 					},
 				},
 			},

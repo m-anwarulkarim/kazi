@@ -22,6 +22,7 @@
 		simplifyPoints
 	} from '../_lib/geo';
 	import ZoneDrawingToolbar from './ZoneDrawingToolbar.svelte';
+	import PlaceOnMapBanner from '$lib/components/admin/fleet/PlaceOnMapBanner.svelte';
 	import {
 		Search,
 		Plus,
@@ -40,7 +41,8 @@
 		Route,
 		Home,
 		MousePointerClick,
-		Info
+		Info,
+		PackagePlus
 	} from 'lucide-svelte';
 
 	let {
@@ -236,8 +238,8 @@
 				});
 				poly.bindTooltip(tooltipHtml, { sticky: true, direction: 'top' });
 				poly.on('click', (e: any) => {
-					// When Inspect House is active, let click fall through to map.on('click')
-					if (store.inspectAddressMode) return;
+					// When Inspect House or 2-Click Rider Placement is active, let click fall through to map.on('click')
+					if (store.inspectAddressMode || store.placingDriver) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
 						// Never hijack/teleport camera on map click — select in place
@@ -262,7 +264,7 @@
 				});
 				circle.bindTooltip(tooltipHtml, { sticky: true });
 				circle.on('click', (e: any) => {
-					if (store.inspectAddressMode) return;
+					if (store.inspectAddressMode || store.placingDriver) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
 						store.selectZone(z, false);
@@ -398,22 +400,46 @@
 			return 0;
 		});
 
+		// Precompute zone centroid screen points so riders sitting on a zone centroid (e.g. at Z9) never hide under the zone pill
+		const zoneCentroidScreenPts: Array<{ id: string; lat: number; lng: number; pt: { x: number; y: number } }> = [];
+		for (const z of store.filteredZones) {
+			const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+			const c =
+				pts.length >= 3
+					? computeCentroid(pts)
+					: typeof z.lat === 'number' && typeof z.lng === 'number' && Number.isFinite(z.lat) && Number.isFinite(z.lng) && (z.lat !== 0 || z.lng !== 0)
+						? ([z.lat, z.lng] as [number, number])
+						: null;
+			if (c) {
+				const pt = map.latLngToContainerPoint(c);
+				zoneCentroidScreenPts.push({ id: z.id, lat: c[0], lng: c[1], pt });
+			}
+		}
+		const centroidOverlapCount = new Map<string, number>();
+
 		for (const r of orderedRiders) {
 			// While this rider is riding over in an active transfer animation, hide the static pin
 			if (store.reassigningTransfer?.driverId === r.id) continue;
 
-			const hasLiveGps =
+			const hasCoords =
 				typeof r.lat === 'number' &&
 				typeof r.lng === 'number' &&
 				Number.isFinite(r.lat) &&
 				Number.isFinite(r.lng) &&
 				(r.lat !== 0 || r.lng !== 0);
 
-			let pinLat: number | null = hasLiveGps ? (r.lat as number) : null;
-			let pinLng: number | null = hasLiveGps ? (r.lng as number) : null;
+			const hasExplicitPin =
+				typeof r.assigned_lat === 'number' &&
+				typeof r.assigned_lng === 'number' &&
+				Number.isFinite(r.assigned_lat) &&
+				Number.isFinite(r.assigned_lng) &&
+				(r.assigned_lat !== 0 || r.assigned_lng !== 0);
 
-			// If rider has no live GPS (offline / idle), place them at their assigned zone's center
-			if (!hasLiveGps && r.zone_id) {
+			let pinLat: number | null = hasCoords ? (r.lat as number) : null;
+			let pinLng: number | null = hasCoords ? (r.lng as number) : null;
+
+			// If rider has no coords at all, fall back to their assigned zone's center
+			if (!hasCoords && r.zone_id) {
 				const assignedZone = store.zones.find((z) => z.id === r.zone_id);
 				if (assignedZone) {
 					const pts = parseGeoJSONToLatLngs(assignedZone.boundary_geojson);
@@ -423,78 +449,122 @@
 							? ([assignedZone.lat, assignedZone.lng] as [number, number])
 							: null);
 					if (center) {
-						const idx = stationedCountByZone.get(assignedZone.id) ?? 0;
-						stationedCountByZone.set(assignedZone.id, idx + 1);
-						// Slight offset below zone label badge so rider icon & name are clearly visible and never hidden behind badge
-						const ringRadiusDeg = Math.min(0.012, Math.max(0.0025, ((assignedZone.avg_radius_km || 1.5) * 0.14) / 111.32));
-						const angle = (Math.PI / 2) + (idx * (2 * Math.PI)) / Math.max(1, Math.min(8, idx + 1));
-						pinLat = center[0] - Math.sin(angle) * ringRadiusDeg;
-						pinLng = center[1] + Math.cos(angle) * ringRadiusDeg;
+						pinLat = center[0];
+						pinLng = center[1];
 					}
 				}
 			}
 
 			if (pinLat === null || pinLng === null) continue;
 
-			const isBusy = Boolean(r.order_id) || r.status === 'busy';
+			// Screen-space de-overlap: when a non-custom-pinned rider sits right under a zone centroid badge (even at Z9!), shift 34px below badge
+			let displayLat = pinLat;
+			let displayLng = pinLng;
+			if (!hasExplicitPin) {
+				const riderScreenPt = map.latLngToContainerPoint([pinLat, pinLng]);
+				const nearZone = zoneCentroidScreenPts.find(
+					(zc) => Math.hypot(riderScreenPt.x - zc.pt.x, riderScreenPt.y - zc.pt.y) < 30
+				);
+				if (nearZone) {
+					const idx = centroidOverlapCount.get(nearZone.id) ?? 0;
+					centroidOverlapCount.set(nearZone.id, idx + 1);
+					const spreadX = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 38;
+					const shifted = map.containerPointToLatLng([nearZone.pt.x + spreadX, nearZone.pt.y + 34]);
+					displayLat = shifted.lat;
+					displayLng = shifted.lng;
+				}
+			}
+
+			const riderJobs = store.driverActiveJobs[r.id] || [];
+			const activeCount = Math.max(riderJobs.length, r.active_order_count ?? (r.order_id ? 1 : 0));
+			const maxCap = r.max_capacity ?? 3;
+			const isBusy = activeCount > 0 || Boolean(r.order_id) || r.status === 'busy';
 			const isOnline = Boolean(r.is_online);
 			const isSelected = store.selectedRiderId === r.id;
 			const bg = isBusy ? '#ef4444' : isOnline ? '#10b981' : '#6366f1';
 			const ring = isBusy
-				? 'rgba(239,68,68,0.28)'
+				? 'rgba(239,68,68,0.32)'
 				: isOnline
-					? 'rgba(16,185,129,0.28)'
-					: 'rgba(99,102,241,0.28)';
-			const statusLabel = isBusy ? 'On Delivery' : isOnline ? 'Online' : hasLiveGps ? 'Offline' : 'Assigned • Stationed';
+					? 'rgba(16,185,129,0.32)'
+					: 'rgba(99,102,241,0.32)';
+			const statusLabel = isBusy ? `On Delivery (${activeCount}/${maxCap})` : isOnline ? 'Online' : hasExplicitPin ? 'Pinned Standby' : 'Assigned • Stationed';
 
 			const heading = typeof r.heading === 'number' && Number.isFinite(r.heading) ? r.heading : null;
 			const speedKmh = typeof r.speed === 'number' && Number.isFinite(r.speed) ? Math.round(r.speed) : null;
 			const headingArrow = heading !== null
-				? `<div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%) rotate(${heading}deg);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid ${bg};filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div>`
+				? `<div style="position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(${heading}deg);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid ${bg};filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div>`
 				: '';
 			const speedBadge = speedKmh !== null && speedKmh > 0 && (isBusy || isOnline)
 				? `<span style="position:absolute;top:-4px;right:-8px;background:#0f172a;color:#fff;font-size:8px;font-weight:800;padding:0 3px;border-radius:999px;border:1px solid ${bg};line-height:14px;">${speedKmh}</span>`
-				: '';
+				: activeCount > 0
+					? `<span style="position:absolute;top:-5px;right:-6px;background:#0f172a;color:#fff;font-size:9px;font-weight:900;padding:0 4px;border-radius:999px;border:1.5px solid #fff;line-height:14px;">${activeCount}</span>`
+					: '';
 			const pulseAnim = isSelected ? 'animation:kazi-pulse 1.5s ease-in-out infinite;' : '';
-			const size = isSelected ? 36 : isBusy ? 30 : 28;
+			const size = isSelected ? 38 : isBusy ? 34 : 32;
 
+			// Pixel-accurate hit-box: iconSize [size, size] + iconAnchor [size/2, size/2] with NO extra translate(-50%,-50%)
 			const icon = L.divIcon({
 				className: 'kazi-live-rider-pin',
-				html: `<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+				html: `<div style="position:relative;width:${size}px;height:${size}px;">
 					${headingArrow}
-					<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 0 0 ${isOnline || isBusy ? 5 : 2}px ${ring}, 0 3px 12px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;${pulseAnim}transition:all 0.3s ease;">
-						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+					<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 0 0 ${isOnline || isBusy ? 5 : 3}px ${ring}, 0 4px 14px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;${pulseAnim}transition:transform 0.2s ease;cursor:grab;">
+						<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
 						${speedBadge}
 					</div>
-					<div style="margin-top:2px;background:rgba(15,23,42,0.92);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1.5px solid ${bg};max-width:100px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
+					<div style="position:absolute;top:${size + 3}px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.94);color:#fff;font-size:9.5px;font-weight:800;padding:1.5px 7px;border-radius:999px;white-space:nowrap;border:1.5px solid ${bg};max-width:116px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,0.3);pointer-events:none;">${escapeHtml(r.name)}</div>
 				</div>`,
 				iconSize: [size, size],
 				iconAnchor: [size / 2, size / 2]
 			});
 
-			const popupHtml = `<div style="min-width:190px;font-family:system-ui,sans-serif;">
+			const jobsPopupHtml =
+				riderJobs.length > 0
+					? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#0f172a;">
+							<div style="font-weight:800;color:#4f46e5;margin-bottom:3px;">Active Route (${riderJobs.length}/${maxCap} stops)</div>
+							${riderJobs
+								.slice(0, 3)
+								.map(
+									(j, idx) =>
+										`<div style="padding:3px 0;border-bottom:1px dashed #f1f5f9;">
+											<span style="font-weight:800;color:#0f172a;">#${idx + 1} ${escapeHtml(j.ref)}</span>
+											<div style="color:#475569;font-size:10px;">${escapeHtml(j.pickup_label)} → ${escapeHtml(j.dropoff_label)}</div>
+										</div>`
+								)
+								.join('')}
+						</div>`
+					: r.order_id
+						? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#0f172a;">
+								<div style="font-weight:700;color:#ef4444;">Active Order ${r.order_number ? `#${escapeHtml(r.order_number)} ` : ''}(${escapeHtml(r.order_status || 'in_progress')})</div>
+								${r.pickup_name ? `<div style="color:#2563eb;margin-top:2px;">Pickup: ${escapeHtml(r.pickup_name)}</div>` : ''}
+								${r.dropoff_address ? `<div style="color:#e11d48;margin-top:2px;">Dropoff: ${escapeHtml(r.dropoff_address)}</div>` : ''}
+							</div>`
+						: '';
+
+			const popupHtml = `<div style="min-width:215px;font-family:system-ui,sans-serif;">
 				<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-					<strong style="font-size:12px;color:#0f172a;">${escapeHtml(r.name)}</strong>
+					<strong style="font-size:12.5px;color:#0f172a;">${escapeHtml(r.name)}</strong>
 					<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:${bg};color:#fff;">${statusLabel}</span>
 				</div>
 				<div style="font-size:11px;color:#475569;">${escapeHtml(r.phone || '')}${r.vehicle_type ? ` • ${escapeHtml(r.vehicle_type)}` : ''}</div>
-				${r.zone_name ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Zone: <strong>${escapeHtml(r.zone_name)}</strong></div>` : ''}
-				${!hasLiveGps ? `<div style="font-size:10px;color:#6366f1;margin-top:3px;">No live GPS yet — shown at zone center. Drag pin to another zone to reassign.</div>` : `<div style="font-size:10px;color:#64748b;margin-top:3px;">Drag pin onto another zone to reassign.</div>`}
-				${
-					r.order_id
-						? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#0f172a;">
-							<div style="font-weight:700;color:#ef4444;">Active Order ${r.order_number ? `#${escapeHtml(r.order_number)} ` : ''}(${escapeHtml(r.order_status || 'in_progress')})</div>
-							${r.pickup_name ? `<div style="color:#2563eb;margin-top:2px;">Pickup: ${escapeHtml(r.pickup_name)}</div>` : ''}
-							${r.dropoff_address ? `<div style="color:#e11d48;margin-top:2px;">Dropoff: ${escapeHtml(r.dropoff_address)}</div>` : ''}
-						</div>`
-						: ''
-				}
-				<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
-					<a href="/admin/riders/${encodeURIComponent(r.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Rider Profile →</a>
+				${r.zone_name ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Zone: <strong>${escapeHtml(r.zone_name)}</strong></div>` : `<div style="font-size:10.5px;color:#d97706;margin-top:2px;"><strong>Pinned Out-of-Zone</strong></div>`}
+				${r.assigned_label ? `<div style="font-size:10px;color:#4f46e5;margin-top:2px;">Standby Pin: ${escapeHtml(r.assigned_label)}</div>` : ''}
+				${jobsPopupHtml}
+				<div style="margin-top:8px;padding-top:7px;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+					<button type="button" onclick="window.__zonePlaceRiderOnMap('${escapeHtml(r.id)}')" style="padding:5px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:10.5px;font-weight:800;cursor:pointer;">Place on Map</button>
+					<button type="button" onclick="window.__zoneChainOrderForRider('${escapeHtml(r.id)}')" style="padding:5px 7px;border-radius:8px;border:none;background:${activeCount > 0 ? '#4f46e5' : '#059669'};color:#ffffff;font-size:10.5px;font-weight:800;cursor:pointer;">${activeCount > 0 ? '+ Chain Order' : '+ Assign Order'}</button>
+				</div>
+				<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;">
+					<span style="font-size:9.5px;color:#64748b;">Or drag pin anywhere</span>
+					<a href="/admin/riders/${encodeURIComponent(r.id)}" style="font-size:10.5px;font-weight:700;color:#5B4DFF;text-decoration:none;">Profile →</a>
 				</div>
 			</div>`;
 
-			const marker = L.marker([pinLat, pinLng], { icon, zIndexOffset: isBusy ? 500 : 350, draggable: true }).addTo(ridersLayer);
+			const marker = L.marker([displayLat, displayLng], {
+				icon,
+				pane: 'kaziRidersPane',
+				zIndexOffset: isBusy ? 500 : 350,
+				draggable: true
+			}).addTo(ridersLayer);
 			marker.bindPopup(popupHtml);
 			marker.on('click', () => {
 				store.selectedRiderId = store.selectedRiderId === r.id ? null : r.id;
@@ -508,7 +578,6 @@
 			marker.on('dragend', () => {
 				const pos = marker.getLatLng();
 				let targetZone: string | null = null;
-				// Check smallest zones first using exact point-in-polygon (including the selected zone)
 				const candidates = [...store.filteredZones].sort(
 					(a, b) => (a.avg_radius_km || 999) - (b.avg_radius_km || 999)
 				);
@@ -519,103 +588,140 @@
 						break;
 					}
 				}
-				if (targetZone && targetZone !== r.zone_id) {
-					const driverObj = store.zoneDrivers.find((d: any) => d.id === r.id) || { id: r.id, name: r.name, phone: r.phone || '', vehicle_type: r.vehicle_type || '', zone_id: r.zone_id || '' } as any;
-					store.draggingDriver = { driver: driverObj, fromZoneId: r.zone_id || '', fromZoneName: r.zone_name || '' };
-					void store.reassignDriverToZone(
-						driverObj,
-						targetZone,
-						isBn,
-						pinLat !== null && pinLng !== null ? [pinLat, pinLng] : undefined
-					);
-				} else if (pinLat !== null && pinLng !== null) {
-					marker.setLatLng([pinLat, pinLng]);
-				}
+				void store.pinpointDriverPosition(r.id, r.name, pos.lat, pos.lng, targetZone);
 			});
 
-			// Render active route polylines (Pickup -> Rider -> Dropoff) upgraded with real VPS OSRM roads
-			if (r.order_id && (store.showActiveRoutes || isSelected)) {
+			// Build multi-stop chained route (Rider -> P1 -> D1 -> P2 -> D2...) with animated flow overlay
+			if (store.showActiveRoutes || isSelected) {
 				const currentRoutesLayer = routesLayer;
-				if (
-					typeof r.pickup_lat === 'number' &&
-					typeof r.pickup_lng === 'number' &&
-					Number.isFinite(r.pickup_lat) &&
-					Number.isFinite(r.pickup_lng)
-				) {
-					const pickupCoords: [number, number] = [r.pickup_lat, r.pickup_lng];
-					const riderCoords: [number, number] = [pinLat, pinLng];
-					const line = L.polyline([pickupCoords, riderCoords], {
-						color: '#2563eb',
-						weight: 3.5,
-						dashArray: '6, 6',
-						opacity: 0.85
-					}).addTo(currentRoutesLayer);
+				const riderCoords: [number, number] = [displayLat, displayLng];
 
-					L.circleMarker(pickupCoords, {
-						radius: 6,
-						color: '#ffffff',
-						weight: 2,
-						fillColor: '#2563eb',
-						fillOpacity: 1
-					})
-						.bindTooltip(`Pickup: ${escapeHtml(r.pickup_name || 'Merchant')}`, { direction: 'top' })
-						.addTo(currentRoutesLayer);
+				const normalizedJobs =
+					riderJobs.length > 0
+						? riderJobs
+						: r.order_id
+							? [
+									{
+										id: r.order_id,
+										ref: r.order_number || 'Order',
+										status: r.order_status || 'assigned',
+										pickup_label: r.pickup_name || 'Merchant',
+										dropoff_label: r.dropoff_address || 'Customer',
+										pickup_lat: r.pickup_lat,
+										pickup_lng: r.pickup_lng,
+										dropoff_lat: r.dropoff_lat,
+										dropoff_lng: r.dropoff_lng
+									}
+								]
+							: [];
 
-					if (osrmRouteBudget > 0) {
-						osrmRouteBudget--;
-						void fetchVpsRoute(pickupCoords, riderCoords).then((res) => {
-							if (renderCycleGen !== activeRouteGen) return;
-							if (!currentRoutesLayer || !currentRoutesLayer.hasLayer(line)) return;
-							if (res.source === 'vps-osrm' && res.coordinates.length > 1) {
-								line.setLatLngs(res.coordinates);
-								line.setStyle({ dashArray: undefined, weight: 4, opacity: 0.92 });
-								line.bindTooltip(`Pickup route · ${res.distanceKm} km · ~${res.durationMin} min`, {
-									sticky: true
-								});
-							}
+				const waypoints: Array<{ pt: [number, number]; label: string; tag: string; isDrop: boolean }> = [];
+				normalizedJobs.forEach((job, idx) => {
+					const n = idx + 1;
+					const st = (job.status || '').toLowerCase();
+					const pickedUp = ['picked_up', 'on_the_way', 'in_transit', 'arrived_dropoff'].includes(st);
+					if (
+						!pickedUp &&
+						typeof job.pickup_lat === 'number' &&
+						typeof job.pickup_lng === 'number' &&
+						Number.isFinite(job.pickup_lat) &&
+						Number.isFinite(job.pickup_lng) &&
+						(job.pickup_lat !== 0 || job.pickup_lng !== 0)
+					) {
+						waypoints.push({
+							pt: [job.pickup_lat, job.pickup_lng],
+							label: `P${n} · ${job.pickup_label} (${job.ref})`,
+							tag: `P${n}`,
+							isDrop: false
 						});
 					}
-				}
-
-				if (
-					typeof r.dropoff_lat === 'number' &&
-					typeof r.dropoff_lng === 'number' &&
-					Number.isFinite(r.dropoff_lat) &&
-					Number.isFinite(r.dropoff_lng)
-				) {
-					const riderCoords: [number, number] = [pinLat, pinLng];
-					const dropoffCoords: [number, number] = [r.dropoff_lat, r.dropoff_lng];
-					const line = L.polyline([riderCoords, dropoffCoords], {
-						color: '#e11d48',
-						weight: 3.5,
-						dashArray: '6, 6',
-						opacity: 0.85
-					}).addTo(currentRoutesLayer);
-
-					L.circleMarker(dropoffCoords, {
-						radius: 6,
-						color: '#ffffff',
-						weight: 2,
-						fillColor: '#e11d48',
-						fillOpacity: 1
-					})
-						.bindTooltip(`Dropoff: ${escapeHtml(r.dropoff_address || 'Customer')}`, { direction: 'top' })
-						.addTo(currentRoutesLayer);
-
-					if (osrmRouteBudget > 0) {
-						osrmRouteBudget--;
-						void fetchVpsRoute(riderCoords, dropoffCoords).then((res) => {
-							if (renderCycleGen !== activeRouteGen) return;
-							if (!currentRoutesLayer || !currentRoutesLayer.hasLayer(line)) return;
-							if (res.source === 'vps-osrm' && res.coordinates.length > 1) {
-								line.setLatLngs(res.coordinates);
-								line.setStyle({ dashArray: undefined, weight: 4, opacity: 0.92 });
-								line.bindTooltip(`Dropoff ETA · ${res.distanceKm} km · ~${res.durationMin} min`, {
-									sticky: true
-								});
-							}
+					if (
+						typeof job.dropoff_lat === 'number' &&
+						typeof job.dropoff_lng === 'number' &&
+						Number.isFinite(job.dropoff_lat) &&
+						Number.isFinite(job.dropoff_lng) &&
+						(job.dropoff_lat !== 0 || job.dropoff_lng !== 0)
+					) {
+						waypoints.push({
+							pt: [job.dropoff_lat, job.dropoff_lng],
+							label: `D${n} · ${job.dropoff_label} (${job.ref})`,
+							tag: `D${n}`,
+							isDrop: true
 						});
 					}
+				});
+
+				if (waypoints.length > 0) {
+					let prevPt = riderCoords;
+					waypoints.forEach((wp, legIdx) => {
+						const legColor = legIdx === 0 ? '#00EB79' : '#6366F1';
+						const casing = L.polyline([prevPt, wp.pt], {
+							color: '#0f172a',
+							weight: 7,
+							opacity: 0.42,
+							lineCap: 'round',
+							interactive: false
+						}).addTo(currentRoutesLayer);
+						const line = L.polyline([prevPt, wp.pt], {
+							color: legColor,
+							weight: 4,
+							opacity: 0.95,
+							lineCap: 'round'
+						}).addTo(currentRoutesLayer);
+						const flow = L.polyline([prevPt, wp.pt], {
+							color: '#ffffff',
+							weight: 2.2,
+							opacity: 0.88,
+							dashArray: '9, 13',
+							className: 'kazi-route-flow',
+							interactive: false
+						}).addTo(currentRoutesLayer);
+
+						const stopIcon = L.divIcon({
+							className: 'kazi-live-rider-pin',
+							html: `<div style="width:22px;height:22px;border-radius:999px;background:${wp.isDrop ? '#059669' : '#d97706'};border:2px solid #fff;color:#fff;font-size:9.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.32);">${wp.tag}</div>`,
+							iconSize: [22, 22],
+							iconAnchor: [11, 11]
+						});
+						L.marker(wp.pt, { icon: stopIcon, interactive: true })
+							.bindTooltip(escapeHtml(wp.label), { direction: 'top' })
+							.addTo(currentRoutesLayer);
+
+						const segFrom = prevPt;
+						const segTo = wp.pt;
+						prevPt = wp.pt;
+
+						if (osrmRouteBudget > 0) {
+							osrmRouteBudget--;
+							void fetchVpsRoute(segFrom, segTo).then((res) => {
+								if (renderCycleGen !== activeRouteGen) return;
+								if (!currentRoutesLayer || !currentRoutesLayer.hasLayer(line)) return;
+								if (res.source === 'vps-osrm' && res.coordinates.length > 1) {
+									casing.setLatLngs(res.coordinates);
+									line.setLatLngs(res.coordinates);
+									flow.setLatLngs(res.coordinates);
+									line.bindTooltip(`${escapeHtml(wp.label)} · ${res.distanceKm} km · ~${res.durationMin} min`, {
+										sticky: true
+									});
+								}
+							});
+						}
+					});
+				} else if (
+					hasExplicitPin &&
+					(Math.abs(pinLat - (r.assigned_lat as number)) > 0.0002 ||
+						Math.abs(pinLng - (r.assigned_lng as number)) > 0.0002)
+				) {
+					const standbyDest: [number, number] = [r.assigned_lat as number, r.assigned_lng as number];
+					L.polyline([riderCoords, standbyDest], {
+						color: '#6366F1',
+						weight: 3.5,
+						dashArray: '8, 6',
+						opacity: 0.9,
+						className: 'kazi-route-flow'
+					})
+						.bindTooltip(`Standby Pin: ${escapeHtml(r.assigned_label || 'Assigned Pin')}`, { sticky: true })
+						.addTo(currentRoutesLayer);
 				}
 			}
 		}
@@ -1105,19 +1211,45 @@
 			attributionControl: false
 		});
 
+		// Dedicated top pane for fleet riders so pins sit above zone polygons, draft shapes & centroid labels at every zoom
+		const ridersPane = map.createPane('kaziRidersPane');
+		ridersPane.style.zIndex = '680';
+
 		zonesLayer = L.layerGroup().addTo(map);
 		draftLayer = L.layerGroup().addTo(map);
 		addressesLayer = L.layerGroup().addTo(map);
 		routesLayer = L.layerGroup().addTo(map);
 		pinsLayer = L.layerGroup().addTo(map);
 		storesLayer = L.layerGroup().addTo(map);
-		ridersLayer = L.layerGroup().addTo(map);
 		zoneLabelsLayer = L.layerGroup().addTo(map);
+		ridersLayer = L.layerGroup().addTo(map);
 		transferLayer = L.layerGroup().addTo(map);
+
+		if (typeof window !== 'undefined') {
+			(window as any).__zonePlaceRiderOnMap = (riderId: string) => {
+				const found = store.liveRiders.find((x) => x.id === riderId);
+				if (found) {
+					map?.closePopup();
+					store.startPlaceDriverOnMap({ id: found.id, name: found.name, zone_name: found.zone_name });
+				}
+			};
+			(window as any).__zoneChainOrderForRider = (riderId: string) => {
+				map?.closePopup();
+				store.openChainOrderForRider(riderId);
+			};
+		}
 
 		currentZoom = Math.round(map.getZoom());
 
-		map.on('zoomend moveend', () => {
+		map.on('zoomend', () => {
+			if (!map) return;
+			currentZoom = Math.round(map.getZoom());
+			// Recompute screen-space 34px centroid offset so riders never hide behind zone labels at Z9 or Z16
+			renderLiveRidersAndRoutes();
+			renderAddressPins();
+		});
+
+		map.on('moveend', () => {
 			if (!map) return;
 			currentZoom = Math.round(map.getZoom());
 			renderAddressPins();
@@ -1125,6 +1257,25 @@
 
 		map.on('click', (e: any) => {
 			store.dismissContextMenu();
+			// 2-Click "Place on Map" mode: click ANY spot (in-zone or out-of-zone) to pinpoint rider immediately
+			if (store.placingDriver && e?.latlng) {
+				const placing = store.placingDriver;
+				let targetZone: string | null = null;
+				const candidates = [...store.filteredZones].sort(
+					(a, b) => (a.avg_radius_km || 999) - (b.avg_radius_km || 999)
+				);
+				for (const z of candidates) {
+					const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+					if (pts.length >= 3 && pointInPolygon([e.latlng.lat, e.latlng.lng], pts)) {
+						targetZone = z.id;
+						break;
+					}
+				}
+				store.placingDriver = null;
+				store.selectedRiderId = placing.id;
+				void store.pinpointDriverPosition(placing.id, placing.name, e.latlng.lat, e.latlng.lng, targetZone);
+				return;
+			}
 			// Pure-Leaflet fallback for Polygon drawing if Geoman pm is unavailable
 			if (store.activeTool === 'polygon' && !map.pm && e?.latlng) {
 				nativePolyPts.push([e.latlng.lat, e.latlng.lng]);
@@ -1306,6 +1457,10 @@
 			cancelAnimationFrame(transferRafId);
 			transferRafId = null;
 		}
+		if (typeof window !== 'undefined') {
+			delete (window as any).__zonePlaceRiderOnMap;
+			delete (window as any).__zoneChainOrderForRider;
+		}
 		if (map) {
 			map.remove();
 			map = null;
@@ -1374,6 +1529,7 @@
 
 	$effect(() => {
 		const _riders = store.liveRiders;
+		const _jobs = store.driverActiveJobs;
 		const _zones = store.zones;
 		const _show = store.showLiveRiders;
 		const _routes = store.showActiveRoutes;
@@ -1381,6 +1537,7 @@
 		const _transferId = store.reassigningTransfer?.driverId ?? null;
 		if (mapReady) {
 			void _riders;
+			void _jobs;
 			void _zones;
 			void _show;
 			void _routes;
@@ -1499,12 +1656,16 @@
 
 	$effect(() => {
 		const _inspect = store.inspectAddressMode;
+		const _placing = store.placingDriver;
 		const _tool = store.activeTool;
 		if (mapReady && map) {
 			void _inspect;
+			void _placing;
 			void _tool;
 			const container = map.getContainer();
-			if (store.activeTool === 'select') {
+			if (store.placingDriver) {
+				container.style.cursor = 'crosshair';
+			} else if (store.activeTool === 'select') {
 				container.style.cursor = store.inspectAddressMode ? 'crosshair' : '';
 			}
 			if (!store.inspectAddressMode && inspectedHouse) {
@@ -1542,12 +1703,14 @@
 		}
 	});
 
-	// Resize Leaflet cleanly when inspector opens/closes or fullscreen toggles
+	// Resize Leaflet cleanly when inspector / riders drawer opens/closes or fullscreen toggles
 	$effect(() => {
 		const _open = store.inspectorOpen;
+		const _ridersOpen = store.ridersDrawerOpen;
 		const _fs = isFullscreen;
 		if (mapReady && map) {
 			void _open;
+			void _ridersOpen;
 			void _fs;
 			setTimeout(() => map?.invalidateSize(), 260);
 		}
@@ -1556,7 +1719,19 @@
 
 <div class="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
 	<!-- Leaflet Map Root -->
-	<div bind:this={mapEl} class="h-full w-full z-0"></div>
+	<div bind:this={mapEl} class="h-full w-full z-0 {store.placingDriver ? '[&_*]:!cursor-crosshair' : ''}"></div>
+
+	{#if store.placingDriver}
+		<div class="pointer-events-none absolute top-15 right-3 left-3 z-[520] flex justify-center">
+			<div class="w-full max-w-xl">
+				<PlaceOnMapBanner
+					riderName={store.placingDriver.name}
+					currentZoneLabel={store.placingDriver.currentZoneLabel}
+					onCancel={() => store.cancelPlaceDriverOnMap()}
+				/>
+			</div>
+		</div>
+	{/if}
 
 	<!-- Top Bar: Place Search + Drawing Toolbar (non-overlapping flex layout) -->
 	<div class="pointer-events-none absolute top-3 right-3 left-3 z-[450] flex flex-wrap items-start justify-between gap-2">
@@ -1645,15 +1820,26 @@
 							{inspectedHouse.postcode}
 						</span>
 					{/if}
-					<select
-						bind:value={inspectedHouse.entryType}
-						class="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-					>
-						<option value="building">Building / House</option>
-						<option value="road">Road / Lane</option>
-						<option value="area">Area / Block</option>
-						<option value="postcode">Postcode</option>
-					</select>
+					<div class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+						{#each [
+							{ id: 'building', label: 'Building' },
+							{ id: 'road', label: 'Road' },
+							{ id: 'area', label: 'Area' },
+							{ id: 'postcode', label: 'Postcode' }
+						] as et (et.id)}
+							<button
+								type="button"
+								onclick={() => {
+									if (inspectedHouse) inspectedHouse.entryType = et.id as typeof inspectedHouse.entryType;
+								}}
+								class="rounded-md px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer {inspectedHouse.entryType === et.id
+									? 'bg-emerald-600 text-white'
+									: 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-700'}"
+							>
+								{et.label}
+							</button>
+						{/each}
+					</div>
 				</div>
 
 				<div class="mt-2.5 flex items-center justify-end gap-2">
@@ -1975,12 +2161,20 @@
 						<div class="text-xs font-bold text-slate-800 dark:text-slate-100">{rider.name}</div>
 						<div class="text-[10px] text-slate-500">{rider.phone || 'Rider'}</div>
 					</div>
-					<button type="button" onclick={() => { store.selectedRiderId = rider.id; store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
+					<button type="button" onclick={() => { store.selectedRiderId = rider.id; store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">
 						<Bike class="h-3.5 w-3.5" /> Track Rider
 					</button>
-					<button type="button" onclick={() => { map?.setView([rider.lat, rider.lng], 17); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
-						<Crosshair class="h-3.5 w-3.5" /> Zoom to Rider
+					<button type="button" onclick={() => { store.startPlaceDriverOnMap({ id: rider.id, name: rider.name, zone_name: rider.zone_name }); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-slate-800 cursor-pointer">
+						<Crosshair class="h-3.5 w-3.5" /> Place on Map
 					</button>
+					<button type="button" onclick={() => { store.openChainOrderForRider(rider.id); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-slate-800 cursor-pointer">
+						<PackagePlus class="h-3.5 w-3.5" /> + Assign / Chain Order
+					</button>
+					{#if typeof rider.lat === 'number' && typeof rider.lng === 'number'}
+						<button type="button" onclick={() => { map?.setView([rider.lat, rider.lng], 17); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">
+							<MapPin class="h-3.5 w-3.5" /> Zoom to Rider
+						</button>
+					{/if}
 				{/if}
 			{/if}
 		</div>
@@ -1997,12 +2191,14 @@
 	}
 	:global(.kazi-zone-label),
 	:global(.kazi-store-pin),
+	:global(.kazi-live-rider-pin),
 	:global(.kazi-transfer-dest),
 	:global(.kazi-transfer-rider) {
 		background: none !important;
 		border: none !important;
 	}
-	:global(.kazi-transfer-path) {
+	:global(.kazi-transfer-path),
+	:global(.kazi-route-flow) {
 		animation: kazi-dash-flow 0.9s linear infinite;
 	}
 	@keyframes -global-kazi-bike-bounce {

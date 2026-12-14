@@ -201,6 +201,8 @@ type LogisticsService interface {
 	DriverUploadDropoffPhoto(ctx context.Context, driverID, rideID uuid.UUID, req DropoffPhotoRequest) (*models.RideTrip, error)
 	AdminListKidsRidesLive(ctx context.Context) ([]KidsRideLiveMonitorItem, error)
 	AdminCertifyDriver(ctx context.Context, adminID, driverID uuid.UUID, req DriverCareCertRequest) (*models.DriverCareCertification, error)
+	IsChildProfilesEnabled(ctx context.Context) bool
+	SetChildProfilesEnabled(ctx context.Context, enabled bool) error
 }
 
 type logisticsService struct {
@@ -912,7 +914,7 @@ func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UU
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("Vertical").
 		Where("driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded') AND archived_at IS NULL", driverID).
-		Order("created_at DESC").
+		Order("route_sequence ASC, created_at ASC").
 		Limit(20).
 		Find(&orders).Error
 	if err != nil {
@@ -923,9 +925,29 @@ func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UU
 	for i := range orders {
 		maskOrderPrescriptionForDriver(&orders[i])
 		dto := DriverOrderDTO{Order: orders[i]}
-		if orders[i].Merchant != nil && orders[i].Merchant.Landmark != nil && *orders[i].Merchant.Landmark != "" {
-			lm := *orders[i].Merchant.Landmark
-			dto.MerchantLandmark = &lm
+		if orders[i].Merchant != nil {
+			if orders[i].Merchant.Landmark != nil && *orders[i].Merchant.Landmark != "" {
+				lm := *orders[i].Merchant.Landmark
+				dto.MerchantLandmark = &lm
+			}
+			if orders[i].Merchant.Lat != nil && orders[i].Merchant.Lng != nil && (*orders[i].Merchant.Lat != 0 || *orders[i].Merchant.Lng != 0) {
+				dto.PickupLat = orders[i].Merchant.Lat
+				dto.PickupLng = orders[i].Merchant.Lng
+			} else if orders[i].Merchant.Location.Lat != 0 || orders[i].Merchant.Location.Lng != 0 {
+				plat := orders[i].Merchant.Location.Lat
+				plng := orders[i].Merchant.Location.Lng
+				dto.PickupLat = &plat
+				dto.PickupLng = &plng
+			}
+		}
+		if orders[i].DeliveryLat != nil && orders[i].DeliveryLng != nil && (*orders[i].DeliveryLat != 0 || *orders[i].DeliveryLng != 0) {
+			dto.DropoffLat = orders[i].DeliveryLat
+			dto.DropoffLng = orders[i].DeliveryLng
+		} else if orders[i].DeliveryLocation != nil && (orders[i].DeliveryLocation.Lat != 0 || orders[i].DeliveryLocation.Lng != 0) {
+			dlat := orders[i].DeliveryLocation.Lat
+			dlng := orders[i].DeliveryLocation.Lng
+			dto.DropoffLat = &dlat
+			dto.DropoffLng = &dlng
 		}
 		if orders[i].AddressID != nil {
 			if lm, ok := addrLandmarks[*orders[i].AddressID]; ok && lm != "" {

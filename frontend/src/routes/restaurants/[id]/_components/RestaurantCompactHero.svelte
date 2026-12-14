@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
+  import { resolveMerchantCoverUrl, resolveMerchantLogoUrl } from "$lib/utils/brand-media";
   import { i18n, t, formatNumber } from "$lib/i18n/index.svelte.js";
   import { cart, type OrderMode } from "$lib/stores/cart.svelte";
   import { toast } from "svelte-sonner";
@@ -36,8 +37,11 @@
     full_address?: string;
     rating_avg?: number;
     prep_time_avg?: number;
+    cover_image_url?: string;
+    cover_image?: string;
     banner_url?: string;
     logo_url?: string;
+    logo?: string;
     is_busy?: boolean;
     eta_extra_minutes?: number;
     /** "active" = taking orders, "closed" = not */
@@ -83,6 +87,22 @@
 
   let merchantId = $derived(restaurant?.id || restId);
   let bookHref = $derived(`/restaurants/${restaurant?.slug || restId}/book`);
+  let coverError = $state(false);
+  let logoError = $state(false);
+  let coverSrc = $derived(resolveMerchantCoverUrl(restaurant));
+  let logoSrc = $derived(resolveMerchantLogoUrl(restaurant));
+
+  $effect(() => {
+    void restaurant?.id;
+    void coverSrc;
+    coverError = false;
+  });
+
+  $effect(() => {
+    void restaurant?.id;
+    void logoSrc;
+    logoError = false;
+  });
 
   async function checkBookingAvailability() {
     if (!merchantId || isPharmacy || merchantId === lastCheckedMerchant) return;
@@ -204,11 +224,12 @@
   <div
     class="relative h-36 sm:h-48 w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 border border-slate-200/60 dark:border-slate-800 shadow-sm"
   >
-    {#if restaurant?.banner_url}
+    {#if coverSrc && !coverError}
       <img
-        src={restaurant.banner_url}
-        alt={restaurant.business_name}
+        src={coverSrc}
+        alt={restaurant?.business_name || "Store cover"}
         class="w-full h-full object-cover"
+        onerror={() => (coverError = true)}
       />
       <div
         class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-slate-950/45"
@@ -311,11 +332,12 @@
       class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 z-10"
     >
       <div class="flex items-center gap-2.5">
-        {#if restaurant?.logo_url}
+        {#if logoSrc && !logoError}
           <img
-            src={restaurant.logo_url}
-            alt={restaurant.business_name}
+            src={logoSrc}
+            alt={restaurant?.business_name || "Store logo"}
             class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover border-2 border-white/90 dark:border-slate-900 shadow-md bg-white"
+            onerror={() => (logoError = true)}
           />
         {:else}
           <div
@@ -459,7 +481,7 @@
                 <Check class="w-3.5 h-3.5 text-emerald-500" />
               {/if}
             </button>
-            {#if !isPharmacy}
+            {#if bookingEnabled}
               <button
                 type="button"
                 onclick={() => selectMode("dine_in")}
@@ -473,6 +495,8 @@
                   <Check class="w-3.5 h-3.5 text-emerald-500" />
                 {/if}
               </button>
+            {/if}
+            {#if !isPharmacy}
               <button
                 type="button"
                 onclick={() => selectMode("curbside")}
@@ -492,7 +516,7 @@
       </div>
 
       <!-- Book a Table CTA (Visual Floor Map Booking) -->
-      {#if !isPharmacy && bookingEnabled}
+      {#if bookingEnabled}
         <a
           href={bookHref}
           class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-slate-900 dark:bg-[#00EB79] hover:bg-slate-800 dark:hover:bg-[#00d66c] text-white dark:text-[#04110D] text-xs font-black shadow-sm transition-colors"

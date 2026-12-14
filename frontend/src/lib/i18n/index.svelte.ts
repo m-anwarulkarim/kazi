@@ -1,9 +1,9 @@
 import en from './locales/en/index.js';
-import type { CurrencyRateInfo, Locale, TranslationKey } from './types.js';
+import type { CurrencyRateInfo, FXConversionMode, FXMarkupMode, FXPairRate, Locale, TranslationKey } from './types.js';
 import { country } from '$lib/stores/country.svelte';
 import { resolveActiveTimezone } from '$lib/utils/country-time';
 
-export type { CurrencyRateInfo, Locale, TranslationKey, TranslationCatalog, PartialTranslationCatalog } from './types.js';
+export type { CurrencyRateInfo, FXConversionMode, FXMarkupMode, FXPairRate, Locale, TranslationKey, TranslationCatalog, PartialTranslationCatalog } from './types.js';
 
 type LocaleDict = Partial<Record<string, string>>;
 
@@ -21,13 +21,15 @@ class I18nEngine {
 	currentCurrency = $state<string>('BDT');
 	currentTimezone = $state<string>('');
 	fxRates = $state<Record<string, CurrencyRateInfo>>({
-		BDT: { currency: 'BDT', name: 'Bangladeshi Taka', symbol: '৳', rate_from_bdt: 1.0, vat_pct: 5, commission_pct: 0, country_code: 'BD' },
-		USD: { currency: 'USD', name: 'US Dollar', symbol: '$', rate_from_bdt: 0.0084, vat_pct: 8.25, commission_pct: 0, country_code: 'US' },
-		GBP: { currency: 'GBP', name: 'British Pound', symbol: '£', rate_from_bdt: 0.0066, vat_pct: 20, commission_pct: 0, country_code: 'GB' },
-		EUR: { currency: 'EUR', name: 'Euro', symbol: '€', rate_from_bdt: 0.0077, vat_pct: 19, commission_pct: 0, country_code: 'EU' },
-		AED: { currency: 'AED', name: 'UAE Dirham', symbol: 'د.إ', rate_from_bdt: 0.0308, vat_pct: 5, commission_pct: 0, country_code: 'AE' },
-		SAR: { currency: 'SAR', name: 'Saudi Riyal', symbol: '﷼', rate_from_bdt: 0.0315, vat_pct: 15, commission_pct: 0, country_code: 'SA' }
+		BDT: { currency: 'BDT', name: 'Bangladeshi Taka', symbol: '৳', rate_from_bdt: 1.0, vat_pct: 5, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'BD' },
+		USD: { currency: 'USD', name: 'US Dollar', symbol: '$', rate_from_bdt: 0.0084, vat_pct: 8.25, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'US' },
+		GBP: { currency: 'GBP', name: 'British Pound', symbol: '£', rate_from_bdt: 0.0066, vat_pct: 20, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'GB' },
+		EUR: { currency: 'EUR', name: 'Euro', symbol: '€', rate_from_bdt: 0.0077, vat_pct: 19, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'EU' },
+		AED: { currency: 'AED', name: 'UAE Dirham', symbol: 'د.إ', rate_from_bdt: 0.0308, vat_pct: 5, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'AE' },
+		SAR: { currency: 'SAR', name: 'Saudi Riyal', symbol: '﷼', rate_from_bdt: 0.0315, vat_pct: 15, commission_pct: 0, markup_mode: 'percentage', fixed_markup: 0, auto_sync: true, country_code: 'SA' }
 	});
+	fxConversionMode = $state<FXConversionMode>('base_pivot');
+	fxPairRates = $state<Record<string, number>>({});
 	private translations = $state.raw<Partial<Record<Locale, LocaleDict>>>({ en });
 	private pendingLoads: Partial<Record<Locale, Promise<void>>> = {};
 
@@ -81,6 +83,77 @@ class I18nEngine {
 		this.fxRates = map;
 	}
 
+	setFXConfig(mode?: string | null, pairs?: FXPairRate[] | null) {
+		if (mode) {
+			this.fxConversionMode = mode === 'direct_pair' ? 'direct_pair' : 'base_pivot';
+		}
+		if (Array.isArray(pairs)) {
+			const map: Record<string, number> = {};
+			for (const p of pairs) {
+				const src = (p?.source_currency || '').trim().toUpperCase();
+				const dst = (p?.target_currency || '').trim().toUpperCase();
+				const r = Number(p?.rate);
+				if (src && dst && src !== dst && Number.isFinite(r) && r > 0) {
+					map[`${src}->${dst}`] = r;
+				}
+			}
+			this.fxPairRates = map;
+		}
+	}
+
+	/**
+	 * Applies percentage, fixed, or combined spread math to a raw 1-unit exchange rate.
+	 * Mirrors backend Go ApplyFXMarkup / applyFXMarkup identically.
+	 */
+	applyFXMarkup(rawRate: number, markupMode?: string, commissionPct = 0, fixedMarkup = 0): number {
+		if (!Number.isFinite(rawRate) || rawRate <= 0) return rawRate;
+		const mode = (markupMode || 'percentage').toLowerCase().trim();
+		const pct = Number.isFinite(commissionPct) ? commissionPct : 0;
+		const fixed = Number.isFinite(fixedMarkup) ? fixedMarkup : 0;
+		let effectiveRate = rawRate;
+		if (mode === 'fixed') {
+			effectiveRate = rawRate + fixed;
+		} else if (mode === 'both') {
+			effectiveRate = rawRate * (1 + pct / 100) + fixed;
+		} else {
+			effectiveRate = rawRate * (1 + pct / 100);
+		}
+		return effectiveRate > 0 ? effectiveRate : rawRate;
+	}
+
+	/**
+	 * Computes the 1-unit effective exchange rate from sourceCur to targetCur using
+	 * direct_pair (with base_pivot fallback) + per-currency markup_mode.
+	 */
+	resolveEffectiveFXRate(sourceCur: string, targetCur: string): number {
+		const src = (sourceCur || 'BDT').toUpperCase();
+		const dst = (targetCur || 'BDT').toUpperCase();
+		if (src === dst) return 1.0;
+
+		let rawRate = 0;
+		if (this.fxConversionMode === 'direct_pair') {
+			const direct = this.fxPairRates[`${src}->${dst}`];
+			if (direct && direct > 0) {
+				rawRate = direct;
+			}
+		}
+		if (rawRate <= 0) {
+			const sourceRate = src === 'BDT' ? 1.0 : this.fxRates[src]?.rate_from_bdt;
+			const targetRate = dst === 'BDT' ? 1.0 : this.fxRates[dst]?.rate_from_bdt;
+			if (sourceRate && sourceRate > 0 && targetRate && targetRate > 0) {
+				rawRate = targetRate / sourceRate;
+			}
+		}
+		if (rawRate <= 0) return 1.0;
+
+		const cfg = dst !== 'BDT' ? this.fxRates[dst] : this.fxRates[src];
+		const markupMode = cfg?.markup_mode || 'percentage';
+		const perCurrencyPct = cfg?.commission_pct ?? 0;
+		const commissionPct = perCurrencyPct > 0 ? perCurrencyPct : this.fxCommissionPct;
+		const fixedMarkup = cfg?.fixed_markup ?? 0;
+		return this.applyFXMarkup(rawRate, markupMode, commissionPct, fixedMarkup);
+	}
+
 	/**
 	 * Registers a country's own currency symbol (from `countries.currency_symbol`) so
 	 * `formatPrice`/`formatMinorPrice` can render it for a market with no FX rate entry yet,
@@ -101,7 +174,7 @@ class I18nEngine {
 	convertFromBDT(amountBdt: number, targetCurrency?: string): number {
 		const cur = (targetCurrency ?? this.currentCurrency).toUpperCase();
 		if (cur === 'BDT') return amountBdt;
-		const rate = this.fxRates[cur]?.rate_from_bdt ?? 1.0;
+		const rate = this.resolveEffectiveFXRate('BDT', cur);
 		return Math.round(amountBdt * rate * 100) / 100;
 	}
 
@@ -304,17 +377,9 @@ class I18nEngine {
 			return `${symbol}${this.formatNumber(amount)}`;
 		}
 		if (sourceCur !== targetCur) {
-			const sourceRate = sourceCur === 'BDT' ? 1.0 : this.fxRates[sourceCur]?.rate_from_bdt;
-			const targetRate = targetCur === 'BDT' ? 1.0 : this.fxRates[targetCur]?.rate_from_bdt;
-			if (sourceRate && sourceRate > 0 && targetRate && targetRate > 0) {
-				const perCurrencyBuffer =
-					targetCur !== 'BDT'
-						? (this.fxRates[targetCur]?.commission_pct ?? 0)
-						: (this.fxRates[sourceCur]?.commission_pct ?? 0);
-				const bufferPct = perCurrencyBuffer > 0 ? perCurrencyBuffer : this.fxCommissionPct;
-				const withBuffer = bufferPct > 0 ? numeric * (1 + bufferPct / 100) : numeric;
-				const amountInBdt = withBuffer / sourceRate;
-				numeric = amountInBdt * targetRate;
+			const effectiveRate = this.resolveEffectiveFXRate(sourceCur, targetCur);
+			if (effectiveRate > 0) {
+				numeric = numeric * effectiveRate;
 			}
 		}
 		const rounded = Math.round(numeric * 100) / 100;

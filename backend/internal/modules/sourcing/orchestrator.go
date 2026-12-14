@@ -134,19 +134,33 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 
 	settings, _ := ResolveEffectiveSettings(ctx, e.db, merchantID, zoneID, countryID)
 	rates := LoadFXRates(ctx, e.db)
+	fxCfg := LoadFXConfig(ctx, e.db)
 
 	// Step 1: Query Normalization (Bangla/Banglish/typos -> clean query)
 	normStart := time.Now()
 	norm := NormalizeSearchQuery(ctx, e.aiProvider, rawQ, targetCountry)
 	normMS := time.Since(normStart).Milliseconds()
 
+	var priorBaseline int64
+	if settings.GapSharingEnabled {
+		priorBaseline = LookupPriorBaselineMinor(ctx, e.db, req.CustomerID, merchantID, norm.NormalizedQuery, targetCurrency, fxCfg)
+	}
+
 	// Step 2: Check 30-min Redis Cache
 	scopeKey := settings.ScopeType
 	if settings.ScopeID != nil {
 		scopeKey += ":" + settings.ScopeID.String()
 	}
+	buyerCacheSuffix := ""
+	if settings.GapSharingEnabled {
+		if req.CustomerID != nil && *req.CustomerID != uuid.Nil {
+			buyerCacheSuffix = ":c:" + req.CustomerID.String()
+		} else if merchantID != nil && *merchantID != uuid.Nil {
+			buyerCacheSuffix = ":m:" + merchantID.String()
+		}
+	}
 	qHash := sha256.Sum256([]byte(strings.ToLower(norm.NormalizedQuery)))
-	cacheKey := fmt.Sprintf("sourcing:search:v1:%s:%s:%t:%t:%s", scopeKey, targetCountry, req.ForceAllTiers, req.ExternalOnly, hex.EncodeToString(qHash[:8]))
+	cacheKey := fmt.Sprintf("sourcing:search:v2:%s%s:%s:%t:%t:%s", scopeKey, buyerCacheSuffix, targetCountry, req.ForceAllTiers, req.ExternalOnly, hex.EncodeToString(qHash[:8]))
 
 	if e.rdb != nil && !req.BypassCache {
 		if cached, err := e.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(cached) > 0 {
@@ -281,20 +295,29 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 		return accepted[i].Tier < accepted[j].Tier
 	})
 
+	accepted, feasFiltered, undeliverableCount := applyFeasibilityAndPricingBrain(
+		accepted, targetCountry, targetCurrency, settings, rates, priorBaseline,
+	)
+	if len(feasFiltered) > 0 {
+		filtered = append(filtered, feasFiltered...)
+	}
+
 	resp := &SearchResponse{
-		RawQuery:        rawQ,
-		NormalizedQuery: norm.NormalizedQuery,
-		CoreProduct:     norm.CoreProduct,
-		ExcludedTerms:   norm.ExcludedTerms,
-		TargetCurrency:  targetCurrency,
-		TargetCountry:   targetCountry,
-		CacheHit:        false,
-		ResolvedScope:   settings,
-		Tier1Results:    tier1,
-		Tier2Results:    tier2,
-		Tier3Results:    tier3,
-		Accepted:        accepted,
-		Filtered:        filtered,
+		RawQuery:            rawQ,
+		NormalizedQuery:     norm.NormalizedQuery,
+		CoreProduct:         norm.CoreProduct,
+		ExcludedTerms:       norm.ExcludedTerms,
+		TargetCurrency:      targetCurrency,
+		TargetCountry:       targetCountry,
+		CacheHit:            false,
+		ResolvedScope:       settings,
+		Tier1Results:        tier1,
+		Tier2Results:        tier2,
+		Tier3Results:        tier3,
+		Accepted:            accepted,
+		Filtered:            filtered,
+		UndeliverableCount:  undeliverableCount,
+		DeliveryUnavailable: len(accepted) == 0 && undeliverableCount > 0,
 		Timings: TierTimings{
 			NormalizeMS: normMS,
 			Tier1MS:     t1MS,
@@ -312,4 +335,73 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 	}
 
 	return resp, nil
+}
+
+// applyFeasibilityAndPricingBrain evaluates delivery feasibility on sorted candidates,
+// moves undeliverable external candidates to filtered (so 2nd/3rd cheapest deliverable becomes #1),
+// and applies the Pricing Brain (Gap-Sharing + Tiered Advance) to deliverable candidates.
+func applyFeasibilityAndPricingBrain(
+	candidates []SourcingCandidate,
+	targetCountry string,
+	targetCurrency string,
+	settings *ResolvedSettings,
+	rates FXRates,
+	priorBaseline int64,
+) (deliverable []SourcingCandidate, rejected []FilteredCandidate, undeliverableCount int) {
+	deliverable = make([]SourcingCandidate, 0, len(candidates))
+	rejected = make([]FilteredCandidate, 0)
+
+	for _, cand := range candidates {
+		if cand.Tier == 1 {
+			origin := cand.OriginCountry
+			if origin == "" {
+				origin = targetCountry
+			}
+			_, method, eta, _ := EvaluateDeliveryFeasibility(origin, targetCountry, settings)
+			cand.OriginCountry = origin
+			cand.DeliveryMethod = method
+			cand.ETALabel = eta
+			cand.Deliverable = true
+			deliverable = append(deliverable, cand)
+			continue
+		}
+
+		srcCur := ""
+		if cand.Pricing != nil {
+			srcCur = cand.Pricing.SourceCurrency
+		}
+		domOrURL := cand.SourceURL
+		if strings.TrimSpace(domOrURL) == "" {
+			domOrURL = cand.SourceDomain
+		}
+		origin := strings.TrimSpace(cand.OriginCountry)
+		if origin == "" {
+			origin = InferOriginCountry(domOrURL, srcCur, targetCountry)
+		}
+
+		ok, method, eta, reason := EvaluateDeliveryFeasibility(origin, targetCountry, settings)
+		if !ok {
+			undeliverableCount++
+			rejected = append(rejected, FilteredCandidate{
+				Tier:         cand.Tier,
+				Stage:        "delivery_feasibility",
+				SourceDomain: cand.SourceDomain,
+				SourceURL:    cand.SourceURL,
+				Title:        cand.Title,
+				Reason:       reason,
+			})
+			continue
+		}
+
+		cand.OriginCountry = origin
+		cand.DeliveryMethod = method
+		cand.ETALabel = eta
+		cand.Deliverable = true
+		if priorBaseline > 0 && cand.Pricing != nil {
+			ApplyPricingBrain(cand.Pricing, priorBaseline, targetCurrency, settings, rates)
+		}
+		deliverable = append(deliverable, cand)
+	}
+
+	return deliverable, rejected, undeliverableCount
 }

@@ -24,6 +24,7 @@
     EyeOff,
     Globe,
     Truck,
+    UtensilsCrossed,
   } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
   import type {
@@ -142,6 +143,34 @@
   let isVerified = $state(Boolean(initialStore?.is_verified));
   let isFeatured = $state(Boolean(initialStore?.is_featured));
   let isBusy = $state(Boolean(initialStore?.is_busy));
+  const defaultDineInForType = (bt: string) => bt.trim().toLowerCase() === "restaurant";
+  let deliveryEnabled = $state<boolean>(initialStore?.delivery_enabled ?? true);
+  let pickupEnabled = $state<boolean>(initialStore?.pickup_enabled ?? true);
+  let dineInEnabled = $state<boolean>(
+    initialStore?.dine_in_enabled !== undefined
+      ? Boolean(initialStore.dine_in_enabled)
+      : defaultDineInForType(initialStore?.business_type || "restaurant"),
+  );
+  let dineInTouched = $state(false);
+  let lastBusinessTypeForDineIn = initialStore?.business_type || "restaurant";
+  $effect(() => {
+    if (mode === "create" && businessType !== lastBusinessTypeForDineIn) {
+      lastBusinessTypeForDineIn = businessType;
+      if (!dineInTouched) {
+        dineInEnabled = defaultDineInForType(businessType);
+      }
+    }
+  });
+  const dineInVerticalHint = $derived.by(() => {
+    const bt = (businessType || "").trim().toLowerCase();
+    if (bt === "restaurant") {
+      return "Restaurants default to Dine-In ON. Toggle Takeaway / Delivery or turn Dine-In OFF for delivery-only.";
+    }
+    if (["fast_food", "takeaway", "cafe", "bakery", "coffee_shop", "superstore", "super_store"].includes(bt)) {
+      return "Defaults to OFF for this type — enable if this store has a Dine-In seating facility.";
+    }
+    return "Non-dining vertical (defaults OFF). Super Admin can still override ON (e.g. hypermarket food court).";
+  });
   let globalCategoryIds = $state<string[]>(
     Array.isArray(initialStore?.global_category_ids)
       ? [...initialStore.global_category_ids]
@@ -407,6 +436,9 @@
       status,
       cod_status: codStatus,
       cod_enabled: codStatus === "approved",
+      delivery_enabled: deliveryEnabled,
+      pickup_enabled: pickupEnabled,
+      dine_in_enabled: dineInEnabled,
       is_verified: isVerified,
       is_featured: isFeatured,
       is_busy: isBusy,
@@ -1095,6 +1127,49 @@
           <p class="text-[11px] text-slate-400 dark:text-slate-500">
             Super Admin can directly approve/enable or disable COD for this store.
           </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fulfillment & Dine-In Capabilities -->
+    <section
+      class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3.5"
+    >
+      <div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <UtensilsCrossed class="w-4 h-4 text-[#5B4DFF]" />
+        <h2 class="text-sm font-black text-slate-900 dark:text-white">Fulfillment & Dine-In Capabilities</h2>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5">
+          <div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">Delivery</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Allow rider delivery orders to customer addresses</p>
+          </div>
+          <Switch bind:checked={deliveryEnabled} aria-label="Enable Delivery" />
+        </div>
+
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5">
+          <div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">Takeaway / Pickup</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Allow customers to collect orders at the counter</p>
+          </div>
+          <Switch bind:checked={pickupEnabled} aria-label="Enable Takeaway / Pickup" />
+        </div>
+
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/25 px-3.5 py-2.5">
+          <div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">Dine-In & Table Booking</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">{dineInVerticalHint}</p>
+          </div>
+          <Switch
+            checked={dineInEnabled}
+            onCheckedChange={(v) => {
+              dineInTouched = true;
+              dineInEnabled = Boolean(v);
+            }}
+            aria-label="Enable Dine-In & Table Booking"
+          />
         </div>
       </div>
     </section>

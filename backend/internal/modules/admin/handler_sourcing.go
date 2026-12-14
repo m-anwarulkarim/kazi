@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -50,6 +51,19 @@ type sourcingSettingsDTO struct {
 	CustomerAdvancePct         float64                  `json:"customer_advance_pct"`
 	MerchantMaxMarkupPct       float64                  `json:"merchant_max_markup_pct"`
 	MerchantImportApprovalMode string                   `json:"merchant_import_approval_mode"`
+	AutoApproveLimitMinor      *int64                   `json:"auto_approve_limit_minor"`
+	GapSharingEnabled          bool                     `json:"gap_sharing_enabled"`
+	GapShareMode               string                   `json:"gap_share_mode"`
+	GapBuyerSharePct           float64                  `json:"gap_buyer_share_pct"`
+	GapBuyerFixedMinor         int64                    `json:"gap_buyer_fixed_minor"`
+	GapMinMarginPct            float64                  `json:"gap_min_margin_pct"`
+	AdvanceTiersEnabled        bool                     `json:"advance_tiers_enabled"`
+	AdvanceTiers               []sourcing.AdvanceTier   `json:"advance_tiers"`
+	DeliverableOriginCountries []string                 `json:"deliverable_origin_countries"`
+	BlockedOriginCountries     []string                 `json:"blocked_origin_countries"`
+	DefaultDeliveryMethod      string                   `json:"default_delivery_method"`
+	DefaultETADaysMin          int                      `json:"default_eta_days_min"`
+	DefaultETADaysMax          int                      `json:"default_eta_days_max"`
 	UpdatedAt                  time.Time                `json:"updated_at"`
 }
 
@@ -71,6 +85,19 @@ type sourcingSettingsUpsertReq struct {
 	CustomerAdvancePct         float64                  `json:"customer_advance_pct"`
 	MerchantMaxMarkupPct       float64                  `json:"merchant_max_markup_pct"`
 	MerchantImportApprovalMode string                   `json:"merchant_import_approval_mode"`
+	AutoApproveLimitMinor      *int64                   `json:"auto_approve_limit_minor"`
+	GapSharingEnabled          bool                     `json:"gap_sharing_enabled"`
+	GapShareMode               string                   `json:"gap_share_mode"`
+	GapBuyerSharePct           float64                  `json:"gap_buyer_share_pct"`
+	GapBuyerFixedMinor         int64                    `json:"gap_buyer_fixed_minor"`
+	GapMinMarginPct            float64                  `json:"gap_min_margin_pct"`
+	AdvanceTiersEnabled        bool                     `json:"advance_tiers_enabled"`
+	AdvanceTiers               []sourcing.AdvanceTier   `json:"advance_tiers"`
+	DeliverableOriginCountries []string                 `json:"deliverable_origin_countries"`
+	BlockedOriginCountries     []string                 `json:"blocked_origin_countries"`
+	DefaultDeliveryMethod      string                   `json:"default_delivery_method"`
+	DefaultETADaysMin          int                      `json:"default_eta_days_min"`
+	DefaultETADaysMax          int                      `json:"default_eta_days_max"`
 }
 
 type partnerAPISourceDTO struct {
@@ -172,35 +199,52 @@ func (h *AdminHandler) GetSourcingHealth(w http.ResponseWriter, r *http.Request)
 }
 
 type sourcingSettingsScanRow struct {
-	ID                         uuid.UUID  `gorm:"column:id"`
-	ScopeType                  string     `gorm:"column:scope_type"`
-	ScopeID                    *uuid.UUID `gorm:"column:scope_id"`
-	ScopeLabel                 string     `gorm:"column:scope_label"`
-	SettingsCurrency           string     `gorm:"column:settings_currency"`
-	CustomerSourcingEnabled    bool       `gorm:"column:customer_sourcing_enabled"`
-	MerchantImportEnabled      bool       `gorm:"column:merchant_import_enabled"`
-	Tier2PartnerAPIsEnabled    bool       `gorm:"column:tier2_partner_apis_enabled"`
-	Tier3WebSearchEnabled      bool       `gorm:"column:tier3_web_search_enabled"`
-	AllowedDomainsRaw          []byte     `gorm:"column:allowed_domains"`
-	BlockedDomainsRaw          []byte     `gorm:"column:blocked_domains"`
-	CommissionType             string     `gorm:"column:commission_type"`
-	CommissionFixed            int64      `gorm:"column:commission_fixed"`
-	CommissionPct              float64    `gorm:"column:commission_pct"`
-	CommissionTiersRaw         []byte     `gorm:"column:commission_tiers"`
-	InboundShippingBuffer      int64      `gorm:"column:inbound_shipping_buffer"`
-	LastMileDeliveryFee        int64      `gorm:"column:last_mile_delivery_fee"`
-	CustomerAdvancePct         float64    `gorm:"column:customer_advance_pct"`
-	MerchantMaxMarkupPct       float64    `gorm:"column:merchant_max_markup_pct"`
-	MerchantImportApprovalMode string     `gorm:"column:merchant_import_approval_mode"`
-	UpdatedAt                  time.Time  `gorm:"column:updated_at"`
+	ID                            uuid.UUID  `gorm:"column:id"`
+	ScopeType                     string     `gorm:"column:scope_type"`
+	ScopeID                       *uuid.UUID `gorm:"column:scope_id"`
+	ScopeLabel                    string     `gorm:"column:scope_label"`
+	SettingsCurrency              string     `gorm:"column:settings_currency"`
+	CustomerSourcingEnabled       bool       `gorm:"column:customer_sourcing_enabled"`
+	MerchantImportEnabled         bool       `gorm:"column:merchant_import_enabled"`
+	Tier2PartnerAPIsEnabled       bool       `gorm:"column:tier2_partner_apis_enabled"`
+	Tier3WebSearchEnabled         bool       `gorm:"column:tier3_web_search_enabled"`
+	AllowedDomainsRaw             []byte     `gorm:"column:allowed_domains"`
+	BlockedDomainsRaw             []byte     `gorm:"column:blocked_domains"`
+	CommissionType                string     `gorm:"column:commission_type"`
+	CommissionFixed               int64      `gorm:"column:commission_fixed"`
+	CommissionPct                 float64    `gorm:"column:commission_pct"`
+	CommissionTiersRaw            []byte     `gorm:"column:commission_tiers"`
+	InboundShippingBuffer         int64      `gorm:"column:inbound_shipping_buffer"`
+	LastMileDeliveryFee           int64      `gorm:"column:last_mile_delivery_fee"`
+	CustomerAdvancePct            float64    `gorm:"column:customer_advance_pct"`
+	MerchantMaxMarkupPct          float64    `gorm:"column:merchant_max_markup_pct"`
+	MerchantImportApprovalMode    string     `gorm:"column:merchant_import_approval_mode"`
+	AutoApproveLimitMinor         *int64     `gorm:"column:auto_approve_limit_minor"`
+	GapSharingEnabled             bool       `gorm:"column:gap_sharing_enabled"`
+	GapShareMode                  string     `gorm:"column:gap_share_mode"`
+	GapBuyerSharePct              float64    `gorm:"column:gap_buyer_share_pct"`
+	GapBuyerFixedMinor            int64      `gorm:"column:gap_buyer_fixed_minor"`
+	GapMinMarginPct               float64    `gorm:"column:gap_min_margin_pct"`
+	AdvanceTiersEnabled           bool       `gorm:"column:advance_tiers_enabled"`
+	AdvanceTiersRaw               []byte     `gorm:"column:advance_tiers"`
+	DeliverableOriginCountriesRaw []byte     `gorm:"column:deliverable_origin_countries"`
+	BlockedOriginCountriesRaw     []byte     `gorm:"column:blocked_origin_countries"`
+	DefaultDeliveryMethod         string     `gorm:"column:default_delivery_method"`
+	DefaultETADaysMin             int        `gorm:"column:default_eta_days_min"`
+	DefaultETADaysMax             int        `gorm:"column:default_eta_days_max"`
+	UpdatedAt                     time.Time  `gorm:"column:updated_at"`
 }
 
 func (r sourcingSettingsScanRow) toDTO() sourcingSettingsDTO {
-	var allowed, blocked []string
+	var allowed, blocked, deliverableOrigins, blockedOrigins []string
 	var tiers []sourcingCommissionTier
+	var advTiers []sourcing.AdvanceTier
 	_ = json.Unmarshal(r.AllowedDomainsRaw, &allowed)
 	_ = json.Unmarshal(r.BlockedDomainsRaw, &blocked)
 	_ = json.Unmarshal(r.CommissionTiersRaw, &tiers)
+	_ = json.Unmarshal(r.AdvanceTiersRaw, &advTiers)
+	_ = json.Unmarshal(r.DeliverableOriginCountriesRaw, &deliverableOrigins)
+	_ = json.Unmarshal(r.BlockedOriginCountriesRaw, &blockedOrigins)
 	if allowed == nil {
 		allowed = []string{}
 	}
@@ -209,6 +253,15 @@ func (r sourcingSettingsScanRow) toDTO() sourcingSettingsDTO {
 	}
 	if tiers == nil {
 		tiers = []sourcingCommissionTier{}
+	}
+	if advTiers == nil {
+		advTiers = []sourcing.AdvanceTier{}
+	}
+	if deliverableOrigins == nil {
+		deliverableOrigins = []string{}
+	}
+	if blockedOrigins == nil {
+		blockedOrigins = []string{}
 	}
 	label := strings.TrimSpace(r.ScopeLabel)
 	if label == "" {
@@ -221,6 +274,27 @@ func (r sourcingSettingsScanRow) toDTO() sourcingSettingsDTO {
 	settingsCur := strings.ToUpper(strings.TrimSpace(r.SettingsCurrency))
 	if settingsCur == "" {
 		settingsCur = "BDT"
+	}
+	gapMode := strings.ToLower(strings.TrimSpace(r.GapShareMode))
+	if gapMode != "fixed" {
+		gapMode = "percentage"
+	}
+	delivMethod := strings.ToLower(strings.TrimSpace(r.DefaultDeliveryMethod))
+	switch delivMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		delivMethod = "own_fleet"
+	}
+	etaMin := r.DefaultETADaysMin
+	if etaMin <= 0 {
+		etaMin = 2
+	}
+	etaMax := r.DefaultETADaysMax
+	if etaMax <= 0 {
+		etaMax = 5
+	}
+	if etaMax < etaMin {
+		etaMax = etaMin
 	}
 	return sourcingSettingsDTO{
 		ID:                         r.ID,
@@ -243,6 +317,19 @@ func (r sourcingSettingsScanRow) toDTO() sourcingSettingsDTO {
 		CustomerAdvancePct:         r.CustomerAdvancePct,
 		MerchantMaxMarkupPct:       r.MerchantMaxMarkupPct,
 		MerchantImportApprovalMode: r.MerchantImportApprovalMode,
+		AutoApproveLimitMinor:      r.AutoApproveLimitMinor,
+		GapSharingEnabled:          r.GapSharingEnabled,
+		GapShareMode:               gapMode,
+		GapBuyerSharePct:           r.GapBuyerSharePct,
+		GapBuyerFixedMinor:         r.GapBuyerFixedMinor,
+		GapMinMarginPct:            r.GapMinMarginPct,
+		AdvanceTiersEnabled:        r.AdvanceTiersEnabled,
+		AdvanceTiers:               advTiers,
+		DeliverableOriginCountries: deliverableOrigins,
+		BlockedOriginCountries:     blockedOrigins,
+		DefaultDeliveryMethod:      delivMethod,
+		DefaultETADaysMin:          etaMin,
+		DefaultETADaysMax:          etaMax,
 		UpdatedAt:                  r.UpdatedAt,
 	}
 }
@@ -280,6 +367,19 @@ const sourcingSettingsSelectSQL = `
 		s.customer_advance_pct,
 		s.merchant_max_markup_pct,
 		s.merchant_import_approval_mode,
+		s.auto_approve_limit_minor,
+		s.gap_sharing_enabled,
+		s.gap_share_mode,
+		s.gap_buyer_share_pct,
+		s.gap_buyer_fixed_minor,
+		s.gap_min_margin_pct,
+		s.advance_tiers_enabled,
+		s.advance_tiers,
+		s.deliverable_origin_countries,
+		s.blocked_origin_countries,
+		s.default_delivery_method,
+		s.default_eta_days_min,
+		s.default_eta_days_max,
 		s.updated_at
 	FROM sourcing_settings s
 	LEFT JOIN countries c ON s.scope_type = 'country' AND s.scope_id = c.id
@@ -403,6 +503,47 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 		response.Error(w, http.StatusBadRequest, "Merchant max markup % must be between 0 and 500")
 		return
 	}
+	if req.AutoApproveLimitMinor != nil && *req.AutoApproveLimitMinor < 0 {
+		response.Error(w, http.StatusBadRequest, "auto_approve_limit_minor cannot be negative")
+		return
+	}
+	gapMode := strings.ToLower(strings.TrimSpace(req.GapShareMode))
+	if gapMode == "" {
+		gapMode = "percentage"
+	}
+	if gapMode != "percentage" && gapMode != "fixed" {
+		response.Error(w, http.StatusBadRequest, "gap_share_mode must be percentage or fixed")
+		return
+	}
+	if req.GapBuyerSharePct < 0 || req.GapBuyerSharePct > 100 || req.GapMinMarginPct < 0 || req.GapMinMarginPct > 100 {
+		response.Error(w, http.StatusBadRequest, "Gap buyer share % and min margin % must be between 0 and 100")
+		return
+	}
+	if req.GapBuyerFixedMinor < 0 {
+		response.Error(w, http.StatusBadRequest, "gap_buyer_fixed_minor cannot be negative")
+		return
+	}
+	delivMethod := strings.ToLower(strings.TrimSpace(req.DefaultDeliveryMethod))
+	if delivMethod == "" {
+		delivMethod = "own_fleet"
+	}
+	switch delivMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		response.Error(w, http.StatusBadRequest, "default_delivery_method must be seller_direct, own_fleet, or courier_api")
+		return
+	}
+	etaMin := req.DefaultETADaysMin
+	if etaMin <= 0 {
+		etaMin = 2
+	}
+	etaMax := req.DefaultETADaysMax
+	if etaMax <= 0 {
+		etaMax = 5
+	}
+	if etaMax < etaMin {
+		etaMax = etaMin
+	}
 
 	allowedJSON, _ := json.Marshal(sanitizeDomains(req.AllowedDomains))
 	blockedJSON, _ := json.Marshal(sanitizeDomains(req.BlockedDomains))
@@ -411,6 +552,13 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 		tiers = []sourcingCommissionTier{}
 	}
 	tiersJSON, _ := json.Marshal(tiers)
+	advTiers := req.AdvanceTiers
+	if advTiers == nil {
+		advTiers = []sourcing.AdvanceTier{}
+	}
+	advTiersJSON, _ := json.Marshal(advTiers)
+	delivOriginsJSON, _ := json.Marshal(sanitizeCountryCodes(req.DeliverableOriginCountries))
+	blockedOriginsJSON, _ := json.Marshal(sanitizeCountryCodes(req.BlockedOriginCountries))
 
 	actorID := middleware.GetUserID(r)
 	var updatedBy *uuid.UUID
@@ -428,6 +576,12 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 			commission_type, commission_fixed, commission_pct, commission_tiers,
 			inbound_shipping_buffer, last_mile_delivery_fee, customer_advance_pct,
 			merchant_max_markup_pct, merchant_import_approval_mode,
+			auto_approve_limit_minor,
+			gap_sharing_enabled, gap_share_mode, gap_buyer_share_pct,
+			gap_buyer_fixed_minor, gap_min_margin_pct,
+			advance_tiers_enabled, advance_tiers,
+			deliverable_origin_countries, blocked_origin_countries,
+			default_delivery_method, default_eta_days_min, default_eta_days_max,
 			updated_by, created_at, updated_at
 		) VALUES (
 			?, ?,
@@ -437,6 +591,12 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 			?, ?, ?, ?::jsonb,
 			?, ?, ?,
 			?, ?,
+			?,
+			?, ?, ?,
+			?, ?,
+			?, ?::jsonb,
+			?::jsonb, ?::jsonb,
+			?, ?, ?,
 			?, now(), now()
 		)
 		ON CONFLICT (scope_type, COALESCE(scope_id, '00000000-0000-0000-0000-000000000000'::uuid))
@@ -456,6 +616,19 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 			customer_advance_pct = EXCLUDED.customer_advance_pct,
 			merchant_max_markup_pct = EXCLUDED.merchant_max_markup_pct,
 			merchant_import_approval_mode = EXCLUDED.merchant_import_approval_mode,
+			auto_approve_limit_minor = EXCLUDED.auto_approve_limit_minor,
+			gap_sharing_enabled = EXCLUDED.gap_sharing_enabled,
+			gap_share_mode = EXCLUDED.gap_share_mode,
+			gap_buyer_share_pct = EXCLUDED.gap_buyer_share_pct,
+			gap_buyer_fixed_minor = EXCLUDED.gap_buyer_fixed_minor,
+			gap_min_margin_pct = EXCLUDED.gap_min_margin_pct,
+			advance_tiers_enabled = EXCLUDED.advance_tiers_enabled,
+			advance_tiers = EXCLUDED.advance_tiers,
+			deliverable_origin_countries = EXCLUDED.deliverable_origin_countries,
+			blocked_origin_countries = EXCLUDED.blocked_origin_countries,
+			default_delivery_method = EXCLUDED.default_delivery_method,
+			default_eta_days_min = EXCLUDED.default_eta_days_min,
+			default_eta_days_max = EXCLUDED.default_eta_days_max,
 			updated_by = EXCLUDED.updated_by,
 			updated_at = now()
 		RETURNING id
@@ -467,6 +640,12 @@ func (h *AdminHandler) UpsertSourcingSettings(w http.ResponseWriter, r *http.Req
 		commType, req.CommissionFixed, req.CommissionPct, string(tiersJSON),
 		req.InboundShippingBuffer, req.LastMileDeliveryFee, req.CustomerAdvancePct,
 		req.MerchantMaxMarkupPct, approvalMode,
+		req.AutoApproveLimitMinor,
+		req.GapSharingEnabled, gapMode, req.GapBuyerSharePct,
+		req.GapBuyerFixedMinor, req.GapMinMarginPct,
+		req.AdvanceTiersEnabled, string(advTiersJSON),
+		string(delivOriginsJSON), string(blockedOriginsJSON),
+		delivMethod, etaMin, etaMax,
 		updatedBy,
 	).Scan(&savedIDStr).Error
 	if err != nil {
@@ -1359,23 +1538,28 @@ func (h *AdminHandler) BlockSourcingDomain(w http.ResponseWriter, r *http.Reques
 }
 
 type adminSourcingImportRow struct {
-	ID              uuid.UUID  `gorm:"column:id" json:"id"`
-	MerchantID      uuid.UUID  `gorm:"column:merchant_id" json:"merchant_id"`
-	MerchantName    string     `gorm:"column:merchant_name" json:"merchant_name"`
-	Name            string     `gorm:"column:name" json:"name"`
-	Brand           string     `gorm:"column:brand" json:"brand"`
-	ImageURL        string     `gorm:"column:image_url" json:"image_url"`
-	PriceMinor      int64      `gorm:"column:price" json:"price_minor"`
-	SourceCostMinor int64      `gorm:"column:sourcing_source_cost_minor" json:"source_cost_minor"`
-	MarkupPct       float64    `gorm:"column:sourcing_markup_pct" json:"markup_pct"`
-	Currency        string     `gorm:"column:currency" json:"currency"`
-	SourceDomain    string     `gorm:"column:sourcing_source_domain" json:"source_domain"`
-	SourceURL       string     `gorm:"column:sourcing_source_url" json:"source_url"`
-	ApprovalStatus  string     `gorm:"column:sourcing_approval_status" json:"approval_status"`
-	RejectionReason string     `gorm:"column:sourcing_rejection_reason" json:"rejection_reason,omitempty"`
-	IsAvailable     bool       `gorm:"column:is_available" json:"is_available"`
-	ReviewedAt      *time.Time `gorm:"column:sourcing_reviewed_at" json:"reviewed_at,omitempty"`
-	CreatedAt       time.Time  `gorm:"column:created_at" json:"created_at"`
+	ID                  uuid.UUID  `gorm:"column:id" json:"id"`
+	MerchantID          uuid.UUID  `gorm:"column:merchant_id" json:"merchant_id"`
+	MerchantName        string     `gorm:"column:merchant_name" json:"merchant_name"`
+	Name                string     `gorm:"column:name" json:"name"`
+	Brand               string     `gorm:"column:brand" json:"brand"`
+	ImageURL            string     `gorm:"column:image_url" json:"image_url"`
+	PriceMinor          int64      `gorm:"column:price" json:"price_minor"`
+	SourceCostMinor     int64      `gorm:"column:sourcing_source_cost_minor" json:"source_cost_minor"`
+	CommissionMinor     int64      `gorm:"column:commission_minor" json:"commission_minor"`
+	DeliveryChargeMinor int64      `gorm:"column:sourcing_delivery_charge_minor" json:"delivery_charge_minor"`
+	OriginCountry       string     `gorm:"column:sourcing_origin_country" json:"origin_country,omitempty"`
+	DeliveryMethod      string     `gorm:"column:sourcing_delivery_method" json:"delivery_method,omitempty"`
+	ETALabel            string     `gorm:"column:sourcing_eta_label" json:"eta_label,omitempty"`
+	MarkupPct           float64    `gorm:"column:sourcing_markup_pct" json:"markup_pct"`
+	Currency            string     `gorm:"column:currency" json:"currency"`
+	SourceDomain        string     `gorm:"column:sourcing_source_domain" json:"source_domain"`
+	SourceURL           string     `gorm:"column:sourcing_source_url" json:"source_url"`
+	ApprovalStatus      string     `gorm:"column:sourcing_approval_status" json:"approval_status"`
+	RejectionReason     string     `gorm:"column:sourcing_rejection_reason" json:"rejection_reason,omitempty"`
+	IsAvailable         bool       `gorm:"column:is_available" json:"is_available"`
+	ReviewedAt          *time.Time `gorm:"column:sourcing_reviewed_at" json:"reviewed_at,omitempty"`
+	CreatedAt           time.Time  `gorm:"column:created_at" json:"created_at"`
 }
 
 // ListMerchantSourcingImports lists merchant-imported sourced products for Admin review & control.
@@ -1392,6 +1576,11 @@ func (h *AdminHandler) ListMerchantSourcingImports(w http.ResponseWriter, r *htt
 			COALESCE(p.image_urls[1], '') AS image_url,
 			COALESCE(p.price, 0) AS price,
 			COALESCE(p.sourcing_source_cost_minor, 0) AS sourcing_source_cost_minor,
+			GREATEST(0, COALESCE(p.price, 0) - COALESCE(p.sourcing_source_cost_minor, 0)) AS commission_minor,
+			COALESCE(p.sourcing_delivery_charge_minor, 0) AS sourcing_delivery_charge_minor,
+			COALESCE(p.sourcing_origin_country, '') AS sourcing_origin_country,
+			COALESCE(p.sourcing_delivery_method, '') AS sourcing_delivery_method,
+			COALESCE(p.sourcing_eta_label, '') AS sourcing_eta_label,
 			COALESCE(p.sourcing_markup_pct, 0) AS sourcing_markup_pct,
 			COALESCE(NULLIF(UPPER(p.currency), ''), 'BDT') AS currency,
 			COALESCE(p.sourcing_source_domain, '') AS sourcing_source_domain,
@@ -1435,10 +1624,15 @@ func (h *AdminHandler) ListMerchantSourcingImports(w http.ResponseWriter, r *htt
 }
 
 type adminApproveImportReq struct {
-	OverridePriceMinor *int64 `json:"override_price_minor"`
+	OverridePriceMinor  *int64  `json:"override_price_minor"`
+	CommissionMinor     *int64  `json:"commission_minor"`
+	DeliveryChargeMinor *int64  `json:"delivery_charge_minor"`
+	OriginCountry       *string `json:"origin_country"`
+	DeliveryMethod      *string `json:"delivery_method"`
+	ETALabel            *string `json:"eta_label"`
 }
 
-// ApproveMerchantSourcingImport approves a merchant-imported sourced product (with optional price override).
+// ApproveMerchantSourcingImport approves a merchant-imported sourced product (with optional price & delivery override).
 func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -1449,13 +1643,22 @@ func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *h
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
 	var prod struct {
-		ID              uuid.UUID `gorm:"column:id"`
-		MerchantID      uuid.UUID `gorm:"column:merchant_id"`
-		Price           int64     `gorm:"column:price"`
-		SourceCostMinor int64     `gorm:"column:sourcing_source_cost_minor"`
+		ID                  uuid.UUID `gorm:"column:id"`
+		MerchantID          uuid.UUID `gorm:"column:merchant_id"`
+		Price               int64     `gorm:"column:price"`
+		SourceCostMinor     int64     `gorm:"column:sourcing_source_cost_minor"`
+		DeliveryChargeMinor int64     `gorm:"column:sourcing_delivery_charge_minor"`
+		OriginCountry       string    `gorm:"column:sourcing_origin_country"`
+		DeliveryMethod      string    `gorm:"column:sourcing_delivery_method"`
+		ETALabel            string    `gorm:"column:sourcing_eta_label"`
 	}
 	if err := h.db().WithContext(r.Context()).Raw(`
-		SELECT id, merchant_id, price, COALESCE(sourcing_source_cost_minor, 0) AS sourcing_source_cost_minor
+		SELECT id, merchant_id, price,
+		       COALESCE(sourcing_source_cost_minor, 0) AS sourcing_source_cost_minor,
+		       COALESCE(sourcing_delivery_charge_minor, 0) AS sourcing_delivery_charge_minor,
+		       COALESCE(sourcing_origin_country, '') AS sourcing_origin_country,
+		       COALESCE(sourcing_delivery_method, '') AS sourcing_delivery_method,
+		       COALESCE(sourcing_eta_label, '') AS sourcing_eta_label
 		FROM products
 		WHERE id = ? AND deleted_at IS NULL AND sourcing_approval_status IS NOT NULL
 		LIMIT 1
@@ -1467,10 +1670,37 @@ func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *h
 	finalPrice := prod.Price
 	if req.OverridePriceMinor != nil && *req.OverridePriceMinor > 0 {
 		finalPrice = *req.OverridePriceMinor
+	} else if req.CommissionMinor != nil && *req.CommissionMinor >= 0 && prod.SourceCostMinor > 0 {
+		finalPrice = prod.SourceCostMinor + *req.CommissionMinor
+	}
+	commissionMinor := int64(0)
+	if finalPrice > prod.SourceCostMinor {
+		commissionMinor = finalPrice - prod.SourceCostMinor
 	}
 	markupPct := 0.0
 	if prod.SourceCostMinor > 0 && finalPrice > prod.SourceCostMinor {
 		markupPct = (float64(finalPrice-prod.SourceCostMinor) / float64(prod.SourceCostMinor)) * 100.0
+	}
+
+	deliveryCharge := prod.DeliveryChargeMinor
+	if req.DeliveryChargeMinor != nil && *req.DeliveryChargeMinor >= 0 {
+		deliveryCharge = *req.DeliveryChargeMinor
+	}
+	originCountry := prod.OriginCountry
+	if req.OriginCountry != nil {
+		originCountry = strings.ToUpper(strings.TrimSpace(*req.OriginCountry))
+	}
+	deliveryMethod := prod.DeliveryMethod
+	if req.DeliveryMethod != nil {
+		dm := strings.ToLower(strings.TrimSpace(*req.DeliveryMethod))
+		switch dm {
+		case "seller_direct", "own_fleet", "courier_api":
+			deliveryMethod = dm
+		}
+	}
+	etaLabel := prod.ETALabel
+	if req.ETALabel != nil {
+		etaLabel = strings.TrimSpace(*req.ETALabel)
 	}
 
 	actorID := middleware.GetUserID(r)
@@ -1483,6 +1713,10 @@ func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *h
 		UPDATE products
 		SET price = ?,
 		    sourcing_markup_pct = ?,
+		    sourcing_delivery_charge_minor = ?,
+		    sourcing_origin_country = NULLIF(?, ''),
+		    sourcing_delivery_method = NULLIF(?, ''),
+		    sourcing_eta_label = NULLIF(?, ''),
 		    sourcing_approval_status = 'approved',
 		    sourcing_rejection_reason = NULL,
 		    sourcing_reviewed_by = ?,
@@ -1491,7 +1725,7 @@ func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *h
 		    status = 'active',
 		    updated_at = now()
 		WHERE id = ?
-	`, finalPrice, markupPct, reviewer, id).Error; err != nil {
+	`, finalPrice, markupPct, deliveryCharge, originCountry, deliveryMethod, etaLabel, reviewer, id).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to approve imported product")
 		return
 	}
@@ -1504,13 +1738,23 @@ func (h *AdminHandler) ApproveMerchantSourcingImport(w http.ResponseWriter, r *h
 	}
 	if actorID != uuid.Nil {
 		_ = writeAudit(h.db(), actorID, "admin.sourcing.import.approve", "product", &id, map[string]any{
-			"merchant_id": prod.MerchantID.String(),
-			"final_price": finalPrice,
+			"merchant_id":           prod.MerchantID.String(),
+			"final_price":           finalPrice,
+			"commission_minor":      commissionMinor,
+			"delivery_charge_minor": deliveryCharge,
+			"origin_country":        originCountry,
+			"delivery_method":       deliveryMethod,
+			"eta_label":             etaLabel,
 		})
 	}
 	response.Success(w, http.StatusOK, "Imported product approved and published", map[string]any{
-		"id":          id,
-		"price_minor": finalPrice,
+		"id":                    id,
+		"price_minor":           finalPrice,
+		"commission_minor":      commissionMinor,
+		"delivery_charge_minor": deliveryCharge,
+		"origin_country":        originCountry,
+		"delivery_method":       deliveryMethod,
+		"eta_label":             etaLabel,
 	})
 }
 
@@ -1603,10 +1847,17 @@ type adminConciergeOrderDTO struct {
 	CommissionMinor        int64      `json:"commission_minor"`
 	InboundShippingMinor   int64      `json:"inbound_shipping_minor"`
 	LastMileFeeMinor       int64      `json:"last_mile_fee_minor"`
+	DeliveryChargeMinor    int64      `json:"delivery_charge_minor"`
 	TotalPriceMinor        int64      `json:"total_price_minor"`
+	QuotedTotalMinor       int64      `json:"quoted_total_minor"`
+	AdvancePct             float64    `json:"advance_pct"`
 	AdvanceRequiredMinor   int64      `json:"advance_required_minor"`
 	AdvancePaidMinor       int64      `json:"advance_paid_minor"`
 	BalanceOnDeliveryMinor int64      `json:"balance_on_delivery_minor"`
+	OriginCountry          string     `json:"origin_country,omitempty"`
+	DeliveryMethod         string     `json:"delivery_method,omitempty"`
+	ETALabel               string     `json:"eta_label,omitempty"`
+	RequiresAdminQuote     bool       `json:"requires_admin_quote"`
 	Currency               string     `json:"currency"`
 	PaymentMethod          string     `json:"payment_method"`
 	DeliveryAddress        string     `json:"delivery_address"`
@@ -1644,9 +1895,15 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 			o.commission_minor,
 			o.inbound_shipping_minor,
 			o.last_mile_fee_minor,
+			COALESCE(NULLIF(o.delivery_charge_minor, 0), o.inbound_shipping_minor + o.last_mile_fee_minor) AS delivery_charge_minor,
 			o.total_price_minor,
+			COALESCE(o.advance_pct, 0) AS advance_pct,
 			o.advance_required_minor,
 			o.advance_paid_minor,
+			COALESCE(o.origin_country, '') AS origin_country,
+			COALESCE(o.delivery_method, 'own_fleet') AS delivery_method,
+			COALESCE(o.eta_label, '') AS eta_label,
+			COALESCE(o.requires_admin_quote, false) AS requires_admin_quote,
 			o.currency,
 			COALESCE(o.payment_method, 'wallet') AS payment_method,
 			COALESCE(o.delivery_address, '') AS delivery_address,
@@ -1687,9 +1944,15 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 		CommissionMinor      int64      `gorm:"column:commission_minor"`
 		InboundShippingMinor int64      `gorm:"column:inbound_shipping_minor"`
 		LastMileFeeMinor     int64      `gorm:"column:last_mile_fee_minor"`
+		DeliveryChargeMinor  int64      `gorm:"column:delivery_charge_minor"`
 		TotalPriceMinor      int64      `gorm:"column:total_price_minor"`
+		AdvancePct           float64    `gorm:"column:advance_pct"`
 		AdvanceRequiredMinor int64      `gorm:"column:advance_required_minor"`
 		AdvancePaidMinor     int64      `gorm:"column:advance_paid_minor"`
+		OriginCountry        string     `gorm:"column:origin_country"`
+		DeliveryMethod       string     `gorm:"column:delivery_method"`
+		ETALabel             string     `gorm:"column:eta_label"`
+		RequiresAdminQuote   bool       `gorm:"column:requires_admin_quote"`
 		Currency             string     `gorm:"column:currency"`
 		PaymentMethod        string     `gorm:"column:payment_method"`
 		DeliveryAddress      string     `gorm:"column:delivery_address"`
@@ -1737,10 +2000,17 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 			CommissionMinor:        rw.CommissionMinor,
 			InboundShippingMinor:   rw.InboundShippingMinor,
 			LastMileFeeMinor:       rw.LastMileFeeMinor,
+			DeliveryChargeMinor:    rw.DeliveryChargeMinor,
 			TotalPriceMinor:        rw.TotalPriceMinor,
+			QuotedTotalMinor:       rw.TotalPriceMinor,
+			AdvancePct:             rw.AdvancePct,
 			AdvanceRequiredMinor:   rw.AdvanceRequiredMinor,
 			AdvancePaidMinor:       rw.AdvancePaidMinor,
 			BalanceOnDeliveryMinor: bal,
+			OriginCountry:          rw.OriginCountry,
+			DeliveryMethod:         rw.DeliveryMethod,
+			ETALabel:               rw.ETALabel,
+			RequiresAdminQuote:     rw.RequiresAdminQuote,
 			Currency:               rw.Currency,
 			PaymentMethod:          rw.PaymentMethod,
 			DeliveryAddress:        rw.DeliveryAddress,
@@ -1876,13 +2146,21 @@ func (h *AdminHandler) UpdateAdminConciergeOrderStatus(w http.ResponseWriter, r 
 }
 
 type adminConciergeOverridePriceReq struct {
-	TotalPriceMinor      *int64 `json:"total_price_minor"`
-	SourceCostMinor      *int64 `json:"source_cost_minor"`
-	AdvanceRequiredMinor *int64 `json:"advance_required_minor"`
-	AdminNotes           string `json:"admin_notes"`
+	QuotedTotalMinor     *int64   `json:"quoted_total_minor"`
+	TotalPriceMinor      *int64   `json:"total_price_minor"`
+	SourceCostMinor      *int64   `json:"source_cost_minor"`
+	CommissionMinor      *int64   `json:"commission_minor"`
+	DeliveryChargeMinor  *int64   `json:"delivery_charge_minor"`
+	AdvancePct           *float64 `json:"advance_pct"`
+	AdvanceRequiredMinor *int64   `json:"advance_required_minor"`
+	OriginCountry        *string  `json:"origin_country"`
+	DeliveryMethod       *string  `json:"delivery_method"`
+	ETALabel             *string  `json:"eta_label"`
+	RequiresAdminQuote   *bool    `json:"requires_admin_quote"`
+	AdminNotes           string   `json:"admin_notes"`
 }
 
-// OverrideAdminConciergeOrderPrice lets Super Admin adjust pricing or notes on a concierge order.
+// OverrideAdminConciergeOrderPrice lets Super Admin adjust quote pricing, delivery metadata, or notes on a concierge order.
 func (h *AdminHandler) OverrideAdminConciergeOrderPrice(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -1897,11 +2175,30 @@ func (h *AdminHandler) OverrideAdminConciergeOrderPrice(w http.ResponseWriter, r
 	var cur struct {
 		ID                   uuid.UUID `gorm:"column:id"`
 		SourceCostMinor      int64     `gorm:"column:source_cost_minor"`
+		CommissionMinor      int64     `gorm:"column:commission_minor"`
+		DeliveryChargeMinor  int64     `gorm:"column:delivery_charge_minor"`
 		TotalPriceMinor      int64     `gorm:"column:total_price_minor"`
+		AdvancePct           float64   `gorm:"column:advance_pct"`
 		AdvanceRequiredMinor int64     `gorm:"column:advance_required_minor"`
+		AdvancePaidMinor     int64     `gorm:"column:advance_paid_minor"`
+		OriginCountry        string    `gorm:"column:origin_country"`
+		DeliveryMethod       string    `gorm:"column:delivery_method"`
+		ETALabel             string    `gorm:"column:eta_label"`
+		RequiresAdminQuote   bool      `gorm:"column:requires_admin_quote"`
 	}
 	if err := h.db().WithContext(r.Context()).Raw(`
-		SELECT id, source_cost_minor, total_price_minor, advance_required_minor
+		SELECT id,
+		       source_cost_minor,
+		       commission_minor,
+		       COALESCE(NULLIF(delivery_charge_minor, 0), inbound_shipping_minor + last_mile_fee_minor) AS delivery_charge_minor,
+		       total_price_minor,
+		       COALESCE(advance_pct, 0) AS advance_pct,
+		       advance_required_minor,
+		       advance_paid_minor,
+		       COALESCE(origin_country, '') AS origin_country,
+		       COALESCE(delivery_method, 'own_fleet') AS delivery_method,
+		       COALESCE(eta_label, '') AS eta_label,
+		       COALESCE(requires_admin_quote, false) AS requires_admin_quote
 		FROM external_sourcing_orders WHERE id = ? LIMIT 1
 	`, id).Scan(&cur).Error; err != nil || cur.ID == uuid.Nil {
 		response.Error(w, http.StatusNotFound, "Concierge order not found")
@@ -1909,42 +2206,131 @@ func (h *AdminHandler) OverrideAdminConciergeOrderPrice(w http.ResponseWriter, r
 	}
 
 	srcCost := cur.SourceCostMinor
+	commMinor := cur.CommissionMinor
+	delivCharge := cur.DeliveryChargeMinor
 	total := cur.TotalPriceMinor
+	advPct := cur.AdvancePct
 	advReq := cur.AdvanceRequiredMinor
+	originCountry := cur.OriginCountry
+	deliveryMethod := cur.DeliveryMethod
+	etaLabel := cur.ETALabel
+	requiresQuote := cur.RequiresAdminQuote
+
+	totalChanged := false
 	if req.SourceCostMinor != nil && *req.SourceCostMinor >= 0 {
 		srcCost = *req.SourceCostMinor
 	}
-	if req.TotalPriceMinor != nil && *req.TotalPriceMinor > 0 {
+	if req.CommissionMinor != nil && *req.CommissionMinor >= 0 {
+		commMinor = *req.CommissionMinor
+	}
+	if req.DeliveryChargeMinor != nil && *req.DeliveryChargeMinor >= 0 {
+		delivCharge = *req.DeliveryChargeMinor
+	}
+	if req.QuotedTotalMinor != nil && *req.QuotedTotalMinor > 0 {
+		total = *req.QuotedTotalMinor
+		totalChanged = true
+	} else if req.TotalPriceMinor != nil && *req.TotalPriceMinor > 0 {
 		total = *req.TotalPriceMinor
+		totalChanged = true
+	}
+	if req.AdvancePct != nil {
+		pct := *req.AdvancePct
+		if pct < 0 {
+			pct = 0
+		}
+		if pct > 100 {
+			pct = 100
+		}
+		advPct = pct
+		if req.AdvanceRequiredMinor == nil {
+			advReq = int64(math.Round(float64(total) * advPct / 100.0))
+		}
 	}
 	if req.AdvanceRequiredMinor != nil && *req.AdvanceRequiredMinor >= 0 {
 		advReq = *req.AdvanceRequiredMinor
+	} else if totalChanged && req.AdvancePct == nil && advPct > 0 {
+		advReq = int64(math.Round(float64(total) * advPct / 100.0))
+	}
+	if req.OriginCountry != nil {
+		originCountry = strings.ToUpper(strings.TrimSpace(*req.OriginCountry))
+	}
+	if req.DeliveryMethod != nil {
+		dm := strings.ToLower(strings.TrimSpace(*req.DeliveryMethod))
+		switch dm {
+		case "seller_direct", "own_fleet", "courier_api":
+			deliveryMethod = dm
+		default:
+			response.Error(w, http.StatusBadRequest, "delivery_method must be seller_direct, own_fleet, or courier_api")
+			return
+		}
+	}
+	if deliveryMethod == "" {
+		deliveryMethod = "own_fleet"
+	}
+	if req.ETALabel != nil {
+		etaLabel = strings.TrimSpace(*req.ETALabel)
+	}
+	if req.RequiresAdminQuote != nil {
+		requiresQuote = *req.RequiresAdminQuote
+	}
+
+	balanceOnDelivery := total - advReq
+	if cur.AdvancePaidMinor > 0 {
+		balanceOnDelivery = total - cur.AdvancePaidMinor
+	}
+	if balanceOnDelivery < 0 {
+		balanceOnDelivery = 0
 	}
 
 	if err := h.db().WithContext(r.Context()).Exec(`
 		UPDATE external_sourcing_orders
 		SET source_cost_minor = ?,
+		    commission_minor = ?,
+		    delivery_charge_minor = ?,
 		    total_price_minor = ?,
+		    advance_pct = ?,
 		    advance_required_minor = ?,
+		    origin_country = NULLIF(?, ''),
+		    delivery_method = ?,
+		    eta_label = NULLIF(?, ''),
+		    requires_admin_quote = ?,
 		    admin_notes = COALESCE(NULLIF(?, ''), admin_notes),
 		    updated_at = now()
 		WHERE id = ?
-	`, srcCost, total, advReq, strings.TrimSpace(req.AdminNotes), id).Error; err != nil {
+	`, srcCost, commMinor, delivCharge, total, advPct, advReq, originCountry, deliveryMethod, etaLabel, requiresQuote, strings.TrimSpace(req.AdminNotes), id).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to override concierge order price")
 		return
 	}
 
 	if actorID := middleware.GetUserID(r); actorID != uuid.Nil {
 		_ = writeAudit(h.db(), actorID, "admin.sourcing.order.override_price", "external_sourcing_order", &id, map[string]any{
-			"total_price_minor":      total,
-			"source_cost_minor":      srcCost,
-			"advance_required_minor": advReq,
+			"quoted_total_minor":        total,
+			"total_price_minor":         total,
+			"source_cost_minor":         srcCost,
+			"commission_minor":          commMinor,
+			"delivery_charge_minor":     delivCharge,
+			"advance_pct":               advPct,
+			"advance_required_minor":    advReq,
+			"balance_on_delivery_minor": balanceOnDelivery,
+			"origin_country":            originCountry,
+			"delivery_method":           deliveryMethod,
+			"eta_label":                 etaLabel,
+			"requires_admin_quote":      requiresQuote,
 		})
 	}
 	response.Success(w, http.StatusOK, "Concierge order pricing updated", map[string]any{
-		"id":                     id,
-		"total_price_minor":      total,
-		"advance_required_minor": advReq,
+		"id":                        id,
+		"quoted_total_minor":        total,
+		"total_price_minor":         total,
+		"commission_minor":          commMinor,
+		"delivery_charge_minor":     delivCharge,
+		"advance_pct":               advPct,
+		"advance_required_minor":    advReq,
+		"balance_on_delivery_minor": balanceOnDelivery,
+		"origin_country":            originCountry,
+		"delivery_method":           deliveryMethod,
+		"eta_label":                 etaLabel,
+		"requires_admin_quote":      requiresQuote,
 	})
 }
 

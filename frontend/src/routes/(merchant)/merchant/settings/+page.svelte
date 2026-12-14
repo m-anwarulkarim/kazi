@@ -93,11 +93,14 @@
 	// Task 2 (Store-Level VAT%) — 'inherit' sends null, 'exempt' sends 0, 'custom' sends the typed %.
 	let vatMode = $state<'inherit' | 'exempt' | 'custom'>('inherit');
 	let vatCustomValue = $state<number | null>(null);
-	// Service-driven dynamic setting modules (pharmacy_compliance & retail_policies)
+	// Service-driven dynamic setting modules (pharmacy_compliance, retail_policies & dine_in)
 	let drugLicenseNumber = $state('');
 	let isInstantPharmacy = $state(false);
 	let returnWindowDays = $state<number | null>(null);
 	let warrantyPolicy = $state('');
+	let dineInEnabled = $state(false);
+	let deliveryEnabled = $state(true);
+	let pickupEnabled = $state(true);
 	let description = $state('');
 	let autoAccept = $state(false);
 	let autoPrint = $state(false);
@@ -439,7 +442,10 @@
 		drugLicenseNumber: '',
 		isInstantPharmacy: false,
 		returnWindowDays: 0,
-		warrantyPolicy: ''
+		warrantyPolicy: '',
+		dineInEnabled: false,
+		deliveryEnabled: true,
+		pickupEnabled: true
 	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
@@ -476,7 +482,10 @@
 			drugLicenseNumber.trim() !== saved.drugLicenseNumber ||
 			isInstantPharmacy !== saved.isInstantPharmacy ||
 			(returnWindowDays ?? 0) !== saved.returnWindowDays ||
-			warrantyPolicy.trim() !== saved.warrantyPolicy
+			warrantyPolicy.trim() !== saved.warrantyPolicy ||
+			dineInEnabled !== saved.dineInEnabled ||
+			deliveryEnabled !== saved.deliveryEnabled ||
+			pickupEnabled !== saved.pickupEnabled
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it for every other
@@ -668,6 +677,9 @@
 				const rw = Number(cfgObj.return_window_days ?? 0) || 0;
 				returnWindowDays = rw > 0 ? rw : null;
 				warrantyPolicy = String(cfgObj.warranty_policy ?? '').trim();
+				dineInEnabled = Boolean(rawAny.dine_in_enabled ?? cfgObj.dine_in_enabled ?? false);
+				deliveryEnabled = rawAny.delivery_enabled !== undefined ? Boolean(rawAny.delivery_enabled) : (cfgObj.delivery_enabled !== undefined ? Boolean(cfgObj.delivery_enabled) : true);
+				pickupEnabled = rawAny.pickup_enabled !== undefined ? Boolean(rawAny.pickup_enabled) : (cfgObj.pickup_enabled !== undefined ? Boolean(cfgObj.pickup_enabled) : true);
 
 				saved = {
 					businessName: businessName.trim(),
@@ -702,7 +714,10 @@
 					drugLicenseNumber,
 					isInstantPharmacy,
 					returnWindowDays: returnWindowDays ?? 0,
-					warrantyPolicy
+					warrantyPolicy,
+					dineInEnabled,
+					deliveryEnabled,
+					pickupEnabled
 				};
 				hydrateOperatingHours(data.operating_hours);
 			} else if (resResult.status === 'rejected') {
@@ -872,6 +887,15 @@
 				body.warranty_policy = warrantyPolicy.trim();
 			}
 		}
+		if (deliveryEnabled !== saved.deliveryEnabled) {
+			body.delivery_enabled = deliveryEnabled;
+		}
+		if (pickupEnabled !== saved.pickupEnabled) {
+			body.pickup_enabled = pickupEnabled;
+		}
+		if ((merchantStore.hasSettingModule('dine_in') || saved.dineInEnabled) && dineInEnabled !== saved.dineInEnabled) {
+			body.dine_in_enabled = dineInEnabled;
+		}
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
@@ -909,7 +933,10 @@
 				drugLicenseNumber: drugLicenseNumber.trim(),
 				isInstantPharmacy,
 				returnWindowDays: returnWindowDays ?? 0,
-				warrantyPolicy: warrantyPolicy.trim()
+				warrantyPolicy: warrantyPolicy.trim(),
+				dineInEnabled,
+				deliveryEnabled,
+				pickupEnabled
 			};
 			description = description.trim();
 			if (restaurant) {
@@ -930,7 +957,10 @@
 				auto_accept_orders: autoAccept,
 				auto_print_orders: autoPrint,
 				auto_print_format: autoPrintFormat,
-				auto_print_copies: autoPrintCopies
+				auto_print_copies: autoPrintCopies,
+				dine_in_enabled: dineInEnabled,
+				delivery_enabled: deliveryEnabled,
+				pickup_enabled: pickupEnabled
 			});
 			toast.success(
 				body.auto_print_orders === true
@@ -2190,6 +2220,49 @@
 				</div>
 			</section>
 		{/if}
+
+		<!-- Dynamic Service-Specific Module: Fulfillment & Dine-In Capabilities -->
+		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-4">
+			<div class="flex items-center justify-between gap-2 text-sm font-bold text-foreground dark:text-white border-b border-border pb-3">
+				<span class="flex items-center gap-2">
+					<Store class="w-4 h-4 text-primary dark:text-violet-400" />
+					<span>Fulfillment &amp; Dine-In Capabilities</span>
+				</span>
+				{#if dineInEnabled && (merchantStore.hasSettingModule('dine_in') || saved.dineInEnabled)}
+					<a
+						href="/merchant/floor-plan"
+						class="text-xs font-bold text-[#5B4DFF] hover:underline"
+					>
+						Configure Floor Plan &amp; Booking Rules &rarr;
+					</a>
+				{/if}
+			</div>
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+					<div>
+						<div class="text-xs font-bold text-foreground">Delivery</div>
+						<div class="text-[11px] text-muted-foreground">Rider delivery to customers</div>
+					</div>
+					<Switch bind:checked={deliveryEnabled} aria-label="Toggle Delivery" />
+				</div>
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+					<div>
+						<div class="text-xs font-bold text-foreground">Takeaway / Pickup</div>
+						<div class="text-[11px] text-muted-foreground">Self-pickup at your counter</div>
+					</div>
+					<Switch bind:checked={pickupEnabled} aria-label="Toggle Takeaway / Pickup" />
+				</div>
+				{#if merchantStore.hasSettingModule('dine_in') || saved.dineInEnabled}
+					<div class="flex items-center justify-between gap-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 px-4 py-3">
+						<div>
+							<div class="text-xs font-bold text-foreground">Dine-In &amp; Table Booking</div>
+							<div class="text-[11px] text-muted-foreground">Show table booking &amp; dine-in menu</div>
+						</div>
+						<Switch bind:checked={dineInEnabled} aria-label="Toggle Dine-In & Table Booking" />
+					</div>
+				{/if}
+			</div>
+		</section>
 
 		<!-- Store Schedule & Time Slots Card -->
 		<section class="p-6 rounded-2xl border border-border/80 bg-background shadow-xs space-y-5">

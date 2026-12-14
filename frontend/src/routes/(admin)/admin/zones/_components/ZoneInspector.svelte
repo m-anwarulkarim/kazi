@@ -3,6 +3,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -29,7 +30,9 @@
 		GripVertical,
 		ArrowRightLeft,
 		Navigation,
-		Home
+		Home,
+		Crosshair,
+		PackagePlus
 	} from 'lucide-svelte';
 
 	let {
@@ -436,15 +439,23 @@
 							</Button>
 						</div>
 						<div class="grid grid-cols-2 gap-1.5">
-							<select
-								bind:value={newEntryType}
-								class="h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-							>
-								<option value="road">Road / Lane</option>
-								<option value="building">House / Building</option>
-								<option value="area">Area / Bazaar</option>
-								<option value="postcode">Postcode</option>
-							</select>
+							<Select.Root type="single" bind:value={newEntryType}>
+								<Select.Trigger class="h-7 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+									{newEntryType === 'building'
+										? 'House / Building'
+										: newEntryType === 'area'
+											? 'Area / Bazaar'
+											: newEntryType === 'postcode'
+												? 'Postcode'
+												: 'Road / Lane'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="road" label="Road / Lane">Road / Lane</Select.Item>
+									<Select.Item value="building" label="House / Building">House / Building</Select.Item>
+									<Select.Item value="area" label="Area / Bazaar">Area / Bazaar</Select.Item>
+									<Select.Item value="postcode" label="Postcode">Postcode</Select.Item>
+								</Select.Content>
+							</Select.Root>
 							<input
 								bind:value={newEntryPostcode}
 								placeholder="Postcode (optional)"
@@ -687,30 +698,56 @@
 										</Badge>
 									</div>
 
+									<div class="mt-2 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+										<button
+											type="button"
+											onclick={() =>
+												store.startPlaceDriverOnMap({
+													id: drv.id,
+													name: drv.name,
+													zone_name: store.selectedZone?.name || ''
+												})}
+											class="inline-flex h-7 items-center justify-center gap-1 rounded-lg border px-2 text-[10.5px] font-bold transition cursor-pointer {store.placingDriver?.id === drv.id
+												? 'border-emerald-600 bg-emerald-600 text-white'
+												: 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}"
+										>
+											<Crosshair class="h-3 w-3 shrink-0" />
+											<span class="truncate">{store.placingDriver?.id === drv.id ? 'Click Map...' : 'Place on Map'}</span>
+										</button>
+										<button
+											type="button"
+											onclick={() => store.openChainOrderForRider(drv.id)}
+											class="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 text-[10.5px] font-bold text-white hover:bg-indigo-700 transition cursor-pointer"
+										>
+											<PackagePlus class="h-3 w-3 shrink-0" />
+											<span class="truncate">+ Chain Order</span>
+										</button>
+									</div>
+
 									{#if store.zones.length > 1}
-										<div class="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+										<div class="mt-1.5 flex items-center gap-1.5">
 											<ArrowRightLeft class="h-3 w-3 shrink-0 text-slate-400" />
-											<select
-												aria-label={'Move to zone'}
-												disabled={isMovingThis}
-												value={store.selectedZoneId ?? ''}
-												onchange={(e) => {
-													const targetId = (e.currentTarget as HTMLSelectElement).value;
-													if (targetId && targetId !== store.selectedZoneId) {
-														void store.reassignDriverToZone(drv, targetId, isBn);
-													}
-												}}
-												class="h-7 flex-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-											>
-												<option value={store.selectedZoneId ?? ''}>
-													{'Move to another zone...'}
-												</option>
-												{#each store.zones.filter((z) => z.id !== store.selectedZoneId) as z (z.id)}
-													<option value={z.id}>
-														{z.name}{z.city_name ? ` (${z.city_name})` : ''}
-													</option>
-												{/each}
-											</select>
+											<div class="min-w-0 flex-1">
+												<FilterDropdown
+													value="ALL"
+													allLabel="Move to another zone..."
+													placeholder="Search target zone..."
+													widthClass="w-full"
+													menuWidthClass="w-64"
+													options={store.zones
+														.filter((z) => z.id !== store.selectedZoneId)
+														.map((z) => ({
+															value: z.id,
+															label: z.name,
+															sublabel: z.city_name || undefined
+														}))}
+													onchange={(targetId) => {
+														if (targetId && targetId !== 'ALL' && targetId !== store.selectedZoneId && !isMovingThis) {
+															void store.reassignDriverToZone(drv, targetId, isBn);
+														}
+													}}
+												/>
+											</div>
 										</div>
 									{/if}
 								</div>

@@ -172,6 +172,8 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 
 		// Phase 4: Admin Dispatch Control Center (Orders + Rides + Parcels + Manual Booking)
 		p.Get("/bookings", h.GetAdminBookings)
+		p.Get("/bookings/export", h.ExportAdminBookingsCSV)
+		p.Get("/bookings/export", h.ExportAdminBookingsCSV)
 		p.Get("/archive", h.ListArchived)
 		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.delete")).Post("/archive", h.ArchiveRecord)
 		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.delete")).Delete("/archive", h.DeleteArchived)

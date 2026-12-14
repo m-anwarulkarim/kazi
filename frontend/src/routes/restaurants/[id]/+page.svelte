@@ -177,8 +177,11 @@
     prep_time_avg: number;
     distance_km?: number;
     location?: { lat: number; lng: number };
+    cover_image_url?: string;
+    cover_image?: string;
     banner_url?: string;
     logo_url?: string;
+    logo?: string;
     is_busy?: boolean;
     eta_extra_minutes?: number;
     currency?: string;
@@ -729,6 +732,49 @@
     }
   }
 
+  let seoMeta = $derived.by(() => {
+    const appName = t("app_name");
+    const itemAny = detailItem as any;
+    const activeCat: any = activeCategoryTab
+      ? categories.find((c) => c.id === activeCategoryTab)
+      : null;
+    const restAny = restaurant as any;
+    const storeTitle = restaurant?.business_name || t("restaurant_menu");
+
+    const title =
+      (itemAny?.meta_title && String(itemAny.meta_title).trim()) ||
+      (detailItem ? `${detailItem.name} — ${storeTitle} | ${appName}` : "") ||
+      (activeCat?.meta_title && String(activeCat.meta_title).trim()) ||
+      (activeCat ? `${activeCat.name} — ${storeTitle} | ${appName}` : "") ||
+      (restAny?.meta_title && String(restAny.meta_title).trim()) ||
+      `${storeTitle} | ${appName}`;
+
+    const description =
+      (itemAny?.meta_description && String(itemAny.meta_description).trim()) ||
+      (detailItem?.description && String(detailItem.description).trim()) ||
+      (activeCat?.meta_description && String(activeCat.meta_description).trim()) ||
+      (restAny?.meta_description && String(restAny.meta_description).trim()) ||
+      (restaurant?.full_address
+        ? `Order online from ${storeTitle} (${restaurant.full_address}) on ${appName}.`
+        : `Browse menu and order online from ${storeTitle} on ${appName}.`);
+
+    const rawKw =
+      (Array.isArray(itemAny?.meta_keywords) && itemAny.meta_keywords.length > 0
+        ? itemAny.meta_keywords
+        : null) ||
+      (Array.isArray(activeCat?.meta_keywords) && activeCat.meta_keywords.length > 0
+        ? activeCat.meta_keywords
+        : null) ||
+      (Array.isArray(restAny?.meta_keywords) && restAny.meta_keywords.length > 0
+        ? restAny.meta_keywords
+        : null) ||
+      [storeTitle, activeCat?.name, detailItem?.name].filter(Boolean);
+
+    const keywords = rawKw.map((k: any) => String(k).trim()).filter(Boolean).join(", ");
+
+    return { title, description, keywords };
+  });
+
   onMount(() => {
     void loadMenu().finally(() => {
       void loadAIReviewSummary();
@@ -738,11 +784,13 @@
 </script>
 
 <svelte:head>
-  <title
-    >{restaurant?.business_name || t("restaurant_menu")} | {t(
-      "app_name",
-    )}</title
-  >
+  <title>{seoMeta.title}</title>
+  <meta name="description" content={seoMeta.description} />
+  {#if seoMeta.keywords}
+    <meta name="keywords" content={seoMeta.keywords} />
+  {/if}
+  <meta property="og:title" content={seoMeta.title} />
+  <meta property="og:description" content={seoMeta.description} />
 </svelte:head>
 
 <div class="space-y-4 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">

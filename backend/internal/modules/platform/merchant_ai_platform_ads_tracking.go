@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -140,6 +141,11 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	if qCountry == "" {
 		qCountry = strings.ToUpper(strings.TrimSpace(r.Header.Get("CF-IPCountry")))
 	}
+	if qCountry == "" {
+		if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.Source == "header" && gc.CountryCode != "" {
+			qCountry = strings.ToUpper(strings.TrimSpace(gc.CountryCode))
+		}
+	}
 	qCity := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("city")))
 	qZone := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("zone")))
 	qDevice := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("device")))
@@ -197,6 +203,7 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		CurrencyCode        string          `json:"currency_code,omitempty" gorm:"column:currency_code"`
 		EndsAt              *time.Time      `json:"ends_at,omitempty" gorm:"column:ends_at"`
 		Targeting           json.RawMessage `json:"-" gorm:"column:targeting"`
+		MerchantCountryID   *uuid.UUID      `json:"-" gorm:"column:merchant_country_id"`
 		MerchantCountryCode *string         `json:"merchant_country_code,omitempty" gorm:"column:merchant_country_code"`
 	}
 
@@ -216,6 +223,7 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			COALESCE(NULLIF(c.currency_code, ''), 'BDT') AS currency_code,
 			COALESCE(ad.set_ends_at, c.ends_at) AS ends_at,
 			COALESCE(ad.targeting, c.targeting) AS targeting,
+			m.country_id AS merchant_country_id,
 			cntry.code AS merchant_country_code`).
 		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id").
 		Joins("LEFT JOIN countries cntry ON cntry.id = m.country_id").
@@ -318,9 +326,15 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		EndsAt        *time.Time      `json:"ends_at,omitempty"`
 	}
 
-	result := make([]outputAd, 0, limit)
+	type fallbackAd struct {
+		ad     outputAd
+		distKm float64
+	}
+	primary := make([]outputAd, 0, limit)
+	fallback := make([]fallbackAd, 0)
+
 	for _, a := range ads {
-		if len(result) >= limit {
+		if len(primary) >= limit {
 			break
 		}
 
@@ -374,15 +388,23 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		// Location-based filter: skip merchant ads that are too far from user
+		// Location-based filter: prioritize merchant ads within adRadiusKm, but if the merchant
+		// belongs to the requested country, retain it as a country-scoped fallback when < 4 ads
+		// are within the strict radius (e.g. London -> Romford 25.8km, Dhaka -> Domar).
+		isFallback := false
+		var merchantDist float64 = -1
 		if a.MerchantID != nil && (qLat != 0 || qLng != 0) {
-			var dist float64 = -1
 			err := h.db.WithContext(r.Context()).Raw(`
 				SELECT CASE WHEN location IS NOT NULL THEN
 					ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
-				ELSE -1 END FROM merchants WHERE id = ?`, qLng, qLat, *a.MerchantID).Scan(&dist).Error
-			if err == nil && (dist < 0 || dist > adRadiusKm) {
-				continue
+				ELSE -1 END FROM merchants WHERE id = ?`, qLng, qLat, *a.MerchantID).Scan(&merchantDist).Error
+			if err == nil && (merchantDist < 0 || merchantDist > adRadiusKm) {
+				matchesCountry := (resolvedCountryID != nil && a.MerchantCountryID != nil && *a.MerchantCountryID == *resolvedCountryID) ||
+					(qCountry != "" && a.MerchantCountryCode != nil && strings.EqualFold(*a.MerchantCountryCode, qCountry))
+				if !matchesCountry {
+					continue
+				}
+				isFallback = true
 			}
 		}
 
@@ -391,7 +413,7 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			_ = json.Unmarshal(a.Placements, &placements)
 		}
 
-		result = append(result, outputAd{
+		outAd := outputAd{
 			ID:            a.ID,
 			AdSetID:       a.AdSetID,
 			AdID:          a.AdID,
@@ -416,7 +438,35 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			CTALink:       a.CTALink,
 			CurrencyCode:  a.CurrencyCode,
 			EndsAt:        a.EndsAt,
+		}
+		if isFallback {
+			fallback = append(fallback, fallbackAd{ad: outAd, distKm: merchantDist})
+		} else {
+			primary = append(primary, outAd)
+		}
+	}
+
+	result := primary
+	if len(result) < 4 && len(result) < limit && len(fallback) > 0 {
+		sort.SliceStable(fallback, func(i, j int) bool {
+			di, dj := fallback[i].distKm, fallback[j].distKm
+			if di < 0 && dj < 0 {
+				return false
+			}
+			if di < 0 {
+				return false
+			}
+			if dj < 0 {
+				return true
+			}
+			return di < dj
 		})
+		for _, fb := range fallback {
+			if len(result) >= limit {
+				break
+			}
+			result = append(result, fb.ad)
+		}
 	}
 	response.Success(w, http.StatusOK, "Active ad campaigns", result)
 }

@@ -6,6 +6,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { resolveMerchantCoverUrl, resolveMerchantLogoUrl } from '$lib/utils/brand-media';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -204,10 +205,12 @@
 <div class="space-y-6">
 	<!-- 1. STORE CARD + OPEN/CLOSE -->
 	{#if restaurant}
+		{@const coverSrc = resolveMerchantCoverUrl(restaurant)}
+		{@const logoSrc = resolveMerchantLogoUrl(restaurant)}
 		<div class="rounded-2xl border border-border/80 bg-background shadow-xs overflow-hidden">
-			{#if restaurant.cover_image_url}
+			{#if coverSrc}
 				<div class="h-24 w-full bg-muted overflow-hidden">
-					<img src={restaurant.cover_image_url} alt="" class="w-full h-full object-cover" />
+					<img src={coverSrc} alt="" class="w-full h-full object-cover" />
 				</div>
 			{:else}
 				<div class="h-16 w-full bg-gradient-to-r from-primary/10 to-violet-50"></div>
@@ -216,8 +219,8 @@
 			<div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6 relative">
 				<div class="flex items-end gap-4">
 					<div class="w-16 h-16 rounded-2xl border-4 border-white shadow-md bg-background overflow-hidden shrink-0">
-						{#if restaurant.logo_url}
-							<img src={restaurant.logo_url} alt={restaurant.name} class="w-full h-full object-cover" />
+						{#if logoSrc}
+							<img src={logoSrc} alt={restaurant.name} class="w-full h-full object-cover" />
 						{:else}
 							<div class="w-full h-full bg-primary/10 flex items-center justify-center">
 								<Store class="w-8 h-8 text-primary" />

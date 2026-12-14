@@ -1,5 +1,5 @@
 import { api } from '$lib/api';
-import { i18n, type CurrencyRateInfo, type Locale } from '$lib/i18n/index.svelte.js';
+import { i18n, type CurrencyRateInfo, type FXConversionMode, type FXPairRate, type Locale } from '$lib/i18n/index.svelte.js';
 
 export interface OfflineQueuedAction {
 	id: string;
@@ -40,10 +40,11 @@ class AccessibilityAndPWAStore {
 
 		this.applyDomClasses();
 
-		// Load live FX currency rates
-		void api.get<{ currencies: CurrencyRateInfo[] }>('/localization/currencies').then((res) => {
+		// Load live FX currency rates + dual-mode FX config
+		void api.get<{ currencies: CurrencyRateInfo[]; fx_conversion_mode?: FXConversionMode; pair_rates?: FXPairRate[] }>('/localization/currencies').then((res) => {
 			if (res.success && res.data?.currencies?.length) {
 				i18n.setFXRates(res.data.currencies);
+				i18n.setFXConfig(res.data.fx_conversion_mode, res.data.pair_rates);
 			}
 		}).catch(() => {});
 

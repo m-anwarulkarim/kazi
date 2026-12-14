@@ -326,6 +326,10 @@ export interface ProductFormState {
 	vat_rate_override?: number | null;
 	/** Whether the product is live/available for customers; false allows saving as a 0-price draft. */
 	is_available?: boolean;
+	slug?: string;
+	meta_title?: string;
+	meta_description?: string;
+	meta_keywords?: string[];
 }
 
 export function detectDietaryType(tags: string[]): DietaryType {
@@ -450,7 +454,11 @@ export function productToForm(item: MenuItem): ProductFormState {
 		// whatever service this product is already assigned to server-side.
 		service_slug: '',
 		vat_rate_override: item.vat_rate_override ?? null,
-		is_available: item.is_available ?? true
+		is_available: item.is_available ?? true,
+		slug: (item as any).slug || '',
+		meta_title: (item as any).meta_title || '',
+		meta_description: (item as any).meta_description || '',
+		meta_keywords: Array.isArray((item as any).meta_keywords) ? [...(item as any).meta_keywords] : []
 	};
 }
 
@@ -552,6 +560,10 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 	if (form.barcode !== undefined) payload.barcode = (form.barcode || '').trim();
 	if (form.brand !== undefined) payload.brand = (form.brand || '').trim();
 	if (form.brand_id) payload.brand_id = form.brand_id;
+	if (form.slug !== undefined) payload.slug = (form.slug || '').trim();
+	if (form.meta_title !== undefined) payload.meta_title = (form.meta_title || '').trim();
+	if (form.meta_description !== undefined) payload.meta_description = (form.meta_description || '').trim();
+	if (Array.isArray(form.meta_keywords)) payload.meta_keywords = form.meta_keywords;
 
 	// null = inherit the store's VAT setting, 0 = exempt (explicit), otherwise the custom %.
 	payload.vat_rate_override =

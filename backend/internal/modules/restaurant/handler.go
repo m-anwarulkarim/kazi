@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/tablebooking"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -108,6 +109,10 @@ type MyRestaurant struct {
 	// AvgPrepTimeMins re-exposes models.Merchant.AvgPrepTimeMins (tagged json:"-" there so it never
 	// leaks through the customer-facing PublicMerchant embedding) for the merchant's own dashboard only.
 	AvgPrepTimeMins *int `json:"avg_prep_time_mins,omitempty"`
+	// Fulfillment capabilities (single authoritative source of truth for sidebar & settings).
+	DineInEnabled   bool `json:"dine_in_enabled"`
+	DeliveryEnabled bool `json:"delivery_enabled"`
+	PickupEnabled   bool `json:"pickup_enabled"`
 }
 
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -159,6 +164,20 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		merchant.CODStatus = "disabled"
 	}
 	normalizeMerchantPause(merchant)
+	dineInState, _ := tablebooking.ResolveMerchantDineInState(r.Context(), h.service.GetDB(), merchant.ID)
+	deliveryEnabled := true
+	pickupEnabled := true
+	if len(merchant.Config) > 0 {
+		var cfg map[string]interface{}
+		if json.Unmarshal(merchant.Config, &cfg) == nil {
+			if v, ok := cfg["delivery_enabled"].(bool); ok {
+				deliveryEnabled = v
+			}
+			if v, ok := cfg["pickup_enabled"].(bool); ok {
+				pickupEnabled = v
+			}
+		}
+	}
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
 		Merchant:              *merchant,
 		AccessRole:            access.Role,
@@ -171,6 +190,9 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		ServiceSlugs:          serviceSlugs,
 		EnabledSettingModules: settingModules,
 		AvgPrepTimeMins:       merchant.AvgPrepTimeMins,
+		DineInEnabled:         dineInState.Enabled,
+		DeliveryEnabled:       deliveryEnabled,
+		PickupEnabled:         pickupEnabled,
 	})
 }
 
@@ -261,6 +283,28 @@ func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Reques
 	response.Success(w, http.StatusOK, "Restaurants retrieved", restoFixPublicList(list))
 }
 
+// withRequestCountryContext resolves the request's active country ID from an explicit
+// ?country= ISO code query param (if provided) or from middleware.GeoContext, and
+// attaches it to the returned context without altering service/repo signatures.
+func (h *RestaurantHandler) withRequestCountryContext(r *http.Request) context.Context {
+	ctx := r.Context()
+	if cc := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country"))); cc != "" && cc != "ALL" && cc != "GLOBAL" {
+		if db := h.service.GetDB(); db != nil {
+			var id uuid.UUID
+			if err := db.WithContext(ctx).Raw(
+				`SELECT id FROM countries WHERE UPPER(code) = ? AND deleted_at IS NULL LIMIT 1`, cc,
+			).Scan(&id).Error; err == nil && id != uuid.Nil {
+				return withNearbyCountryID(ctx, &id)
+			}
+		}
+	}
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		id := gc.CountryID
+		return withNearbyCountryID(ctx, &id)
+	}
+	return ctx
+}
+
 func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
@@ -292,7 +336,8 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 
-	nearby, err := h.service.GetNearbyRestaurants(r.Context(), lat, lng, radiusKm, businessType, limit)
+	ctx := h.withRequestCountryContext(r)
+	nearby, err := h.service.GetNearbyRestaurants(ctx, lat, lng, radiusKm, businessType, limit)
 	if err != nil {
 		restoFixFail(w, "GetNearby", err, http.StatusInternalServerError)
 		return

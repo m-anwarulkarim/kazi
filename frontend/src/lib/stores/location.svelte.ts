@@ -311,7 +311,12 @@ class LocationStore {
 		if (!country.countries.some((c) => c.code === code)) return;
 		const center = centerForCountry(code);
 		if (explicit) {
-			if (this.countryCode === code && this.locationDetected && !isBareCountryName(this.areaName)) return;
+			if (this.countryCode === code && this.locationDetected && !isBareCountryName(this.areaName)) {
+				this.manuallySelected = true;
+				this.persist();
+				void this.resolveServiceability(this.lat, this.lng);
+				return;
+			}
 		} else {
 			// Auto-detected country on boot: override only if the user hasn't manually pinned a real street/area,
 			// or if the stored areaName was just a bare country name (e.g. "United Kingdom").
@@ -333,9 +338,14 @@ class LocationStore {
 		this.countryCode = center.code;
 		this.countryName = center.countryName;
 		this.zoneId = null;
+		this.zoneName = '';
+		this.isServiceable = null;
 		this.locationDetected = false;
-		this.manuallySelected = false;
+		// When the user explicitly switched country in the Country Switcher, lock manuallySelected = true
+		// so background GPS detection never overwrites their chosen country's coordinates.
+		this.manuallySelected = explicit;
 		this.persist();
+		void this.resolveServiceability(center.lat, center.lng);
 	}
 
 	private persist() {
@@ -417,7 +427,7 @@ class LocationStore {
 	 * country's stores: `serviceable: false` clears `zoneId` and leaves `isServiceable` false,
 	 * full stop.
 	 */
-	async resolveServiceability(lat: number, lng: number): Promise<void> {
+	async resolveServiceability(lat: number = this.lat, lng: number = this.lng): Promise<void> {
 		if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 		const gen = ++this.resolveGeneration;
 		try {
@@ -536,9 +546,10 @@ class LocationStore {
 	startAutoLocation(
 		onResolved?: (res: { address: string; area: string; lat: number; lng: number; countryCode?: string; countryName?: string }) => void,
 		onError?: (err: GeolocationPositionError) => void,
-		opts: { apply?: boolean } = {}
+		opts: { apply?: boolean; respectSelectedCountry?: boolean } = {}
 	) {
 		const apply = opts.apply !== false;
+		const respectSelectedCountry = opts.respectSelectedCountry === true;
 		if (typeof window === 'undefined' || !navigator.geolocation) {
 			if (onError) onError({ code: 2, message: 'Geolocation not supported' } as GeolocationPositionError);
 			return;
@@ -557,6 +568,19 @@ class LocationStore {
 			const res = await this.reverseGeocode(latitude, longitude);
 			if (generation !== this.locateGeneration) return;
 			this.isLocating = false;
+			// Never overwrite an explicitly selected country with GPS coordinates from a different country.
+			if (
+				apply &&
+				respectSelectedCountry &&
+				country.userSelected &&
+				res.countryCode &&
+				country.code &&
+				res.countryCode.toUpperCase() !== country.code.toUpperCase()
+			) {
+				this.stopWatching();
+				onError?.({ code: 1, message: 'GPS country differs from selected country' } as GeolocationPositionError);
+				return;
+			}
 			if (apply) this.setLocation(res.address, latitude, longitude, res.area, false, res.countryCode, res.countryName);
 			resolvedOnce = true;
 			onResolved?.({ address: res.address, area: res.area, lat: latitude, lng: longitude, countryCode: res.countryCode, countryName: res.countryName });
@@ -605,7 +629,8 @@ class LocationStore {
 		return new Promise((resolve) => {
 			this.startAutoLocation(
 				() => resolve(true),
-				() => resolve(false)
+				() => resolve(false),
+				{ apply: true, respectSelectedCountry: !force }
 			);
 			setTimeout(() => resolve(this.locationDetected), 10000);
 		});

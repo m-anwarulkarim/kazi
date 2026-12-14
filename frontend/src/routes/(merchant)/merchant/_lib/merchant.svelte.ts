@@ -82,6 +82,10 @@ export interface MerchantProfile {
 	service_slugs?: string[];
 	/** union of Admin-configured Merchant Settings modules across all assigned services */
 	enabled_setting_modules?: string[];
+	/** authoritative Dine-In / fulfillment capabilities resolved by backend */
+	dine_in_enabled?: boolean;
+	delivery_enabled?: boolean;
+	pickup_enabled?: boolean;
 }
 
 /** Portal sections that can be hidden per staff role/permissions. */
@@ -302,6 +306,14 @@ class MerchantStore {
 		return this.enabledSettingModules.includes(key.toLowerCase());
 	}
 
+	/** Authoritative Dine-In & Table Booking toggle for this store (synced with backend). */
+	get isDineInEnabled(): boolean {
+		if (typeof this.profile?.dine_in_enabled === 'boolean') {
+			return this.profile.dine_in_enabled;
+		}
+		return (this.profile?.business_type || '').toLowerCase() === 'restaurant';
+	}
+
 	get terminology(): VerticalTerminology {
 		return getVerticalTerminology(this.serviceSlugs);
 	}
@@ -394,7 +406,10 @@ class MerchantStore {
 								: undefined,
 						enabled_setting_modules: Array.isArray(d.enabled_setting_modules)
 							? d.enabled_setting_modules.map(String)
-							: undefined
+							: undefined,
+						dine_in_enabled: typeof d.dine_in_enabled === 'boolean' ? d.dine_in_enabled : undefined,
+						delivery_enabled: typeof d.delivery_enabled === 'boolean' ? d.delivery_enabled : undefined,
+						pickup_enabled: typeof d.pickup_enabled === 'boolean' ? d.pickup_enabled : undefined
 					};
 					this.error = '';
 					// Lock the active country context so currency, tax labels, distance units and

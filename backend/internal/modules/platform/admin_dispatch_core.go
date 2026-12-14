@@ -313,13 +313,17 @@ type dispatchCoreAssignOpts struct {
 	ExpectedProvided bool    // expected_driver_id key was sent
 	Expected         *string // nil / "" means "expect nobody"
 	SkipChecks       bool    // auto-assign already vetted the driver
+	RouteSequence    *int    // optional explicit stop order when chaining
 }
 
 type dispatchCoreAssignResult struct {
-	Entity     *dispatchCoreEntity
-	Driver     *dispatchCoreDriver
-	PrevDriver *uuid.UUID
-	Unchanged  bool
+	Entity            *dispatchCoreEntity
+	Driver            *dispatchCoreDriver
+	PrevDriver        *uuid.UUID
+	Unchanged         bool
+	RouteSequence     int
+	ActiveCountBefore int
+	Chained           bool
 }
 
 // dispatchCoreCheckExpected enforces the optimistic expected_driver_id check.
@@ -349,26 +353,24 @@ func dispatchCoreCheckExpected(tx *gorm.DB, e *dispatchCoreEntity, o dispatchCor
 	return ce.with("current_driver_name", name)
 }
 
-// dispatchCoreApplyAssign writes the new driver on the (already locked) entity row.
-func dispatchCoreApplyAssign(tx *gorm.DB, eType string, id, driverID uuid.UUID) error {
-	var sql string
+// dispatchCoreApplyAssign writes the new driver (and route_sequence for orders) on the locked entity row.
+func dispatchCoreApplyAssign(tx *gorm.DB, eType string, id, driverID uuid.UUID, routeSeq int) error {
 	switch eType {
 	case "order":
-		sql = `UPDATE orders SET driver_id = ?, updated_at = now() WHERE id = ?`
+		return tx.Exec(`UPDATE orders SET driver_id = ?, route_sequence = ?, updated_at = now() WHERE id = ?`, driverID, routeSeq, id).Error
 	case "ride":
-		sql = `UPDATE ride_trips SET driver_id = ?,
+		return tx.Exec(`UPDATE ride_trips SET driver_id = ?,
 		         status = CASE WHEN status = 'requested' THEN 'accepted' ELSE status END,
-		         accepted_at = COALESCE(accepted_at, now()) WHERE id = ?`
+		         accepted_at = COALESCE(accepted_at, now()) WHERE id = ?`, driverID, id).Error
 	case "service":
-		sql = `UPDATE service_bookings SET driver_id = ?,
+		return tx.Exec(`UPDATE service_bookings SET driver_id = ?,
 		         status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
-		         updated_at = now() WHERE id = ?`
+		         updated_at = now() WHERE id = ?`, driverID, id).Error
 	default:
-		sql = `UPDATE parcel_orders SET driver_id = ?,
+		return tx.Exec(`UPDATE parcel_orders SET driver_id = ?,
 		         status = CASE WHEN status = 'placed' THEN 'rider_assigned' ELSE status END,
-		         accepted_at = COALESCE(accepted_at, now()), updated_at = now() WHERE id = ?`
+		         accepted_at = COALESCE(accepted_at, now()), updated_at = now() WHERE id = ?`, driverID, id).Error
 	}
-	return tx.Exec(sql, driverID, id).Error
 }
 
 // dispatchCoreAssignTx is the transactional core shared by manual assign. Lock order is always
@@ -403,7 +405,34 @@ func dispatchCoreAssignTx(tx *gorm.DB, eType string, id, driverID uuid.UUID, o d
 		res.Unchanged = true
 		return res, nil
 	}
-	if err := dispatchCoreApplyAssign(tx, eType, id, drv.ID); err != nil {
+
+	routeSeq := 1
+	if eType == "order" {
+		var loadStats struct {
+			ActiveCnt int `gorm:"column:active_cnt"`
+			MaxSeq    int `gorm:"column:max_seq"`
+		}
+		_ = tx.Raw(`
+			SELECT COUNT(*)::int AS active_cnt, COALESCE(MAX(route_sequence), 0)::int AS max_seq
+			FROM orders
+			WHERE driver_id = ?
+			  AND id <> ?
+			  AND status NOT IN ('delivered', 'cancelled', 'refunded')
+			  AND archived_at IS NULL
+		`, drv.ID, id).Scan(&loadStats).Error
+		res.ActiveCountBefore = loadStats.ActiveCnt
+		res.Chained = loadStats.ActiveCnt > 0
+		if o.RouteSequence != nil && *o.RouteSequence > 0 {
+			routeSeq = *o.RouteSequence
+		} else if loadStats.MaxSeq > 0 {
+			routeSeq = loadStats.MaxSeq + 1
+		} else {
+			routeSeq = loadStats.ActiveCnt + 1
+		}
+		res.RouteSequence = routeSeq
+	}
+
+	if err := dispatchCoreApplyAssign(tx, eType, id, drv.ID, routeSeq); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -414,6 +443,7 @@ type dispatchCoreAssignReq struct {
 	EntityID         string          `json:"entity_id"`
 	DriverID         string          `json:"driver_id"`
 	ForceOffline     bool            `json:"force_offline"`
+	RouteSequence    *int            `json:"route_sequence,omitempty"`
 	ExpectedDriverID json.RawMessage `json:"expected_driver_id"`
 }
 

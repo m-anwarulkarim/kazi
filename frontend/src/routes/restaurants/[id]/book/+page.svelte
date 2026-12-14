@@ -60,6 +60,7 @@
   let loadingFloor = $state(false);
   let bookingEnabled = $state(true);
   let hasFloorPlan = $state(false);
+  let allowTableChoice = $state(false);
 
   // Booking selection state
   function localIsoDate(offsetDays = 0): string {
@@ -195,6 +196,7 @@
       const res = await api.get<{
         enabled?: boolean;
         has_floor_plan?: boolean;
+        allow_table_choice?: boolean;
         slots?: SlotItem[];
       }>(
         `/dine-in/merchants/${merchantId}/availability?date=${encodeURIComponent(selectedDate)}&party=${partySize}`,
@@ -202,6 +204,7 @@
       if (res.success && res.data) {
         bookingEnabled = res.data.enabled ?? false;
         hasFloorPlan = res.data.has_floor_plan ?? false;
+        allowTableChoice = res.data.allow_table_choice ?? false;
         slots = res.data.slots || [];
         const firstOpen = slots.find((s) => s.available);
         if (firstOpen) {
@@ -209,7 +212,7 @@
         } else {
           selectedSlot = "";
         }
-        if (hasFloorPlan && bookingEnabled) {
+        if (hasFloorPlan && bookingEnabled && allowTableChoice) {
           await loadFloorPlan(selectedSlot);
         } else {
           areas = [];
@@ -228,7 +231,7 @@
   }
 
   async function loadFloorPlan(slotTime: string) {
-    if (!merchantId || !hasFloorPlan) return;
+    if (!merchantId || !hasFloorPlan || !allowTableChoice) return;
     loadingFloor = true;
     selectedTableIds = [];
     try {
@@ -254,7 +257,7 @@
   function handleSlotSelect(slot: SlotItem) {
     if (!slot.available) return;
     selectedSlot = slot.time;
-    if (hasFloorPlan) {
+    if (hasFloorPlan && allowTableChoice) {
       loadFloorPlan(slot.time);
     }
   }
