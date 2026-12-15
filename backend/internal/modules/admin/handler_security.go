@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
@@ -21,7 +22,9 @@ func (h *AdminHandler) GetBlockedIPs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetSecurityStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := h.service.GetSecurityStats(r.Context())
+	stats, err := dashboardCache.get(r.Context(), "security-stats", securityStatsCacheTTL, func(ctx context.Context) (any, error) {
+		return h.service.GetSecurityStats(ctx)
+	})
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch security stats", err.Error())
 		return

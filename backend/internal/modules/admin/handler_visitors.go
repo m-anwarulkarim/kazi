@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"io"
@@ -49,12 +50,37 @@ func (h *AdminHandler) GetVisitorStats(w http.ResponseWriter, r *http.Request) {
 	if rangeFilter == "" {
 		rangeFilter = "today"
 	}
-	stats, err := h.service.GetVisitorStats(r.Context(), rangeFilter)
+	stats, err := dashboardCache.get(r.Context(), "visitor-stats:"+rangeFilter, visitorStatsCacheTTL, func(ctx context.Context) (any, error) {
+		return h.service.GetVisitorStats(ctx, rangeFilter)
+	})
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch visitor stats", err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Visitor stats loaded", stats)
+}
+
+// GetVisitorLiveCount returns only the live-visitor figure, so dashboards that need one number do
+// not pay for the full analytics aggregate in GetVisitorStats.
+func (h *AdminHandler) GetVisitorLiveCount(w http.ResponseWriter, r *http.Request) {
+	data, err := dashboardCache.get(r.Context(), "visitor-live-count", visitorLiveCountTTL, func(ctx context.Context) (any, error) {
+		db := h.service.GetDB()
+		if db == nil {
+			return nil, errors.New("database unavailable")
+		}
+		var live int64
+		if err := db.WithContext(ctx).Model(&VisitorLog{}).
+			Where("is_bot = false AND created_at >= NOW() - INTERVAL '5 minutes'").
+			Distinct("session_id").Count(&live).Error; err != nil {
+			return nil, err
+		}
+		return map[string]int64{"live_online_count": live}, nil
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch live visitor count", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Live visitor count loaded", data)
 }
 
 func (h *AdminHandler) GetVisitorEvents(w http.ResponseWriter, r *http.Request) {

@@ -59,34 +59,47 @@ func (r *adminRepo) GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, erro
 }
 
 func (r *adminRepo) GetSecurityStats(ctx context.Context, redisActive bool) (*SecurityStatsResponse, error) {
-	var totalBlocked int64
-	_ = r.db.WithContext(ctx).Table("blocked_ips").Count(&totalBlocked).Error
-
-	var permanentBlocks int64
-	_ = r.db.WithContext(ctx).Table("blocked_ips").Where("block_type = ? OR block_type IS NULL OR block_type = ''", "Permanent").Count(&permanentBlocks).Error
-
-	var autoFraudBlocks int64
-	_ = r.db.WithContext(ctx).Table("blocked_ips").Where("block_type ILIKE ?", "%Auto%").Count(&autoFraudBlocks).Error
-
-	var manualAdminBlocks int64
-	_ = r.db.WithContext(ctx).Table("blocked_ips").Where("block_type ILIKE ?", "%Manual%").Count(&manualAdminBlocks).Error
-
 	startOfDay := time.Now().Truncate(24 * time.Hour)
-	var botBlocked int64
-	_ = r.db.WithContext(ctx).Table("bot_activity_logs").Where("action_taken = ? AND created_at >= ?", "BLOCKED", startOfDay).Count(&botBlocked).Error
-	var visitorBlocked int64
-	_ = r.db.WithContext(ctx).Table("visitor_logs").Where("is_blocked = ? AND created_at >= ?", true, startOfDay).Count(&visitorBlocked).Error
+
+	var blocks struct {
+		Total     int64 `gorm:"column:total"`
+		Permanent int64 `gorm:"column:permanent"`
+		Auto      int64 `gorm:"column:auto_fraud"`
+		Manual    int64 `gorm:"column:manual_admin"`
+	}
+	var botBlocked, visitorBlocked, totalHits int64
+	var latest BlockedIP
+	var hasLatest bool
+
+	runParallel("security stats",
+		func() {
+			logAdminErr("blocked ip counts", r.db.WithContext(ctx).Table("blocked_ips").Select(`
+				COUNT(*) AS total,
+				COUNT(*) FILTER (WHERE block_type = 'Permanent' OR block_type IS NULL OR block_type = '') AS permanent,
+				COUNT(*) FILTER (WHERE block_type ILIKE '%Auto%') AS auto_fraud,
+				COUNT(*) FILTER (WHERE block_type ILIKE '%Manual%') AS manual_admin`).Scan(&blocks).Error)
+		},
+		func() {
+			logAdminErr("bot blocks today", r.db.WithContext(ctx).Table("bot_activity_logs").
+				Where("action_taken = ? AND created_at >= ?", "BLOCKED", startOfDay).Count(&botBlocked).Error)
+		},
+		func() {
+			logAdminErr("visitor blocks today", r.db.WithContext(ctx).Table("visitor_logs").
+				Where("is_blocked = ? AND created_at >= ?", true, startOfDay).Count(&visitorBlocked).Error)
+		},
+		func() { totalHits = r.approxLogRows(ctx, "visitor_logs", "bot_activity_logs") },
+		func() {
+			hasLatest = r.db.WithContext(ctx).Order("created_at DESC").First(&latest).Error == nil
+		},
+	)
+
+	totalBlocked, permanentBlocks := blocks.Total, blocks.Permanent
+	autoFraudBlocks, manualAdminBlocks := blocks.Auto, blocks.Manual
 	threatsToday := botBlocked + visitorBlocked
 
-	var vHits, bHits int64
-	_ = r.db.WithContext(ctx).Table("visitor_logs").Count(&vHits).Error
-	_ = r.db.WithContext(ctx).Table("bot_activity_logs").Count(&bHits).Error
-	totalHits := vHits + bHits
-
-	var latest BlockedIP
 	var latestIP string
 	var latestAt *time.Time
-	if err := r.db.WithContext(ctx).Order("created_at DESC").First(&latest).Error; err == nil {
+	if hasLatest {
 		latestIP = latest.IPAddress
 		latestAt = &latest.CreatedAt
 	}
@@ -107,6 +120,38 @@ func (r *adminRepo) GetSecurityStats(ctx context.Context, redisActive bool) (*Se
 		LatestBlockedAt:     latestAt,
 		TotalInspectedHits:  totalHits,
 	}, nil
+}
+
+// approxLogRows sums the planner's live-row estimate over append-only log tables. An exact COUNT(*)
+// over them is a full scan on every dashboard poll. A table the planner has not analysed yet
+// (estimate <= 0) falls back to an exact count so the figure is never silently wrong.
+func (r *adminRepo) approxLogRows(ctx context.Context, tables ...string) int64 {
+	var rows []struct {
+		Name string `gorm:"column:relname"`
+		Est  int64  `gorm:"column:est"`
+	}
+	logAdminErr("log row estimate", r.db.WithContext(ctx).Raw(`
+		SELECT relname, GREATEST(reltuples, 0)::bigint AS est
+		FROM pg_class
+		WHERE relname IN ? AND relkind = 'r' AND relnamespace = current_schema()::regnamespace`,
+		tables).Scan(&rows).Error)
+
+	est := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		est[row.Name] = row.Est
+	}
+
+	var total int64
+	for _, t := range tables {
+		if est[t] > 0 {
+			total += est[t]
+			continue
+		}
+		var exact int64
+		logAdminErr("exact count "+t, r.db.WithContext(ctx).Table(t).Count(&exact).Error)
+		total += exact
+	}
+	return total
 }
 
 func (r *adminRepo) CheckIPStatus(ctx context.Context, ip string, inRedis bool) (*IPCheckResponse, error) {

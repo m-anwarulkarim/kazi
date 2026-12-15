@@ -9,26 +9,45 @@ import (
 
 // ── Anomaly Alerts ──────────────────────────────────────────────────
 
-func (r *adminRepo) GetAnomalyAlerts(ctx context.Context, acknowledged *bool, limit int) ([]AnomalyAlert, error) {
+const (
+	defaultAnomalyAlertLimit = 100
+	maxAnomalyAlertLimit     = 200
+)
+
+func (r *adminRepo) GetAnomalyAlerts(ctx context.Context, q AnomalyAlertQuery) ([]AnomalyAlert, error) {
+	limit := q.Limit
 	if limit <= 0 {
-		limit = 50
+		limit = defaultAnomalyAlertLimit
 	}
-	q := r.db.WithContext(ctx).Order("created_at DESC").Limit(limit)
-	if acknowledged != nil {
-		q = q.Where("is_acknowledged = ?", *acknowledged)
+	if limit > maxAnomalyAlertLimit {
+		limit = maxAnomalyAlertLimit
+	}
+	tx := r.db.WithContext(ctx).Order("created_at DESC").Limit(limit)
+	if q.Acknowledged != nil {
+		tx = tx.Where("is_acknowledged = ?", *q.Acknowledged)
+	}
+	if q.AlertType != "" {
+		tx = tx.Where("alert_type = ?", q.AlertType)
 	}
 	var alerts []AnomalyAlert
-	err := q.Find(&alerts).Error
+	err := tx.Find(&alerts).Error
 	return alerts, err
 }
 
 func (r *adminRepo) AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error {
 	now := time.Now().UTC()
-	return r.db.WithContext(ctx).Model(&AnomalyAlert{}).Where("id = ?", id).Updates(map[string]interface{}{
+	if err := r.db.WithContext(ctx).Model(&AnomalyAlert{}).Where("id = ?", id).Updates(map[string]interface{}{
 		"is_acknowledged": true,
 		"acknowledged_by": userID,
 		"acknowledged_at": now,
-	}).Error
+	}).Error; err != nil {
+		return err
+	}
+	// `status` mirrors is_acknowledged for readers of the raw column; it only exists once
+	// migration 000221 is applied, and is_acknowledged stays the source of truth until then.
+	logAdminErr("sync anomaly alert status", r.db.WithContext(ctx).
+		Exec(`UPDATE anomaly_alerts SET status = 'acknowledged' WHERE id = ?`, id).Error)
+	return nil
 }
 
 // ── Profitability ───────────────────────────────────────────────────

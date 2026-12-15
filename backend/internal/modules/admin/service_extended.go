@@ -1344,8 +1344,8 @@ func (s *adminService) DeleteCampaign(ctx context.Context, id uuid.UUID) error {
 
 // ── Anomaly Alerts ──────────────────────────────────────────────────
 
-func (s *adminService) GetAnomalyAlerts(ctx context.Context, acknowledged *bool) ([]AnomalyAlert, error) {
-	return s.repo.GetAnomalyAlerts(ctx, acknowledged, 100)
+func (s *adminService) GetAnomalyAlerts(ctx context.Context, q AnomalyAlertQuery) ([]AnomalyAlert, error) {
+	return s.repo.GetAnomalyAlerts(ctx, q)
 }
 
 func (s *adminService) AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error {

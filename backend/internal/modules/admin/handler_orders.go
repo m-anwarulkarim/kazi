@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -80,12 +81,18 @@ func (h *AdminHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	data, err := h.service.GetOverview(r.Context(), scope)
+	cacheKey := "overview:global"
+	if scope.CountryID != nil {
+		cacheKey = "overview:" + scope.CountryID.String()
+	}
+	cached, err := dashboardCache.get(r.Context(), cacheKey, overviewCacheTTL, func(ctx context.Context) (any, error) {
+		return h.service.GetOverview(ctx, scope)
+	})
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load admin overview", err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Admin overview loaded successfully", data)
+	response.Success(w, http.StatusOK, "Admin overview loaded successfully", cached)
 }
 
 func (h *AdminHandler) GetOrders(w http.ResponseWriter, r *http.Request) {

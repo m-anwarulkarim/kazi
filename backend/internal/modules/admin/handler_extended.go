@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -73,6 +74,8 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 
 		r.With(h.requirePerm("analytics.view")).Get("/anomaly-alerts", h.GetAnomalyAlerts)
 		r.With(h.requirePerm("analytics.edit")).Put("/anomaly-alerts/{id}/acknowledge", h.AcknowledgeAlert)
+
+		r.With(h.requirePerm("dashboard.view")).Get("/visitors/live-count", h.GetVisitorLiveCount)
 
 		h.RegisterFeatureFlagRoutes(r)
 		h.RegisterBusinessTypeRoutes(r)
@@ -736,12 +739,19 @@ func (h *AdminHandler) DeleteCampaign(w http.ResponseWriter, r *http.Request) {
 // ── Anomaly Alerts ──────────────────────────────────────────────────
 
 func (h *AdminHandler) GetAnomalyAlerts(w http.ResponseWriter, r *http.Request) {
-	var acked *bool
-	if v := r.URL.Query().Get("acknowledged"); v != "" {
+	qs := r.URL.Query()
+	q := AnomalyAlertQuery{AlertType: strings.TrimSpace(qs.Get("alert_type"))}
+	if v := qs.Get("acknowledged"); v != "" {
 		b := v == "true"
-		acked = &b
+		q.Acknowledged = &b
+	} else if strings.EqualFold(qs.Get("status"), "open") {
+		open := false
+		q.Acknowledged = &open
 	}
-	alerts, err := h.service.GetAnomalyAlerts(r.Context(), acked)
+	if n, err := strconv.Atoi(qs.Get("limit")); err == nil && n > 0 {
+		q.Limit = n
+	}
+	alerts, err := h.service.GetAnomalyAlerts(r.Context(), q)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

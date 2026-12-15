@@ -157,7 +157,7 @@ type AdminService interface {
 	UpdateCampaign(ctx context.Context, id uuid.UUID, req *UpdateCampaignRequest) error
 	DeleteCampaign(ctx context.Context, id uuid.UUID) error
 
-	GetAnomalyAlerts(ctx context.Context, acknowledged *bool) ([]AnomalyAlert, error)
+	GetAnomalyAlerts(ctx context.Context, q AnomalyAlertQuery) ([]AnomalyAlert, error)
 	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)

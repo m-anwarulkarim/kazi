@@ -167,7 +167,7 @@ type AdminRepository interface {
 	SyncCampaignToCoupon(ctx context.Context, c *Campaign, oldCode, titleBn, applicableTo string) error
 	DeactivateCouponByCode(ctx context.Context, code string) error
 
-	GetAnomalyAlerts(ctx context.Context, acknowledged *bool, limit int) ([]AnomalyAlert, error)
+	GetAnomalyAlerts(ctx context.Context, q AnomalyAlertQuery) ([]AnomalyAlert, error)
 	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
