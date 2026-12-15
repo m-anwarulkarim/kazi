@@ -1460,6 +1460,7 @@ func (h *AdminHandler) TestSourcingSearch(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	h.sourcingEngine.CacheSearchCandidates(r.Context(), result)
 	response.Success(w, http.StatusOK, "Live sourcing test completed", result)
 }
 
@@ -1833,13 +1834,21 @@ func (h *AdminHandler) RejectMerchantSourcingImport(w http.ResponseWriter, r *ht
 type adminConciergeOrderDTO struct {
 	ID                     uuid.UUID  `json:"id"`
 	OrderCode              string     `json:"order_code"`
+	OrderKind              string     `json:"order_kind"`
+	CandidateKey           string     `json:"candidate_key,omitempty"`
 	CustomerID             uuid.UUID  `json:"customer_id"`
 	CustomerName           string     `json:"customer_name"`
 	CustomerPhone          string     `json:"customer_phone"`
+	MerchantID             *uuid.UUID `json:"merchant_id,omitempty"`
+	MerchantName           string     `json:"merchant_name,omitempty"`
 	Title                  string     `json:"title"`
 	Brand                  string     `json:"brand,omitempty"`
 	ImageURL               string     `json:"image_url,omitempty"`
+	ImageURLs              []string   `json:"image_urls,omitempty"`
+	Description            string     `json:"description,omitempty"`
+	Notes                  string     `json:"notes,omitempty"`
 	Quantity               int        `json:"quantity"`
+	TargetUnitPriceMinor   *int64     `json:"target_unit_price_minor,omitempty"`
 	SourceTier             int        `json:"source_tier"`
 	SourceDomain           string     `json:"source_domain"`
 	SourceURL              string     `json:"source_url"`
@@ -1878,15 +1887,26 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 	if statusFilter == "" {
 		statusFilter = "all"
 	}
+	orderKindFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("order_kind")))
+	if orderKindFilter == "" {
+		orderKindFilter = "all"
+	}
 
 	sql := `
 		SELECT
 			o.id,
 			COALESCE(o.order_code, 'SRC-' || UPPER(LEFT(o.id::text, 8))) AS order_code,
+			COALESCE(NULLIF(o.order_kind, ''), 'customer_concierge') AS order_kind,
 			o.customer_id,
 			COALESCE(NULLIF(cu.full_name, ''), NULLIF(o.guest_name, ''), 'Guest Customer') AS customer_name,
 			COALESCE(NULLIF(o.customer_phone, ''), NULLIF(o.guest_phone, ''), cu.phone, '') AS customer_phone,
+			o.merchant_id,
+			COALESCE(m.business_name, '') AS merchant_name,
 			o.product_snapshot,
+			COALESCE(o.image_urls, '[]'::jsonb) AS image_urls,
+			COALESCE(o.description, '') AS description,
+			COALESCE(o.notes, '') AS notes,
+			o.target_unit_price_minor,
 			COALESCE(o.quantity, 1) AS quantity,
 			o.source_tier,
 			COALESCE(o.source_domain, '') AS source_domain,
@@ -1918,6 +1938,7 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 			o.delivered_at
 		FROM external_sourcing_orders o
 		LEFT JOIN users cu ON cu.id = o.customer_id
+		LEFT JOIN merchants m ON m.id = o.merchant_id
 		LEFT JOIN drivers d ON d.id = o.driver_id
 		LEFT JOIN users du ON du.id = d.user_id
 		WHERE 1=1
@@ -1927,15 +1948,27 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 		sql += ` AND o.status = ? `
 		args = append(args, statusFilter)
 	}
+	switch orderKindFilter {
+	case "customer_concierge", "merchant_stock_purchase", "merchant_bulk_quote":
+		sql += ` AND COALESCE(NULLIF(o.order_kind, ''), 'customer_concierge') = ? `
+		args = append(args, orderKindFilter)
+	}
 	sql += ` ORDER BY o.created_at DESC LIMIT 100 `
 
 	var rows []struct {
 		ID                   uuid.UUID  `gorm:"column:id"`
 		OrderCode            string     `gorm:"column:order_code"`
+		OrderKind            string     `gorm:"column:order_kind"`
 		CustomerID           uuid.UUID  `gorm:"column:customer_id"`
 		CustomerName         string     `gorm:"column:customer_name"`
 		CustomerPhone        string     `gorm:"column:customer_phone"`
+		MerchantID           *uuid.UUID `gorm:"column:merchant_id"`
+		MerchantName         string     `gorm:"column:merchant_name"`
 		ProductSnapshotRaw   []byte     `gorm:"column:product_snapshot"`
+		ImageURLsRaw         []byte     `gorm:"column:image_urls"`
+		Description          string     `gorm:"column:description"`
+		Notes                string     `gorm:"column:notes"`
+		TargetUnitPriceMinor *int64     `gorm:"column:target_unit_price_minor"`
 		Quantity             int        `gorm:"column:quantity"`
 		SourceTier           int        `gorm:"column:source_tier"`
 		SourceDomain         string     `gorm:"column:source_domain"`
@@ -1974,11 +2007,25 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 	items := make([]adminConciergeOrderDTO, 0, len(rows))
 	for _, rw := range rows {
 		var snap struct {
-			Title    string `json:"title"`
-			Brand    string `json:"brand"`
-			ImageURL string `json:"image_url"`
+			CandidateKey string   `json:"candidate_key"`
+			Title        string   `json:"title"`
+			Brand        string   `json:"brand"`
+			ImageURL     string   `json:"image_url"`
+			ImageURLs    []string `json:"image_urls"`
 		}
 		_ = json.Unmarshal(rw.ProductSnapshotRaw, &snap)
+		var imgURLs []string
+		_ = json.Unmarshal(rw.ImageURLsRaw, &imgURLs)
+		if len(imgURLs) == 0 && len(snap.ImageURLs) > 0 {
+			imgURLs = snap.ImageURLs
+		}
+		if len(imgURLs) == 0 && strings.TrimSpace(snap.ImageURL) != "" {
+			imgURLs = []string{strings.TrimSpace(snap.ImageURL)}
+		}
+		candKey := strings.TrimSpace(snap.CandidateKey)
+		if candKey == "" && (rw.SourceURL != "" || snap.Title != "") {
+			candKey = sourcing.MakeCandidateKey(rw.SourceURL, snap.Title)
+		}
 		bal := rw.TotalPriceMinor - rw.AdvancePaidMinor
 		if bal < 0 {
 			bal = 0
@@ -1986,13 +2033,21 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 		items = append(items, adminConciergeOrderDTO{
 			ID:                     rw.ID,
 			OrderCode:              rw.OrderCode,
+			OrderKind:              rw.OrderKind,
+			CandidateKey:           candKey,
 			CustomerID:             rw.CustomerID,
 			CustomerName:           rw.CustomerName,
 			CustomerPhone:          rw.CustomerPhone,
+			MerchantID:             rw.MerchantID,
+			MerchantName:           rw.MerchantName,
 			Title:                  snap.Title,
 			Brand:                  snap.Brand,
 			ImageURL:               snap.ImageURL,
+			ImageURLs:              imgURLs,
+			Description:            rw.Description,
+			Notes:                  rw.Notes,
 			Quantity:               rw.Quantity,
+			TargetUnitPriceMinor:   rw.TargetUnitPriceMinor,
 			SourceTier:             rw.SourceTier,
 			SourceDomain:           rw.SourceDomain,
 			SourceURL:              rw.SourceURL,
@@ -2058,7 +2113,7 @@ func (h *AdminHandler) UpdateAdminConciergeOrderStatus(w http.ResponseWriter, r 
 	}
 	nextStatus := strings.ToLower(strings.TrimSpace(req.Status))
 	switch nextStatus {
-	case "quoted", "advance_paid", "purchasing", "inbound_transit", "arrived_hub", "out_for_delivery", "delivered", "cancelled", "refunded":
+	case "quote_requested", "quoted", "advance_paid", "purchasing", "inbound_transit", "arrived_hub", "out_for_delivery", "delivered", "cancelled", "refunded":
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid concierge order status")
 		return

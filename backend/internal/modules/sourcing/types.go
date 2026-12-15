@@ -80,6 +80,7 @@ type PriceBreakdown struct {
 }
 
 type SourcingCandidate struct {
+	CandidateKey    string          `json:"candidate_key,omitempty"`
 	Tier            int             `json:"tier"` // 1 = KAZI Internal, 2 = Partner API, 3 = Web Search/Crawl
 	SourceName      string          `json:"source_name"`
 	SourceDomain    string          `json:"source_domain"`
@@ -92,6 +93,11 @@ type SourcingCandidate struct {
 	Title           string          `json:"title"`
 	Brand           string          `json:"brand,omitempty"`
 	ImageURL        string          `json:"image_url,omitempty"`
+	ImageURLs       []string        `json:"image_urls,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	Specs           []string        `json:"specs,omitempty"`
+	Rating          float64         `json:"rating,omitempty"`
+	ReviewCount     int             `json:"review_count,omitempty"`
 	InStock         bool            `json:"in_stock"`
 	ConfidenceScore int             `json:"confidence_score"` // 0-100
 	OriginCountry   string          `json:"origin_country,omitempty"`

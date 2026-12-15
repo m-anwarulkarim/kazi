@@ -4,7 +4,8 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
-	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus, Globe2, Truck, AlertTriangle } from 'lucide-svelte';
+	import { ShieldCheck, Clock, Sparkles, ShoppingBag, Loader2, Package, Plus, Minus, Globe2, Truck, AlertTriangle, Eye } from 'lucide-svelte';
+	import SourcingProductDetailDrawer from './SourcingProductDetailDrawer.svelte';
 
 	interface CustomerSourcingCard {
 		candidate_key: string;
@@ -54,6 +55,7 @@
 	let deliveryUnavailable = $state(false);
 	let undeliverableCount = $state(0);
 	let items = $state<CustomerSourcingCard[]>([]);
+	let selectedItem = $state<CustomerSourcingCard | null>(null);
 	let visibleCount = $state(4);
 	let lastQueryKey = $state('');
 	let timer: ReturnType<typeof setTimeout> | null = null;
@@ -214,17 +216,24 @@
 				{@const qty = sourcingQty(item.candidate_key)}
 				<div class="flex flex-col justify-between gap-3 rounded-2xl border {isBestPrice ? 'border-emerald-400/70 dark:border-emerald-500/60 ring-1 ring-emerald-400/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-3.5 shadow-2xs hover:border-[#00EB79]/50 transition-all">
 					<div class="flex gap-3">
-						{#if item.image_url}
-							<img
-								src={proxyImageSrc(item.image_url, item.candidate_key)}
-								alt={item.title}
-								class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover bg-slate-50"
-							/>
-						{:else}
-							<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
-								<Package class="h-6 w-6" />
-							</div>
-						{/if}
+						<button
+							type="button"
+							onclick={() => (selectedItem = item)}
+							class="shrink-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#00EB79] cursor-pointer"
+							aria-label={`View details for ${item.title}`}
+						>
+							{#if item.image_url}
+								<img
+									src={proxyImageSrc(item.image_url, item.candidate_key)}
+									alt={item.title}
+									class="h-16 w-16 rounded-xl border border-slate-200 dark:border-slate-700 object-cover bg-slate-50 hover:opacity-90 transition-opacity"
+								/>
+							{:else}
+								<div class="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
+									<Package class="h-6 w-6" />
+								</div>
+							{/if}
+						</button>
 						<div class="min-w-0 flex-1 space-y-1">
 							<div class="flex flex-wrap items-center gap-1">
 								<span class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold {isBestPrice ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'}">
@@ -244,7 +253,13 @@
 									</span>
 								{/if}
 							</div>
-							<h4 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">{item.title}</h4>
+							<button
+								type="button"
+								onclick={() => (selectedItem = item)}
+								class="block text-left text-xs font-bold text-slate-900 dark:text-white line-clamp-2 hover:text-emerald-600 dark:hover:text-[#00EB79] transition-colors cursor-pointer"
+							>
+								{item.title}
+							</button>
 							{#if item.brand}
 								<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{item.brand}</p>
 							{/if}
@@ -289,36 +304,46 @@
 								{/if}
 							</div>
 						</div>
-						{#if qty > 0}
-							<div class="inline-flex items-center gap-1 rounded-xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/60 p-0.5 shrink-0">
+						<div class="flex flex-col items-end gap-1.5 shrink-0">
+							{#if qty > 0}
+								<div class="inline-flex items-center gap-1 rounded-xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/60 p-0.5 shrink-0">
+									<button
+										type="button"
+										onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty - 1)}
+										aria-label="Decrease quantity"
+										class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+									>
+										<Minus class="h-3.5 w-3.5" />
+									</button>
+									<span class="w-6 text-center text-xs font-black font-mono text-emerald-800 dark:text-emerald-200">{qty}</span>
+									<button
+										type="button"
+										onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty + 1)}
+										aria-label="Increase quantity"
+										class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+									>
+										<Plus class="h-3.5 w-3.5" />
+									</button>
+								</div>
+							{:else}
 								<button
 									type="button"
-									onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty - 1)}
-									aria-label="Decrease quantity"
-									class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+									onclick={() => handleAddSourcing(item)}
+									class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-3 py-1.5 text-[11px] font-black text-[#04110D] shadow-xs transition-colors cursor-pointer shrink-0"
 								>
-									<Minus class="h-3.5 w-3.5" />
+									<ShoppingBag class="h-3.5 w-3.5" />
+									<span>Add to Cart</span>
 								</button>
-								<span class="w-6 text-center text-xs font-black font-mono text-emerald-800 dark:text-emerald-200">{qty}</span>
-								<button
-									type="button"
-									onclick={() => cart.updateSourcingQuantity(item.candidate_key, qty + 1)}
-									aria-label="Increase quantity"
-									class="h-7 w-7 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
-								>
-									<Plus class="h-3.5 w-3.5" />
-								</button>
-							</div>
-						{:else}
+							{/if}
 							<button
 								type="button"
-								onclick={() => handleAddSourcing(item)}
-								class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] px-3 py-1.5 text-[11px] font-black text-[#04110D] shadow-xs transition-colors cursor-pointer shrink-0"
+								onclick={() => (selectedItem = item)}
+								class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-[#00EB79] transition-colors cursor-pointer"
 							>
-								<ShoppingBag class="h-3.5 w-3.5" />
-								<span>Add to Cart</span>
+								<Eye class="h-3 w-3" />
+								<span>View Details</span>
 							</button>
-						{/if}
+						</div>
 					</div>
 				</div>
 			{/each}
@@ -337,3 +362,5 @@
 		{/if}
 	</section>
 {/if}
+
+<SourcingProductDetailDrawer item={selectedItem} onClose={() => (selectedItem = null)} />

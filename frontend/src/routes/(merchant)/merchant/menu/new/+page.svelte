@@ -8,20 +8,67 @@
 	import { ArrowLeft } from 'lucide-svelte';
 	import MenuTabs from '../../_components/MenuTabs.svelte';
 	import ProductForm, { type ProductTagSelection } from '../../_components/ProductForm.svelte';
-	import { emptyProductForm, fetchMenu, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
+	import { emptyProductForm, fetchMenu, UNCATEGORIZED_ID, type MenuCategory, type ProductFormState } from '../../_lib/menu';
 	import { merchantStore } from '../../_lib/merchant.svelte';
+
+	interface SourcingProductDraft {
+		title?: string;
+		name?: string;
+		description?: string;
+		brand?: string;
+		image_urls?: string[];
+		cost_price?: number;
+		price?: number;
+		meta_title?: string;
+		meta_description?: string;
+		candidate_key?: string;
+	}
 
 	let categories = $state<MenuCategory[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
+	let sourcingDraft = $state<Partial<ProductFormState> | null>(null);
 
 	const presetCategory = page.url.searchParams.get('category') ?? '';
 	const defaultCategoryId = $derived(
 		presetCategory || categories.find((c) => (c.items?.length ?? 0) > 0)?.id || ''
 	);
-	let initial = $derived(emptyProductForm(defaultCategoryId));
+	let initial = $derived<ProductFormState>({
+		...emptyProductForm(defaultCategoryId),
+		...(sourcingDraft ?? {})
+	});
 
 	onMount(async () => {
+		if (page.url.searchParams.get('from') === 'sourcing' && typeof sessionStorage !== 'undefined') {
+			try {
+				const raw = sessionStorage.getItem('kazi_sourcing_product_draft');
+				if (raw) {
+					sessionStorage.removeItem('kazi_sourcing_product_draft');
+					const parsed = JSON.parse(raw) as SourcingProductDraft;
+					const imgs = Array.isArray(parsed.image_urls)
+						? parsed.image_urls.map((u) => String(u || '').trim()).filter(Boolean)
+						: [];
+					const nameVal = (parsed.name || parsed.title || '').trim();
+					sourcingDraft = {
+						...(nameVal ? { name: nameVal } : {}),
+						...(parsed.description ? { description: parsed.description } : {}),
+						...(parsed.brand ? { brand: parsed.brand } : {}),
+						...(imgs.length > 0 ? { image_url: imgs[0], image_urls: imgs } : {}),
+						...(parsed.cost_price != null && Number.isFinite(Number(parsed.cost_price))
+							? { cost_price: Number(parsed.cost_price) }
+							: {}),
+						...(parsed.price != null && Number.isFinite(Number(parsed.price))
+							? { price: Number(parsed.price) }
+							: {}),
+						...(parsed.meta_title ? { meta_title: parsed.meta_title } : {}),
+						...(parsed.meta_description ? { meta_description: parsed.meta_description } : {})
+					};
+				}
+			} catch {
+				// Ignore malformed draft
+			}
+		}
+
 		const data = await fetchMenu();
 		if (data) {
 			categories = data.filter((c) => c.id !== UNCATEGORIZED_ID);

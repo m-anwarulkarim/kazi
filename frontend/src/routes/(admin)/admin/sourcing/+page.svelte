@@ -1,8 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { resizeImageFile } from '$lib/utils/image-resize';
+	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
+	import AdminSourcingXRayPanel from './_components/AdminSourcingXRayPanel.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -40,7 +44,11 @@
 		Sparkles,
 		ChevronDown,
 		ChevronUp,
-		SlidersHorizontal
+		SlidersHorizontal,
+		Camera,
+		Mic,
+		Loader2,
+		ScanSearch
 	} from 'lucide-svelte';
 
 	type ScopeType = 'global' | 'country' | 'zone' | 'merchant';
@@ -58,6 +66,7 @@
 		| 'serpapi_amazon'
 		| 'custom';
 	type ActiveTab = 'toggles' | 'domains' | 'pricing' | 'merchant' | 'partners' | 'tester' | 'imports' | 'orders';
+	type OrderKindFilter = 'all' | 'customer_concierge' | 'merchant_stock_purchase' | 'merchant_bulk_quote';
 
 	const DELIVERY_METHOD_OPTIONS: Array<{ value: DeliveryMethod; label: string }> = [
 		{ value: 'seller_direct', label: 'Seller Direct' },
@@ -110,6 +119,14 @@
 		rider_name?: string;
 		rider_phone?: string;
 		created_at: string;
+		order_kind?: 'customer_concierge' | 'merchant_stock_purchase' | 'merchant_bulk_quote' | string;
+		target_unit_price_minor?: number;
+		merchant_id?: string;
+		merchant_name?: string;
+		notes?: string;
+		image_urls?: string[];
+		description?: string;
+		candidate_key?: string;
 	}
 
 	interface RiderOption {
@@ -141,6 +158,9 @@
 		rejection_reason?: string;
 		is_available: boolean;
 		created_at: string;
+		candidate_key?: string;
+		image_urls?: string[];
+		description?: string;
 	}
 
 	interface TestPriceBreakdown {
@@ -166,6 +186,7 @@
 	}
 
 	interface TestSourcingCandidate {
+		candidate_key?: string;
 		tier: number;
 		source_name: string;
 		source_domain: string;
@@ -173,7 +194,9 @@
 		merchant_name?: string;
 		title: string;
 		brand?: string;
+		description?: string;
 		image_url?: string;
+		image_urls?: string[];
 		in_stock: boolean;
 		confidence_score: number;
 		origin_country?: string;
@@ -426,6 +449,100 @@
 	let runningTest = $state(false);
 	let blockingDomain = $state<string | null>(null);
 	let testResult = $state<TestSearchResponse | null>(null);
+	let testCameraOpen = $state(false);
+	let analyzingTestPhoto = $state(false);
+	let listeningTestVoice = $state(false);
+	let testRecognitionRef: any = null;
+	let expandedTesterXRayKey = $state<string | null>(null);
+	let expandedImportXRayId = $state<string | null>(null);
+	let expandedOrderXRayId = $state<string | null>(null);
+
+	async function handleTestPhotoSelected(file: File) {
+		if (!file.type.startsWith('image/')) {
+			toast.error('Please upload an image file (JPG, PNG, WebP)');
+			return;
+		}
+		analyzingTestPhoto = true;
+		try {
+			const resized = await resizeImageFile(file);
+			const fd = new FormData();
+			fd.append('image', resized);
+			const res = await fetch(
+				`/api/v1/restaurants/search/image?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+				{ method: 'POST', body: fd }
+			);
+			const json = await res.json().catch(() => null);
+			const data = json?.data;
+			const detected: string[] =
+				Array.isArray(data?.detected_items) && data.detected_items.length > 0
+					? data.detected_items
+					: Array.isArray(data?.detected_foods)
+						? data.detected_foods
+						: [];
+			const q = (data?.query_used || detected[0] || '').trim();
+			if (res.ok && q && !data?.is_fallback) {
+				testQuery = q;
+				toast.success(`AI identified: ${q}`);
+				void runLiveTestSearch();
+			} else {
+				toast.error('Could not identify the product — try a clearer photo');
+			}
+		} catch {
+			toast.error('Visual search failed — please try again');
+		} finally {
+			analyzingTestPhoto = false;
+		}
+	}
+
+	function toggleTestVoiceSearch() {
+		if (listeningTestVoice) {
+			try {
+				testRecognitionRef?.stop();
+			} catch {}
+			listeningTestVoice = false;
+			return;
+		}
+		const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		if (!SR) {
+			toast.error('Voice search is not supported in this browser');
+			return;
+		}
+		try {
+			const rec = new SR();
+			rec.lang = country.code === 'BD' ? 'bn-BD' : 'en-GB';
+			rec.interimResults = false;
+			rec.maxAlternatives = 1;
+			rec.onstart = () => {
+				listeningTestVoice = true;
+			};
+			rec.onresult = (ev: any) => {
+				const transcript = String(ev?.results?.[0]?.[0]?.transcript || '').trim();
+				if (transcript) {
+					testQuery = transcript;
+					toast.success(`Heard: "${transcript}"`);
+					void runLiveTestSearch();
+				}
+			};
+			rec.onerror = () => {
+				listeningTestVoice = false;
+				toast.error('Could not capture voice — please try again');
+			};
+			rec.onend = () => {
+				listeningTestVoice = false;
+			};
+			testRecognitionRef = rec;
+			rec.start();
+		} catch {
+			listeningTestVoice = false;
+			toast.error('Voice search could not start');
+		}
+	}
+
+	onDestroy(() => {
+		try {
+			testRecognitionRef?.stop();
+		} catch {}
+	});
 
 	// Merchant Import Approval Queue state
 	let importFilter = $state<'pending_review' | 'approved' | 'rejected' | 'all'>('pending_review');
@@ -446,8 +563,9 @@
 	}
 	let importQuoteDrafts = $state<Record<string, ImportQuoteDraft>>({});
 
-	// Concierge Order Desk state
+	// Concierge & B2B Order Desk state
 	let conciergeFilter = $state<string>('all');
+	let orderKindFilter = $state<OrderKindFilter>('all');
 	let conciergeOrders = $state<AdminConciergeOrder[]>([]);
 	let activeConciergeCount = $state<number>(0);
 	let loadingConcierge = $state(false);
@@ -483,12 +601,12 @@
 		'refunded'
 	];
 
-	async function loadConciergeOrders(st = conciergeFilter) {
+	async function loadConciergeOrders(st = conciergeFilter, kind: OrderKindFilter = orderKindFilter) {
 		loadingConcierge = true;
 		try {
 			const [ordRes, drvRes] = await Promise.all([
 				api.get<{ items: AdminConciergeOrder[]; active_count: number }>(
-					`/admin/sourcing/orders?status=${encodeURIComponent(st)}`
+					`/admin/sourcing/orders?status=${encodeURIComponent(st)}&order_kind=${encodeURIComponent(kind)}`
 				),
 				riders.length === 0 ? api.get<any>('/admin/fleet/drivers').catch(() => null) : Promise.resolve(null)
 			]);
@@ -2212,22 +2330,51 @@
 			>
 				<div class="flex flex-col gap-2.5 sm:flex-row">
 					<div class="relative flex-1 min-w-0">
-						<Search class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+						{#if analyzingTestPhoto}
+							<Loader2 class="h-4 w-4 animate-spin text-[#5B4DFF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+						{:else}
+							<Search class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+						{/if}
 						<Input
 							bind:value={testQuery}
+							disabled={analyzingTestPhoto}
 							onkeydown={(e: KeyboardEvent) => {
 								if (e.key === 'Enter') {
 									e.preventDefault();
 									void runLiveTestSearch();
 								}
 							}}
-							placeholder="Test any product query (e.g. 'আইফোন ১৬ প্রো ২৫৬', 'Sony WH-1000XM5', 'Napa Extra')..."
-							class="pl-9 h-10"
+							placeholder={analyzingTestPhoto ? 'Analyzing photo with KAZI AI...' : "Test any product query (e.g. 'আইফোন ১৬ প্রো ২৫৬', 'Sony WH-1000XM5', 'Napa Extra')..."}
+							class="pl-9 pr-20 h-10"
 						/>
+						<div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+							<button
+								type="button"
+								onclick={() => (testCameraOpen = true)}
+								disabled={analyzingTestPhoto || runningTest}
+								title="Visual Photo Search"
+								aria-label="Test by photo"
+								class="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+							>
+								<Camera class="h-4 w-4" />
+							</button>
+							<button
+								type="button"
+								onclick={toggleTestVoiceSearch}
+								disabled={analyzingTestPhoto || runningTest}
+								title="Voice Search"
+								aria-label="Test by voice"
+								class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer {listeningTestVoice
+									? 'bg-rose-500/15 text-rose-600 animate-pulse'
+									: 'text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-100 dark:hover:bg-slate-800'}"
+							>
+								<Mic class="h-4 w-4" />
+							</button>
+						</div>
 					</div>
 					<Button
 						type="submit"
-						disabled={runningTest}
+						disabled={runningTest || analyzingTestPhoto}
 						class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
 					>
 						{#if runningTest}
@@ -2435,19 +2582,34 @@
 								{/if}
 
 								<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-									{#if item.source_url}
-										<a
-											href={item.source_url}
-											target="_blank"
-											rel="noopener noreferrer"
-											class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline"
+									<div class="flex flex-wrap items-center gap-2">
+										{#if item.source_url}
+											<a
+												href={item.source_url}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline"
+											>
+												<ExternalLink class="h-3 w-3" />
+												<span>Open Source URL</span>
+											</a>
+										{:else}
+											<span class="text-[11px] text-slate-400">Internal KAZI Catalog</span>
+										{/if}
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											onclick={() => {
+												const xKey = item.candidate_key || `${idx}-${item.source_url || item.title}`;
+												expandedTesterXRayKey = expandedTesterXRayKey === xKey ? null : xKey;
+											}}
+											class="h-7 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-[11px] font-bold gap-1 cursor-pointer"
 										>
-											<ExternalLink class="h-3 w-3" />
-											<span>Open Source URL</span>
-										</a>
-									{:else}
-										<span class="text-[11px] text-slate-400">Internal KAZI Catalog</span>
-									{/if}
+											<ScanSearch class="h-3 w-3" />
+											<span>X-Ray Details</span>
+										</Button>
+									</div>
 
 									{#if canEdit && item.source_domain && item.source_domain !== 'kazi.internal'}
 										<Button
@@ -2463,6 +2625,34 @@
 										</Button>
 									{/if}
 								</div>
+
+								{#if expandedTesterXRayKey === (item.candidate_key || `${idx}-${item.source_url || item.title}`)}
+									<AdminSourcingXRayPanel
+										candidateKey={item.candidate_key || ''}
+										snapshot={{
+											title: item.title,
+											brand: item.brand,
+											description: item.description,
+											image_url: item.image_url,
+											image_urls: item.image_urls,
+											tier: item.tier,
+											source_name: item.source_name,
+											source_domain: item.source_domain,
+											source_url: item.source_url,
+											origin_country: item.origin_country,
+											delivery_method: item.delivery_method,
+											eta_label: item.eta_label,
+											currency: item.pricing?.target_currency || testResult.target_currency,
+											source_currency: item.pricing?.source_currency,
+											raw_source_price_minor: item.pricing?.raw_source_price_minor,
+											fx_rate_applied: item.pricing?.fx_rate_applied,
+											source_cost_minor: item.pricing?.source_cost_minor,
+											commission_minor: item.pricing?.commission_minor,
+											delivery_charge_minor: delMinor,
+											total_price_minor: item.pricing?.total_price_minor
+										}}
+									/>
+								{/if}
 							</div>
 						{:else}
 							<div class="lg:col-span-2 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center text-xs text-slate-400">
@@ -2611,11 +2801,21 @@
 												<span>Delivery: <strong class="font-mono text-slate-800 dark:text-slate-100">{fmtMinor(imp.delivery_charge_minor, imp.currency)}</strong></span>
 											{/if}
 										</div>
-										{#if imp.source_url}
-											<a href={imp.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
-												<ExternalLink class="h-3 w-3" /> Inspect External Source
-											</a>
-										{/if}
+										<div class="flex flex-wrap items-center gap-2 pt-0.5">
+											{#if imp.source_url}
+												<a href={imp.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
+													<ExternalLink class="h-3 w-3" /> Inspect External Source
+												</a>
+											{/if}
+											<button
+												type="button"
+												onclick={() => (expandedImportXRayId = expandedImportXRayId === imp.id ? null : imp.id)}
+												class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 text-[11px] font-bold text-[#5B4DFF] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+											>
+												<ScanSearch class="h-3 w-3" />
+												<span>{expandedImportXRayId === imp.id ? 'Hide X-Ray' : 'X-Ray Details'}</span>
+											</button>
+										</div>
 										{#if imp.rejection_reason}
 											<p class="text-[11px] font-semibold text-rose-600">Rejection reason: {imp.rejection_reason}</p>
 										{/if}
@@ -2671,6 +2871,30 @@
 									</div>
 								{/if}
 							</div>
+
+							{#if expandedImportXRayId === imp.id}
+								<AdminSourcingXRayPanel
+									candidateKey={imp.candidate_key || ''}
+									snapshot={{
+										title: imp.name,
+										brand: imp.brand,
+										description: imp.description,
+										image_url: imp.image_url,
+										image_urls: imp.image_urls,
+										source_domain: imp.source_domain,
+										source_url: imp.source_url,
+										origin_country: imp.origin_country,
+										delivery_method: imp.delivery_method,
+										eta_label: imp.eta_label,
+										currency: imp.currency,
+										source_cost_minor: imp.source_cost_minor,
+										commission_minor: imp.commission_minor,
+										delivery_charge_minor: imp.delivery_charge_minor,
+										total_price_minor: imp.price_minor
+									}}
+									onEditQuote={canEdit ? () => toggleImportQuoteEditor(imp) : undefined}
+								/>
+							{/if}
 
 							{#if canEdit && expandedImportQuoteId === imp.id && importQuoteDrafts[imp.id]}
 								{@const draft = importQuoteDrafts[imp.id]}
@@ -2748,22 +2972,28 @@
 			{/if}
 		</div>
 	{:else if activeTab === 'orders'}
-		<!-- TAB 8: Admin Concierge Order Desk -->
+		<!-- TAB 8: Admin Concierge & B2B Order Desk -->
 		<div class="space-y-4">
+			<!-- Order Kind Filter Pills -->
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<div class="flex flex-wrap items-center gap-1.5">
-					{#each (['all', 'quoted', 'advance_paid', 'purchasing', 'inbound_transit', 'arrived_hub', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'] as const) as st}
+				<div class="inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 gap-0.5">
+					{#each ([
+						{ id: 'all', label: 'All Orders' },
+						{ id: 'customer_concierge', label: 'Customer Concierge' },
+						{ id: 'merchant_stock_purchase', label: 'B2B Stock Orders' },
+						{ id: 'merchant_bulk_quote', label: 'B2B Bulk Quotes' }
+					] as const) as kindOpt}
 						<button
 							type="button"
 							onclick={() => {
-								conciergeFilter = st;
-								void loadConciergeOrders(st);
+								orderKindFilter = kindOpt.id;
+								void loadConciergeOrders(conciergeFilter, kindOpt.id);
 							}}
-							class="rounded-xl border px-2.5 py-1 text-[11px] font-bold capitalize transition-colors cursor-pointer {conciergeFilter === st
-								? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
-								: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+							class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer {orderKindFilter === kindOpt.id
+								? 'bg-[#5B4DFF] text-white'
+								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							{st.replace(/_/g, ' ')}
+							{kindOpt.label}
 						</button>
 					{/each}
 				</div>
@@ -2771,6 +3001,23 @@
 					<RefreshCw class="h-3.5 w-3.5 {loadingConcierge ? 'animate-spin' : ''}" />
 					<span>Refresh</span>
 				</Button>
+			</div>
+
+			<div class="flex flex-wrap items-center gap-1.5">
+				{#each (['all', 'quoted', 'advance_paid', 'purchasing', 'inbound_transit', 'arrived_hub', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'] as const) as st}
+					<button
+						type="button"
+						onclick={() => {
+							conciergeFilter = st;
+							void loadConciergeOrders(st, orderKindFilter);
+						}}
+						class="rounded-xl border px-2.5 py-1 text-[11px] font-bold capitalize transition-colors cursor-pointer {conciergeFilter === st
+							? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+							: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+					>
+						{st.replace(/_/g, ' ')}
+					</button>
+				{/each}
 			</div>
 
 			{#if loadingConcierge}
@@ -2795,6 +3042,19 @@
 									<div class="min-w-0 space-y-1">
 										<div class="flex flex-wrap items-center gap-1.5">
 											<span class="font-mono text-xs font-black text-[#5B4DFF]">{ord.order_code}</span>
+											{#if ord.order_kind === 'merchant_bulk_quote'}
+												<Badge class="bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 text-[10px] font-bold">
+													B2B Bulk Quote
+												</Badge>
+											{:else if ord.order_kind === 'merchant_stock_purchase'}
+												<Badge class="bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 text-[10px] font-bold">
+													B2B Stock Order
+												</Badge>
+											{:else}
+												<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold">
+													Customer Concierge
+												</Badge>
+											{/if}
 											<Badge variant="outline" class="text-[10px] font-bold uppercase">{ord.status.replace(/_/g, ' ')}</Badge>
 											<Badge variant="outline" class="text-[10px] font-bold">TIER {ord.source_tier}</Badge>
 											{#if ord.source_domain}
@@ -2824,14 +3084,37 @@
 											{/if}
 										</div>
 										<p class="text-sm font-black text-slate-900 dark:text-white">{ord.title} × {ord.quantity}</p>
-										<p class="text-xs text-slate-500">
-											Customer: <strong class="text-slate-800 dark:text-slate-100">{ord.customer_name}</strong> ({ord.customer_phone || '—'}) · {ord.delivery_address}
-										</p>
-										{#if ord.source_url}
-											<a href={ord.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
-												<ExternalLink class="h-3 w-3" /> Open Supplier Purchase URL
-											</a>
+										{#if ord.merchant_name}
+											<p class="text-xs text-slate-600 dark:text-slate-300">
+												Merchant: <strong class="text-slate-900 dark:text-white">{ord.merchant_name}</strong>
+												{#if ord.target_unit_price_minor && ord.target_unit_price_minor > 0}
+													· Target Unit Price: <strong class="font-mono text-violet-700 dark:text-violet-300">{fmtMinor(ord.target_unit_price_minor, ord.currency)}</strong>
+												{/if}
+											</p>
 										{/if}
+										<p class="text-xs text-slate-500">
+											{ord.merchant_name ? 'Contact' : 'Customer'}: <strong class="text-slate-800 dark:text-slate-100">{ord.customer_name}</strong> ({ord.customer_phone || '—'}) · {ord.delivery_address}
+										</p>
+										{#if ord.notes || ord.delivery_notes}
+											<p class="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-lg px-2 py-1">
+												<strong>Notes:</strong> {ord.notes || ord.delivery_notes}
+											</p>
+										{/if}
+										<div class="flex flex-wrap items-center gap-2 pt-0.5">
+											{#if ord.source_url}
+												<a href={ord.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
+													<ExternalLink class="h-3 w-3" /> Open Supplier Purchase URL
+												</a>
+											{/if}
+											<button
+												type="button"
+												onclick={() => (expandedOrderXRayId = expandedOrderXRayId === ord.id ? null : ord.id)}
+												class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 text-[11px] font-bold text-[#5B4DFF] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+											>
+												<ScanSearch class="h-3 w-3" />
+												<span>{expandedOrderXRayId === ord.id ? 'Hide X-Ray' : 'X-Ray Details'}</span>
+											</button>
+										</div>
 									</div>
 								</div>
 
@@ -2854,6 +3137,34 @@
 									</div>
 								</div>
 							</div>
+
+							{#if expandedOrderXRayId === ord.id}
+								<AdminSourcingXRayPanel
+									candidateKey={ord.candidate_key || ''}
+									snapshot={{
+										title: ord.title,
+										brand: ord.brand,
+										description: ord.description,
+										image_url: ord.image_url,
+										image_urls: ord.image_urls,
+										tier: ord.source_tier,
+										source_domain: ord.source_domain,
+										source_url: ord.source_url,
+										origin_country: ord.origin_country,
+										delivery_method: ord.delivery_method,
+										eta_label: ord.eta_label,
+										currency: ord.currency,
+										source_cost_minor: ord.source_cost_minor,
+										commission_minor: ord.commission_minor,
+										delivery_charge_minor:
+											ord.delivery_charge_minor ??
+											(ord.inbound_shipping_minor || 0) + (ord.last_mile_fee_minor || 0),
+										total_price_minor: ord.total_price_minor,
+										notes: ord.notes || ord.delivery_notes
+									}}
+									onEditQuote={canEdit ? () => toggleOrderQuoteEditor(ord) : undefined}
+								/>
+							{/if}
 
 							{#if canEdit}
 								<div class="grid grid-cols-1 gap-3 md:grid-cols-3 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -3236,3 +3547,5 @@
 		</div>
 	{/if}
 </div>
+
+<CameraOrFilePicker bind:open={testCameraOpen} onSelectFile={(f) => void handleTestPhotoSelected(f)} />

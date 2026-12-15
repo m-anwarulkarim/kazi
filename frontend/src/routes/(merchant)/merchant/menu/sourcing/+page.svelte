@@ -1,8 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { resizeImageFile } from '$lib/utils/image-resize';
+	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
+	import MerchantSourcingDetailPanel from './_components/MerchantSourcingDetailPanel.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -16,16 +20,21 @@
 		Plus,
 		CheckCircle2,
 		AlertTriangle,
-		ExternalLink,
 		Package,
 		Clock,
-		Truck
+		Truck,
+		Camera,
+		Mic,
+		ShieldCheck,
+		Eye,
+		Loader2
 	} from 'lucide-svelte';
 
 	interface MerchantCandidate {
+		candidate_key?: string;
 		tier: number;
-		source_domain: string;
-		source_url: string;
+		source_domain?: string;
+		source_url?: string;
 		title: string;
 		brand?: string;
 		image_url?: string;
@@ -50,9 +59,113 @@
 	let currencyCode = $state('BDT');
 	let searchError = $state('');
 	let candidates = $state<MerchantCandidate[]>([]);
+	let selectedCandidate = $state<MerchantCandidate | null>(null);
 	let categories = $state<MenuCategory[]>([]);
 	let importingUrl = $state<string | null>(null);
 	let importedUrls = $state<Record<string, { status: string; message?: string; exceededThreshold?: boolean }>>({});
+
+	// Photo & Voice search state
+	let cameraOpen = $state(false);
+	let analyzingPhoto = $state(false);
+	let listeningVoice = $state(false);
+	let recognitionRef: any = null;
+
+	function proxyCardImage(rawUrl?: string, candidateKey?: string): string {
+		if (rawUrl && rawUrl.startsWith('/api/')) return rawUrl;
+		if (candidateKey && rawUrl) return `/api/v1/sourcing/image?key=${encodeURIComponent(candidateKey)}&idx=0`;
+		return rawUrl || '';
+	}
+
+	function candidateId(item: MerchantCandidate): string {
+		return item.candidate_key || item.source_url || item.title;
+	}
+
+	async function handlePhotoSelected(file: File) {
+		if (!file.type.startsWith('image/')) {
+			toast.error('Please upload an image file (JPG, PNG, WebP)');
+			return;
+		}
+		analyzingPhoto = true;
+		try {
+			const resized = await resizeImageFile(file);
+			const fd = new FormData();
+			fd.append('image', resized);
+			const res = await fetch(
+				`/api/v1/restaurants/search/image?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+				{ method: 'POST', body: fd }
+			);
+			const json = await res.json().catch(() => null);
+			const data = json?.data;
+			const detected: string[] =
+				Array.isArray(data?.detected_items) && data.detected_items.length > 0
+					? data.detected_items
+					: Array.isArray(data?.detected_foods)
+						? data.detected_foods
+						: [];
+			const q = (data?.query_used || detected[0] || '').trim();
+			if (res.ok && q && !data?.is_fallback) {
+				query = q;
+				toast.success(`AI identified: ${q}`);
+				void handleSearch();
+			} else {
+				toast.error('Could not identify the product — try a clearer photo');
+			}
+		} catch {
+			toast.error('Visual search failed — please try again');
+		} finally {
+			analyzingPhoto = false;
+		}
+	}
+
+	function toggleVoiceSearch() {
+		if (listeningVoice) {
+			try {
+				recognitionRef?.stop();
+			} catch {}
+			listeningVoice = false;
+			return;
+		}
+		const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		if (!SR) {
+			toast.error('Voice search is not supported in this browser');
+			return;
+		}
+		try {
+			const rec = new SR();
+			rec.lang = country.code === 'BD' ? 'bn-BD' : 'en-GB';
+			rec.interimResults = false;
+			rec.maxAlternatives = 1;
+			rec.onstart = () => {
+				listeningVoice = true;
+			};
+			rec.onresult = (ev: any) => {
+				const transcript = String(ev?.results?.[0]?.[0]?.transcript || '').trim();
+				if (transcript) {
+					query = transcript;
+					toast.success(`Heard: "${transcript}"`);
+					void handleSearch();
+				}
+			};
+			rec.onerror = () => {
+				listeningVoice = false;
+				toast.error('Could not capture voice — please try again');
+			};
+			rec.onend = () => {
+				listeningVoice = false;
+			};
+			recognitionRef = rec;
+			rec.start();
+		} catch {
+			listeningVoice = false;
+			toast.error('Voice search could not start');
+		}
+	}
+
+	onDestroy(() => {
+		try {
+			recognitionRef?.stop();
+		} catch {}
+	});
 
 	// Per-card editable selling price (major units) and category
 	let priceDrafts = $state<Record<string, number>>({});
@@ -110,7 +223,7 @@
 				const nextPrices: Record<string, number> = {};
 				const nextCats: Record<string, string> = {};
 				for (const item of candidates) {
-					const k = item.source_url || item.title;
+					const k = candidateId(item);
 					nextPrices[k] = Number((item.suggested_price_minor / 100).toFixed(2));
 					nextCats[k] = categories[0]?.id || '';
 				}
@@ -135,7 +248,7 @@
 	}
 
 	async function handleImport(item: MerchantCandidate) {
-		const key = item.source_url || item.title;
+		const key = candidateId(item);
 		if (importingUrl) return;
 		const sellMajor = Number(priceDrafts[key] ?? item.suggested_price_minor / 100);
 		if (!Number.isFinite(sellMajor) || sellMajor <= 0) {
@@ -237,16 +350,45 @@
 
 		<form onsubmit={handleSearch} class="flex flex-col gap-2 sm:flex-row pt-1">
 			<div class="relative flex-1 min-w-0">
-				<Search class="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				{#if analyzingPhoto}
+					<Loader2 class="h-4 w-4 animate-spin text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				{:else}
+					<Search class="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+				{/if}
 				<Input
 					bind:value={query}
-					placeholder="Search external products (e.g. 'Sony WH-1000XM5', 'Nescafe Gold 200g')..."
-					class="pl-9 h-10"
+					disabled={analyzingPhoto}
+					placeholder={analyzingPhoto ? 'Analyzing photo with KAZI AI...' : "Search verified catalog (e.g. 'Sony WH-1000XM5', 'Nescafe Gold 200g')..."}
+					class="pl-9 pr-20 h-10"
 				/>
+				<div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+					<button
+						type="button"
+						onclick={() => (cameraOpen = true)}
+						disabled={analyzingPhoto || searching}
+						title="Visual Photo Search"
+						aria-label="Search by photo"
+						class="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-muted transition-colors cursor-pointer"
+					>
+						<Camera class="h-4 w-4" />
+					</button>
+					<button
+						type="button"
+						onclick={toggleVoiceSearch}
+						disabled={analyzingPhoto || searching}
+						title="Voice Search"
+						aria-label="Search by voice"
+						class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer {listeningVoice
+							? 'bg-rose-500/15 text-rose-600 animate-pulse'
+							: 'text-muted-foreground hover:text-primary hover:bg-muted'}"
+					>
+						<Mic class="h-4 w-4" />
+					</button>
+				</div>
 			</div>
 			<Button
 				type="submit"
-				disabled={searching}
+				disabled={searching || analyzingPhoto}
 				class="h-10 px-5 rounded-xl bg-primary hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
 			>
 				{#if searching}
@@ -254,7 +396,7 @@
 					<span>Searching...</span>
 				{:else}
 					<Search class="h-4 w-4" />
-					<span>Search Suppliers</span>
+					<span>Search Catalog</span>
 				{/if}
 			</Button>
 		</form>
@@ -279,29 +421,38 @@
 	{/if}
 
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-		{#each candidates as item (item.source_url || item.title)}
-			{@const key = item.source_url || item.title}
+		{#each candidates as item (candidateId(item))}
+			{@const key = candidateId(item)}
 			{@const sellMajor = priceDrafts[key] ?? Number((item.suggested_price_minor / 100).toFixed(2))}
 			{@const markup = calcMarkupPct(item.source_cost_minor, sellMajor)}
 			{@const overCap = markup > maxMarkupPct + 0.01}
 			{@const importedState = importedUrls[key]}
-			<div class="rounded-2xl border border-border/80 bg-background p-4 space-y-3.5 shadow-2xs">
+			<div class="rounded-2xl border border-border/80 bg-background p-4 space-y-3.5 shadow-2xs hover:border-primary/40 transition-colors">
 				<div class="flex gap-3">
-					{#if item.image_url}
-						<img
-							src={item.image_url}
-							alt={item.title}
-							class="h-16 w-16 shrink-0 rounded-xl border border-border object-cover bg-muted"
-						/>
-					{:else}
-						<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-border bg-muted text-muted-foreground">
-							<Package class="h-6 w-6" />
-						</div>
-					{/if}
+					<button
+						type="button"
+						onclick={() => (selectedCandidate = item)}
+						class="shrink-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+						aria-label={`Inspect ${item.title}`}
+					>
+						{#if item.image_url}
+							<img
+								src={proxyCardImage(item.image_url, item.candidate_key)}
+								alt={item.title}
+								class="h-16 w-16 rounded-xl border border-border object-cover bg-muted hover:opacity-90 transition-opacity"
+							/>
+						{:else}
+							<div class="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-border bg-muted text-muted-foreground">
+								<Package class="h-6 w-6" />
+							</div>
+						{/if}
+					</button>
 					<div class="min-w-0 flex-1 space-y-1">
 						<div class="flex flex-wrap items-center gap-1.5">
-							<Badge variant="outline" class="text-[10px] font-bold">TIER {item.tier}</Badge>
-							<Badge variant="outline" class="text-[10px] font-mono">{item.source_domain}</Badge>
+							<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold gap-0.5">
+								<ShieldCheck class="h-2.5 w-2.5" />
+								KAZI Verified Sourcing
+							</Badge>
 							<Badge variant="outline" class="text-[10px] font-bold">Match {item.confidence_score}%</Badge>
 							{#if item.origin_country}
 								<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
@@ -315,7 +466,13 @@
 								</Badge>
 							{/if}
 						</div>
-						<h3 class="text-xs font-black text-foreground dark:text-white line-clamp-2">{item.title}</h3>
+						<button
+							type="button"
+							onclick={() => (selectedCandidate = item)}
+							class="block text-left text-xs font-black text-foreground dark:text-white line-clamp-2 hover:text-primary transition-colors cursor-pointer"
+						>
+							{item.title}
+						</button>
 						{#if item.brand}
 							<p class="text-[11px] text-muted-foreground">{item.brand}</p>
 						{/if}
@@ -374,19 +531,16 @@
 				</div>
 
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					{#if item.source_url}
-						<a
-							href={item.source_url}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
-						>
-							<ExternalLink class="h-3 w-3" />
-							<span>View Source</span>
-						</a>
-					{:else}
-						<span></span>
-					{/if}
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						onclick={() => (selectedCandidate = item)}
+						class="h-8 rounded-xl border-primary/30 text-primary hover:bg-primary/5 text-xs font-bold gap-1 cursor-pointer"
+					>
+						<Eye class="h-3.5 w-3.5" />
+						<span>Inspect &amp; Actions</span>
+					</Button>
 
 					{#if importedState}
 						{#if importedState.status === 'approved'}
@@ -433,3 +587,10 @@
 		{/each}
 	</div>
 </div>
+
+<CameraOrFilePicker bind:open={cameraOpen} onSelectFile={(f) => void handlePhotoSelected(f)} />
+<MerchantSourcingDetailPanel
+	item={selectedCandidate}
+	{maxMarkupPct}
+	onClose={() => (selectedCandidate = null)}
+/>

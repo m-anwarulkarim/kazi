@@ -52,13 +52,18 @@ type crawl4AIResponse struct {
 }
 
 type structuredProductData struct {
-	Title    string
-	Brand    string
-	Price    float64
-	Currency string
-	ImageURL string
-	InStock  bool
-	Source   string // "json_ld" | "open_graph" | "shopify_json"
+	Title       string
+	Brand       string
+	Price       float64
+	Currency    string
+	ImageURL    string
+	ImageURLs   []string
+	Description string
+	Specs       []string
+	Rating      float64
+	ReviewCount int
+	InStock     bool
+	Source      string // "json_ld" | "open_graph" | "shopify_json"
 }
 
 var (
@@ -244,24 +249,78 @@ func extractProductFromJSONLDObject(obj map[string]any) *structuredProductData {
 			out.Brand = strings.TrimSpace(bn)
 		}
 	}
+	var imgs []string
 	switch img := obj["image"].(type) {
 	case string:
-		out.ImageURL = strings.TrimSpace(img)
+		if s := strings.TrimSpace(img); s != "" {
+			imgs = append(imgs, s)
+		}
 	case []any:
-		if len(img) > 0 {
-			if s, ok := img[0].(string); ok {
-				out.ImageURL = strings.TrimSpace(s)
-			} else if m, ok := img[0].(map[string]any); ok {
-				if u, ok := m["url"].(string); ok {
-					out.ImageURL = strings.TrimSpace(u)
+		for _, el := range img {
+			if len(imgs) >= 6 {
+				break
+			}
+			if s, ok := el.(string); ok && strings.TrimSpace(s) != "" {
+				imgs = append(imgs, strings.TrimSpace(s))
+			} else if m, ok := el.(map[string]any); ok {
+				if u, ok := m["url"].(string); ok && strings.TrimSpace(u) != "" {
+					imgs = append(imgs, strings.TrimSpace(u))
 				}
 			}
 		}
 	case map[string]any:
-		if u, ok := img["url"].(string); ok {
-			out.ImageURL = strings.TrimSpace(u)
+		if u, ok := img["url"].(string); ok && strings.TrimSpace(u) != "" {
+			imgs = append(imgs, strings.TrimSpace(u))
 		}
 	}
+	out.ImageURLs = dedupeImageURLs(imgs, 6)
+	if len(out.ImageURLs) > 0 {
+		out.ImageURL = out.ImageURLs[0]
+	}
+
+	if desc, ok := obj["description"].(string); ok {
+		out.Description = stripHTMLTags(desc)
+	}
+	if ar, ok := obj["aggregateRating"].(map[string]any); ok {
+		out.Rating = parsePositiveFloat(ar["ratingValue"])
+		if rc := parsePositiveFloat(ar["reviewCount"]); rc > 0 {
+			out.ReviewCount = int(rc)
+		} else if rc := parsePositiveFloat(ar["ratingCount"]); rc > 0 {
+			out.ReviewCount = int(rc)
+		}
+	}
+	var specs []string
+	if props, ok := obj["additionalProperty"].([]any); ok {
+		for _, p := range props {
+			if len(specs) >= 8 {
+				break
+			}
+			if pm, ok := p.(map[string]any); ok {
+				n, _ := pm["name"].(string)
+				v := fmt.Sprintf("%v", pm["value"])
+				n = strings.TrimSpace(n)
+				v = strings.TrimSpace(v)
+				if n != "" && v != "" && v != "<nil>" {
+					specs = append(specs, n+": "+v)
+				}
+			}
+		}
+	}
+	for _, attr := range []struct{ key, label string }{
+		{"color", "Color"},
+		{"size", "Size"},
+		{"material", "Material"},
+		{"weight", "Weight"},
+		{"model", "Model"},
+	} {
+		if len(specs) >= 8 {
+			break
+		}
+		if v, ok := obj[attr.key].(string); ok && strings.TrimSpace(v) != "" {
+			specs = append(specs, attr.label+": "+strings.TrimSpace(v))
+		}
+	}
+	out.Specs = specs
 
 	extractOffer := func(o map[string]any) {
 		if o == nil {
@@ -383,9 +442,16 @@ func extractStructuredProduct(html string) *structuredProductData {
 			if og.Title == "" {
 				og.Title = val
 			}
-		case "og:image":
-			if og.ImageURL == "" && strings.HasPrefix(val, "http") {
-				og.ImageURL = val
+		case "og:description", "description", "twitter:description":
+			if og.Description == "" {
+				og.Description = stripHTMLTags(val)
+			}
+		case "og:image", "og:image:url", "og:image:secure_url", "twitter:image":
+			if strings.HasPrefix(val, "http") {
+				og.ImageURLs = dedupeImageURLs(append(og.ImageURLs, val), 6)
+				if og.ImageURL == "" {
+					og.ImageURL = val
+				}
 			}
 		case "og:availability", "product:availability":
 			al := strings.ToLower(val)
@@ -430,11 +496,16 @@ func tryShopifyProductJSON(ctx context.Context, rawURL string) *structuredProduc
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	var parsed struct {
 		Product struct {
-			Title    string `json:"title"`
-			Vendor   string `json:"vendor"`
-			Image    *struct {
+			Title       string `json:"title"`
+			Vendor      string `json:"vendor"`
+			BodyHTML    string `json:"body_html"`
+			ProductType string `json:"product_type"`
+			Image       *struct {
 				Src string `json:"src"`
 			} `json:"image"`
+			Images []struct {
+				Src string `json:"src"`
+			} `json:"images"`
 			Variants []struct {
 				Price     string `json:"price"`
 				Available *bool  `json:"available"`
@@ -461,17 +532,34 @@ func tryShopifyProductJSON(ctx context.Context, rawURL string) *structuredProduc
 	if bestPrice <= 0 {
 		return nil
 	}
+	var rawImgs []string
+	if parsed.Product.Image != nil && strings.TrimSpace(parsed.Product.Image.Src) != "" {
+		rawImgs = append(rawImgs, strings.TrimSpace(parsed.Product.Image.Src))
+	}
+	for _, im := range parsed.Product.Images {
+		if strings.TrimSpace(im.Src) != "" {
+			rawImgs = append(rawImgs, strings.TrimSpace(im.Src))
+		}
+	}
+	imgs := dedupeImageURLs(rawImgs, 6)
 	img := ""
-	if parsed.Product.Image != nil {
-		img = strings.TrimSpace(parsed.Product.Image.Src)
+	if len(imgs) > 0 {
+		img = imgs[0]
+	}
+	specs := extractListSpecsFromHTML(parsed.Product.BodyHTML, 8)
+	if strings.TrimSpace(parsed.Product.ProductType) != "" && len(specs) < 8 {
+		specs = append(specs, "Category: "+strings.TrimSpace(parsed.Product.ProductType))
 	}
 	return &structuredProductData{
-		Title:    strings.TrimSpace(parsed.Product.Title),
-		Brand:    strings.TrimSpace(parsed.Product.Vendor),
-		Price:    bestPrice,
-		ImageURL: img,
-		InStock:  inStock,
-		Source:   "shopify_json",
+		Title:       strings.TrimSpace(parsed.Product.Title),
+		Brand:       strings.TrimSpace(parsed.Product.Vendor),
+		Price:       bestPrice,
+		ImageURL:    img,
+		ImageURLs:   imgs,
+		Description: stripHTMLTags(parsed.Product.BodyHTML),
+		Specs:       specs,
+		InStock:     inStock,
+		Source:      "shopify_json",
 	}
 }
 
@@ -720,12 +808,39 @@ func searchTier3Web(
 
 			rawPriceMinor := int64(math.Round(guard.PriceMajor * 100))
 			rawShipMinor := int64(math.Round(math.Max(0, guard.ShippingCostMajor) * 100))
-			img := strings.TrimSpace(guard.ImageURL)
-			if img == "" {
-				img = crawledImg
+			var gallery []string
+			if strings.TrimSpace(guard.ImageURL) != "" {
+				gallery = append(gallery, strings.TrimSpace(guard.ImageURL))
 			}
-			if img == "" {
-				img = tgt.ImgSrc
+			if structured != nil {
+				gallery = append(gallery, structured.ImageURLs...)
+				if strings.TrimSpace(structured.ImageURL) != "" {
+					gallery = append(gallery, strings.TrimSpace(structured.ImageURL))
+				}
+			}
+			if strings.TrimSpace(crawledImg) != "" {
+				gallery = append(gallery, strings.TrimSpace(crawledImg))
+			}
+			if strings.TrimSpace(tgt.ImgSrc) != "" {
+				gallery = append(gallery, strings.TrimSpace(tgt.ImgSrc))
+			}
+			gallery = dedupeImageURLs(gallery, 6)
+			img := ""
+			if len(gallery) > 0 {
+				img = gallery[0]
+			}
+			desc := ""
+			var specs []string
+			var rating float64
+			var reviewCount int
+			if structured != nil {
+				desc = structured.Description
+				specs = structured.Specs
+				rating = structured.Rating
+				reviewCount = structured.ReviewCount
+			}
+			if desc == "" {
+				desc = tgt.Snippet
 			}
 
 			cand := SourcingCandidate{
@@ -736,6 +851,11 @@ func searchTier3Web(
 				Title:           guard.Title,
 				Brand:           guard.Brand,
 				ImageURL:        img,
+				ImageURLs:       gallery,
+				Description:     desc,
+				Specs:           specs,
+				Rating:          rating,
+				ReviewCount:     reviewCount,
 				InStock:         guard.InStock,
 				ConfidenceScore: guard.ConfidenceScore,
 				Pricing:         CalculatePricing(3, rawPriceMinor, rawShipMinor, guard.Currency, targetCurrency, settings, rates),
@@ -829,9 +949,9 @@ func upsertExternalProductCache(ctx context.Context, db *gorm.DB, c SourcingCand
 	if db == nil || strings.TrimSpace(c.SourceURL) == "" {
 		return
 	}
-	imgs := []string{}
-	if strings.TrimSpace(c.ImageURL) != "" {
-		imgs = append(imgs, c.ImageURL)
+	imgs := dedupeImageURLs(append([]string{c.ImageURL}, c.ImageURLs...), 6)
+	if imgs == nil {
+		imgs = []string{}
 	}
 	imgsJSON, _ := json.Marshal(imgs)
 	avail := "out_of_stock"

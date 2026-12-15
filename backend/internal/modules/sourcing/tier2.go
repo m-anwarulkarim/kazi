@@ -256,15 +256,19 @@ func parseSerpApiShoppingItems(
 ) []SourcingCandidate {
 	var resp struct {
 		ShoppingResults []struct {
-			Title          string  `json:"title"`
-			Link           string  `json:"link"`
-			ProductLink    string  `json:"product_link"`
-			ProductID      string  `json:"product_id"`
-			Source         string  `json:"source"`
-			Price          string  `json:"price"`
-			ExtractedPrice float64 `json:"extracted_price"`
-			Thumbnail      string  `json:"thumbnail"`
-			Delivery       string  `json:"delivery"`
+			Title          string   `json:"title"`
+			Link           string   `json:"link"`
+			ProductLink    string   `json:"product_link"`
+			ProductID      string   `json:"product_id"`
+			Source         string   `json:"source"`
+			Price          string   `json:"price"`
+			ExtractedPrice float64  `json:"extracted_price"`
+			Thumbnail      string   `json:"thumbnail"`
+			Delivery       string   `json:"delivery"`
+			Rating         float64  `json:"rating"`
+			Reviews        int      `json:"reviews"`
+			Snippet        string   `json:"snippet"`
+			Extensions     []string `json:"extensions"`
 		} `json:"shopping_results"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil || len(resp.ShoppingResults) == 0 {
@@ -304,6 +308,17 @@ func parseSerpApiShoppingItems(
 		if sourceName == "" {
 			sourceName = src.Name
 		}
+		thumb := strings.TrimSpace(it.Thumbnail)
+		var imgURLs []string
+		if thumb != "" {
+			imgURLs = []string{thumb}
+		}
+		specs := make([]string, 0, len(it.Extensions))
+		for _, ext := range it.Extensions {
+			if clean := strings.TrimSpace(ext); clean != "" {
+				specs = append(specs, clean)
+			}
+		}
 		out = append(out, SourcingCandidate{
 			Tier:            2,
 			SourceName:      sourceName,
@@ -312,7 +327,12 @@ func parseSerpApiShoppingItems(
 			PartnerSourceID: &pid,
 			ExternalID:      strings.TrimSpace(it.ProductID),
 			Title:           title,
-			ImageURL:        strings.TrimSpace(it.Thumbnail),
+			ImageURL:        thumb,
+			ImageURLs:       imgURLs,
+			Description:     strings.TrimSpace(it.Snippet),
+			Specs:           specs,
+			Rating:          it.Rating,
+			ReviewCount:     it.Reviews,
 			InStock:         true,
 			ConfidenceScore: 92,
 			Pricing:         CalculatePricing(2, rawMinor, 0, cur, targetCurrency, settings, rates),
@@ -331,13 +351,18 @@ func parseSerpApiAmazonItems(
 ) []SourcingCandidate {
 	var resp struct {
 		OrganicResults []struct {
-			ASIN           string  `json:"asin"`
-			Title          string  `json:"title"`
-			Link           string  `json:"link"`
-			LinkClean      string  `json:"link_clean"`
-			Thumbnail      string  `json:"thumbnail"`
-			Price          string  `json:"price"`
-			ExtractedPrice float64 `json:"extracted_price"`
+			ASIN           string   `json:"asin"`
+			Title          string   `json:"title"`
+			Link           string   `json:"link"`
+			LinkClean      string   `json:"link_clean"`
+			Thumbnail      string   `json:"thumbnail"`
+			Price          string   `json:"price"`
+			ExtractedPrice float64  `json:"extracted_price"`
+			Rating         float64  `json:"rating"`
+			Reviews        int      `json:"reviews"`
+			RatingsTotal   int      `json:"ratings_total"`
+			Snippet        string   `json:"snippet"`
+			Extensions     []string `json:"extensions"`
 			Prices         []struct {
 				Raw       string  `json:"raw"`
 				Extracted float64 `json:"extracted"`
@@ -378,6 +403,21 @@ func parseSerpApiAmazonItems(
 		}
 		cur := inferCurrencyFromPriceText(priceRaw, marketCur)
 		rawMinor := int64(math.Round(priceMajor * 100))
+		thumb := strings.TrimSpace(it.Thumbnail)
+		var imgURLs []string
+		if thumb != "" {
+			imgURLs = []string{thumb}
+		}
+		reviewCnt := it.Reviews
+		if reviewCnt <= 0 {
+			reviewCnt = it.RatingsTotal
+		}
+		specs := make([]string, 0, len(it.Extensions))
+		for _, ext := range it.Extensions {
+			if clean := strings.TrimSpace(ext); clean != "" {
+				specs = append(specs, clean)
+			}
+		}
 		out = append(out, SourcingCandidate{
 			Tier:            2,
 			SourceName:      "Amazon (" + amzDomain + ")",
@@ -386,7 +426,12 @@ func parseSerpApiAmazonItems(
 			PartnerSourceID: &pid,
 			ExternalID:      strings.TrimSpace(it.ASIN),
 			Title:           title,
-			ImageURL:        strings.TrimSpace(it.Thumbnail),
+			ImageURL:        thumb,
+			ImageURLs:       imgURLs,
+			Description:     strings.TrimSpace(it.Snippet),
+			Specs:           specs,
+			Rating:          it.Rating,
+			ReviewCount:     reviewCnt,
 			InStock:         true,
 			ConfidenceScore: 94,
 			Pricing:         CalculatePricing(2, rawMinor, 0, cur, targetCurrency, settings, rates),
@@ -458,6 +503,10 @@ func parsePartnerJSONItems(
 			itemURL = strings.TrimRight(src.BaseURL, "/") + itemURL
 		}
 		img := firstString(item, "image", "image_url", "featured_image")
+		var imgURLs []string
+		if img != "" {
+			imgURLs = []string{img}
+		}
 		rawMinor := int64(math.Round(priceMajor * 100))
 
 		out = append(out, SourcingCandidate{
@@ -470,6 +519,8 @@ func parsePartnerJSONItems(
 			Title:           title,
 			Brand:           firstString(item, "brand", "vendor"),
 			ImageURL:        img,
+			ImageURLs:       imgURLs,
+			Description:     stripHTMLTags(firstString(item, "description", "short_description", "body_html")),
 			InStock:         true,
 			ConfidenceScore: 90,
 			Pricing:         CalculatePricing(2, rawMinor, 0, cur, targetCurrency, settings, rates),

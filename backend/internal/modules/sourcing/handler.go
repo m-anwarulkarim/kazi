@@ -2,8 +2,6 @@ package sourcing
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -36,6 +36,7 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Hand
 			r.Use(optionalAuth)
 		}
 		r.Post("/search", h.CustomerSearch)
+		r.Get("/item-details", h.GetCandidateItemDetails)
 		r.Post("/orders", h.CreateConciergeOrder)
 		r.Get("/orders/track", h.TrackConciergeOrder)
 	})
@@ -54,6 +55,9 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMiddleware func(http.
 		r.Use(middleware.RequireRole("merchant", "admin", "super_admin"))
 		r.Post("/sourcing/search", h.MerchantSearch)
 		r.Post("/sourcing/import", h.MerchantImport)
+		r.Post("/sourcing/rehost-images", h.MerchantRehostImages)
+		r.Post("/sourcing/purchase-stock", h.MerchantPurchaseStock)
+		r.Post("/sourcing/bulk-quote", h.MerchantBulkQuote)
 	})
 }
 
@@ -67,31 +71,31 @@ type customerSearchReq struct {
 // CustomerSourcingCard intentionally strips supplier URLs, domains, raw supplier cost,
 // commission breakdown, and internal diagnostics so customers see a clean native KAZI experience.
 type CustomerSourcingCard struct {
-	CandidateKey           string  `json:"candidate_key"`
-	Title                  string  `json:"title"`
-	Brand                  string  `json:"brand,omitempty"`
-	ImageURL               string  `json:"image_url,omitempty"`
-	InStock                bool    `json:"in_stock"`
-	Badge                  string  `json:"badge"`
-	OriginCountry          string  `json:"origin_country,omitempty"`
-	DeliveryMethod         string  `json:"delivery_method,omitempty"`
-	ETALabel               string  `json:"eta_label"`
-	ItemPriceMinor         int64   `json:"item_price_minor"`
-	DeliveryChargeMinor    int64   `json:"delivery_charge_minor"`
-	TotalPriceMinor        int64   `json:"total_price_minor"`
-	Currency               string  `json:"currency"`
-	AdvanceMode            string  `json:"advance_mode"`
-	RequiresAdminQuote     bool    `json:"requires_admin_quote,omitempty"`
-	GapSharingApplied      bool    `json:"gap_sharing_applied,omitempty"`
-	GapDiscountMinor       int64   `json:"gap_discount_minor,omitempty"`
-	AdvancePct             float64 `json:"advance_pct"`
-	AdvanceRequiredMinor   int64   `json:"advance_required_minor"`
-	BalanceOnDeliveryMinor int64   `json:"balance_on_delivery_minor"`
-}
-
-func makeCandidateKey(sourceURL, title string) string {
-	sum := sha256.Sum256([]byte(strings.TrimSpace(sourceURL) + "|" + strings.TrimSpace(title)))
-	return hex.EncodeToString(sum[:8])
+	CandidateKey           string   `json:"candidate_key"`
+	Title                  string   `json:"title"`
+	Brand                  string   `json:"brand,omitempty"`
+	ImageURL               string   `json:"image_url,omitempty"`
+	ImageURLs              []string `json:"image_urls,omitempty"`
+	Description            string   `json:"description,omitempty"`
+	Specs                  []string `json:"specs,omitempty"`
+	Rating                 float64  `json:"rating,omitempty"`
+	ReviewCount            int      `json:"review_count,omitempty"`
+	InStock                bool     `json:"in_stock"`
+	Badge                  string   `json:"badge"`
+	OriginCountry          string   `json:"origin_country,omitempty"`
+	DeliveryMethod         string   `json:"delivery_method,omitempty"`
+	ETALabel               string   `json:"eta_label"`
+	ItemPriceMinor         int64    `json:"item_price_minor"`
+	DeliveryChargeMinor    int64    `json:"delivery_charge_minor"`
+	TotalPriceMinor        int64    `json:"total_price_minor"`
+	Currency               string   `json:"currency"`
+	AdvanceMode            string   `json:"advance_mode"`
+	RequiresAdminQuote     bool     `json:"requires_admin_quote,omitempty"`
+	GapSharingApplied      bool     `json:"gap_sharing_applied,omitempty"`
+	GapDiscountMinor       int64    `json:"gap_discount_minor,omitempty"`
+	AdvancePct             float64  `json:"advance_pct"`
+	AdvanceRequiredMinor   int64    `json:"advance_required_minor"`
+	BalanceOnDeliveryMinor int64    `json:"balance_on_delivery_minor"`
 }
 
 // CustomerSearch executes native customer zero-miss sourcing strictly gated by Admin's customer_sourcing_enabled.
@@ -189,15 +193,15 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 				eta = "2–4 days"
 			}
 		}
-		key := makeCandidateKey(item.SourceURL, item.Title)
-		if h.engine.rdb != nil {
-			if rawSnap, merr := json.Marshal(item); merr == nil {
-				_ = h.engine.rdb.Set(r.Context(), "sourcing:candidate:"+key, rawSnap, 60*time.Minute).Err()
-			}
+		key := CacheCandidate(r.Context(), h.engine.rdb, &item)
+		imgCount := len(item.ImageURLs)
+		if imgCount == 0 && strings.TrimSpace(item.ImageURL) != "" {
+			imgCount = 1
 		}
+		proxiedURLs := buildProxiedImageURLs(key, imgCount)
 		proxyImageURL := ""
-		if strings.TrimSpace(item.ImageURL) != "" {
-			proxyImageURL = "/api/v1/sourcing/image?key=" + url.QueryEscape(key)
+		if len(proxiedURLs) > 0 {
+			proxyImageURL = proxiedURLs[0]
 		}
 		badge := "Verified Sourcing"
 		if len(cards) == 0 {
@@ -208,6 +212,11 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 			Title:                  item.Title,
 			Brand:                  item.Brand,
 			ImageURL:               proxyImageURL,
+			ImageURLs:              proxiedURLs,
+			Description:            SanitizeTextForBuyer(item.Description, item.SourceDomain),
+			Specs:                  SanitizeSpecsForBuyer(item.Specs, item.SourceDomain),
+			Rating:                 item.Rating,
+			ReviewCount:            item.ReviewCount,
 			InStock:                item.InStock,
 			Badge:                  badge,
 			OriginCountry:          item.OriginCountry,
@@ -268,17 +277,33 @@ func (h *Handler) ProxyCandidateImage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	raw, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+key).Bytes()
-	if err != nil || len(raw) == 0 {
+	idx, ok := parseImageProxyIdx(r.URL.Query().Get("idx"))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	var item SourcingCandidate
-	if err := json.Unmarshal(raw, &item); err != nil {
+
+	var detail *EnrichedCandidateDetail
+	if rawDetail, err := h.engine.rdb.Get(r.Context(), "sourcing:detail:"+key).Bytes(); err == nil && len(rawDetail) > 0 {
+		var d EnrichedCandidateDetail
+		if err := json.Unmarshal(rawDetail, &d); err == nil {
+			detail = &d
+		}
+	}
+
+	var cand *SourcingCandidate
+	if rawCand, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+key).Bytes(); err == nil && len(rawCand) > 0 {
+		var c SourcingCandidate
+		if err := json.Unmarshal(rawCand, &c); err == nil {
+			cand = &c
+		}
+	}
+
+	imgURL, found := resolveCandidateImageURL(detail, cand, idx)
+	if !found {
 		http.NotFound(w, r)
 		return
 	}
-	imgURL := strings.TrimSpace(item.ImageURL)
 	parsed, err := url.Parse(imgURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
 		http.NotFound(w, r)
@@ -357,22 +382,26 @@ type merchantSearchReq struct {
 }
 
 type MerchantSourcingCandidate struct {
-	Tier                 int    `json:"tier"`
-	SourceDomain         string `json:"source_domain"`
-	SourceURL            string `json:"source_url"`
-	Title                string `json:"title"`
-	Brand                string `json:"brand,omitempty"`
-	ImageURL             string `json:"image_url,omitempty"`
-	InStock              bool   `json:"in_stock"`
-	ConfidenceScore      int    `json:"confidence_score"`
-	SourceCostMinor      int64  `json:"source_cost_minor"`
-	DeliveryChargeMinor  int64  `json:"delivery_charge_minor"`
-	OriginCountry        string `json:"origin_country,omitempty"`
-	DeliveryMethod       string `json:"delivery_method,omitempty"`
-	ETALabel             string `json:"eta_label,omitempty"`
-	SuggestedPriceMinor  int64  `json:"suggested_price_minor"`
-	MaxAllowedPriceMinor int64  `json:"max_allowed_price_minor"`
-	Currency             string `json:"currency"`
+	CandidateKey         string   `json:"candidate_key"`
+	Tier                 int      `json:"tier"`
+	Title                string   `json:"title"`
+	Brand                string   `json:"brand,omitempty"`
+	ImageURL             string   `json:"image_url,omitempty"`
+	ImageURLs            []string `json:"image_urls,omitempty"`
+	Description          string   `json:"description,omitempty"`
+	Specs                []string `json:"specs,omitempty"`
+	Rating               float64  `json:"rating,omitempty"`
+	ReviewCount          int      `json:"review_count,omitempty"`
+	InStock              bool     `json:"in_stock"`
+	ConfidenceScore      int      `json:"confidence_score"`
+	SourceCostMinor      int64    `json:"source_cost_minor"`
+	DeliveryChargeMinor  int64    `json:"delivery_charge_minor"`
+	OriginCountry        string   `json:"origin_country,omitempty"`
+	DeliveryMethod       string   `json:"delivery_method,omitempty"`
+	ETALabel             string   `json:"eta_label,omitempty"`
+	SuggestedPriceMinor  int64    `json:"suggested_price_minor"`
+	MaxAllowedPriceMinor int64    `json:"max_allowed_price_minor"`
+	Currency             string   `json:"currency"`
 }
 
 // MerchantSearch lets a merchant search Tier-2/Tier-3 external products strictly governed by merchant_import_enabled.
@@ -430,16 +459,30 @@ func (h *Handler) MerchantSearch(w http.ResponseWriter, r *http.Request) {
 		if c.Pricing == nil || c.Pricing.SourceCostMinor <= 0 {
 			continue
 		}
+		key := CacheCandidate(r.Context(), h.engine.rdb, &c)
+		imgCount := len(c.ImageURLs)
+		if imgCount == 0 && strings.TrimSpace(c.ImageURL) != "" {
+			imgCount = 1
+		}
+		proxiedURLs := buildProxiedImageURLs(key, imgCount)
+		proxyImg := ""
+		if len(proxiedURLs) > 0 {
+			proxyImg = proxiedURLs[0]
+		}
 		srcCost := c.Pricing.SourceCostMinor
 		maxPrice := int64(math.Round(float64(srcCost) * (1.0 + maxMarkup/100.0)))
 		suggPrice := int64(math.Round(float64(srcCost) * (1.0 + suggestedMarkup/100.0)))
 		items = append(items, MerchantSourcingCandidate{
+			CandidateKey:         key,
 			Tier:                 c.Tier,
-			SourceDomain:         c.SourceDomain,
-			SourceURL:            c.SourceURL,
 			Title:                c.Title,
 			Brand:                c.Brand,
-			ImageURL:             c.ImageURL,
+			ImageURL:             proxyImg,
+			ImageURLs:            proxiedURLs,
+			Description:          SanitizeTextForBuyer(c.Description, c.SourceDomain),
+			Specs:                SanitizeSpecsForBuyer(c.Specs, c.SourceDomain),
+			Rating:               c.Rating,
+			ReviewCount:          c.ReviewCount,
 			InStock:              c.InStock,
 			ConfidenceScore:      c.ConfidenceScore,
 			SourceCostMinor:      srcCost,
@@ -478,21 +521,23 @@ func (h *Handler) MerchantSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 type merchantImportReq struct {
-	Title               string `json:"title"`
-	Brand               string `json:"brand"`
-	Description         string `json:"description"`
-	ImageURL            string `json:"image_url"`
-	CategoryID          string `json:"category_id"`
-	SourceURL           string `json:"source_url"`
-	SourceDomain        string `json:"source_domain"`
-	SourceCostMinor     int64  `json:"source_cost_minor"`
-	SellingPriceMinor   int64  `json:"selling_price_minor"`
-	Currency            string `json:"currency"`
-	SourceTier          int    `json:"source_tier"`
-	OriginCountry       string `json:"origin_country"`
-	DeliveryMethod      string `json:"delivery_method"`
-	ETALabel            string `json:"eta_label"`
-	DeliveryChargeMinor int64  `json:"delivery_charge_minor"`
+	CandidateKey        string   `json:"candidate_key"`
+	Title               string   `json:"title"`
+	Brand               string   `json:"brand"`
+	Description         string   `json:"description"`
+	ImageURL            string   `json:"image_url"`
+	ImageURLs           []string `json:"image_urls"`
+	CategoryID          string   `json:"category_id"`
+	SourceURL           string   `json:"source_url"`
+	SourceDomain        string   `json:"source_domain"`
+	SourceCostMinor     int64    `json:"source_cost_minor"`
+	SellingPriceMinor   int64    `json:"selling_price_minor"`
+	Currency            string   `json:"currency"`
+	SourceTier          int      `json:"source_tier"`
+	OriginCountry       string   `json:"origin_country"`
+	DeliveryMethod      string   `json:"delivery_method"`
+	ETALabel            string   `json:"eta_label"`
+	DeliveryChargeMinor int64    `json:"delivery_charge_minor"`
 }
 
 // MerchantImport adds a sourced external product to the merchant's store catalog,
@@ -520,6 +565,50 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+
+	// Securely resolve authoritative source_url, source_domain, and source_cost_minor from Redis when candidate_key is provided
+	candKey := strings.TrimSpace(req.CandidateKey)
+	if candKey != "" && h.engine.rdb != nil {
+		if rawCand, rerr := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+candKey).Bytes(); rerr == nil && len(rawCand) > 0 {
+			var cached SourcingCandidate
+			if uerr := json.Unmarshal(rawCand, &cached); uerr == nil {
+				if cached.SourceURL != "" {
+					req.SourceURL = cached.SourceURL
+				}
+				if cached.SourceDomain != "" {
+					req.SourceDomain = cached.SourceDomain
+				}
+				if cached.Pricing != nil && cached.Pricing.SourceCostMinor > 0 {
+					req.SourceCostMinor = cached.Pricing.SourceCostMinor
+					if strings.TrimSpace(req.Currency) == "" {
+						req.Currency = cached.Pricing.TargetCurrency
+					}
+					if req.DeliveryChargeMinor <= 0 {
+						req.DeliveryChargeMinor = cached.Pricing.DeliveryChargeMinor
+					}
+				}
+				if strings.TrimSpace(req.Title) == "" {
+					req.Title = cached.Title
+				}
+				if strings.TrimSpace(req.Brand) == "" {
+					req.Brand = cached.Brand
+				}
+				if strings.TrimSpace(req.Description) == "" && cached.Description != "" {
+					req.Description = SanitizeTextForBuyer(cached.Description, cached.SourceDomain)
+				}
+				if strings.TrimSpace(req.OriginCountry) == "" {
+					req.OriginCountry = cached.OriginCountry
+				}
+				if strings.TrimSpace(req.DeliveryMethod) == "" {
+					req.DeliveryMethod = cached.DeliveryMethod
+				}
+				if strings.TrimSpace(req.ETALabel) == "" {
+					req.ETALabel = cached.ETALabel
+				}
+			}
+		}
+	}
+
 	title := strings.TrimSpace(req.Title)
 	if len(title) < 2 {
 		response.Error(w, http.StatusBadRequest, "Product title is required")
@@ -618,11 +707,14 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		deliveryCharge = 0
 	}
 
-	imgArr := "{}"
+	// Always permanently re-host images into /uploads/products/... (never store expiring Redis proxy URLs)
+	fallbackImgs := make([]string, 0, len(req.ImageURLs)+1)
 	if strings.TrimSpace(req.ImageURL) != "" {
-		cleanImg := strings.ReplaceAll(strings.TrimSpace(req.ImageURL), `"`, `\"`)
-		imgArr = fmt.Sprintf(`{"%s"}`, cleanImg)
+		fallbackImgs = append(fallbackImgs, strings.TrimSpace(req.ImageURL))
 	}
+	fallbackImgs = append(fallbackImgs, req.ImageURLs...)
+	permanentImgs := h.rehostCandidateImages(r.Context(), candKey, fallbackImgs)
+	imgArr := formatPGTextArray(permanentImgs)
 
 	var newProductIDStr string
 	if err := h.engine.db.WithContext(r.Context()).Raw(`
@@ -682,6 +774,568 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		"delivery_method":          deliveryMethod,
 		"eta_label":                etaLabel,
 		"delivery_charge_minor":    deliveryCharge,
+		"image_urls":               permanentImgs,
+	})
+}
+
+// --- Permanent Image Re-Hosting & Merchant B2B Sourcing Endpoints ---
+
+func formatPGTextArray(items []string) string {
+	if len(items) == 0 {
+		return "{}"
+	}
+	escaped := make([]string, 0, len(items))
+	for _, s := range items {
+		clean := strings.TrimSpace(s)
+		if clean == "" {
+			continue
+		}
+		clean = strings.ReplaceAll(clean, `\`, `\\`)
+		clean = strings.ReplaceAll(clean, `"`, `\"`)
+		escaped = append(escaped, `"`+clean+`"`)
+	}
+	if len(escaped) == 0 {
+		return "{}"
+	}
+	return "{" + strings.Join(escaped, ",") + "}"
+}
+
+func extForImageContentType(ct string) string {
+	lower := strings.ToLower(strings.TrimSpace(ct))
+	switch {
+	case strings.Contains(lower, "png"):
+		return ".png"
+	case strings.Contains(lower, "webp"):
+		return ".webp"
+	case strings.Contains(lower, "gif"):
+		return ".gif"
+	case strings.Contains(lower, "avif"):
+		return ".avif"
+	default:
+		return ".jpg"
+	}
+}
+
+func resolveUploadRoot() string {
+	uploadRoot := strings.TrimSpace(os.Getenv("UPLOAD_DIR"))
+	if uploadRoot == "" {
+		uploadRoot = "./uploads"
+	}
+	return uploadRoot
+}
+
+func downloadAndSaveProductImage(ctx context.Context, rawURL string, productsDir string) (string, bool) {
+	u := strings.TrimSpace(rawURL)
+	if u == "" {
+		return "", false
+	}
+	// Already a permanent local upload path
+	if strings.HasPrefix(u, "/uploads/products/") && !strings.Contains(u, "..") {
+		return u, true
+	}
+	// Never persist expiring proxy links
+	if strings.HasPrefix(u, "/api/v1/sourcing/image") {
+		return "", false
+	}
+	parsed, err := url.Parse(u)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		return "", false
+	}
+	if isPrivateOrLoopbackHost(parsed.Hostname()) {
+		return "", false
+	}
+
+	dlCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(dlCtx, http.MethodGet, u, nil)
+	if err != nil {
+		return "", false
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; KaziMediaRehost/1.0)")
+	req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8")
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 5<<20))
+	if err != nil || len(data) == 0 {
+		return "", false
+	}
+	ct := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		ct = http.DetectContentType(data)
+	}
+	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		return "", false
+	}
+
+	ext := extForImageContentType(ct)
+	filename := fmt.Sprintf("src_%s%s", strings.ReplaceAll(uuid.NewString(), "-", ""), ext)
+	dstPath := filepath.Join(productsDir, filename)
+	if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+		return "", false
+	}
+	return "/uploads/products/" + filename, true
+}
+
+// rehostCandidateImages downloads up to 6 gallery images for a candidate (from Redis detail/candidate
+// or fallback URLs) and persists them permanently under UPLOAD_DIR/products/, returning /uploads/products/... URLs.
+func (h *Handler) rehostCandidateImages(ctx context.Context, candKey string, fallbackURLs []string) []string {
+	var sourceURLs []string
+
+	// Keep any already-rehosted local /uploads/products/... paths first
+	for _, fu := range fallbackURLs {
+		clean := strings.TrimSpace(fu)
+		if strings.HasPrefix(clean, "/uploads/products/") && !strings.Contains(clean, "..") {
+			sourceURLs = append(sourceURLs, clean)
+		}
+	}
+
+	if len(sourceURLs) == 0 && candKey != "" && h.engine != nil && h.engine.rdb != nil {
+		if rawDetail, err := h.engine.rdb.Get(ctx, "sourcing:detail:"+candKey).Bytes(); err == nil && len(rawDetail) > 0 {
+			var detail EnrichedCandidateDetail
+			if err := json.Unmarshal(rawDetail, &detail); err == nil && len(detail.RawImageURLs) > 0 {
+				sourceURLs = append(sourceURLs, detail.RawImageURLs...)
+			}
+		}
+		if len(sourceURLs) == 0 {
+			if rawCand, err := h.engine.rdb.Get(ctx, "sourcing:candidate:"+candKey).Bytes(); err == nil && len(rawCand) > 0 {
+				var cand SourcingCandidate
+				if err := json.Unmarshal(rawCand, &cand); err == nil {
+					if len(cand.ImageURLs) > 0 {
+						sourceURLs = append(sourceURLs, cand.ImageURLs...)
+					} else if strings.TrimSpace(cand.ImageURL) != "" {
+						sourceURLs = append(sourceURLs, strings.TrimSpace(cand.ImageURL))
+					}
+				}
+			}
+		}
+	}
+
+	if len(sourceURLs) == 0 {
+		for _, fu := range fallbackURLs {
+			clean := strings.TrimSpace(fu)
+			if strings.HasPrefix(clean, "http://") || strings.HasPrefix(clean, "https://") {
+				sourceURLs = append(sourceURLs, clean)
+			}
+		}
+	}
+
+	if len(sourceURLs) == 0 {
+		return []string{}
+	}
+	if len(sourceURLs) > maxGalleryImages {
+		sourceURLs = sourceURLs[:maxGalleryImages]
+	}
+
+	productsDir := filepath.Join(resolveUploadRoot(), "products")
+	if err := os.MkdirAll(productsDir, 0o755); err != nil {
+		return []string{}
+	}
+
+	out := make([]string, 0, len(sourceURLs))
+	seen := make(map[string]struct{}, len(sourceURLs))
+	for _, raw := range sourceURLs {
+		if len(out) >= maxGalleryImages {
+			break
+		}
+		saved, ok := downloadAndSaveProductImage(ctx, raw, productsDir)
+		if !ok || saved == "" {
+			continue
+		}
+		if _, dup := seen[saved]; dup {
+			continue
+		}
+		seen[saved] = struct{}{}
+		out = append(out, saved)
+	}
+	return out
+}
+
+type merchantRehostImagesReq struct {
+	CandidateKey string `json:"candidate_key"`
+}
+
+// MerchantRehostImages downloads and permanently stores up to 6 candidate gallery images in /uploads/products/.
+func (h *Handler) MerchantRehostImages(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.rdb == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	var req merchantRehostImagesReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	key := strings.TrimSpace(req.CandidateKey)
+	if key == "" || len(key) > 64 {
+		response.Error(w, http.StatusBadRequest, "candidate_key is required")
+		return
+	}
+	urls := h.rehostCandidateImages(r.Context(), key, nil)
+	response.Success(w, http.StatusOK, "Images re-hosted permanently", map[string]any{
+		"image_urls": urls,
+	})
+}
+
+type merchantPurchaseStockReq struct {
+	CandidateKey    string `json:"candidate_key"`
+	Quantity        int    `json:"quantity"`
+	DeliveryAddress string `json:"delivery_address"`
+	Notes           string `json:"notes"`
+}
+
+// MerchantPurchaseStock lets a merchant purchase sourced stock for their own inventory.
+func (h *Handler) MerchantPurchaseStock(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.db == nil || h.engine.rdb == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	merchant, err := h.resolveMerchantForActor(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+	settings, _ := ResolveEffectiveSettings(r.Context(), h.engine.db, &merchant.ID, merchant.ZoneID, merchant.CountryID)
+	if !settings.MerchantImportEnabled {
+		response.Error(w, http.StatusForbidden, "External product sourcing is currently disabled by Admin")
+		return
+	}
+
+	var req merchantPurchaseStockReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	candKey := strings.TrimSpace(req.CandidateKey)
+	if candKey == "" {
+		response.Error(w, http.StatusBadRequest, "candidate_key is required")
+		return
+	}
+	qty := req.Quantity
+	if qty < 1 {
+		qty = 1
+	}
+	if qty > 10000 {
+		response.Error(w, http.StatusBadRequest, "Quantity exceeds maximum allowed (10,000)")
+		return
+	}
+	address := strings.TrimSpace(req.DeliveryAddress)
+	if address == "" {
+		_ = h.engine.db.WithContext(r.Context()).Raw(`SELECT COALESCE(address, '') FROM merchants WHERE id = ? LIMIT 1`, merchant.ID).Scan(&address).Error
+		address = strings.TrimSpace(address)
+	}
+	if len(address) < 3 {
+		response.Error(w, http.StatusBadRequest, "Please provide a delivery address")
+		return
+	}
+
+	rawCand, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+candKey).Bytes()
+	if err != nil || len(rawCand) == 0 {
+		response.Error(w, http.StatusGone, "This sourcing quote has expired. Please search again.")
+		return
+	}
+	var cand SourcingCandidate
+	if err := json.Unmarshal(rawCand, &cand); err != nil || cand.Pricing == nil {
+		response.Error(w, http.StatusGone, "This sourcing quote has expired. Please search again.")
+		return
+	}
+	if cand.SourceURL != "" {
+		if ok, _, reason := CheckDomainPolicy(cand.SourceURL, settings.AllowedDomains, settings.BlockedDomains); !ok {
+			response.Error(w, http.StatusForbidden, reason)
+			return
+		}
+	}
+
+	resolvedCountryID, targetCountry, targetCurrency := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
+		CountryID: merchant.CountryID,
+	})
+	rates := LoadFXRates(r.Context(), h.engine.db)
+	pricing := CalculatePricing(
+		cand.Tier,
+		cand.Pricing.RawSourcePriceMinor*int64(qty),
+		cand.Pricing.RawSourceShippingMinor*int64(qty),
+		cand.Pricing.SourceCurrency,
+		targetCurrency,
+		settings,
+		rates,
+	)
+
+	originCountry := strings.ToUpper(strings.TrimSpace(cand.OriginCountry))
+	if originCountry == "" {
+		originCountry = InferOriginCountry(cand.SourceURL, cand.Pricing.SourceCurrency, targetCountry)
+	}
+	_, defaultMethod, defaultETA, _ := EvaluateDeliveryFeasibility(originCountry, targetCountry, settings)
+	deliveryMethod := strings.ToLower(strings.TrimSpace(cand.DeliveryMethod))
+	switch deliveryMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		deliveryMethod = defaultMethod
+	}
+	etaLabel := strings.TrimSpace(cand.ETALabel)
+	if etaLabel == "" {
+		etaLabel = defaultETA
+	}
+
+	permanentImgs := h.rehostCandidateImages(r.Context(), candKey, nil)
+	primaryImg := ""
+	if len(permanentImgs) > 0 {
+		primaryImg = permanentImgs[0]
+	} else {
+		primaryImg = cand.ImageURL
+	}
+	imgJSON, _ := json.Marshal(permanentImgs)
+	sanitizedDesc := SanitizeTextForBuyer(cand.Description, cand.SourceDomain)
+
+	snapshotJSON, _ := json.Marshal(map[string]any{
+		"candidate_key": candKey,
+		"title":         cand.Title,
+		"brand":         cand.Brand,
+		"image_url":     primaryImg,
+		"image_urls":    permanentImgs,
+		"tier":          cand.Tier,
+		"quantity":      qty,
+	})
+
+	orderID := uuid.New()
+	orderCode := fmt.Sprintf("B2B-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(orderID.String()[:4]))
+	sourceTier := cand.Tier
+	if sourceTier != 2 && sourceTier != 3 {
+		sourceTier = 3
+	}
+	notes := strings.TrimSpace(req.Notes)
+
+	if err := h.engine.db.WithContext(r.Context()).Exec(`
+		INSERT INTO external_sourcing_orders (
+			id, order_code, order_kind, customer_id, merchant_id, country_id,
+			source_tier, partner_source_id, source_url, source_domain,
+			product_snapshot, image_urls, description, notes, quantity,
+			source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
+			delivery_charge_minor, advance_pct, requires_admin_quote,
+			origin_country, delivery_method, eta_label,
+			total_price_minor, advance_required_minor, advance_paid_minor,
+			currency, status, payment_method, delivery_address, delivery_notes,
+			created_at, updated_at
+		) VALUES (
+			?, ?, 'merchant_stock_purchase', ?, ?, ?,
+			?, ?, ?, ?,
+			?::jsonb, ?::jsonb, NULLIF(?, ''), NULLIF(?, ''), ?,
+			?, ?, ?, ?,
+			?, ?, ?,
+			NULLIF(?, ''), ?, NULLIF(?, ''),
+			?, ?, 0,
+			?, 'quoted', 'manual_bank', ?, NULLIF(?, ''),
+			now(), now()
+		)
+	`,
+		orderID, orderCode, userID, merchant.ID, resolvedCountryID,
+		sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
+		string(snapshotJSON), string(imgJSON), sanitizedDesc, notes, qty,
+		pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
+		pricing.DeliveryChargeMinor, pricing.AdvancePct, pricing.RequiresAdminQuote,
+		originCountry, deliveryMethod, etaLabel,
+		pricing.TotalPriceMinor, pricing.AdvanceRequiredMinor,
+		pricing.TargetCurrency, address, notes,
+	).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to submit stock purchase order")
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "Stock purchase request submitted", map[string]any{
+		"id":                     orderID,
+		"order_code":             orderCode,
+		"order_kind":             "merchant_stock_purchase",
+		"status":                 "quoted",
+		"quantity":               qty,
+		"total_price_minor":      pricing.TotalPriceMinor,
+		"advance_required_minor": pricing.AdvanceRequiredMinor,
+		"currency":               pricing.TargetCurrency,
+		"image_urls":             permanentImgs,
+		"delivery_address":       address,
+		"notes":                  notes,
+	})
+}
+
+type merchantBulkQuoteReq struct {
+	CandidateKey         string `json:"candidate_key"`
+	Quantity             int    `json:"quantity"`
+	TargetUnitPriceMinor int64  `json:"target_unit_price_minor"`
+	Notes                string `json:"notes"`
+}
+
+// MerchantBulkQuote lets a merchant request a custom B2B bulk wholesale quote from Admin Sourcing Desk.
+func (h *Handler) MerchantBulkQuote(w http.ResponseWriter, r *http.Request) {
+	if h.engine == nil || h.engine.db == nil || h.engine.rdb == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Sourcing engine unavailable")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	merchant, err := h.resolveMerchantForActor(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+	settings, _ := ResolveEffectiveSettings(r.Context(), h.engine.db, &merchant.ID, merchant.ZoneID, merchant.CountryID)
+	if !settings.MerchantImportEnabled {
+		response.Error(w, http.StatusForbidden, "External product sourcing is currently disabled by Admin")
+		return
+	}
+
+	var req merchantBulkQuoteReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	candKey := strings.TrimSpace(req.CandidateKey)
+	if candKey == "" {
+		response.Error(w, http.StatusBadRequest, "candidate_key is required")
+		return
+	}
+	qty := req.Quantity
+	if qty < 1 {
+		response.Error(w, http.StatusBadRequest, "Quantity must be at least 1")
+		return
+	}
+	if qty > 100000 {
+		response.Error(w, http.StatusBadRequest, "Quantity exceeds maximum allowed (100,000)")
+		return
+	}
+
+	rawCand, err := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+candKey).Bytes()
+	if err != nil || len(rawCand) == 0 {
+		response.Error(w, http.StatusGone, "This sourcing quote has expired. Please search again.")
+		return
+	}
+	var cand SourcingCandidate
+	if err := json.Unmarshal(rawCand, &cand); err != nil || cand.Pricing == nil {
+		response.Error(w, http.StatusGone, "This sourcing quote has expired. Please search again.")
+		return
+	}
+
+	resolvedCountryID, targetCountry, targetCurrency := h.engine.resolveTargetCountryAndCurrency(r.Context(), SearchRequest{
+		CountryID: merchant.CountryID,
+	})
+	rates := LoadFXRates(r.Context(), h.engine.db)
+	pricing := CalculatePricing(
+		cand.Tier,
+		cand.Pricing.RawSourcePriceMinor*int64(qty),
+		cand.Pricing.RawSourceShippingMinor*int64(qty),
+		cand.Pricing.SourceCurrency,
+		targetCurrency,
+		settings,
+		rates,
+	)
+
+	originCountry := strings.ToUpper(strings.TrimSpace(cand.OriginCountry))
+	if originCountry == "" {
+		originCountry = InferOriginCountry(cand.SourceURL, cand.Pricing.SourceCurrency, targetCountry)
+	}
+	_, defaultMethod, defaultETA, _ := EvaluateDeliveryFeasibility(originCountry, targetCountry, settings)
+	deliveryMethod := strings.ToLower(strings.TrimSpace(cand.DeliveryMethod))
+	switch deliveryMethod {
+	case "seller_direct", "own_fleet", "courier_api":
+	default:
+		deliveryMethod = defaultMethod
+	}
+	etaLabel := strings.TrimSpace(cand.ETALabel)
+	if etaLabel == "" {
+		etaLabel = defaultETA
+	}
+
+	var address string
+	_ = h.engine.db.WithContext(r.Context()).Raw(`SELECT COALESCE(address, '') FROM merchants WHERE id = ? LIMIT 1`, merchant.ID).Scan(&address).Error
+
+	permanentImgs := h.rehostCandidateImages(r.Context(), candKey, nil)
+	primaryImg := ""
+	if len(permanentImgs) > 0 {
+		primaryImg = permanentImgs[0]
+	} else {
+		primaryImg = cand.ImageURL
+	}
+	imgJSON, _ := json.Marshal(permanentImgs)
+	sanitizedDesc := SanitizeTextForBuyer(cand.Description, cand.SourceDomain)
+
+	snapshotJSON, _ := json.Marshal(map[string]any{
+		"candidate_key": candKey,
+		"title":         cand.Title,
+		"brand":         cand.Brand,
+		"image_url":     primaryImg,
+		"image_urls":    permanentImgs,
+		"tier":          cand.Tier,
+		"quantity":      qty,
+	})
+
+	orderID := uuid.New()
+	orderCode := fmt.Sprintf("RFQ-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(orderID.String()[:4]))
+	sourceTier := cand.Tier
+	if sourceTier != 2 && sourceTier != 3 {
+		sourceTier = 3
+	}
+	var targetUnitPrice *int64
+	if req.TargetUnitPriceMinor > 0 {
+		v := req.TargetUnitPriceMinor
+		targetUnitPrice = &v
+	}
+	notes := strings.TrimSpace(req.Notes)
+
+	if err := h.engine.db.WithContext(r.Context()).Exec(`
+		INSERT INTO external_sourcing_orders (
+			id, order_code, order_kind, customer_id, merchant_id, country_id,
+			source_tier, partner_source_id, source_url, source_domain,
+			product_snapshot, image_urls, description, notes, quantity,
+			target_unit_price_minor,
+			source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
+			delivery_charge_minor, advance_pct, requires_admin_quote,
+			origin_country, delivery_method, eta_label,
+			total_price_minor, advance_required_minor, advance_paid_minor,
+			currency, status, payment_method, delivery_address, delivery_notes,
+			created_at, updated_at
+		) VALUES (
+			?, ?, 'merchant_bulk_quote', ?, ?, ?,
+			?, ?, ?, ?,
+			?::jsonb, ?::jsonb, NULLIF(?, ''), NULLIF(?, ''), ?,
+			?,
+			?, ?, ?, ?,
+			?, ?, true,
+			NULLIF(?, ''), ?, NULLIF(?, ''),
+			?, ?, 0,
+			?, 'quote_requested', 'manual_bank', ?, NULLIF(?, ''),
+			now(), now()
+		)
+	`,
+		orderID, orderCode, userID, merchant.ID, resolvedCountryID,
+		sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
+		string(snapshotJSON), string(imgJSON), sanitizedDesc, notes, qty,
+		targetUnitPrice,
+		pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
+		pricing.DeliveryChargeMinor, pricing.AdvancePct,
+		originCountry, deliveryMethod, etaLabel,
+		pricing.TotalPriceMinor, pricing.AdvanceRequiredMinor,
+		pricing.TargetCurrency, strings.TrimSpace(address), notes,
+	).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to submit bulk quote request")
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "Bulk quote request submitted", map[string]any{
+		"id":                      orderID,
+		"order_code":              orderCode,
+		"order_kind":              "merchant_bulk_quote",
+		"status":                  "quote_requested",
+		"quantity":                qty,
+		"target_unit_price_minor": targetUnitPrice,
+		"total_price_minor":       pricing.TotalPriceMinor,
+		"currency":                pricing.TargetCurrency,
+		"image_urls":              permanentImgs,
+		"notes":                   notes,
 	})
 }
 
@@ -893,12 +1547,21 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		etaLabel = defaultETA
 	}
 
+	orderImgs := dedupeImageURLs(append([]string{cand.ImageURL}, cand.ImageURLs...), maxGalleryImages)
+	if orderImgs == nil {
+		orderImgs = []string{}
+	}
+	orderImgsJSON, _ := json.Marshal(orderImgs)
+	sanitizedDesc := SanitizeTextForBuyer(cand.Description, cand.SourceDomain)
+
 	snapshotJSON, _ := json.Marshal(map[string]any{
-		"title":     cand.Title,
-		"brand":     cand.Brand,
-		"image_url": cand.ImageURL,
-		"tier":      cand.Tier,
-		"quantity":  qty,
+		"candidate_key": candKey,
+		"title":         cand.Title,
+		"brand":         cand.Brand,
+		"image_url":     cand.ImageURL,
+		"image_urls":    orderImgs,
+		"tier":          cand.Tier,
+		"quantity":      qty,
 	})
 
 	orderID := uuid.New()
@@ -958,10 +1621,10 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		}
 		return tx.Exec(`
 			INSERT INTO external_sourcing_orders (
-				id, order_code, customer_id, country_id,
+				id, order_code, order_kind, customer_id, country_id,
 				guest_name, guest_phone, guest_email, guest_token,
 				source_tier, partner_source_id, source_url, source_domain,
-				product_snapshot, quantity,
+				product_snapshot, image_urls, description, quantity,
 				source_cost_minor, commission_minor, inbound_shipping_minor, last_mile_fee_minor,
 				delivery_charge_minor, advance_pct, requires_admin_quote,
 				origin_country, delivery_method, eta_label,
@@ -969,10 +1632,10 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 				currency, status, payment_method, delivery_address, delivery_notes, customer_phone,
 				created_at, updated_at
 			) VALUES (
-				?, ?, ?, ?,
+				?, ?, 'customer_concierge', ?, ?,
 				NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''),
 				?, ?, ?, ?,
-				?::jsonb, ?,
+				?::jsonb, ?::jsonb, NULLIF(?, ''), ?,
 				?, ?, ?, ?,
 				?, ?, ?,
 				NULLIF(?, ''), ?, NULLIF(?, ''),
@@ -984,7 +1647,7 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 			orderID, orderCode, customerIDPtr, countryID,
 			guestName, guestPhone, guestEmail, guestToken,
 			sourceTier, cand.PartnerSourceID, cand.SourceURL, cand.SourceDomain,
-			string(snapshotJSON), qty,
+			string(snapshotJSON), string(orderImgsJSON), sanitizedDesc, qty,
 			pricing.SourceCostMinor, pricing.CommissionMinor, pricing.InboundShippingMinor, pricing.LastMileFeeMinor,
 			pricing.DeliveryChargeMinor, pricing.AdvancePct, pricing.RequiresAdminQuote,
 			originCountry, deliveryMethod, etaLabel,
