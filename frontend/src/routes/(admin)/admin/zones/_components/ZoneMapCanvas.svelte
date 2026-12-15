@@ -204,6 +204,33 @@
 			labelsOverlay = null;
 		}
 		baseLayer = nextLayer;
+		let tileErrCount = 0;
+		let fellBack = false;
+		if (typeof baseLayer.on === 'function') {
+			baseLayer.on('tileerror', () => {
+				tileErrCount += 1;
+				if (fellBack || tileErrCount < 3 || gen !== baseLayerGen || !map || !L) return;
+				fellBack = true;
+				try {
+					map.removeLayer(baseLayer);
+				} catch {
+					// ignore
+				}
+				const fallbackUrl =
+					style === 'dark'
+						? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'
+						: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+				baseLayer = L.tileLayer(fallbackUrl, {
+					maxZoom: 20,
+					maxNativeZoom: 19,
+					attribution: '&copy; OpenStreetMap contributors'
+				});
+				baseLayer.addTo(map);
+				if (typeof baseLayer.bringToBack === 'function') {
+					baseLayer.bringToBack();
+				}
+			});
+		}
 		baseLayer.addTo(map);
 		if (typeof baseLayer.bringToBack === 'function') {
 			baseLayer.bringToBack();

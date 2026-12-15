@@ -110,12 +110,12 @@ func (h *AdminHandler) AddDriverWaypoint(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	db := h.db().WithContext(r.Context())
-	var exists uuid.UUID
-	if err := db.Raw(`SELECT id FROM drivers WHERE id = ? AND deleted_at IS NULL`, driverID).Scan(&exists).Error; err != nil {
+	var existsStr string
+	if err := db.Raw(`SELECT id::text FROM drivers WHERE id = ? AND deleted_at IS NULL`, driverID).Scan(&existsStr).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to look up driver")
 		return
 	}
-	if exists == uuid.Nil {
+	if strings.TrimSpace(existsStr) == "" {
 		response.Error(w, http.StatusNotFound, "Rider not found")
 		return
 	}

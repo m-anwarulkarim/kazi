@@ -189,7 +189,7 @@ const liveDriverActiveJobsSQL = `
 		COALESCE(NULLIF(rt.currency, ''), NULLIF(rdc.currency_code, ''), '') AS currency,
 		COALESCE(rt.payment_method, '') AS payment_method, '' AS payment_status,
 		'' AS parcel_category, '' AS parcel_notes, 0::float8 AS parcel_weight_kg, false AS parcel_is_fragile,
-		'/admin/dispatch?search=' || rt.id::text AS href, rt.created_at
+		'/admin/dispatch' || chr(63) || 'search=' || rt.id::text AS href, rt.created_at
 	FROM ride_trips rt
 	LEFT JOIN users ru ON ru.id = rt.rider_id
 	LEFT JOIN drivers rd ON rd.id = rt.driver_id
@@ -216,7 +216,7 @@ const liveDriverActiveJobsSQL = `
 		COALESCE(p.payment_method, '') AS payment_method, '' AS payment_status,
 		COALESCE(p.parcel_category, '') AS parcel_category, COALESCE(p.notes, '') AS parcel_notes,
 		COALESCE(p.weight_kg, 0)::float8 AS parcel_weight_kg, COALESCE(p.is_fragile, false) AS parcel_is_fragile,
-		'/admin/dispatch?search=' || COALESCE(NULLIF(p.tracking_code, ''), p.id::text) AS href, p.created_at
+		'/admin/dispatch' || chr(63) || 'search=' || COALESCE(NULLIF(p.tracking_code, ''), p.id::text) AS href, p.created_at
 	FROM parcel_orders p
 	LEFT JOIN merchants pm ON pm.id = p.merchant_id
 	LEFT JOIN countries pmc ON pmc.id = pm.country_id
