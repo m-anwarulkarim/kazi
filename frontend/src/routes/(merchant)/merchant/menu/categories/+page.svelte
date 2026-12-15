@@ -46,6 +46,8 @@
 		fetchMenu,
 		fetchCategoryTree,
 		fetchCategoryPolicy,
+		canMerchantEditCategory,
+		canMerchantDeleteCategory,
 		isMerchantCategoryProtected,
 		DEFAULT_MERCHANT_CATEGORY_POLICY,
 		UNCATEGORIZED_ID,
@@ -79,6 +81,8 @@
 		siblings: CategoryTreeItem[];
 		siblingIndex: number;
 		isProtected: boolean;
+		canEdit: boolean;
+		canDelete: boolean;
 	}
 
 	const itemCountMap = $derived.by(() => {
@@ -129,7 +133,9 @@
 			const children = node.children ?? [];
 			const hasChildren = children.length > 0;
 			const isExpanded = hasChildren && (forceOpen || expanded.has(node.id));
-			const isProtected = isMerchantCategoryProtected(node, pol);
+			const canEdit = canMerchantEditCategory(node, pol);
+			const canDelete = canMerchantDeleteCategory(node, pol);
+			const isProtected = !canEdit && !canDelete;
 			rows.push({
 				node,
 				cat,
@@ -140,7 +146,9 @@
 				itemCount: countMap.get(node.id) ?? 0,
 				siblings: ordered,
 				siblingIndex: idx,
-				isProtected
+				isProtected,
+				canEdit,
+				canDelete
 			});
 			if (isExpanded) {
 				rows.push(
@@ -799,7 +807,7 @@
 										<span>{itemSingularShort}</span>
 									</button>
 
-									{#if !row.isProtected}
+									{#if row.canEdit || row.canDelete}
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger
 												class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
@@ -809,11 +817,13 @@
 												<MoreVertical class="w-4 h-4" />
 											</DropdownMenu.Trigger>
 											<DropdownMenu.Content align="end" class="w-52">
-												<DropdownMenu.Item
-													onSelect={() => goto(`/merchant/menu/categories/${cat.id}/edit`)}
-												>
-													<Pencil class="w-3.5 h-3.5" /> Edit
-												</DropdownMenu.Item>
+												{#if row.canEdit}
+													<DropdownMenu.Item
+														onSelect={() => goto(`/merchant/menu/categories/${cat.id}/edit`)}
+													>
+														<Pencil class="w-3.5 h-3.5" /> Edit
+													</DropdownMenu.Item>
+												{/if}
 												{#if policy.can_create_subcategory && cat.allow_merchant_subcategories !== false}
 													<DropdownMenu.Item
 														onSelect={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
@@ -826,13 +836,15 @@
 												>
 													<Plus class="w-3.5 h-3.5" /> {terminology.addItemLabel}
 												</DropdownMenu.Item>
-												<DropdownMenu.Separator />
-												<DropdownMenu.Item
-													variant="destructive"
-													onSelect={() => (deleteTarget = row)}
-												>
-													<Trash2 class="w-3.5 h-3.5" /> Delete
-												</DropdownMenu.Item>
+												{#if row.canDelete}
+													<DropdownMenu.Separator />
+													<DropdownMenu.Item
+														variant="destructive"
+														onSelect={() => (deleteTarget = row)}
+													>
+														<Trash2 class="w-3.5 h-3.5" /> Delete
+													</DropdownMenu.Item>
+												{/if}
 											</DropdownMenu.Content>
 										</DropdownMenu.Root>
 									{/if}

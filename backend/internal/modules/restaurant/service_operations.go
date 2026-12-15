@@ -567,7 +567,7 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 	if err := s.db.WithContext(ctx).Where("id = ? AND merchant_id = ?", catID, merchantID).First(&existing).Error; err != nil {
 		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "Category not found.")
 	}
-	if isCategoryProtectedFromMerchant(&existing, pol) {
+	if !canMerchantEditCategory(&existing, pol) {
 		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "This root category is protected by admin and cannot be edited. You can still add subcategories under it.")
 	}
 
@@ -683,7 +683,7 @@ func (s *restaurantService) DeleteMerchantCategory(ctx context.Context, merchant
 	if err := s.db.WithContext(ctx).Where("id = ? AND merchant_id = ?", catID, merchantID).First(&existing).Error; err != nil {
 		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "Category not found.")
 	}
-	if isCategoryProtectedFromMerchant(&existing, pol) {
+	if !canMerchantDeleteCategory(&existing, pol) {
 		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "Admin-assigned or locked root categories cannot be deleted.")
 	}
 	if err := s.repo.DeleteCategoryTree(ctx, merchantID, catID); err != nil {

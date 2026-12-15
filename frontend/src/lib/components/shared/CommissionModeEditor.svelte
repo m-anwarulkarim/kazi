@@ -13,9 +13,12 @@
 		const parsed: Array<{ min: number; max: number | null; rateType: string; rateVal: number }> = [];
 		for (let i = 0; i < tiers.length; i++) {
 			const t = tiers[i];
-			const min = parseFloat(t.min_major);
-			const max = t.max_major.trim() === '' ? null : parseFloat(t.max_major);
-			const rv = parseFloat(t.rate_value);
+			const minStr = String(t.min_major ?? '').trim();
+			const maxStr = String(t.max_major ?? '').trim();
+			const rateStr = String(t.rate_value ?? '').trim();
+			const min = minStr === '' ? NaN : parseFloat(minStr);
+			const max = maxStr === '' ? null : parseFloat(maxStr);
+			const rv = rateStr === '' ? NaN : parseFloat(rateStr);
 			if (!Number.isFinite(min) || min < 0) {
 				return `Tier ${i + 1}: enter a valid non-negative Min ${basis === 'quantity' ? 'quantity' : 'amount'}.`;
 			}
@@ -49,11 +52,14 @@
 
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { fieldErrorClass } from '$lib/utils/form-errors';
 	import {
 		AlertCircle,
 		Banknote,
 		Calculator,
+		ChevronDown,
+		ChevronUp,
 		Infinity as InfinityIcon,
 		Layers,
 		Package,
@@ -104,10 +110,40 @@
 		}
 	});
 
+	function sanitizeNumericDraft(raw: string, allowDecimal = true): string {
+		let s = String(raw ?? '').replace(allowDecimal ? /[^0-9.]/g : /[^0-9]/g, '');
+		if (allowDecimal) {
+			const firstDot = s.indexOf('.');
+			if (firstDot !== -1) {
+				s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\./g, '');
+			}
+		}
+		return s;
+	}
+
+	function stepTierField(
+		idx: number,
+		field: 'min_major' | 'max_major' | 'rate_value',
+		delta: number,
+		maxCap?: number
+	) {
+		const row = tiers[idx];
+		if (!row) return;
+		const curStr = String(row[field] ?? '').trim();
+		const cur = curStr === '' ? 0 : parseFloat(curStr);
+		const base = Number.isFinite(cur) ? cur : 0;
+		let next = Math.max(0, base + delta);
+		if (maxCap !== undefined) next = Math.min(maxCap, next);
+		const formatted = Number.isInteger(next) ? String(next) : String(Number(next.toFixed(2)));
+		row[field] = formatted;
+		onClearError?.('tiers');
+	}
+
 	function addTier() {
 		onClearError?.('tiers');
 		const last = tiers[tiers.length - 1];
-		const nextMin = last?.max_major && last.max_major.trim() !== '' ? last.max_major : tierBasis === 'quantity' ? '1' : '0';
+		const lastMax = String(last?.max_major ?? '').trim();
+		const nextMin = lastMax !== '' ? lastMax : tierBasis === 'quantity' ? '1' : '0';
 		tiers = [
 			...tiers,
 			{ min_major: nextMin, max_major: '', rate_type: 'percentage', rate_value: '10' }
@@ -153,13 +189,14 @@
 		} else {
 			const metric = tierBasis === 'quantity' ? qty : totalBase;
 			const matched = tiers.find((t) => {
-				const min = parseFloat(t.min_major);
-				const max = t.max_major.trim() === '' ? null : parseFloat(t.max_major);
+				const min = parseFloat(String(t.min_major ?? '').trim());
+				const maxStr = String(t.max_major ?? '').trim();
+				const max = maxStr === '' ? null : parseFloat(maxStr);
 				if (!Number.isFinite(min)) return false;
 				return metric >= min && (max === null || metric < max);
 			});
 			if (matched) {
-				const rv = Math.max(0, parseFloat(matched.rate_value) || 0);
+				const rv = Math.max(0, parseFloat(String(matched.rate_value ?? '').trim()) || 0);
 				if (matched.rate_type === 'flat_amount') {
 					commission = applyPer === 'item' ? rv * qty : rv;
 					label = `${currencySymbol}${rv.toFixed(2)} flat`;
@@ -342,64 +379,151 @@
 							<label for="tier-min-{idx}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 sm:hidden">
 								Min {tierBasis === 'quantity' ? 'Qty' : currencySymbol}
 							</label>
-							<input
-								id="tier-min-{idx}"
-								type="number"
-								step={tierBasis === 'quantity' ? '1' : '0.01'}
-								min={0}
-								bind:value={tier.min_major}
-								oninput={() => onClearError?.('tiers')}
-								placeholder={tierBasis === 'quantity' ? 'Min qty' : `Min (${currencySymbol})`}
-								class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
-							/>
-						</div>
-
-						<div class="sm:col-span-3 relative">
-							<label for="tier-max-{idx}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 sm:hidden">
-								Max {tierBasis === 'quantity' ? 'Qty' : currencySymbol}
-							</label>
-							<input
-								id="tier-max-{idx}"
-								type="number"
-								step={tierBasis === 'quantity' ? '1' : '0.01'}
-								min={0}
-								bind:value={tier.max_major}
-								oninput={() => onClearError?.('tiers')}
-								placeholder="Max (∞)"
-								class="w-full h-9 pl-2.5 pr-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
-							/>
-							{#if tier.max_major.trim() === ''}
-								<InfinityIcon class="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 sm:top-1/2 -translate-y-1/2 pointer-events-none" />
-							{/if}
+							<div class="relative flex items-center">
+								<input
+									id="tier-min-{idx}"
+									type="text"
+									inputmode={tierBasis === 'quantity' ? 'numeric' : 'decimal'}
+									value={tier.min_major}
+									oninput={(e) => {
+										const clean = sanitizeNumericDraft((e.currentTarget as HTMLInputElement).value, tierBasis !== 'quantity');
+										tier.min_major = clean;
+										(e.currentTarget as HTMLInputElement).value = clean;
+										onClearError?.('tiers');
+									}}
+									placeholder={tierBasis === 'quantity' ? 'Min qty' : `Min (${currencySymbol})`}
+									class="w-full h-9 pl-2.5 pr-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+								/>
+								<div class="absolute right-1 inset-y-1 flex flex-col justify-center">
+									<button
+										type="button"
+										tabindex={-1}
+										aria-label="Increase min"
+										onclick={() => stepTierField(idx, 'min_major', tierBasis === 'quantity' ? 1 : 50)}
+										class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+									>
+										<ChevronUp class="w-3 h-3" />
+									</button>
+									<button
+										type="button"
+										tabindex={-1}
+										aria-label="Decrease min"
+										onclick={() => stepTierField(idx, 'min_major', tierBasis === 'quantity' ? -1 : -50)}
+										class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+									>
+										<ChevronDown class="w-3 h-3" />
+									</button>
+								</div>
+							</div>
 						</div>
 
 						<div class="sm:col-span-3">
-							<select
-								bind:value={tier.rate_type}
-								onchange={() => onClearError?.('tiers')}
-								aria-label="Tier {idx + 1} rate type"
-								class="w-full h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-slate-100"
-							>
-								<option value="percentage">Percentage (%)</option>
-								<option value="flat_amount">Fixed ({currencySymbol})</option>
-							</select>
+							<label for="tier-max-{idx}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 sm:hidden">
+								Max {tierBasis === 'quantity' ? 'Qty' : currencySymbol}
+							</label>
+							<div class="relative flex items-center">
+								<input
+									id="tier-max-{idx}"
+									type="text"
+									inputmode={tierBasis === 'quantity' ? 'numeric' : 'decimal'}
+									value={tier.max_major}
+									oninput={(e) => {
+										const clean = sanitizeNumericDraft((e.currentTarget as HTMLInputElement).value, tierBasis !== 'quantity');
+										tier.max_major = clean;
+										(e.currentTarget as HTMLInputElement).value = clean;
+										onClearError?.('tiers');
+									}}
+									placeholder="Max (∞)"
+									class="w-full h-9 pl-2.5 pr-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+								/>
+								{#if String(tier.max_major ?? '').trim() === ''}
+									<InfinityIcon class="w-3.5 h-3.5 text-slate-400 absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none" />
+								{/if}
+								<div class="absolute right-1 inset-y-1 flex flex-col justify-center">
+									<button
+										type="button"
+										tabindex={-1}
+										aria-label="Increase max"
+										onclick={() => stepTierField(idx, 'max_major', tierBasis === 'quantity' ? 1 : 50)}
+										class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+									>
+										<ChevronUp class="w-3 h-3" />
+									</button>
+									<button
+										type="button"
+										tabindex={-1}
+										aria-label="Decrease max"
+										onclick={() => stepTierField(idx, 'max_major', tierBasis === 'quantity' ? -1 : -50)}
+										class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+									>
+										<ChevronDown class="w-3 h-3" />
+									</button>
+								</div>
+							</div>
 						</div>
 
-						<div class="sm:col-span-2 relative">
+						<div class="sm:col-span-3">
+							<Select.Root
+								type="single"
+								value={tier.rate_type}
+								onValueChange={(v) => {
+									if (v === 'percentage' || v === 'flat_amount') {
+										tier.rate_type = v;
+										onClearError?.('tiers');
+									}
+								}}
+							>
+								<Select.Trigger
+									aria-label="Tier {idx + 1} rate type"
+									class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-slate-100"
+								>
+									{tier.rate_type === 'flat_amount' ? `Fixed (${currencySymbol})` : 'Percentage (%)'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="percentage" label="Percentage (%)">Percentage (%)</Select.Item>
+									<Select.Item value="flat_amount" label="Fixed ({currencySymbol})">Fixed ({currencySymbol})</Select.Item>
+								</Select.Content>
+							</Select.Root>
+						</div>
+
+						<div class="sm:col-span-2 relative flex items-center">
 							<input
-								type="number"
-								step="0.01"
-								min={0}
-								max={tier.rate_type === 'percentage' ? 100 : undefined}
-								bind:value={tier.rate_value}
-								oninput={() => onClearError?.('tiers')}
+								type="text"
+								inputmode="decimal"
+								value={tier.rate_value}
+								oninput={(e) => {
+									const clean = sanitizeNumericDraft((e.currentTarget as HTMLInputElement).value, true);
+									tier.rate_value = clean;
+									(e.currentTarget as HTMLInputElement).value = clean;
+									onClearError?.('tiers');
+								}}
 								placeholder="Rate"
 								aria-label="Tier {idx + 1} rate value"
-								class="w-full h-9 pl-2.5 pr-6 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+								class="w-full h-9 pl-2.5 pr-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 							/>
-							<span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
+							<span class="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
 								{tier.rate_type === 'percentage' ? '%' : currencySymbol}
 							</span>
+							<div class="absolute right-0.5 inset-y-1 flex flex-col justify-center">
+								<button
+									type="button"
+									tabindex={-1}
+									aria-label="Increase rate"
+									onclick={() => stepTierField(idx, 'rate_value', 1, tier.rate_type === 'percentage' ? 100 : undefined)}
+									class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+								>
+									<ChevronUp class="w-3 h-3" />
+								</button>
+								<button
+									type="button"
+									tabindex={-1}
+									aria-label="Decrease rate"
+									onclick={() => stepTierField(idx, 'rate_value', -1, tier.rate_type === 'percentage' ? 100 : undefined)}
+									class="h-3.5 w-4 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+								>
+									<ChevronDown class="w-3 h-3" />
+								</button>
+							</div>
 						</div>
 
 						<div class="sm:col-span-1 flex justify-end sm:justify-center">

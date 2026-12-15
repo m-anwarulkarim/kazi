@@ -100,6 +100,14 @@
 	}
 
 	function resolveTargetLabel(rule: CommissionRule): string {
+		if (rule.rule_type === 'country') {
+			if (rule.country_name) return rule.country_code ? `${rule.country_name} (${rule.country_code})` : rule.country_name;
+			const cn = (targets.countries ?? []).find((item) => item.id === rule.country_id);
+			return cn ? `${cn.name} (${cn.code})` : rule.country_id?.slice(0, 8) || '—';
+		}
+		if (rule.rule_type === 'city') {
+			return rule.city_name || '—';
+		}
 		if (rule.rule_type === 'zone') {
 			if (rule.zone_name) return rule.zone_name;
 			const z = targets.zones.find((item) => item.id === rule.zone_id);
@@ -266,6 +274,16 @@
 			key: 'global' as const,
 			label: t('comm_type_global'),
 			count: rules.filter((r) => r.rule_type === 'global').length
+		},
+		{
+			key: 'country' as const,
+			label: 'Country',
+			count: rules.filter((r) => r.rule_type === 'country').length
+		},
+		{
+			key: 'city' as const,
+			label: 'City',
+			count: rules.filter((r) => r.rule_type === 'city').length
 		},
 		{
 			key: 'zone' as const,

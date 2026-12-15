@@ -6,7 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
-	import { BadgeDollarSign, Calendar, Globe, MapPin, Package, SlidersHorizontal, Store, Tag, Target } from 'lucide-svelte';
+	import { BadgeDollarSign, Building2, Calendar, Flag, Globe, MapPin, Package, SlidersHorizontal, Store, Tag, Target } from 'lucide-svelte';
 	import CommissionModeEditor, { validateTierDrafts, type TierDraft } from '$lib/components/shared/CommissionModeEditor.svelte';
 	import type { CommissionRule, CommissionTier, RuleTargets } from '../types';
 	import { cleanRuleText, formatBusinessTypeBadge, formatPaisa, toDateTimeLocal } from '../helpers';
@@ -32,11 +32,11 @@
 		onSave: (payload: Record<string, unknown>) => void | Promise<void>;
 	} = $props();
 
-	type ScopeType = 'product' | 'category' | 'merchant' | 'zone' | 'global';
+	type ScopeType = 'product' | 'category' | 'merchant' | 'zone' | 'city' | 'country' | 'global';
 	type CalcType = 'percentage' | 'flat_amount' | 'tiered';
 
 	const initialRuleType = (
-		initialRule && ['product', 'category', 'merchant', 'zone', 'global'].includes(initialRule.rule_type)
+		initialRule && ['product', 'category', 'merchant', 'zone', 'city', 'country', 'global'].includes(initialRule.rule_type)
 			? initialRule.rule_type
 			: 'global'
 	) as ScopeType;
@@ -55,6 +55,8 @@
 	let calcType = $state<CalcType>(initialCalcType);
 	let tierBasis = $state<'amount' | 'quantity'>(initialTierBasis);
 	let applyPer = $state<'order' | 'item'>((initialRule?.apply_per === 'item' ? 'item' : 'order'));
+	let countryId = $state(initialRule?.country_id ?? '');
+	let cityName = $state(initialRule?.city_name ?? '');
 	let zoneId = $state(initialRule?.zone_id ?? '');
 	let merchantId = $state(initialRule?.merchant_id ?? '');
 	let categoryId = $state(initialRule?.category_id ?? '');
@@ -70,6 +72,12 @@
 	let isActive = $state(initialRule ? Boolean(initialRule.is_active) : true);
 	let fieldErrors = $state<FieldErrors>({});
 
+	const selectedCountryObj = $derived(
+		countryId ? (targets.countries ?? []).find((c) => c.id === countryId) ?? null : null
+	);
+	const selectedCityObj = $derived(
+		cityName ? (targets.cities ?? []).find((c) => c.name.toLowerCase() === cityName.toLowerCase()) ?? null : null
+	);
 	const selectedMerchantObj = $derived(
 		merchantId ? targets.merchants.find((m) => m.id === merchantId) ?? null : null
 	);
@@ -84,6 +92,8 @@
 		selectedProductObj?.currency ||
 			selectedMerchantObj?.currency ||
 			selectedZoneObj?.currency ||
+			selectedCityObj?.currency ||
+			selectedCountryObj?.currency_code ||
 			initialRule?.currency ||
 			country.current?.currency_code ||
 			'BDT'
@@ -141,8 +151,30 @@
 		{ id: 'category', label: 'Category', desc: 'Menu or global category', rank: '#2', icon: Tag },
 		{ id: 'merchant', label: 'Store', desc: 'Specific merchant', rank: '#3', icon: Store },
 		{ id: 'zone', label: 'Zone', desc: 'Delivery zone', rank: '#4', icon: MapPin },
-		{ id: 'global', label: 'Global', desc: 'Platform default', rank: '#5 Base', icon: Globe }
+		{ id: 'city', label: 'City', desc: 'City-wide default', rank: '#5', icon: Building2 },
+		{ id: 'country', label: 'Country', desc: 'Market / country', rank: '#6', icon: Flag },
+		{ id: 'global', label: 'Global', desc: 'Platform default', rank: '#7 Base', icon: Globe }
 	];
+
+	const countryDropdownOptions = $derived<FilterOption[]>(
+		(targets.countries ?? []).map((c) => ({
+			value: c.id,
+			label: c.name,
+			sublabel: c.code,
+			badge: c.currency_code || undefined,
+			dotColor: 'indigo'
+		}))
+	);
+
+	const cityDropdownOptions = $derived<FilterOption[]>(
+		(targets.cities ?? []).map((c) => ({
+			value: c.name,
+			label: c.name,
+			sublabel: c.country_code || undefined,
+			badge: c.currency || undefined,
+			dotColor: 'amber'
+		}))
+	);
 
 	const zoneDropdownOptions = $derived<FilterOption[]>(
 		targets.zones.map((z) => ({
@@ -197,6 +229,12 @@
 		const trimmedName = name.trim();
 		if (!trimmedName) {
 			nextErrors.name = 'Rule name is required.';
+		}
+		if (ruleType === 'country' && !countryId) {
+			nextErrors.country_id = 'Please select a target country.';
+		}
+		if (ruleType === 'city' && !cityName.trim()) {
+			nextErrors.city_name = 'Please select or enter a target city.';
 		}
 		if (ruleType === 'zone' && !zoneId) {
 			nextErrors.zone_id = 'Please select a target zone.';
@@ -257,6 +295,8 @@
 
 		const fieldOrder = [
 			'name',
+			'country_id',
+			'city_name',
 			'zone_id',
 			'merchant_id',
 			'category_id',
@@ -293,6 +333,11 @@
 			is_active: isActive
 		};
 
+		if (ruleType === 'country') payload.country_id = countryId;
+		if (ruleType === 'city') {
+			payload.city_name = cityName.trim();
+			if (countryId) payload.country_id = countryId;
+		}
 		if (ruleType === 'zone') payload.zone_id = zoneId;
 		if (ruleType === 'merchant') payload.merchant_id = merchantId;
 		if (ruleType === 'category') {
@@ -381,7 +426,7 @@
 
 				<div class="space-y-2 sm:col-span-2">
 					<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Rule Scope</span>
-					<div class="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="Rule Scope">
+					<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2" role="radiogroup" aria-label="Rule Scope">
 						{#each SCOPE_CARDS as sc (sc.id)}
 							{@const Icon = sc.icon}
 							{@const selected = ruleType === sc.id}
@@ -391,6 +436,8 @@
 								aria-checked={selected}
 								onclick={() => {
 									ruleType = sc.id;
+									clearFieldError('country_id');
+									clearFieldError('city_name');
 									clearFieldError('zone_id');
 									clearFieldError('merchant_id');
 									clearFieldError('category_id');
@@ -412,6 +459,59 @@
 						{/each}
 					</div>
 				</div>
+
+				{#if ruleType === 'country'}
+					<div class="space-y-1.5 sm:col-span-2" data-field="country_id">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target Country <span class="text-rose-500">*</span></span>
+						<FilterDropdown
+							value={countryId || 'ALL'}
+							options={countryDropdownOptions}
+							allLabel="Select Country..."
+							placeholder="Search country..."
+							icon={Flag}
+							widthClass="w-full"
+							menuWidthClass="w-80"
+							onchange={(v) => {
+								countryId = v === 'ALL' ? '' : v;
+								clearFieldError('country_id');
+							}}
+						/>
+						{#if fieldErrors.country_id}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.country_id}</p>
+						{/if}
+					</div>
+				{/if}
+
+				{#if ruleType === 'city'}
+					<div class="space-y-1.5 sm:col-span-2" data-field="city_name">
+						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Target City <span class="text-rose-500">*</span></span>
+						{#if cityDropdownOptions.length > 0}
+							<FilterDropdown
+								value={cityName || 'ALL'}
+								options={cityDropdownOptions}
+								allLabel="Select City..."
+								placeholder="Search city..."
+								icon={Building2}
+								widthClass="w-full"
+								menuWidthClass="w-80"
+								onchange={(v) => {
+									cityName = v === 'ALL' ? '' : v;
+									clearFieldError('city_name');
+								}}
+							/>
+						{/if}
+						<input
+							type="text"
+							bind:value={cityName}
+							oninput={() => clearFieldError('city_name')}
+							placeholder="Or type exact city name (e.g. London, Dhaka, Chattogram)"
+							class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.city_name))}"
+						/>
+						{#if fieldErrors.city_name}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.city_name}</p>
+						{/if}
+					</div>
+				{/if}
 
 				{#if ruleType === 'zone'}
 					<div class="space-y-1.5 sm:col-span-2" data-field="zone_id">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
+  import { country } from "$lib/stores/country.svelte";
   import { formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
@@ -18,15 +19,21 @@
     X,
     RefreshCw,
     Layers,
+    Globe,
+    MapPin,
+    RotateCcw,
   } from "lucide-svelte";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import type {
+    AdminRootProtection,
     CategoryGovernanceOverview,
     CategoryGovernancePolicy,
+    CountryCategoryPolicySummary,
     MerchantCategoryGovernanceItem,
     MerchantCategoryMode,
     MerchantOverrideMode,
@@ -46,12 +53,28 @@
 
   let policy = $state<CategoryGovernancePolicy>({
     default_merchant_mode: "full_access",
+    admin_root_protection: "lock_both",
     protect_admin_roots: true,
     allow_merchant_reorder: true,
     allow_merchant_icon_upload: true,
   });
 
+  let selectedCountryScope = $state<string>("global"); // "global" | country UUID
+  let countryPolicies = $state<CountryCategoryPolicySummary[]>([]);
   let merchants = $state<MerchantCategoryGovernanceItem[]>([]);
+
+  let availableCountries = $derived(
+    country.countries.filter((c) => c.id && c.id.length > 0),
+  );
+  let selectedCountryLabel = $derived.by(() => {
+    if (selectedCountryScope === "global") return "Global Fallback (All Markets)";
+    const found = availableCountries.find((c) => c.id === selectedCountryScope);
+    return found ? `${found.name} (${found.code})` : "Global Fallback (All Markets)";
+  });
+  let currentRootProtection = $derived<AdminRootProtection>(
+    policy.admin_root_protection ||
+      (policy.protect_admin_roots ? "lock_both" : "unlocked"),
+  );
 
   // Per-merchant filter state
   let merchantSearch = $state("");
@@ -107,15 +130,26 @@
   let seedList = $state<SeedChip[]>([...PRESET_TEMPLATES.food.items]);
   let customRootName = $state("");
 
-  async function loadGovernance() {
+  async function loadGovernance(scopeOverride?: string) {
+    const scope = scopeOverride ?? selectedCountryScope;
     loading = true;
     try {
+      const qs =
+        scope && scope !== "global"
+          ? `?country_id=${encodeURIComponent(scope)}`
+          : "";
       const res = await api.get<CategoryGovernanceOverview>(
-        "/admin/catalog/category-governance",
+        `/admin/catalog/category-governance${qs}`,
       );
       if (res.success && res.data) {
-        policy = res.data.policy;
+        policy = {
+          ...res.data.policy,
+          admin_root_protection:
+            res.data.policy.admin_root_protection ||
+            (res.data.policy.protect_admin_roots ? "lock_both" : "unlocked"),
+        };
         policyMode = res.data.policy.default_merchant_mode;
+        countryPolicies = res.data.country_policies || [];
         merchants = res.data.merchants || [];
         if (!targetMerchantId && merchants.length > 0) {
           targetMerchantId = merchants[0].merchant_id;
@@ -130,10 +164,30 @@
     }
   }
 
-  onMount(loadGovernance);
+  onMount(async () => {
+    await country.init();
+    const active = availableCountries.find((c) => c.code === country.current?.code);
+    if (active?.id) {
+      selectedCountryScope = active.id;
+    }
+    await loadGovernance(selectedCountryScope);
+  });
 
   async function saveGlobalPolicy(nextPatch?: Partial<CategoryGovernancePolicy>) {
-    const next: CategoryGovernancePolicy = { ...policy, ...nextPatch };
+    const mergedProtection: AdminRootProtection =
+      nextPatch?.admin_root_protection ??
+      (nextPatch?.protect_admin_roots !== undefined
+        ? nextPatch.protect_admin_roots
+          ? "lock_both"
+          : "unlocked"
+        : currentRootProtection);
+    const next: CategoryGovernancePolicy = {
+      ...policy,
+      ...nextPatch,
+      admin_root_protection: mergedProtection,
+      protect_admin_roots: mergedProtection !== "unlocked",
+      country_id: selectedCountryScope !== "global" ? selectedCountryScope : null,
+    };
     policy = next;
     policyMode = next.default_merchant_mode;
     savingPolicy = true;
@@ -143,16 +197,19 @@
         next,
       );
       if (res.success) {
-        // Refresh effective modes locally
-        merchants = merchants.map((m) => ({
-          ...m,
-          effective_mode:
-            m.override_mode === "inherit"
-              ? next.default_merchant_mode
-              : (m.override_mode as MerchantCategoryMode),
-        }));
+        if (res.data) {
+          policy = {
+            ...res.data,
+            admin_root_protection:
+              res.data.admin_root_protection ||
+              (res.data.protect_admin_roots ? "lock_both" : "unlocked"),
+          };
+        }
+        await loadGovernance(selectedCountryScope);
         toast.success(
-          t('ui_category_governance_policy_saved'),
+          next.reset_to_global
+            ? "Country policy reset to Global Fallback"
+            : t('ui_category_governance_policy_saved'),
         );
       } else {
         toast.error(res.error || (t('save_failed')));
@@ -364,11 +421,64 @@
         </div>
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onclick={loadGovernance}
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="w-60">
+          <Select.Root
+            type="single"
+            value={selectedCountryScope}
+            onValueChange={(v) => {
+              selectedCountryScope = v || "global";
+              void loadGovernance(selectedCountryScope);
+            }}
+          >
+            <Select.Trigger class="h-9 w-full rounded-xl text-xs font-bold">
+              <span class="flex items-center gap-1.5 truncate">
+                {#if selectedCountryScope === "global"}
+                  <Globe class="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                {:else}
+                  <MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                {/if}
+                <span class="truncate">{selectedCountryLabel}</span>
+              </span>
+            </Select.Trigger>
+            <Select.Content class="max-h-72 overflow-y-auto">
+              <Select.Item value="global" label="Global Fallback (All Markets)">
+                Global Fallback (All Markets)
+              </Select.Item>
+              {#each availableCountries as c (c.id)}
+                {@const hasOverride = countryPolicies.some((cp) => cp.country_id === c.id)}
+                <Select.Item value={c.id} label="{c.name} ({c.code})">
+                  {c.name} ({c.code}){hasOverride ? " • Custom" : ""}
+                </Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </div>
+
+        {#if selectedCountryScope !== "global" && !policy.inherited_from_global}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={savingPolicy}
+            onclick={() => saveGlobalPolicy({ reset_to_global: true })}
+            class="h-9 rounded-xl text-xs gap-1.5 cursor-pointer"
+            title="Remove country override and inherit Global Fallback"
+          >
+            <RotateCcw class="w-3.5 h-3.5" />
+            Reset to Global
+          </Button>
+        {:else if selectedCountryScope !== "global" && policy.inherited_from_global}
+          <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+            Inheriting Global
+          </span>
+        {/if}
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+        onclick={() => loadGovernance()}
         disabled={loading || savingPolicy}
         class="rounded-xl h-9 text-xs gap-1.5 cursor-pointer"
       >
@@ -435,61 +545,80 @@
         {/each}
       </div>
 
-      <!-- Fine-grained Protection Toggles -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+      <!-- Fine-grained Protection Controls -->
+      <div class="space-y-3 pt-2">
         <div
-          class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex items-center justify-between gap-3"
+          class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 space-y-2.5"
         >
-          <div class="space-y-0.5">
-            <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {t('ui_protect_admin_created_roots')}
-            </p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('ui_merchants_cannot_rename_or_delete_roots_cr')}
-            </p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-slate-900 dark:text-white">
+                Admin-Created Root Protection
+              </p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                Choose whether merchants can rename/edit or delete Admin-created root categories.
+              </p>
+            </div>
           </div>
-          <Switch
-            checked={policy.protect_admin_roots}
-            disabled={savingPolicy}
-            onCheckedChange={(v) => saveGlobalPolicy({ protect_admin_roots: v })}
-          />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {#each [
+              { id: "lock_both" as const, label: "Lock Edit & Delete", desc: "Merchants cannot rename or delete Admin roots" },
+              { id: "lock_delete_only" as const, label: "Lock Delete Only (Allow Edit)", desc: "Merchants may edit/rename roots, but never delete" },
+              { id: "unlocked" as const, label: "Unlocked", desc: "Merchants can edit and delete Admin roots" }
+            ] as opt (opt.id)}
+              {@const active = currentRootProtection === opt.id}
+              <button
+                type="button"
+                disabled={savingPolicy}
+                onclick={() => saveGlobalPolicy({ admin_root_protection: opt.id, protect_admin_roots: opt.id !== "unlocked" })}
+                class="rounded-xl border p-3 text-left transition-all cursor-pointer {active
+                  ? 'border-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 ring-1 ring-[#5B4DFF]'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'}"
+              >
+                <p class="text-xs font-bold text-slate-900 dark:text-white">{opt.label}</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{opt.desc}</p>
+              </button>
+            {/each}
+          </div>
         </div>
 
-        <div
-          class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex items-center justify-between gap-3"
-        >
-          <div class="space-y-0.5">
-            <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {t('ui_allow_merchant_reordering')}
-            </p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('ui_allow_merchants_to_reorder_their_categorie')}
-            </p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div
+            class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex items-center justify-between gap-3"
+          >
+            <div class="space-y-0.5">
+              <p class="text-xs font-bold text-slate-900 dark:text-white">
+                {t('ui_allow_merchant_reordering')}
+              </p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('ui_allow_merchants_to_reorder_their_categorie')}
+              </p>
+            </div>
+            <Switch
+              checked={policy.allow_merchant_reorder}
+              disabled={savingPolicy}
+              onCheckedChange={(v) => saveGlobalPolicy({ allow_merchant_reorder: v })}
+            />
           </div>
-          <Switch
-            checked={policy.allow_merchant_reorder}
-            disabled={savingPolicy}
-            onCheckedChange={(v) => saveGlobalPolicy({ allow_merchant_reorder: v })}
-          />
-        </div>
 
-        <div
-          class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex items-center justify-between gap-3"
-        >
-          <div class="space-y-0.5">
-            <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {t('ui_allow_category_icon_upload')}
-            </p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('ui_allow_merchants_to_attach_icons_to_categor')}
-            </p>
+          <div
+            class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex items-center justify-between gap-3"
+          >
+            <div class="space-y-0.5">
+              <p class="text-xs font-bold text-slate-900 dark:text-white">
+                {t('ui_allow_category_icon_upload')}
+              </p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('ui_allow_merchants_to_attach_icons_to_categor')}
+              </p>
+            </div>
+            <Switch
+              checked={policy.allow_merchant_icon_upload}
+              disabled={savingPolicy}
+              onCheckedChange={(v) =>
+                saveGlobalPolicy({ allow_merchant_icon_upload: v })}
+            />
           </div>
-          <Switch
-            checked={policy.allow_merchant_icon_upload}
-            disabled={savingPolicy}
-            onCheckedChange={(v) =>
-              saveGlobalPolicy({ allow_merchant_icon_upload: v })}
-          />
         </div>
       </div>
     </CardContent>
@@ -580,41 +709,79 @@
       <!-- Target Scope & Push Trigger -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         <div class="md:col-span-3">
-          <select
-            bind:value={targetScope}
-            class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+          <Select.Root
+            type="single"
+            value={targetScope}
+            onValueChange={(v) => {
+              if (v === "vertical" || v === "single" || v === "all") targetScope = v;
+            }}
           >
-            <option value="vertical">
-              {t('ui_all_stores_in_vertical')}
-            </option>
-            <option value="single">
-              {t('ui_single_specific_store')}
-            </option>
-            <option value="all">
-              {t('ui_every_store_on_platform')}
-            </option>
-          </select>
+            <Select.Trigger class="w-full h-10 rounded-xl text-xs font-bold">
+              {targetScope === "vertical"
+                ? t('ui_all_stores_in_vertical')
+                : targetScope === "single"
+                  ? t('ui_single_specific_store')
+                  : t('ui_every_store_on_platform')}
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="vertical" label={t('ui_all_stores_in_vertical')}>
+                {t('ui_all_stores_in_vertical')}
+              </Select.Item>
+              <Select.Item value="single" label={t('ui_single_specific_store')}>
+                {t('ui_single_specific_store')}
+              </Select.Item>
+              <Select.Item value="all" label={t('ui_every_store_on_platform')}>
+                {t('ui_every_store_on_platform')}
+              </Select.Item>
+            </Select.Content>
+          </Select.Root>
         </div>
 
         <div class="md:col-span-4">
           {#if targetScope === "vertical"}
-            <select
-              bind:value={targetVertical}
-              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+            <Select.Root
+              type="single"
+              value={targetVertical}
+              onValueChange={(v) => {
+                if (v === "food" || v === "grocery_mart" || v === "pharmacy") targetVertical = v;
+              }}
             >
-              <option value="food">{t('ui_food_restaurants')}</option>
-              <option value="grocery_mart">{t('ui_turbo_mart_grocery')}</option>
-              <option value="pharmacy">{t('ui_pharmacies')}</option>
-            </select>
+              <Select.Trigger class="w-full h-10 rounded-xl text-xs font-bold">
+                {targetVertical === "food"
+                  ? t('ui_food_restaurants')
+                  : targetVertical === "grocery_mart"
+                    ? t('ui_turbo_mart_grocery')
+                    : t('ui_pharmacies')}
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="food" label={t('ui_food_restaurants')}>
+                  {t('ui_food_restaurants')}
+                </Select.Item>
+                <Select.Item value="grocery_mart" label={t('ui_turbo_mart_grocery')}>
+                  {t('ui_turbo_mart_grocery')}
+                </Select.Item>
+                <Select.Item value="pharmacy" label={t('ui_pharmacies')}>
+                  {t('ui_pharmacies')}
+                </Select.Item>
+              </Select.Content>
+            </Select.Root>
           {:else if targetScope === "single"}
-            <select
-              bind:value={targetMerchantId}
-              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+            <Select.Root
+              type="single"
+              value={targetMerchantId}
+              onValueChange={(v) => (targetMerchantId = v || "")}
             >
-              {#each merchants as m (m.merchant_id)}
-                <option value={m.merchant_id}>{m.business_name}</option>
-              {/each}
-            </select>
+              <Select.Trigger class="w-full h-10 rounded-xl text-xs font-bold">
+                {merchants.find((m) => m.merchant_id === targetMerchantId)?.business_name || t('ui_select_a_store')}
+              </Select.Trigger>
+              <Select.Content class="max-h-72 overflow-y-auto">
+                {#each merchants as m (m.merchant_id)}
+                  <Select.Item value={m.merchant_id} label={m.business_name}>
+                    {m.business_name}
+                  </Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
           {:else}
             <div class="h-10 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center text-xs font-semibold text-slate-500">
               {t('ui_will_push_idempotently_to_all_stores', { p0: merchants.length })}

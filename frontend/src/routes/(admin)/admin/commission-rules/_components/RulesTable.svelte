@@ -5,7 +5,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import { Pencil, Trash2, BadgeDollarSign, Search, Calendar, Globe, MapPin, Store, Tag, Package } from 'lucide-svelte';
+	import { Pencil, Trash2, BadgeDollarSign, Building2, Flag, Search, Calendar, Globe, MapPin, Store, Tag, Package } from 'lucide-svelte';
 	import {
 		cleanRuleText,
 		formatBusinessTypeBadge,
@@ -178,7 +178,11 @@
 									<Badge
 										class="{ruleTypeBadgeClass(rule.rule_type)} border text-[10px] font-bold gap-1"
 									>
-										{#if rule.rule_type === 'zone'}
+										{#if rule.rule_type === 'country'}
+											<Flag class="w-3 h-3" />
+										{:else if rule.rule_type === 'city'}
+											<Building2 class="w-3 h-3" />
+										{:else if rule.rule_type === 'zone'}
 											<MapPin class="w-3 h-3" />
 										{:else if rule.rule_type === 'merchant'}
 											<Store class="w-3 h-3" />

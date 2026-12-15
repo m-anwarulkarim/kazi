@@ -17,6 +17,8 @@ export function ruleTypeLabel(rt: string): string {
 		category: t('comm_type_category'),
 		merchant: t('comm_type_merchant'),
 		zone: t('comm_type_zone'),
+		city: 'City',
+		country: 'Country',
 		global: t('comm_type_global'),
 		hybrid: 'Hybrid',
 		merchant_default: 'Store Default',
@@ -31,6 +33,8 @@ export function ruleTypeBadgeClass(rt: string): string {
 		category: 'bg-amber-50 text-amber-700 border-amber-200',
 		merchant: 'bg-violet-50 text-[#5B4DFF] border-violet-200',
 		zone: 'bg-sky-50 text-sky-700 border-sky-200',
+		city: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+		country: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 		global: 'bg-slate-100 text-slate-700 border-slate-200',
 		hybrid: 'bg-indigo-50 text-indigo-700 border-indigo-200'
 	};

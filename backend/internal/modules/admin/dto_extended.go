@@ -12,12 +12,14 @@ import (
 
 type CreateCommissionRuleRequest struct {
 	Name              string                   `json:"name" validate:"required,min=2,max=200"`
-	RuleType          string                   `json:"rule_type" validate:"required,oneof=global zone merchant category product"`
+	RuleType          string                   `json:"rule_type" validate:"required,oneof=global country city zone merchant category product"`
 	CalcType          string                   `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
 	TierBasis         string                   `json:"tier_basis,omitempty" validate:"omitempty,oneof=amount quantity"`
 	FlatAmount        int64                    `json:"flat_amount" validate:"gte=0"`
 	ApplyPer          string                   `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
 	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`
+	CountryID         *uuid.UUID               `json:"country_id,omitempty"`
+	CityName          string                   `json:"city_name,omitempty"`
 	ZoneID            *uuid.UUID               `json:"zone_id,omitempty"`
 	MerchantID        *uuid.UUID               `json:"merchant_id,omitempty"`
 	CategoryID        *uuid.UUID               `json:"category_id,omitempty"`
@@ -34,12 +36,14 @@ type CreateCommissionRuleRequest struct {
 
 type UpdateCommissionRuleRequest struct {
 	Name              *string                  `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
-	RuleType          *string                  `json:"rule_type,omitempty" validate:"omitempty,oneof=global zone merchant category product"`
+	RuleType          *string                  `json:"rule_type,omitempty" validate:"omitempty,oneof=global country city zone merchant category product"`
 	CalcType          *string                  `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
 	TierBasis         *string                  `json:"tier_basis,omitempty" validate:"omitempty,oneof=amount quantity"`
 	FlatAmount        *int64                   `json:"flat_amount,omitempty" validate:"omitempty,gte=0"`
 	ApplyPer          *string                  `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
 	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`
+	CountryID         *uuid.UUID               `json:"country_id,omitempty"`
+	CityName          *string                  `json:"city_name,omitempty"`
 	ZoneID            *uuid.UUID               `json:"zone_id,omitempty"`
 	MerchantID        *uuid.UUID               `json:"merchant_id,omitempty"`
 	CategoryID        *uuid.UUID               `json:"category_id,omitempty"`
@@ -100,7 +104,22 @@ type CommissionTargetProductCategory struct {
 	IconURL      string    `json:"icon_url,omitempty"`
 }
 
+type CommissionTargetCountry struct {
+	ID           uuid.UUID `json:"id"`
+	Code         string    `json:"code"`
+	Name         string    `json:"name"`
+	CurrencyCode string    `json:"currency_code"`
+}
+
+type CommissionTargetCity struct {
+	Name        string `json:"name"`
+	CountryCode string `json:"country_code,omitempty"`
+	Currency    string `json:"currency,omitempty"`
+}
+
 type CommissionTargetsResponse struct {
+	Countries         []CommissionTargetCountry         `json:"countries"`
+	Cities            []CommissionTargetCity            `json:"cities"`
 	Zones             []CommissionTargetZone            `json:"zones"`
 	Merchants         []CommissionTargetMerchant        `json:"merchants"`
 	Categories        []CommissionTargetCategory        `json:"categories"`

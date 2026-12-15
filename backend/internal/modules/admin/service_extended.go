@@ -76,10 +76,24 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 		tiersJSON = models.JSON("[]")
 	}
 
-	var zoneID, merchantID, categoryID, productID, productCategoryID *uuid.UUID
+	var countryID, zoneID, merchantID, categoryID, productID, productCategoryID *uuid.UUID
+	var cityName string
 	switch req.RuleType {
 	case "global":
 		// all target IDs remain nil
+	case "country":
+		if req.CountryID == nil || *req.CountryID == uuid.Nil {
+			return nil, fmt.Errorf("%w: country_id is required when rule_type is 'country'", ErrValidation)
+		}
+		countryID = req.CountryID
+	case "city":
+		cityName = strings.TrimSpace(req.CityName)
+		if cityName == "" {
+			return nil, fmt.Errorf("%w: city_name is required when rule_type is 'city'", ErrValidation)
+		}
+		if req.CountryID != nil && *req.CountryID != uuid.Nil {
+			countryID = req.CountryID
+		}
 	case "zone":
 		if req.ZoneID == nil || *req.ZoneID == uuid.Nil {
 			return nil, fmt.Errorf("%w: zone_id is required when rule_type is 'zone'", ErrValidation)
@@ -129,6 +143,8 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 		FlatAmount:        req.FlatAmount,
 		ApplyPer:          applyPer,
 		Tiers:             tiersJSON,
+		CountryID:         countryID,
+		CityName:          cityName,
 		ZoneID:            zoneID,
 		MerchantID:        merchantID,
 		CategoryID:        categoryID,
@@ -238,6 +254,14 @@ func (s *adminService) UpdateCommissionRule(ctx context.Context, id uuid.UUID, r
 		updates["product_category_id"] = *req.ProductCategoryID
 	}
 
+	effCountryID := existing.CountryID
+	if req.CountryID != nil {
+		effCountryID = req.CountryID
+	}
+	effCityName := existing.CityName
+	if req.CityName != nil {
+		effCityName = strings.TrimSpace(*req.CityName)
+	}
 	effZoneID := existing.ZoneID
 	if req.ZoneID != nil {
 		effZoneID = req.ZoneID
@@ -253,7 +277,35 @@ func (s *adminService) UpdateCommissionRule(ctx context.Context, id uuid.UUID, r
 
 	switch effRuleType {
 	case "global":
-		if ruleTypeChanged || existing.ZoneID != nil || existing.MerchantID != nil || existing.CategoryID != nil || req.ZoneID != nil || req.MerchantID != nil || req.CategoryID != nil {
+		if ruleTypeChanged || existing.CountryID != nil || existing.CityName != "" || existing.ZoneID != nil || existing.MerchantID != nil || existing.CategoryID != nil || req.ZoneID != nil || req.MerchantID != nil || req.CategoryID != nil {
+			updates["country_id"] = nil
+			updates["city_name"] = ""
+			updates["zone_id"] = nil
+			updates["merchant_id"] = nil
+			updates["category_id"] = nil
+		}
+	case "country":
+		if effCountryID == nil || *effCountryID == uuid.Nil {
+			return nil, fmt.Errorf("%w: country_id is required when rule_type is 'country'", ErrValidation)
+		}
+		if req.CountryID != nil {
+			updates["country_id"] = *req.CountryID
+		}
+		if ruleTypeChanged || existing.CityName != "" || existing.ZoneID != nil || existing.MerchantID != nil || existing.CategoryID != nil {
+			updates["city_name"] = ""
+			updates["zone_id"] = nil
+			updates["merchant_id"] = nil
+			updates["category_id"] = nil
+		}
+	case "city":
+		if effCityName == "" {
+			return nil, fmt.Errorf("%w: city_name is required when rule_type is 'city'", ErrValidation)
+		}
+		updates["city_name"] = effCityName
+		if req.CountryID != nil {
+			updates["country_id"] = *req.CountryID
+		}
+		if ruleTypeChanged || existing.ZoneID != nil || existing.MerchantID != nil || existing.CategoryID != nil {
 			updates["zone_id"] = nil
 			updates["merchant_id"] = nil
 			updates["category_id"] = nil
@@ -1292,8 +1344,8 @@ func (s *adminService) DeleteCampaign(ctx context.Context, id uuid.UUID) error {
 
 // ── Anomaly Alerts ──────────────────────────────────────────────────
 
-func (s *adminService) GetAnomalyAlerts(ctx context.Context, acknowledged *bool) ([]AnomalyAlert, error) {
-	return s.repo.GetAnomalyAlerts(ctx, acknowledged, 100)
+func (s *adminService) GetAnomalyAlerts(ctx context.Context, q AnomalyAlertQuery) ([]AnomalyAlert, error) {
+	return s.repo.GetAnomalyAlerts(ctx, q)
 }
 
 func (s *adminService) AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error {

@@ -28,13 +28,15 @@ type CommissionTier struct {
 type CommissionRuleSpec struct {
 	ID                uuid.UUID
 	Name              string
-	RuleType          string // "product" | "category" | "merchant" | "zone" | "global"
+	RuleType          string // "product" | "category" | "merchant" | "zone" | "city" | "country" | "global"
 	CalcType          string // "percentage" | "flat_amount" | "tiered"
 	TierBasis         string // "amount" | "quantity"
 	RatePct           float64
 	FlatAmount        int64  // minor units
 	ApplyPer          string // "order" | "item"
 	Tiers             []CommissionTier
+	CountryID         *uuid.UUID
+	CityName          string
 	MerchantID        *uuid.UUID
 	ZoneID            *uuid.UUID
 	CategoryID        *uuid.UUID // merchant_categories.id
@@ -53,6 +55,7 @@ type CommissionLineInput struct {
 	OrderItemID       *uuid.UUID `json:"order_item_id,omitempty"`
 	ProductID         *uuid.UUID `json:"product_id,omitempty"`
 	ProductCategoryID *uuid.UUID `json:"product_category_id,omitempty"`
+	MasterCategoryID  *uuid.UUID `json:"master_category_id,omitempty"`
 	Name              string     `json:"name,omitempty"`
 	Quantity          int        `json:"quantity"`
 	LineTotal         int64      `json:"line_total"` // minor units
@@ -62,6 +65,8 @@ type CommissionLineInput struct {
 type CommissionEvalInput struct {
 	MerchantID          uuid.UUID
 	ZoneID              *uuid.UUID
+	CityName            string
+	CountryID           *uuid.UUID
 	MerchantCategoryIDs []uuid.UUID
 	MerchantDefaultPct  *float64
 	PlatformDefaultPct  float64
@@ -267,7 +272,7 @@ func resolveRuleForItem(
 		case "product":
 			if item != nil && uuidPtrPtrEq(r.ProductID, item.ProductID) {
 				if r.MerchantID == nil || *r.MerchantID == uuid.Nil || *r.MerchantID == in.MerchantID {
-					spec = 5
+					spec = 7
 					scope = "product"
 				}
 			}
@@ -276,30 +281,42 @@ func resolveRuleForItem(
 			if item != nil && uuidPtrPtrEq(r.ProductCategoryID, item.ProductCategoryID) {
 				catMatch = true
 			} else if r.CategoryID != nil && *r.CategoryID != uuid.Nil {
-				if merchantCatSet[*r.CategoryID] || (item != nil && uuidPtrPtrEq(r.CategoryID, item.ProductCategoryID)) {
+				if item != nil && (uuidPtrPtrEq(r.CategoryID, item.MasterCategoryID) || uuidPtrPtrEq(r.CategoryID, item.ProductCategoryID)) {
+					catMatch = true
+				} else if (item == nil || (item.ProductCategoryID == nil && item.MasterCategoryID == nil)) && merchantCatSet[*r.CategoryID] {
 					catMatch = true
 				}
 			}
 			if catMatch {
 				if r.MerchantID != nil && *r.MerchantID != uuid.Nil {
 					if *r.MerchantID == in.MerchantID {
-						spec = 4
+						spec = 6
 						scope = "category"
 					}
 				} else {
-					spec = 3
+					spec = 5
 					scope = "category"
 				}
 			}
 		case "merchant":
 			if uuidPtrEq(r.MerchantID, in.MerchantID) {
-				spec = 2
+				spec = 4
 				scope = "merchant"
 			}
 		case "zone":
 			if uuidPtrPtrEq(r.ZoneID, in.ZoneID) {
-				spec = 1
+				spec = 3
 				scope = "zone"
+			}
+		case "city":
+			if strings.TrimSpace(r.CityName) != "" && strings.EqualFold(strings.TrimSpace(r.CityName), strings.TrimSpace(in.CityName)) {
+				spec = 2
+				scope = "city"
+			}
+		case "country":
+			if uuidPtrPtrEq(r.CountryID, in.CountryID) {
+				spec = 1
+				scope = "country"
 			}
 		case "global":
 			spec = 0
@@ -650,6 +667,8 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 		FlatAmount        int64      `gorm:"column:flat_amount"`
 		ApplyPer          string     `gorm:"column:apply_per"`
 		TiersRaw          []byte     `gorm:"column:tiers"`
+		CountryID         *uuid.UUID `gorm:"column:country_id"`
+		CityName          string     `gorm:"column:city_name"`
 		MerchantID        *uuid.UUID `gorm:"column:merchant_id"`
 		ZoneID            *uuid.UUID `gorm:"column:zone_id"`
 		CategoryID        *uuid.UUID `gorm:"column:category_id"`
@@ -671,6 +690,7 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 		       COALESCE(flat_amount, 0) AS flat_amount,
 		       COALESCE(NULLIF(apply_per, ''), 'order') AS apply_per,
 		       COALESCE(tiers, '[]'::jsonb) AS tiers,
+		       country_id, COALESCE(city_name, '') AS city_name,
 		       merchant_id, zone_id, category_id, product_id, product_category_id,
 		       COALESCE(min_order, 0) AS min_order,
 		       COALESCE(priority, 0) AS priority,
@@ -700,6 +720,8 @@ func LoadActiveCommissionRulesDB(ctx context.Context, db *gorm.DB) ([]Commission
 			FlatAmount:        row.FlatAmount,
 			ApplyPer:          row.ApplyPer,
 			Tiers:             tiers,
+			CountryID:         row.CountryID,
+			CityName:          strings.TrimSpace(row.CityName),
 			MerchantID:        row.MerchantID,
 			ZoneID:            row.ZoneID,
 			CategoryID:        row.CategoryID,
@@ -738,16 +760,56 @@ func EvaluateOrderCommissionDB(
 	if merchantID != uuid.Nil {
 		var m struct {
 			ZoneID         *uuid.UUID `gorm:"column:zone_id"`
+			CountryID      *uuid.UUID `gorm:"column:country_id"`
+			CityName       string     `gorm:"column:city_name"`
 			CommissionRate *float64   `gorm:"column:commission_rate"`
 		}
 		if err := db.WithContext(ctx).Raw(
-			`SELECT zone_id, commission_rate FROM merchants WHERE id = ? LIMIT 1`,
+			`SELECT m.zone_id, m.country_id,
+			        COALESCE(NULLIF(m.city_name, ''), COALESCE(ct.name, '')) AS city_name,
+			        m.commission_rate
+			 FROM merchants m
+			 LEFT JOIN zones z ON z.id = m.zone_id
+			 LEFT JOIN cities ct ON ct.id = z.city_id
+			 WHERE m.id = ? LIMIT 1`,
 			merchantID,
 		).Scan(&m).Error; err == nil {
 			if in.ZoneID == nil {
 				in.ZoneID = m.ZoneID
 			}
+			in.CountryID = m.CountryID
+			in.CityName = strings.TrimSpace(m.CityName)
 			in.MerchantDefaultPct = m.CommissionRate
+		}
+
+		// Hydrate MasterCategoryID for each line item from product_categories.master_category_id
+		pcIDs := make([]uuid.UUID, 0, len(in.Items))
+		for _, it := range in.Items {
+			if it.ProductCategoryID != nil && *it.ProductCategoryID != uuid.Nil && it.MasterCategoryID == nil {
+				pcIDs = append(pcIDs, *it.ProductCategoryID)
+			}
+		}
+		if len(pcIDs) > 0 {
+			var pcRows []struct {
+				ID               uuid.UUID  `gorm:"column:id"`
+				MasterCategoryID *uuid.UUID `gorm:"column:master_category_id"`
+			}
+			if err := db.WithContext(ctx).Raw(
+				`SELECT id, master_category_id FROM product_categories WHERE id IN ? AND master_category_id IS NOT NULL`,
+				pcIDs,
+			).Scan(&pcRows).Error; err == nil {
+				pcMap := make(map[uuid.UUID]*uuid.UUID, len(pcRows))
+				for _, r := range pcRows {
+					pcMap[r.ID] = r.MasterCategoryID
+				}
+				for i := range in.Items {
+					if in.Items[i].ProductCategoryID != nil && in.Items[i].MasterCategoryID == nil {
+						if mc, ok := pcMap[*in.Items[i].ProductCategoryID]; ok {
+							in.Items[i].MasterCategoryID = mc
+						}
+					}
+				}
+			}
 		}
 
 		var catIDs []uuid.UUID

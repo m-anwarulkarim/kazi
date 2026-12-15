@@ -63,21 +63,37 @@ export interface StoreItem {
 
 export type MerchantCategoryMode = "full_access" | "subcategories_only" | "read_only";
 export type MerchantOverrideMode = "inherit" | MerchantCategoryMode;
+export type AdminRootProtection = "lock_both" | "lock_delete_only" | "unlocked";
 
 export interface CategoryGovernancePolicy {
   default_merchant_mode: MerchantCategoryMode;
+  admin_root_protection?: AdminRootProtection;
   protect_admin_roots: boolean;
   allow_merchant_reorder: boolean;
   allow_merchant_icon_upload: boolean;
+  country_id?: string | null;
+  inherited_from_global?: boolean;
+  reset_to_global?: boolean;
+}
+
+export interface CountryCategoryPolicySummary {
+  country_id: string;
+  country_code: string;
+  country_name: string;
+  default_merchant_mode: MerchantCategoryMode;
+  admin_root_protection: AdminRootProtection;
 }
 
 export interface MerchantCategoryGovernanceItem {
   merchant_id: string;
   business_name: string;
   business_type: string;
+  country_id?: string | null;
+  country_code?: string;
   status: string;
   override_mode: MerchantOverrideMode;
   effective_mode: MerchantCategoryMode;
+  effective_source?: "merchant_override" | "country" | "global";
   note: string;
   root_count: number;
   sub_count: number;
@@ -87,6 +103,8 @@ export interface MerchantCategoryGovernanceItem {
 
 export interface CategoryGovernanceOverview {
   policy: CategoryGovernancePolicy;
+  global_policy?: CategoryGovernancePolicy;
+  country_policies?: CountryCategoryPolicySummary[];
   merchants: MerchantCategoryGovernanceItem[];
 }
 

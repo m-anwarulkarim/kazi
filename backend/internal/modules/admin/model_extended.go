@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,6 +19,10 @@ type CommissionRule struct {
 	FlatAmount          int64       `gorm:"not null;default:0;column:flat_amount" json:"flat_amount"`
 	ApplyPer            string      `gorm:"size:10;not null;default:'order';column:apply_per" json:"apply_per"`
 	Tiers               models.JSON `gorm:"type:jsonb;default:'[]';column:tiers" json:"tiers"`
+	CountryID           *uuid.UUID  `gorm:"type:uuid;column:country_id" json:"country_id,omitempty"`
+	CountryName         string      `gorm:"->;column:country_name" json:"country_name,omitempty"`
+	CountryCode         string      `gorm:"->;column:country_code" json:"country_code,omitempty"`
+	CityName            string      `gorm:"size:120;column:city_name" json:"city_name,omitempty"`
 	ZoneID              *uuid.UUID  `gorm:"type:uuid" json:"zone_id,omitempty"`
 	ZoneName            string      `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
 	MerchantID          *uuid.UUID  `gorm:"type:uuid" json:"merchant_id,omitempty"`
@@ -309,6 +314,16 @@ type AnomalyAlert struct {
 	AcknowledgedBy *uuid.UUID `gorm:"type:uuid" json:"acknowledged_by,omitempty"`
 	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
 	CreatedAt      time.Time  `gorm:"default:now()" json:"created_at"`
+	// Status and Metadata are written by the order/dispatch services (migration 000221).
+	Status   string          `gorm:"size:20;default:'open'" json:"status"`
+	Metadata json.RawMessage `gorm:"type:jsonb" json:"metadata,omitempty"`
 }
 
 func (AnomalyAlert) TableName() string { return "anomaly_alerts" }
+
+// AnomalyAlertQuery filters the alert list; the zero value returns the newest alerts of any kind.
+type AnomalyAlertQuery struct {
+	Acknowledged *bool
+	AlertType    string
+	Limit        int
+}

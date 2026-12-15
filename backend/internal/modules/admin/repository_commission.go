@@ -21,10 +21,12 @@ var (
 // ── Commission Rules ────────────────────────────────────────────────
 
 const commissionRulesSelect = `commission_rules.*,
+	COALESCE(rc_c.name, '') AS country_name,
+	COALESCE(rc_c.code, '') AS country_code,
 	COALESCE(zones.name, '') AS zone_name,
 	COALESCE(merchants.business_name, '') AS merchant_name,
 	COALESCE(merchants.logo_url, '') AS merchant_logo,
-	COALESCE(NULLIF(products.currency, ''), NULLIF(mc_c.currency_code, ''), NULLIF(zc_c.currency_code, ''), '') AS currency,
+	COALESCE(NULLIF(products.currency, ''), NULLIF(mc_c.currency_code, ''), NULLIF(zc_c.currency_code, ''), NULLIF(rc_c.currency_code, ''), '') AS currency,
 	COALESCE(merchant_categories.name, '') AS category_name,
 	COALESCE(products.name, '') AS product_name,
 	COALESCE(product_categories.name, '') AS product_category_name`
@@ -33,6 +35,7 @@ func (r *adminRepo) GetCommissionRules(ctx context.Context) ([]CommissionRule, e
 	var rules []CommissionRule
 	err := r.db.WithContext(ctx).Table("commission_rules").
 		Select(commissionRulesSelect).
+		Joins("LEFT JOIN countries AS rc_c ON rc_c.id = commission_rules.country_id").
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
 		Joins("LEFT JOIN cities AS z_city ON z_city.id = zones.city_id").
 		Joins("LEFT JOIN countries AS zc_c ON zc_c.id = z_city.country_id").
@@ -53,6 +56,7 @@ func (r *adminRepo) GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*C
 	var rules []CommissionRule
 	err := r.db.WithContext(ctx).Table("commission_rules").
 		Select(commissionRulesSelect).
+		Joins("LEFT JOIN countries AS rc_c ON rc_c.id = commission_rules.country_id").
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
 		Joins("LEFT JOIN cities AS z_city ON z_city.id = zones.city_id").
 		Joins("LEFT JOIN countries AS zc_c ON zc_c.id = z_city.country_id").
@@ -75,11 +79,45 @@ func (r *adminRepo) GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*C
 
 func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTargetsResponse, error) {
 	resp := &CommissionTargetsResponse{
+		Countries:         []CommissionTargetCountry{},
+		Cities:            []CommissionTargetCity{},
 		Zones:             []CommissionTargetZone{},
 		Merchants:         []CommissionTargetMerchant{},
 		Categories:        []CommissionTargetCategory{},
 		Products:          []CommissionTargetProduct{},
 		ProductCategories: []CommissionTargetProductCategory{},
+	}
+
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT id, code, name, COALESCE(currency_code, 'BDT') AS currency_code
+		FROM countries
+		WHERE is_active = true
+		ORDER BY name ASC
+	`).Scan(&resp.Countries).Error
+	if resp.Countries == nil {
+		resp.Countries = []CommissionTargetCountry{}
+	}
+
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT DISTINCT ON (LOWER(TRIM(city_name)))
+			TRIM(city_name) AS name,
+			COALESCE(country_code, '') AS country_code,
+			COALESCE(currency, 'BDT') AS currency
+		FROM (
+			SELECT ct.name AS city_name, cn.code AS country_code, cn.currency_code AS currency
+			FROM cities ct
+			LEFT JOIN countries cn ON cn.id = ct.country_id
+			WHERE COALESCE(TRIM(ct.name), '') <> ''
+			UNION ALL
+			SELECT m.city_name, cn.code AS country_code, cn.currency_code AS currency
+			FROM merchants m
+			LEFT JOIN countries cn ON cn.id = m.country_id
+			WHERE m.deleted_at IS NULL AND COALESCE(TRIM(m.city_name), '') <> ''
+		) sub
+		ORDER BY LOWER(TRIM(city_name)), name ASC
+	`).Scan(&resp.Cities).Error
+	if resp.Cities == nil {
+		resp.Cities = []CommissionTargetCity{}
 	}
 
 	if err := r.db.WithContext(ctx).Raw(`

@@ -21,8 +21,9 @@ export type CategoryPermissionMode = 'full_access' | 'subcategories_only' | 'rea
 
 export interface MerchantCategoryPolicy {
 	effective_mode: CategoryPermissionMode;
-	source: 'global' | 'merchant_override';
+	source: 'global' | 'country' | 'merchant_override';
 	note?: string;
+	admin_root_protection?: 'lock_both' | 'lock_delete_only' | 'unlocked';
 	protect_admin_roots: boolean;
 	allow_reorder: boolean;
 	allow_icon_upload: boolean;
@@ -30,6 +31,8 @@ export interface MerchantCategoryPolicy {
 	can_create_subcategory: boolean;
 	can_edit_root: boolean;
 	can_delete_root: boolean;
+	can_edit_admin_roots?: boolean;
+	can_delete_admin_roots?: boolean;
 	root_categories_count: number;
 	sub_categories_count: number;
 }
@@ -37,6 +40,7 @@ export interface MerchantCategoryPolicy {
 export const DEFAULT_MERCHANT_CATEGORY_POLICY: MerchantCategoryPolicy = {
 	effective_mode: 'full_access',
 	source: 'global',
+	admin_root_protection: 'lock_both',
 	protect_admin_roots: true,
 	allow_reorder: true,
 	allow_icon_upload: true,
@@ -44,6 +48,8 @@ export const DEFAULT_MERCHANT_CATEGORY_POLICY: MerchantCategoryPolicy = {
 	can_create_subcategory: true,
 	can_edit_root: true,
 	can_delete_root: true,
+	can_edit_admin_roots: false,
+	can_delete_admin_roots: false,
 	root_categories_count: 0,
 	sub_categories_count: 0
 };
@@ -236,18 +242,37 @@ export interface CategoryTreeItem {
 	children?: CategoryTreeItem[];
 }
 
+export function canMerchantEditCategory(
+	cat: { parent_id?: string | null; created_by_role?: string; is_locked_by_admin?: boolean },
+	policy: MerchantCategoryPolicy
+): boolean {
+	if (policy.effective_mode === 'read_only') return false;
+	const prot = policy.admin_root_protection || (policy.protect_admin_roots ? 'lock_both' : 'unlocked');
+	const isRoot = !cat.parent_id || cat.parent_id === NIL_UUID;
+	const isAdminRoot = isRoot && (Boolean(cat.is_locked_by_admin) || (cat.created_by_role || '').toLowerCase() === 'admin');
+	if (isAdminRoot || cat.is_locked_by_admin) return prot !== 'lock_both';
+	if (isRoot && policy.effective_mode === 'subcategories_only') return prot !== 'lock_both';
+	return true;
+}
+
+export function canMerchantDeleteCategory(
+	cat: { parent_id?: string | null; created_by_role?: string; is_locked_by_admin?: boolean },
+	policy: MerchantCategoryPolicy
+): boolean {
+	if (policy.effective_mode === 'read_only') return false;
+	const prot = policy.admin_root_protection || (policy.protect_admin_roots ? 'lock_both' : 'unlocked');
+	const isRoot = !cat.parent_id || cat.parent_id === NIL_UUID;
+	const isAdminRoot = isRoot && (Boolean(cat.is_locked_by_admin) || (cat.created_by_role || '').toLowerCase() === 'admin');
+	if (isAdminRoot || cat.is_locked_by_admin) return prot === 'unlocked';
+	if (isRoot && policy.effective_mode === 'subcategories_only') return prot === 'unlocked';
+	return true;
+}
+
 export function isMerchantCategoryProtected(
 	cat: { parent_id?: string | null; created_by_role?: string; is_locked_by_admin?: boolean },
 	policy: MerchantCategoryPolicy
 ): boolean {
-	if (policy.effective_mode === 'read_only') return true;
-	if (cat.is_locked_by_admin) return true;
-	const isRoot = !cat.parent_id || cat.parent_id === NIL_UUID;
-	if (isRoot && policy.effective_mode === 'subcategories_only') return true;
-	if (isRoot && policy.protect_admin_roots && (cat.created_by_role || '').toLowerCase() === 'admin') {
-		return true;
-	}
-	return false;
+	return !canMerchantEditCategory(cat, policy) && !canMerchantDeleteCategory(cat, policy);
 }
 
 export function findCategoryInTree(

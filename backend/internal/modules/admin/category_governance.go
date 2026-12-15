@@ -24,29 +24,47 @@ const categoryGovernanceSettingKey = "catalog:category_governance"
 
 type CategoryGovernancePolicy struct {
 	// "full_access" | "subcategories_only" | "read_only"
-	DefaultMerchantMode     string `json:"default_merchant_mode"`
-	ProtectAdminRoots       bool   `json:"protect_admin_roots"`
-	AllowMerchantReorder    bool   `json:"allow_merchant_reorder"`
-	AllowMerchantIconUpload bool   `json:"allow_merchant_icon_upload"`
+	DefaultMerchantMode string `json:"default_merchant_mode"`
+	// "lock_both" | "lock_delete_only" | "unlocked"
+	AdminRootProtection     string     `json:"admin_root_protection"`
+	ProtectAdminRoots       bool       `json:"protect_admin_roots"`
+	AllowMerchantReorder    bool       `json:"allow_merchant_reorder"`
+	AllowMerchantIconUpload bool       `json:"allow_merchant_icon_upload"`
+	CountryID               *uuid.UUID `json:"country_id,omitempty"`
+	InheritedFromGlobal     bool       `json:"inherited_from_global,omitempty"`
+	ResetToGlobal           bool       `json:"reset_to_global,omitempty"`
+}
+
+type CountryCategoryPolicySummary struct {
+	CountryID           uuid.UUID `json:"country_id"`
+	CountryCode         string    `json:"country_code"`
+	CountryName         string    `json:"country_name"`
+	DefaultMerchantMode string    `json:"default_merchant_mode"`
+	AdminRootProtection string    `json:"admin_root_protection"`
 }
 
 type MerchantCategoryGovernanceItem struct {
-	MerchantID    uuid.UUID `json:"merchant_id"`
-	BusinessName  string    `json:"business_name"`
-	BusinessType  string    `json:"business_type"`
-	Status        string    `json:"status"`
-	OverrideMode  string    `json:"override_mode"`  // inherit | full_access | subcategories_only | read_only
-	EffectiveMode string    `json:"effective_mode"` // full_access | subcategories_only | read_only
-	Note          string    `json:"note"`
-	RootCount     int64     `json:"root_count"`
-	SubCount      int64     `json:"sub_count"`
-	LockedCount   int64     `json:"locked_count"`
-	UpdatedAt     *string   `json:"updated_at,omitempty"`
+	MerchantID      uuid.UUID  `json:"merchant_id"`
+	BusinessName    string     `json:"business_name"`
+	BusinessType    string     `json:"business_type"`
+	CountryID       *uuid.UUID `json:"country_id,omitempty"`
+	CountryCode     string     `json:"country_code,omitempty"`
+	Status          string     `json:"status"`
+	OverrideMode    string     `json:"override_mode"`  // inherit | full_access | subcategories_only | read_only
+	EffectiveMode   string     `json:"effective_mode"` // full_access | subcategories_only | read_only
+	EffectiveSource string     `json:"effective_source"` // merchant_override | country | global
+	Note            string     `json:"note"`
+	RootCount       int64      `json:"root_count"`
+	SubCount        int64      `json:"sub_count"`
+	LockedCount     int64      `json:"locked_count"`
+	UpdatedAt       *string    `json:"updated_at,omitempty"`
 }
 
 type CategoryGovernanceOverview struct {
-	Policy    CategoryGovernancePolicy         `json:"policy"`
-	Merchants []MerchantCategoryGovernanceItem `json:"merchants"`
+	Policy          CategoryGovernancePolicy         `json:"policy"`
+	GlobalPolicy    CategoryGovernancePolicy         `json:"global_policy"`
+	CountryPolicies []CountryCategoryPolicySummary   `json:"country_policies"`
+	Merchants       []MerchantCategoryGovernanceItem `json:"merchants"`
 }
 
 type RootTemplateSeed struct {
@@ -63,9 +81,22 @@ type PushRootCategoriesRequest struct {
 	Categories  []RootTemplateSeed `json:"categories"`
 }
 
+func normalizeAdminRootProtection(raw string, legacyProtect bool) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "lock_both", "lock_delete_only", "unlocked":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		if legacyProtect {
+			return "lock_both"
+		}
+		return "unlocked"
+	}
+}
+
 func defaultCategoryGovernancePolicy() CategoryGovernancePolicy {
 	return CategoryGovernancePolicy{
 		DefaultMerchantMode:     "full_access",
+		AdminRootProtection:     "lock_both",
 		ProtectAdminRoots:       true,
 		AllowMerchantReorder:    true,
 		AllowMerchantIconUpload: true,
@@ -99,7 +130,20 @@ func ensureCategoryGovernanceSchema(db *gorm.DB) {
 			CREATE TABLE IF NOT EXISTS merchant_category_policies (
 				merchant_id UUID PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
 				mode VARCHAR(30) NOT NULL DEFAULT 'inherit',
+				admin_root_protection VARCHAR(24),
 				note TEXT,
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			)
+		`).Error
+		_ = db.Exec(`ALTER TABLE merchant_category_policies ADD COLUMN IF NOT EXISTS admin_root_protection VARCHAR(24)`).Error
+		_ = db.Exec(`
+			CREATE TABLE IF NOT EXISTS country_category_policies (
+				country_id UUID PRIMARY KEY REFERENCES countries(id) ON DELETE CASCADE,
+				default_merchant_mode VARCHAR(32) NOT NULL DEFAULT 'full_access',
+				admin_root_protection VARCHAR(24) NOT NULL DEFAULT 'lock_both',
+				protect_admin_roots BOOLEAN NOT NULL DEFAULT true,
+				allow_merchant_reorder BOOLEAN NOT NULL DEFAULT true,
+				allow_merchant_icon_upload BOOLEAN NOT NULL DEFAULT true,
 				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 			)
 		`).Error
@@ -118,11 +162,68 @@ func loadCategoryGovernancePolicy(ctx context.Context, db *gorm.DB) CategoryGove
 		_ = json.Unmarshal([]byte(row.Value), &pol)
 	}
 	pol.DefaultMerchantMode = normalizeMerchantCategoryMode(pol.DefaultMerchantMode, false)
+	pol.AdminRootProtection = normalizeAdminRootProtection(pol.AdminRootProtection, pol.ProtectAdminRoots)
+	pol.ProtectAdminRoots = pol.AdminRootProtection != "unlocked"
 	return pol
+}
+
+func loadCountryCategoryGovernancePolicy(ctx context.Context, db *gorm.DB, countryID uuid.UUID, globalPol CategoryGovernancePolicy) CategoryGovernancePolicy {
+	out := globalPol
+	out.CountryID = &countryID
+	out.InheritedFromGlobal = true
+	if db == nil || countryID == uuid.Nil {
+		return out
+	}
+	var row struct {
+		DefaultMerchantMode     string `gorm:"column:default_merchant_mode"`
+		AdminRootProtection     string `gorm:"column:admin_root_protection"`
+		ProtectAdminRoots       bool   `gorm:"column:protect_admin_roots"`
+		AllowMerchantReorder    bool   `gorm:"column:allow_merchant_reorder"`
+		AllowMerchantIconUpload bool   `gorm:"column:allow_merchant_icon_upload"`
+	}
+	res := db.WithContext(ctx).Raw(`
+		SELECT default_merchant_mode, admin_root_protection, protect_admin_roots, allow_merchant_reorder, allow_merchant_icon_upload
+		FROM country_category_policies
+		WHERE country_id = ?
+		LIMIT 1
+	`, countryID).Scan(&row)
+	if res.Error == nil && res.RowsAffected > 0 {
+		out.DefaultMerchantMode = normalizeMerchantCategoryMode(row.DefaultMerchantMode, false)
+		out.AdminRootProtection = normalizeAdminRootProtection(row.AdminRootProtection, row.ProtectAdminRoots)
+		out.ProtectAdminRoots = out.AdminRootProtection != "unlocked"
+		out.AllowMerchantReorder = row.AllowMerchantReorder
+		out.AllowMerchantIconUpload = row.AllowMerchantIconUpload
+		out.InheritedFromGlobal = false
+	}
+	return out
 }
 
 func saveCategoryGovernancePolicy(ctx context.Context, db *gorm.DB, pol CategoryGovernancePolicy) error {
 	pol.DefaultMerchantMode = normalizeMerchantCategoryMode(pol.DefaultMerchantMode, false)
+	pol.AdminRootProtection = normalizeAdminRootProtection(pol.AdminRootProtection, pol.ProtectAdminRoots)
+	pol.ProtectAdminRoots = pol.AdminRootProtection != "unlocked"
+	if pol.CountryID != nil && *pol.CountryID != uuid.Nil {
+		if pol.ResetToGlobal {
+			return db.WithContext(ctx).Exec(`DELETE FROM country_category_policies WHERE country_id = ?`, *pol.CountryID).Error
+		}
+		return db.WithContext(ctx).Exec(`
+			INSERT INTO country_category_policies (
+				country_id, default_merchant_mode, admin_root_protection, protect_admin_roots,
+				allow_merchant_reorder, allow_merchant_icon_upload, updated_at
+			)
+			VALUES (?, ?, ?, ?, ?, ?, now())
+			ON CONFLICT (country_id) DO UPDATE SET
+				default_merchant_mode = EXCLUDED.default_merchant_mode,
+				admin_root_protection = EXCLUDED.admin_root_protection,
+				protect_admin_roots = EXCLUDED.protect_admin_roots,
+				allow_merchant_reorder = EXCLUDED.allow_merchant_reorder,
+				allow_merchant_icon_upload = EXCLUDED.allow_merchant_icon_upload,
+				updated_at = now()
+		`, *pol.CountryID, pol.DefaultMerchantMode, pol.AdminRootProtection, pol.ProtectAdminRoots, pol.AllowMerchantReorder, pol.AllowMerchantIconUpload).Error
+	}
+	pol.CountryID = nil
+	pol.InheritedFromGlobal = false
+	pol.ResetToGlobal = false
 	raw, err := json.Marshal(pol)
 	if err != nil {
 		return err
@@ -139,12 +240,38 @@ func (h *AdminHandler) GetCategoryGovernance(w http.ResponseWriter, r *http.Requ
 	ensureCategoryGovernanceSchema(db)
 	ctx := r.Context()
 
-	pol := loadCategoryGovernancePolicy(ctx, db)
+	globalPol := loadCategoryGovernancePolicy(ctx, db)
+	activePol := globalPol
+	var filterCountryID *uuid.UUID
+	if rawCid := strings.TrimSpace(r.URL.Query().Get("country_id")); rawCid != "" && !strings.EqualFold(rawCid, "global") && !strings.EqualFold(rawCid, "all") {
+		if cid, err := uuid.Parse(rawCid); err == nil && cid != uuid.Nil {
+			filterCountryID = &cid
+			activePol = loadCountryCategoryGovernancePolicy(ctx, db, cid, globalPol)
+		}
+	}
+
+	var countryPols []CountryCategoryPolicySummary
+	_ = db.WithContext(ctx).Raw(`
+		SELECT ccp.country_id, COALESCE(c.code, '') AS country_code, COALESCE(c.name, '') AS country_name,
+		       ccp.default_merchant_mode, ccp.admin_root_protection
+		FROM country_category_policies ccp
+		LEFT JOIN countries c ON c.id = ccp.country_id
+		ORDER BY c.name ASC
+	`).Scan(&countryPols).Error
+	if countryPols == nil {
+		countryPols = []CountryCategoryPolicySummary{}
+	}
+	countryModeMap := make(map[uuid.UUID]string, len(countryPols))
+	for _, cp := range countryPols {
+		countryModeMap[cp.CountryID] = normalizeMerchantCategoryMode(cp.DefaultMerchantMode, false)
+	}
 
 	type scanRow struct {
 		MerchantID   uuid.UUID  `gorm:"column:merchant_id"`
 		BusinessName string     `gorm:"column:business_name"`
 		BusinessType string     `gorm:"column:business_type"`
+		CountryID    *uuid.UUID `gorm:"column:country_id"`
+		CountryCode  string     `gorm:"column:country_code"`
 		Status       string     `gorm:"column:status"`
 		OverrideMode string     `gorm:"column:override_mode"`
 		Note         string     `gorm:"column:note"`
@@ -154,11 +281,13 @@ func (h *AdminHandler) GetCategoryGovernance(w http.ResponseWriter, r *http.Requ
 		LockedCount  int64      `gorm:"column:locked_count"`
 	}
 	var rows []scanRow
-	if err := db.WithContext(ctx).Raw(`
+	querySQL := `
 		SELECT
 			m.id AS merchant_id,
 			m.business_name,
 			COALESCE(m.business_type, 'restaurant') AS business_type,
+			m.country_id,
+			COALESCE(c.code, '') AS country_code,
 			COALESCE(m.status, 'active') AS status,
 			COALESCE(mcp.mode, 'inherit') AS override_mode,
 			COALESCE(mcp.note, '') AS note,
@@ -167,14 +296,23 @@ func (h *AdminHandler) GetCategoryGovernance(w http.ResponseWriter, r *http.Requ
 			COUNT(pc.id) FILTER (WHERE pc.parent_id IS NOT NULL) AS sub_count,
 			COUNT(pc.id) FILTER (WHERE COALESCE(pc.is_locked_by_admin, false) = true) AS locked_count
 		FROM merchants m
+		LEFT JOIN countries c ON c.id = m.country_id
 		LEFT JOIN merchant_category_policies mcp ON mcp.merchant_id = m.id
 		LEFT JOIN product_categories pc ON pc.merchant_id = m.id
 		WHERE m.deleted_at IS NULL
-		GROUP BY m.id, m.business_name, m.business_type, m.status, mcp.mode, mcp.note, mcp.updated_at
+	`
+	var args []interface{}
+	if filterCountryID != nil {
+		querySQL += ` AND m.country_id = ?`
+		args = append(args, *filterCountryID)
+	}
+	querySQL += `
+		GROUP BY m.id, m.business_name, m.business_type, m.country_id, c.code, m.status, mcp.mode, mcp.note, mcp.updated_at
 		ORDER BY
 			CASE WHEN COALESCE(mcp.mode, 'inherit') != 'inherit' THEN 0 ELSE 1 END ASC,
 			m.business_name ASC
-	`).Scan(&rows).Error; err != nil {
+	`
+	if err := db.WithContext(ctx).Raw(querySQL, args...).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load category governance", err.Error())
 		return
 	}
@@ -182,9 +320,17 @@ func (h *AdminHandler) GetCategoryGovernance(w http.ResponseWriter, r *http.Requ
 	items := make([]MerchantCategoryGovernanceItem, 0, len(rows))
 	for _, row := range rows {
 		ov := normalizeMerchantCategoryMode(row.OverrideMode, true)
-		eff := pol.DefaultMerchantMode
+		eff := globalPol.DefaultMerchantMode
+		effSource := "global"
+		if row.CountryID != nil {
+			if cm, ok := countryModeMap[*row.CountryID]; ok {
+				eff = cm
+				effSource = "country"
+			}
+		}
 		if ov != "inherit" {
 			eff = ov
+			effSource = "merchant_override"
 		}
 		var updStr *string
 		if row.UpdatedAt != nil {
@@ -192,23 +338,28 @@ func (h *AdminHandler) GetCategoryGovernance(w http.ResponseWriter, r *http.Requ
 			updStr = &s
 		}
 		items = append(items, MerchantCategoryGovernanceItem{
-			MerchantID:    row.MerchantID,
-			BusinessName:  row.BusinessName,
-			BusinessType:  row.BusinessType,
-			Status:        row.Status,
-			OverrideMode:  ov,
-			EffectiveMode: eff,
-			Note:          row.Note,
-			RootCount:     row.RootCount,
-			SubCount:      row.SubCount,
-			LockedCount:   row.LockedCount,
-			UpdatedAt:     updStr,
+			MerchantID:      row.MerchantID,
+			BusinessName:    row.BusinessName,
+			BusinessType:    row.BusinessType,
+			CountryID:       row.CountryID,
+			CountryCode:     row.CountryCode,
+			Status:          row.Status,
+			OverrideMode:    ov,
+			EffectiveMode:   eff,
+			EffectiveSource: effSource,
+			Note:            row.Note,
+			RootCount:       row.RootCount,
+			SubCount:        row.SubCount,
+			LockedCount:     row.LockedCount,
+			UpdatedAt:       updStr,
 		})
 	}
 
 	response.Success(w, http.StatusOK, "Category governance loaded", CategoryGovernanceOverview{
-		Policy:    pol,
-		Merchants: items,
+		Policy:          activePol,
+		GlobalPolicy:    globalPol,
+		CountryPolicies: countryPols,
+		Merchants:       items,
 	})
 }
 
@@ -221,9 +372,24 @@ func (h *AdminHandler) UpdateCategoryGovernance(w http.ResponseWriter, r *http.R
 		response.Error(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
+	if req.CountryID == nil {
+		if rawCid := strings.TrimSpace(r.URL.Query().Get("country_id")); rawCid != "" && !strings.EqualFold(rawCid, "global") {
+			if cid, err := uuid.Parse(rawCid); err == nil && cid != uuid.Nil {
+				req.CountryID = &cid
+			}
+		}
+	}
 	req.DefaultMerchantMode = normalizeMerchantCategoryMode(req.DefaultMerchantMode, false)
+	req.AdminRootProtection = normalizeAdminRootProtection(req.AdminRootProtection, req.ProtectAdminRoots)
+	req.ProtectAdminRoots = req.AdminRootProtection != "unlocked"
 	if err := saveCategoryGovernancePolicy(r.Context(), db, req); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to save category governance policy", err.Error())
+		return
+	}
+	if req.CountryID != nil && *req.CountryID != uuid.Nil && req.ResetToGlobal {
+		globalPol := loadCategoryGovernancePolicy(r.Context(), db)
+		out := loadCountryCategoryGovernancePolicy(r.Context(), db, *req.CountryID, globalPol)
+		response.Success(w, http.StatusOK, "Country policy reset to Global Default", out)
 		return
 	}
 	response.Success(w, http.StatusOK, "Category governance policy updated", req)

@@ -8,12 +8,16 @@ export interface CommissionTier {
 export interface CommissionRule {
 	id: string;
 	name: string;
-	rule_type: 'product' | 'category' | 'merchant' | 'zone' | 'global' | string;
+	rule_type: 'product' | 'category' | 'merchant' | 'zone' | 'city' | 'country' | 'global' | string;
 	calc_type?: 'percentage' | 'flat_amount' | 'tiered' | string;
 	tier_basis?: 'amount' | 'quantity' | string;
 	flat_amount?: number; // minor units
 	apply_per?: 'order' | 'item' | string;
 	tiers?: CommissionTier[];
+	country_id?: string | null;
+	country_name?: string | null;
+	country_code?: string | null;
+	city_name?: string | null;
 	zone_id?: string | null;
 	zone_name?: string | null;
 	merchant_id?: string | null;
@@ -77,7 +81,21 @@ export interface TargetProductCategory {
 	icon_url?: string;
 }
 
+export interface TargetCountry {
+	id: string;
+	code: string;
+	name: string;
+	currency_code?: string;
+}
+export interface TargetCity {
+	name: string;
+	country_code?: string;
+	currency?: string;
+}
+
 export interface RuleTargets {
+	countries?: TargetCountry[];
+	cities?: TargetCity[];
 	zones: TargetZone[];
 	merchants: TargetMerchant[];
 	categories: TargetCategory[];
