@@ -5,6 +5,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { resizeImageFile } from '$lib/utils/image-resize';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
 	import AdminSourcingXRayPanel from './_components/AdminSourcingXRayPanel.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -2751,13 +2752,14 @@
 			{:else}
 				<div class="space-y-3">
 					{#each importItems as imp (imp.id)}
+						{@const thumbSrc = mediaUrl(imp.image_url || imp.image_urls?.[0] || '')}
 						<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-2xs">
 							<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 								<div class="flex gap-3 min-w-0">
-									{#if imp.image_url}
-										<img src={imp.image_url} alt={imp.name} class="h-14 w-14 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" />
+									{#if thumbSrc}
+										<img src={thumbSrc} alt={imp.name} class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover bg-white" />
 									{:else}
-										<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
+										<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-300">
 											<Globe2 class="h-5 w-5" />
 										</div>
 									{/if}
@@ -2774,7 +2776,12 @@
 												{imp.approval_status.replace('_', ' ')}
 											</Badge>
 											{#if imp.source_domain}
-												<Badge variant="outline" class="text-[10px] font-mono">{imp.source_domain}</Badge>
+												<Badge class="bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 text-[10px] font-mono font-bold">
+													{imp.source_domain}
+												</Badge>
+											{/if}
+											{#if imp.brand}
+												<Badge variant="outline" class="text-[10px] font-bold">{imp.brand}</Badge>
 											{/if}
 											{#if imp.origin_country}
 												<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">

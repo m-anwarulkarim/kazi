@@ -566,8 +566,15 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Securely resolve authoritative source_url, source_domain, and source_cost_minor from Redis when candidate_key is provided
+	// Securely resolve authoritative source_url, source_domain, images, and source_cost_minor from Redis when candidate_key is provided
 	candKey := strings.TrimSpace(req.CandidateKey)
+	if candKey == "" && strings.Contains(req.ImageURL, "key=") {
+		if parsedImg, perr := url.Parse(strings.TrimSpace(req.ImageURL)); perr == nil {
+			if k := strings.TrimSpace(parsedImg.Query().Get("key")); k != "" && len(k) <= 64 {
+				candKey = k
+			}
+		}
+	}
 	if candKey != "" && h.engine.rdb != nil {
 		if rawCand, rerr := h.engine.rdb.Get(r.Context(), "sourcing:candidate:"+candKey).Bytes(); rerr == nil && len(rawCand) > 0 {
 			var cached SourcingCandidate
@@ -577,6 +584,12 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 				}
 				if cached.SourceDomain != "" {
 					req.SourceDomain = cached.SourceDomain
+				}
+				if len(cached.ImageURLs) > 0 && len(req.ImageURLs) == 0 {
+					req.ImageURLs = cached.ImageURLs
+				}
+				if strings.TrimSpace(cached.ImageURL) != "" && (strings.TrimSpace(req.ImageURL) == "" || strings.Contains(req.ImageURL, "/sourcing/image")) {
+					req.ImageURL = strings.TrimSpace(cached.ImageURL)
 				}
 				if cached.Pricing != nil && cached.Pricing.SourceCostMinor > 0 {
 					req.SourceCostMinor = cached.Pricing.SourceCostMinor
@@ -948,7 +961,12 @@ func (h *Handler) rehostCandidateImages(ctx context.Context, candKey string, fal
 		}
 		saved, ok := downloadAndSaveProductImage(ctx, raw, productsDir)
 		if !ok || saved == "" {
-			continue
+			// Fallback: preserve valid external http(s) URL so Admin & catalog never show an empty placeholder
+			if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+				saved = raw
+			} else {
+				continue
+			}
 		}
 		if _, dup := seen[saved]; dup {
 			continue

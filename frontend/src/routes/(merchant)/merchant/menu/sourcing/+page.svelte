@@ -265,6 +265,7 @@
 		try {
 			const sellMinor = Math.round(sellMajor * 100);
 			const res = await api.post<{ product_id: string; approval_status: string }>('/merchant/sourcing/import', {
+				candidate_key: item.candidate_key || '',
 				title: item.title,
 				brand: item.brand || '',
 				image_url: item.image_url || '',
