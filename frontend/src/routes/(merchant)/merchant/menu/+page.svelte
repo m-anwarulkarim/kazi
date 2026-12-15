@@ -8,6 +8,7 @@
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
 	import PortalMediaSearchControls from '$lib/components/shared/PortalMediaSearchControls.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -436,15 +437,18 @@
 				</div>
 			</div>
 
-			<select
-				bind:value={categoryFilter}
-				class="h-9 px-3 rounded-xl border border-border bg-background text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
-			>
-				<option value="">{t('p4_all_categories')}</option>
-				{#each categories as c (c.id)}
-					<option value={c.id}>{i18n.isBangla ? (c.name_bn || c.name) : c.name}</option>
-				{/each}
-			</select>
+			<FilterDropdown
+				value={categoryFilter || 'ALL'}
+				options={categories.map((c): FilterOption => ({
+					value: c.id,
+					label: i18n.isBangla ? (c.name_bn || c.name) : c.name
+				}))}
+				allLabel={t('p4_all_categories')}
+				placeholder="Search categories..."
+				widthClass="w-full sm:w-52"
+				menuWidthClass="w-64"
+				onchange={(val) => (categoryFilter = val === 'ALL' ? '' : val)}
+			/>
 		</div>
 
 		<div class="flex items-center gap-1.5 flex-wrap">

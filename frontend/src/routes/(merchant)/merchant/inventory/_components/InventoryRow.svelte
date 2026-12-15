@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import {
 		Plus,
 		Minus,
@@ -200,17 +201,15 @@
 
 				{#if changed}
 					{#if !enableTrack}
-						<select
-							class="h-8 rounded-lg border border-border bg-background text-[11px] font-bold text-foreground px-1.5 cursor-pointer"
+						<FilterDropdown
 							value={reason}
-							onchange={(e) => (reasonSel = e.currentTarget.value as StockReason)}
-							disabled={busy}
-							aria-label={t('minv_field_reason')}
-						>
-							{#each REASONS as r (r)}
-								<option value={r}>{reasonLabel(r)}</option>
-							{/each}
-						</select>
+							options={REASONS.map((r): FilterOption => ({ value: r, label: reasonLabel(r) }))}
+							showAllOption={false}
+							searchable={false}
+							widthClass="w-36"
+							menuWidthClass="w-44"
+							onchange={(val) => (reasonSel = val as StockReason)}
+						/>
 					{/if}
 					<button
 						type="button"

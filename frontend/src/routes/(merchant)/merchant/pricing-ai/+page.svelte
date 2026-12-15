@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Sparkles,
@@ -120,11 +121,20 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<select bind:value={weather} class="h-9 rounded-xl border border-white/20 bg-background px-3 text-xs font-bold text-white">
-				<option value="clear">{t('ui_clear_weather')}</option>
-				<option value="rainy">{t('ui_rainy_surge_demand')}</option>
-				<option value="peak_heat">{t('ui_peak_heat')}</option>
-			</select>
+			<FilterDropdown
+				value={weather}
+				options={[
+					{ value: 'clear', label: t('ui_clear_weather'), dotColor: 'emerald' },
+					{ value: 'rainy', label: t('ui_rainy_surge_demand'), dotColor: 'indigo' },
+					{ value: 'peak_heat', label: t('ui_peak_heat'), dotColor: 'amber' }
+				]}
+				showAllOption={false}
+				searchable={false}
+				icon={Sun}
+				widthClass="w-52"
+				menuWidthClass="w-60"
+				onchange={(val) => (weather = val as 'clear' | 'rainy' | 'peak_heat')}
+			/>
 			<Button class="bg-emerald-500 font-bold text-foreground hover:bg-emerald-400" disabled={generating} onclick={generateRules}>
 				<TrendingUp class="mr-1.5 h-4 w-4" />
 				{generating ? (t('ui_analyzing')) : (t('ui_generate_ai_prices'))}
@@ -183,12 +193,19 @@
 				</h2>
 				<div class="space-y-3 rounded-xl border border-emerald-200 bg-background p-4">
 					<div>
-						<label class="mb-1 block text-xs font-bold text-foreground" for="wr-prod">{t('ui_select_product_2')}</label>
-						<select id="wr-prod" bind:value={wasteProductId} class="h-9 w-full rounded-lg border border-border bg-muted px-3 text-xs">
-							{#each products as p (p.id)}
-								<option value={p.id}>{p.name} ({formatPrice(Math.round(p.price / 100))})</option>
-							{/each}
-						</select>
+						<span class="mb-1 block text-xs font-bold text-foreground">{t('ui_select_product_2')}</span>
+						<FilterDropdown
+							bind:value={wasteProductId}
+							options={products.map((p): FilterOption => ({
+								value: p.id,
+								label: p.name,
+								badge: formatPrice(Math.round(p.price / 100))
+							}))}
+							showAllOption={false}
+							placeholder="Search product..."
+							widthClass="w-full"
+							menuWidthClass="w-72"
+						/>
 					</div>
 					<div class="grid grid-cols-3 gap-2">
 						<div>

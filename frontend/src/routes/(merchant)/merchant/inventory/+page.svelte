@@ -18,6 +18,7 @@
 	import { tr } from '../_lib/format';
 	import { Poller } from '../_lib/poller.svelte';
 	import LiveIndicator from '../_components/LiveIndicator.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import ConfirmDialog from '../_components/ConfirmDialog.svelte';
 	import InventoryRow from './_components/InventoryRow.svelte';
 	import StockLogsDialog from './_components/StockLogsDialog.svelte';
@@ -331,16 +332,28 @@
 						class="w-full h-9 pl-9 pr-3 rounded-xl border border-border text-sm outline-none focus:border-primary"
 					/>
 				</div>
-				<select bind:value={categoryFilter} class={selectCls} aria-label={t('comm_type_category')}>
-					<option value="">{t('all_categories_17')}</option>
-					{#each categories as c (c)}<option value={c}>{c}</option>{/each}
-				</select>
-				<select bind:value={sortKey} class={selectCls} aria-label={t('sort')}>
-					<option value="name">{t('name_az')}</option>
-					<option value="stock_asc">{t('stock_low_high')}</option>
-					<option value="stock_desc">{t('stock_high_low')}</option>
-					<option value="recent">{t('recently_updated')}</option>
-				</select>
+				<FilterDropdown
+					value={categoryFilter || 'ALL'}
+					options={categories.map((c): FilterOption => ({ value: c, label: c }))}
+					allLabel={t('all_categories_17')}
+					placeholder="Search categories..."
+					widthClass="w-full sm:w-44"
+					menuWidthClass="w-56"
+					onchange={(val) => (categoryFilter = val === 'ALL' ? '' : val)}
+				/>
+				<FilterDropdown
+					bind:value={sortKey}
+					options={[
+						{ value: 'name', label: t('name_az') },
+						{ value: 'stock_asc', label: t('stock_low_high') },
+						{ value: 'stock_desc', label: t('stock_high_low') },
+						{ value: 'recent', label: t('recently_updated') }
+					]}
+					showAllOption={false}
+					searchable={false}
+					widthClass="w-full sm:w-44"
+					menuWidthClass="w-52"
+				/>
 				<form class="inline-flex items-center gap-1.5" onsubmit={saveThreshold}>
 					<label for="inv-threshold" class="text-[11px] font-bold text-muted-foreground whitespace-nowrap">
 						{t('lowstock_at')}

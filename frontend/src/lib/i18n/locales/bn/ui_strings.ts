@@ -1033,6 +1033,8 @@ const uiStrings = {
 	ui_add_2: "যোগ",
 	ui_save_cuisine: "সংরক্ষণ করুন",
 	ui_selected_2: "টি সিলেক্টেড",
+	ui_search_products: "প্রোডাক্ট বা অ্যালার্জেন ট্যাগ দিয়ে খুঁজুন...",
+	ui_search_subscriptions: "সাবস্ক্রিপশন বক্স, কাস্টমার বা ফোন দিয়ে খুঁজুন...",
 	ui_search_products_or_stores: "প্রোডাক্ট বা স্টোরের নাম দিয়ে খুঁজুন...",
 	ui_loading_products: "লোড হচ্ছে...",
 	ui_no_products_found: "কোনো প্রোডাক্ট পাওয়া যায়নি",

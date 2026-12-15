@@ -14,8 +14,8 @@
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
 	let streams = $state<any[]>([]);
-	let liveVid = $derived(parseVideoEmbed(activeStream?.stream_url, { autoplay: true, muted: true }));
 	let activeStream = $state<any | null>(null);
+	let liveVid = $derived(parseVideoEmbed(activeStream?.stream_url, { autoplay: true, muted: true }));
 	let comments = $state<any[]>([]);
 	let commentText = $state('');
 	let sendingComment = $state(false);

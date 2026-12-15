@@ -4,6 +4,7 @@
 	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import {
 		Globe,
 		Package,
@@ -578,22 +579,26 @@
 
 											<!-- Global Currency -->
 											<div>
-												<label class="text-[11px] font-bold text-muted-foreground block mb-1">
+												<span class="text-[11px] font-bold text-muted-foreground block mb-1">
 													{t('ui_currency')}
-												</label>
-												<select
-													bind:value={product.global_currency}
-													class="w-full h-9 px-2.5 rounded-lg border border-border dark:border-white/15 text-xs bg-background dark:bg-[#0a1f17] text-foreground dark:text-white focus:border-primary focus:outline-none"
-												>
-													<option value="">—</option>
-													<option value="USD">USD ($)</option>
-													<option value="BDT">BDT (৳)</option>
-													<option value="EUR">EUR (€)</option>
-													<option value="GBP">GBP (£)</option>
-													<option value="AED">AED</option>
-													<option value="SAR">SAR</option>
-													<option value="INR">INR (₹)</option>
-												</select>
+												</span>
+												<FilterDropdown
+													value={product.global_currency || 'ALL'}
+													options={[
+														{ value: 'USD', label: 'USD ($)' },
+														{ value: 'BDT', label: 'BDT (৳)' },
+														{ value: 'EUR', label: 'EUR (€)' },
+														{ value: 'GBP', label: 'GBP (£)' },
+														{ value: 'AED', label: 'AED' },
+														{ value: 'SAR', label: 'SAR' },
+														{ value: 'INR', label: 'INR (₹)' }
+													]}
+													allLabel="—"
+													placeholder="Search currency..."
+													widthClass="w-full"
+													menuWidthClass="w-44"
+													onchange={(val) => (product.global_currency = val === 'ALL' ? '' : val)}
+												/>
 											</div>
 										</div>
 

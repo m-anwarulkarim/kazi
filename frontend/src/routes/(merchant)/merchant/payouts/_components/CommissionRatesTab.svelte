@@ -7,6 +7,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Percent,
@@ -573,31 +574,31 @@
 
 				{#if reqScope === 'category'}
 					<div class="space-y-1">
-						<label for="neg-cat" class="text-xs font-bold text-foreground">Select Category</label>
-						<select
-							id="neg-cat"
-							bind:value={reqCategoryId}
-							class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
-						>
-							<option value="">-- Choose category --</option>
-							{#each myCategories as c (c.id)}
-								<option value={c.id}>{c.name}</option>
-							{/each}
-						</select>
+						<span class="text-xs font-bold text-foreground block">Select Category</span>
+						<FilterDropdown
+							value={reqCategoryId || 'ALL'}
+							options={myCategories.map((c): FilterOption => ({ value: c.id, label: c.name }))}
+							allLabel="-- Choose category --"
+							placeholder="Search categories..."
+							icon={Tag}
+							widthClass="w-full"
+							menuWidthClass="w-72"
+							onchange={(val) => (reqCategoryId = val === 'ALL' ? '' : val)}
+						/>
 					</div>
 				{:else if reqScope === 'product'}
 					<div class="space-y-1">
-						<label for="neg-prod" class="text-xs font-bold text-foreground">Select Product</label>
-						<select
-							id="neg-prod"
-							bind:value={reqProductId}
-							class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
-						>
-							<option value="">-- Choose product --</option>
-							{#each myProducts as p (p.id)}
-								<option value={p.id}>{p.name}</option>
-							{/each}
-						</select>
+						<span class="text-xs font-bold text-foreground block">Select Product</span>
+						<FilterDropdown
+							value={reqProductId || 'ALL'}
+							options={myProducts.map((p): FilterOption => ({ value: p.id, label: p.name }))}
+							allLabel="-- Choose product --"
+							placeholder="Search products..."
+							icon={Package}
+							widthClass="w-full"
+							menuWidthClass="w-72"
+							onchange={(val) => (reqProductId = val === 'ALL' ? '' : val)}
+						/>
 					</div>
 				{/if}
 
@@ -637,15 +638,18 @@
 							<Input id="neg-flat" type="number" min="0" step="0.1" bind:value={reqFlatMajor} class="h-9 rounded-xl text-xs font-mono" />
 						</div>
 						<div class="space-y-1">
-							<label for="neg-per" class="text-xs font-bold text-foreground">Apply Per</label>
-							<select
-								id="neg-per"
+							<span class="text-xs font-bold text-foreground block">Apply Per</span>
+							<FilterDropdown
 								bind:value={reqApplyPer}
-								class="w-full h-9 rounded-xl border border-border bg-background px-3 text-xs"
-							>
-								<option value="order">Per Order</option>
-								<option value="item">Per Item</option>
-							</select>
+								options={[
+									{ value: 'order', label: 'Per Order', dotColor: 'indigo' },
+									{ value: 'item', label: 'Per Item', dotColor: 'emerald' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								widthClass="w-full"
+								menuWidthClass="w-48"
+							/>
 						</div>
 					</div>
 				{:else}
@@ -662,10 +666,19 @@
 							<div class="grid grid-cols-12 gap-1.5 items-center">
 								<Input type="number" min="0" step="0.5" bind:value={row.min_major} placeholder="Min" class="col-span-3 h-8 text-xs font-mono rounded-lg" />
 								<Input type="number" min="0" step="0.5" bind:value={row.max_major} placeholder="∞" class="col-span-3 h-8 text-xs font-mono rounded-lg" />
-								<select bind:value={row.rate_type} class="col-span-3 h-8 rounded-lg border border-border bg-background px-1.5 text-[11px]">
-									<option value="percentage">%</option>
-									<option value="flat_amount">{currencyCode}</option>
-								</select>
+								<div class="col-span-3">
+									<FilterDropdown
+										bind:value={row.rate_type}
+										options={[
+											{ value: 'percentage', label: '%' },
+											{ value: 'flat_amount', label: currencyCode }
+										]}
+										showAllOption={false}
+										searchable={false}
+										widthClass="w-full"
+										menuWidthClass="w-28"
+									/>
+								</div>
 								<Input type="number" min="0" step="0.1" bind:value={row.rate_value} class="col-span-2 h-8 text-xs font-mono rounded-lg" />
 								<button
 									type="button"

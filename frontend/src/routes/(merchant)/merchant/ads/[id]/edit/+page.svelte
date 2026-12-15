@@ -9,6 +9,7 @@
 	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
 	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
 	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -187,16 +188,20 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<label class="block text-xs font-bold text-foreground">
+							<span class="block text-xs font-bold text-foreground">
 								{t('admin_col_status')}
-							</label>
-							<select
+							</span>
+							<FilterDropdown
 								bind:value={form.status}
-								class="w-full px-4 py-2.5 rounded-xl border border-border bg-muted text-sm font-medium text-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-							>
-								<option value="active">{t('active')}</option>
-								<option value="paused">{t('mads_status_paused')}</option>
-							</select>
+								options={[
+									{ value: 'active', label: t('active'), dotColor: 'emerald' },
+									{ value: 'paused', label: t('mads_status_paused'), dotColor: 'amber' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								widthClass="w-full"
+								menuWidthClass="w-56"
+							/>
 						</div>
 					</div>
 				</Card>

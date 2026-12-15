@@ -24,6 +24,7 @@
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 
 	interface MerchantProfile {
 		id: string;
@@ -732,36 +733,38 @@
 
 					<div class="grid grid-cols-2 gap-2.5">
 						<div>
-							<label for="menu-food-type" class="text-xs font-bold text-foreground block mb-1">
+							<span class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_food_type')}
-							</label>
-							<select
-								id="menu-food-type"
+							</span>
+							<FilterDropdown
 								bind:value={menuFoodType}
-								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
-							>
-								<option value="NON_VEG">
-									{t('non_veg')}
-								</option>
-								<option value="VEG">
-									{t('veg_94')}
-								</option>
-							</select>
+								options={[
+									{ value: 'NON_VEG', label: t('non_veg'), dotColor: 'rose' },
+									{ value: 'VEG', label: t('veg_94'), dotColor: 'emerald' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								widthClass="w-full"
+								menuWidthClass="w-52"
+							/>
 						</div>
 
 						<div>
-							<label for="menu-spicy-level" class="text-xs font-bold text-foreground block mb-1">
+							<span class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_menu_spicy')}
-							</label>
-							<select
-								id="menu-spicy-level"
+							</span>
+							<FilterDropdown
 								bind:value={menuSpicyLevel}
-								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-emerald-500"
-							>
-								<option value="mild">{t('mild')}</option>
-								<option value="medium">{t('medium')}</option>
-								<option value="hot">{t('hot_spicy')}</option>
-							</select>
+								options={[
+									{ value: 'mild', label: t('mild'), dotColor: 'emerald' },
+									{ value: 'medium', label: t('medium'), dotColor: 'amber' },
+									{ value: 'hot', label: t('hot_spicy'), dotColor: 'rose' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								widthClass="w-full"
+								menuWidthClass="w-52"
+							/>
 						</div>
 					</div>
 
@@ -873,38 +876,43 @@
 
 					<div class="grid grid-cols-2 gap-2.5">
 						<div>
-							<label for="review-rating" class="text-xs font-bold text-foreground block mb-1">
+							<span class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_metric_rating')}
-							</label>
-							<div class="relative">
-								<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-								<select
-									id="review-rating"
-									bind:value={reviewRating}
-									class="w-full h-10 pl-8 pr-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-amber-500"
-								>
-									<option value={5}>{formatNumber(5)} {t('stars')}</option>
-									<option value={4}>{formatNumber(4)} {t('stars')}</option>
-									<option value={3}>{formatNumber(3)} {t('stars')}</option>
-									<option value={2}>{formatNumber(2)} {t('stars')}</option>
-									<option value={1}>{formatNumber(1)} {t('star')}</option>
-								</select>
-							</div>
+							</span>
+							<FilterDropdown
+								value={String(reviewRating)}
+								options={[
+									{ value: '5', label: `${formatNumber(5)} ${t('stars')}`, dotColor: 'emerald' },
+									{ value: '4', label: `${formatNumber(4)} ${t('stars')}`, dotColor: 'emerald' },
+									{ value: '3', label: `${formatNumber(3)} ${t('stars')}`, dotColor: 'amber' },
+									{ value: '2', label: `${formatNumber(2)} ${t('stars')}`, dotColor: 'rose' },
+									{ value: '1', label: `${formatNumber(1)} ${t('star')}`, dotColor: 'rose' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								icon={Star}
+								widthClass="w-full"
+								menuWidthClass="w-52"
+								onchange={(val) => (reviewRating = Number(val) || 5)}
+							/>
 						</div>
 
 						<div>
-							<label for="review-tone" class="text-xs font-bold text-foreground block mb-1">
+							<span class="text-xs font-bold text-foreground block mb-1">
 								{t('mcop_review_tone')}
-							</label>
-							<select
-								id="review-tone"
+							</span>
+							<FilterDropdown
 								bind:value={reviewTone}
-								class="w-full h-10 px-3 rounded-xl border border-border bg-background text-xs outline-none focus:border-amber-500"
-							>
-								<option value="warm">{t('mcop_tone_warm')}</option>
-								<option value="professional">{t('mcop_tone_professional')}</option>
-								<option value="apologetic">{t('mcop_tone_apologetic')}</option>
-							</select>
+								options={[
+									{ value: 'warm', label: t('mcop_tone_warm'), dotColor: 'emerald' },
+									{ value: 'professional', label: t('mcop_tone_professional'), dotColor: 'indigo' },
+									{ value: 'apologetic', label: t('mcop_tone_apologetic'), dotColor: 'amber' }
+								]}
+								showAllOption={false}
+								searchable={false}
+								widthClass="w-full"
+								menuWidthClass="w-52"
+							/>
 						</div>
 					</div>
 

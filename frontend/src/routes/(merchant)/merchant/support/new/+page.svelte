@@ -6,6 +6,7 @@
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import {
 		fieldErrorClass,
 		mapApiErrorToField,
@@ -322,22 +323,22 @@
 			</div>
 
 			<div>
-				<label for="tk-order" class="mb-1 block text-xs font-bold text-foreground">
+				<span class="mb-1 block text-xs font-bold text-foreground">
 					Related Order (Optional)
-				</label>
-				<select
-					id="tk-order"
-					bind:value={selectedOrderId}
-					disabled={loadingOrders}
-					class="h-10 w-full rounded-xl border border-border bg-muted px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
-				>
-					<option value="">None / General inquiry</option>
-					{#each recentOrders as ord (ord.id)}
-						<option value={ord.id}>
-							#{ord.order_number || ord.id.slice(0, 8)} · {ord.status || 'order'}
-						</option>
-					{/each}
-				</select>
+				</span>
+				<FilterDropdown
+					value={selectedOrderId || 'ALL'}
+					options={recentOrders.map((ord): FilterOption => ({
+						value: ord.id,
+						label: `#${ord.order_number || ord.id.slice(0, 8)}`,
+						badge: ord.status || 'order'
+					}))}
+					allLabel={loadingOrders ? 'Loading orders...' : 'None / General inquiry'}
+					placeholder="Search order #..."
+					widthClass="w-full"
+					menuWidthClass="w-72"
+					onchange={(val) => (selectedOrderId = val === 'ALL' ? '' : val)}
+				/>
 			</div>
 
 			{#if priority === 'urgent'}

@@ -8,6 +8,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { pickVerticalText } from '$lib/config/merchant-vertical-config';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import {
 		BarChart3,
 		TrendingUp,
@@ -213,15 +214,23 @@
 		</div>
 
 		<div class="flex items-center gap-2 flex-wrap">
-			<select
-				bind:value={chartDays}
-				onchange={() => loadAll()}
-				class="h-9 text-xs px-3 rounded-xl border border-border bg-background font-bold text-foreground cursor-pointer"
-			>
-				<option value={7}>{t('last_7_days')}</option>
-				<option value={30}>{t('last_30_days')}</option>
-				<option value={90}>{t('last_90_days')}</option>
-			</select>
+			<FilterDropdown
+				value={String(chartDays)}
+				options={[
+					{ value: '7', label: t('last_7_days') },
+					{ value: '30', label: t('last_30_days') },
+					{ value: '90', label: t('last_90_days') }
+				]}
+				showAllOption={false}
+				searchable={false}
+				icon={Calendar}
+				widthClass="w-40"
+				menuWidthClass="w-48"
+				onchange={(val) => {
+					chartDays = Number(val) || 30;
+					void loadAll();
+				}}
+			/>
 
 			<Button
 				variant="outline"

@@ -6,6 +6,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { resizeImageFile } from '$lib/utils/image-resize';
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import MerchantSourcingDetailPanel from './_components/MerchantSourcingDetailPanel.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -516,17 +517,16 @@
 						</span>
 					</div>
 					<div>
-						<label for={`cat-${key}`} class="block text-[10px] font-bold text-muted-foreground">Store Category</label>
-						<select
-							id={`cat-${key}`}
-							bind:value={categoryDrafts[key]}
-							class="h-8 w-full mt-0.5 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground"
-						>
-							<option value="">Uncategorized</option>
-							{#each categories as c (c.id)}
-								<option value={c.id}>{c.name}</option>
-							{/each}
-						</select>
+						<span class="block text-[10px] font-bold text-muted-foreground mb-0.5">Store Category</span>
+						<FilterDropdown
+							value={categoryDrafts[key] || 'ALL'}
+							options={categories.map((c): FilterOption => ({ value: c.id, label: c.name }))}
+							allLabel="Uncategorized"
+							placeholder="Search category..."
+							widthClass="w-full"
+							menuWidthClass="w-64"
+							onchange={(val) => (categoryDrafts[key] = val === 'ALL' ? '' : val)}
+						/>
 					</div>
 				</div>
 

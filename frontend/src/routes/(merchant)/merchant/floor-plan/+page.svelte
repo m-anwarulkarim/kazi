@@ -9,6 +9,7 @@
 	import { toast } from 'svelte-sonner';
 	import FloorPlan, { type DrawTool } from '$lib/components/floorplan/FloorPlan.svelte';
 	import BookingSettingsForm from '$lib/components/floorplan/BookingSettingsForm.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import {
 		FEATURES,
@@ -1300,12 +1301,26 @@
 					<div class="flex items-center gap-2 text-sm">
 						<input type="number" min="1" max="100" bind:value={g.count} class="{inputCls} w-16!" aria-label={t('ui_how_many')} />
 						<span class="text-muted-foreground">×</span>
-						<select bind:value={g.capacity} class="{inputCls} w-24!" aria-label={t('ui_seats')}>
-							{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}<option value={n}>{n} {t('ui_seats_4')}</option>{/each}
-						</select>
-						<select bind:value={g.shape} class="{inputCls} flex-1" aria-label={t('ui_shape_2')}>
-							{#each SHAPES as sh (sh.key)}<option value={sh.key}>{sh.label}</option>{/each}
-						</select>
+						<FilterDropdown
+							value={String(g.capacity)}
+							options={[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n): FilterOption => ({
+								value: String(n),
+								label: `${n} ${t('ui_seats_4')}`
+							}))}
+							showAllOption={false}
+							searchable={false}
+							widthClass="w-28"
+							menuWidthClass="w-36"
+							onchange={(val) => (g.capacity = Number(val) || 2)}
+						/>
+						<FilterDropdown
+							bind:value={g.shape}
+							options={SHAPES.map((sh): FilterOption => ({ value: sh.key, label: sh.label }))}
+							showAllOption={false}
+							searchable={false}
+							widthClass="flex-1"
+							menuWidthClass="w-44"
+						/>
 						<button type="button" class="p-1.5 text-muted-foreground hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={t('remove')}>
 							<Trash2 class="w-4 h-4" />
 						</button>

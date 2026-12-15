@@ -4,6 +4,7 @@
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
+	import FilterDropdown from '$lib/components/admin/FilterDropdown.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -155,11 +156,19 @@
 		<form onsubmit={submitInspect} class="space-y-3.5 pt-2">
 			<div class="space-y-1">
 				<Label class="text-xs font-bold">Inspection Decision</Label>
-				<select bind:value={resultType} class="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs">
-					<option value="approved">Approved — Full Refund to Wallet</option>
-					<option value="partial">Partial Refund to Wallet</option>
-					<option value="rejected">Rejected — No Refund</option>
-				</select>
+				<FilterDropdown
+					value={resultType}
+					options={[
+						{ value: 'approved', label: 'Approved — Full Refund to Wallet', dotColor: 'emerald' },
+						{ value: 'partial', label: 'Partial Refund to Wallet', dotColor: 'amber' },
+						{ value: 'rejected', label: 'Rejected — No Refund', dotColor: 'rose' }
+					]}
+					showAllOption={false}
+					searchable={false}
+					widthClass="w-full"
+					menuWidthClass="w-80"
+					onchange={(val) => (resultType = val as 'approved' | 'partial' | 'rejected')}
+				/>
 			</div>
 			{#if resultType === 'partial'}
 				<div class="space-y-1">

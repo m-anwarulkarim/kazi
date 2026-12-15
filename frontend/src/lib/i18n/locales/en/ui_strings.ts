@@ -1041,6 +1041,8 @@ const uiStrings = {
 	ui_add_2: "Add",
 	ui_save_cuisine: "Save Cuisine",
 	ui_selected_2: "selected",
+	ui_search_products: "Search products or allergen tags...",
+	ui_search_subscriptions: "Search subscriber boxes, customer or phone...",
 	ui_search_products_or_stores: "Search products or stores...",
 	ui_loading_products: "Loading products...",
 	ui_no_products_found: "No products found",

@@ -30,7 +30,21 @@
 		allergens: string[];
 	}
 
-	const ALLERGENS = ['peanuts', 'tree_nuts', 'dairy', 'shellfish', 'gluten', 'egg', 'soy', 'fish', 'sesame'];
+	const ALLERGENS: ReadonlyArray<{ id: string; en: string; bn: string }> = [
+		{ id: 'peanuts', en: 'Peanuts', bn: 'চিনাবাদাম' },
+		{ id: 'tree_nuts', en: 'Tree Nuts', bn: 'বাদাম (Tree Nuts)' },
+		{ id: 'dairy', en: 'Dairy', bn: 'দুগ্ধজাত' },
+		{ id: 'shellfish', en: 'Shellfish', bn: 'শেলফিশ / চিংড়ি' },
+		{ id: 'gluten', en: 'Gluten', bn: 'গ্লুটেন' },
+		{ id: 'egg', en: 'Egg', bn: 'ডিম' },
+		{ id: 'soy', en: 'Soy', bn: 'সয়া' },
+		{ id: 'fish', en: 'Fish', bn: 'মাছ' },
+		{ id: 'sesame', en: 'Sesame', bn: 'তিল' }
+	];
+
+	function allergenLabel(tag: { id: string; en: string; bn: string }): string {
+		return i18n.isBangla ? tag.bn : tag.en;
+	}
 
 	let activeTab = $state<'boxes' | 'allergens'>('boxes');
 	let loading = $state(true);
@@ -53,12 +67,22 @@
 	let filteredProducts = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
 		if (!q) return products;
-		return products.filter((p) =>
-			(p.name ?? '').toLowerCase().includes(q) ||
-			(p.name_bn ?? '').toLowerCase().includes(q) ||
-			(Array.isArray(p.allergens) ? p.allergens.join(' ') : '').toLowerCase().includes(q) ||
-			(p.id ?? '').toLowerCase().includes(q)
-		);
+		return products.filter((p) => {
+			const allergenText = Array.isArray(p.allergens)
+				? p.allergens
+						.map((id) => {
+							const found = ALLERGENS.find((a) => a.id === id);
+							return found ? `${id} ${found.en} ${found.bn}` : id;
+						})
+						.join(' ')
+				: '';
+			return (
+				(p.name ?? '').toLowerCase().includes(q) ||
+				(p.name_bn ?? '').toLowerCase().includes(q) ||
+				allergenText.toLowerCase().includes(q) ||
+				(p.id ?? '').toLowerCase().includes(q)
+			);
+		});
 	});
 	let activeCount = $state(0);
 	let estimatedMrr = $state(0);
@@ -263,15 +287,15 @@
 						<p class="text-xs text-muted-foreground">{formatPrice(prod.price_bdt)} · {prod.allergens.length} tag(s)</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5">
-						{#each ALLERGENS as tag}
-							{@const active = prod.allergens.includes(tag)}
+						{#each ALLERGENS as tag (tag.id)}
+							{@const active = prod.allergens.includes(tag.id)}
 							<button
 								type="button"
-								onclick={() => toggleTag(prod, tag)}
-								class={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-muted text-muted-foreground border-border'}`}
+								onclick={() => toggleTag(prod, tag.id)}
+								class={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer inline-flex items-center gap-1 transition-colors ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-muted text-muted-foreground border-border hover:border-slate-300 dark:hover:border-slate-600'}`}
 							>
 								{#if active}<Check class="w-3 h-3" />{/if}
-								{tag}
+								{allergenLabel(tag)}
 							</button>
 						{/each}
 					</div>
