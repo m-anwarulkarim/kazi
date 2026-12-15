@@ -1,3 +1,8 @@
+import type {
+	InspectorActiveJob,
+	RiderWorkingZone
+} from '$lib/components/admin/fleet/rider-inspector-types';
+
 export interface CityRow {
 	id: string;
 	name: string;
@@ -70,6 +75,7 @@ export interface ZoneDriver {
 
 export interface LiveFleetRider {
 	id: string;
+	user_id?: string;
 	name: string;
 	phone: string;
 	vehicle_type: string;
@@ -77,6 +83,7 @@ export interface LiveFleetRider {
 	status: string;
 	zone_id?: string | null;
 	zone_name?: string;
+	working_zones?: RiderWorkingZone[];
 	lat?: number | null;
 	lng?: number | null;
 	assigned_lat?: number | null;
@@ -84,6 +91,8 @@ export interface LiveFleetRider {
 	assigned_label?: string;
 	active_order_count?: number;
 	max_capacity?: number;
+	max_concurrent_orders?: number;
+	active_jobs?: InspectorActiveJob[];
 	order_id?: string | null;
 	order_number?: string;
 	order_status?: string;

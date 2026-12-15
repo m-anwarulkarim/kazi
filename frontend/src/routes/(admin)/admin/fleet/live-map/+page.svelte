@@ -26,6 +26,13 @@
 	import RiderOrderChainPopover, {
 		type ChainableRiderTarget
 	} from '$lib/components/admin/fleet/RiderOrderChainPopover.svelte';
+	import RiderInspectorDrawer from '$lib/components/admin/fleet/RiderInspectorDrawer.svelte';
+	import type {
+		InspectorActiveJob,
+		InspectorRiderData,
+		RiderWorkingZone,
+		ZoneOptionItem
+	} from '$lib/components/admin/fleet/rider-inspector-types';
 	import {
 		MapPin,
 		Bike,
@@ -52,20 +59,7 @@
 		X
 	} from 'lucide-svelte';
 
-	interface DriverActiveJob {
-		id: string;
-		kind: 'order' | 'ride' | 'parcel' | string;
-		ref: string;
-		status: string;
-		route_sequence?: number;
-		pickup_label: string;
-		dropoff_label: string;
-		pickup_lat?: number | null;
-		pickup_lng?: number | null;
-		dropoff_lat?: number | null;
-		dropoff_lng?: number | null;
-		href: string;
-	}
+	type DriverActiveJob = InspectorActiveJob;
 
 	interface UnassignedOrderPin {
 		id: string;
@@ -96,6 +90,8 @@
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
 		zone_id?: string | null;
+		zone_name?: string;
+		working_zones?: RiderWorkingZone[];
 		assigned_lat?: number | null;
 		assigned_lng?: number | null;
 		assigned_label?: string | null;
@@ -151,6 +147,8 @@
 	let showMap = $state(true);
 	let placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
 	let chainOrderRider = $state<ChainableRiderTarget | null>(null);
+	let inspectedDriverId = $state<string | null>(null);
+	let allZones = $state<ZoneOptionItem[]>([]);
 	let zonePolygons = $state<MapPolygon[]>([]);
 	let activeRouteDriverId = $state<string | null>(null);
 	let activeRoutePoints = $state<[number, number][]>([]);
@@ -171,6 +169,17 @@
 			if (intersect) inside = !inside;
 		}
 		return inside;
+	}
+
+	async function loadAllZones() {
+		try {
+			const res = await api.get<Array<{ id: string; name: string; city_name?: string }>>('/admin/zones');
+			if (res.success && Array.isArray(res.data)) {
+				allZones = res.data.map((z) => ({ id: z.id, name: z.name, city_name: z.city_name }));
+			}
+		} catch {
+			// Non-blocking
+		}
 	}
 
 	async function loadZoneOverlays() {
@@ -336,8 +345,38 @@
 			const orderId = markerId.slice('unassigned-'.length);
 			const found = unassignedOrders.find((o) => o.id === orderId) || null;
 			selectedUnassignedOrder = found;
+			return;
+		}
+		if (!markerId.startsWith('route-') && drivers.some((d) => d.id === markerId)) {
+			inspectedDriverId = markerId;
 		}
 	}
+
+	const inspectedRider = $derived.by<InspectorRiderData | null>(() => {
+		if (!inspectedDriverId) return null;
+		const d = drivers.find((x) => x.id === inspectedDriverId);
+		if (!d) return null;
+		const coords = resolveDriverMapCoords(d);
+		const zoneMatch = d.zone_id ? allZones.find((z) => z.id === d.zone_id) : undefined;
+		return {
+			id: d.id,
+			user_id: d.user_id,
+			name: d.user?.full_name || `Rider #${d.id.slice(0, 6)}`,
+			phone: d.user?.phone || '',
+			vehicle_type: d.vehicle_type,
+			status: d.status,
+			is_online: d.status === 'online' || d.status === 'busy',
+			zone_id: d.zone_id,
+			zone_name: d.zone_name || zoneMatch?.name || '',
+			assigned_label: d.assigned_label,
+			lat: coords?.lat ?? null,
+			lng: coords?.lng ?? null,
+			max_concurrent_orders: getDriverMaxCapacity(d),
+			max_capacity: getDriverMaxCapacity(d),
+			working_zones: d.working_zones,
+			active_jobs: getDriverJobs(d)
+		};
+	});
 
 	async function assignOrChainOrder(order: UnassignedOrderPin, driver: DriverItem) {
 		assigningOrderId = order.id;
@@ -375,16 +414,21 @@
 		if (Array.isArray(d.active_jobs) && d.active_jobs.length > 0) {
 			return d.active_jobs;
 		}
-		// Fallback to food orders from /admin/dispatch/overview if active_jobs is absent
+		// Fallback to orders from /admin/dispatch/overview if active_jobs is absent
 		return activeOrders
 			.filter((o) => o.driver_id === d.id && !TERMINAL_STATUSES.includes((o.status || '').toLowerCase()))
-			.map((o) => ({
+			.map((o, idx) => ({
 				id: o.id,
 				kind: 'order',
 				ref: o.order_number || `ORD-${o.id.slice(0, 6).toUpperCase()}`,
+				order_number: o.order_number,
 				status: o.status,
+				route_sequence: idx + 1,
+				merchant_name: o.merchant_name || 'Store',
 				pickup_label: o.merchant_name || 'Store',
+				customer_name: o.customer_name,
 				dropoff_label: o.delivery_address || o.customer_name || 'Customer',
+				dropoff_address: o.delivery_address,
 				pickup_lat: o.pickup_lat,
 				pickup_lng: o.pickup_lng,
 				dropoff_lat: o.delivery_lat,
@@ -875,6 +919,9 @@
 								<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
 								<span>${activeCount > 0 ? '+ Chain Order' : '+ Assign Order'}</span>
 							</button>
+							<button type="button" onclick="window.__adminInspectRider('${esc(d.id)}')" class="kfp-btn kfp-btn-route">
+								<span>Inspect &amp; Cargo</span>
+							</button>
 						</div>
 						<div class="kfp-actions-primary" style="margin-top:5px;">
 							<button type="button" onclick="window.__adminCallDriver('${esc(d.id)}')" class="kfp-btn kfp-btn-muted">
@@ -998,6 +1045,15 @@
 		if (!document.hidden && autoRefresh) loadFleet(true);
 	}
 
+	let lastCountryKey = '';
+	$effect(() => {
+		const key = `${country.code}|${country.isGlobalView}`;
+		if (key === lastCountryKey) return;
+		lastCountryKey = key;
+		void loadZoneOverlays();
+		void loadFleet(true);
+	});
+
 	onMount(() => {
 		loadFleet();
 		timer = setInterval(tick, REFRESH_MS);
@@ -1005,6 +1061,7 @@
 		document.addEventListener('visibilitychange', onVisibility);
 
 		loadZoneOverlays();
+		loadAllZones();
 		if (typeof window !== 'undefined') {
 			(window as any).__adminReleaseDriver = (id: string) => {
 				const d = drivers.find((x) => x.id === id);
@@ -1030,6 +1087,9 @@
 				const d = drivers.find((x) => x.id === id);
 				if (d) openChainOrderForDriver(d);
 			};
+			(window as any).__adminInspectRider = (id: string) => {
+				if (drivers.some((x) => x.id === id)) inspectedDriverId = id;
+			};
 		}
 	});
 
@@ -1044,6 +1104,7 @@
 			delete (window as any).__adminShowDriverRoute;
 			delete (window as any).__adminPlaceRiderOnMap;
 			delete (window as any).__adminChainOrderForRider;
+			delete (window as any).__adminInspectRider;
 		}
 	});
 
@@ -1516,6 +1577,18 @@
 										<Button
 											variant="outline"
 											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer shadow-2xs {inspectedDriverId === d.id
+												? 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
+												: 'border-indigo-200 text-indigo-700 bg-indigo-50/40 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300'}"
+											onclick={() => (inspectedDriverId = d.id)}
+											title="Inspect working zones, bag capacity & live cargo manifest"
+										>
+											<PackageCheck class="w-3.5 h-3.5 mr-1" />
+											Inspect
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
 											class="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer shadow-2xs {placingDriver?.id === d.id
 												? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
 												: 'border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-200'}"
@@ -1584,6 +1657,35 @@
 </div>
 
 <DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />
+
+<RiderInspectorDrawer
+	open={inspectedRider !== null}
+	rider={inspectedRider}
+	{allZones}
+	placingRiderId={placingDriver?.id ?? null}
+	onClose={() => (inspectedDriverId = null)}
+	onChainOrder={(r) => {
+		const d = drivers.find((x) => x.id === r.id);
+		if (d) openChainOrderForDriver(d);
+	}}
+	onPlaceOnMap={(r) => {
+		const d = drivers.find((x) => x.id === r.id);
+		if (d) startPlaceRiderOnMap(d);
+	}}
+	onCenterRider={(r) => {
+		const d = drivers.find((x) => x.id === r.id);
+		if (d) {
+			showMap = true;
+			showDriverRoute(d, false);
+			if (typeof window !== 'undefined') {
+				document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			}
+		}
+	}}
+	onUpdated={async () => {
+		await loadFleet(true);
+	}}
+/>
 
 <RiderOrderChainPopover
 	open={chainOrderRider !== null}

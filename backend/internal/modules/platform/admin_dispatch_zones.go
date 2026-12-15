@@ -120,8 +120,9 @@ func (h *Handler) SetDriverZones(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		for _, zoneID := range req.ZoneIDs {
-			if err := tx.Exec(`INSERT INTO driver_zones (driver_id, zone_id) VALUES (?, ?)
-				ON CONFLICT (driver_id, zone_id) DO NOTHING`, driverID, zoneID).Error; err != nil {
+			isPrimary := primary != nil && zoneID == *primary
+			if err := tx.Exec(`INSERT INTO driver_zones (driver_id, zone_id, is_primary) VALUES (?, ?, ?)
+				ON CONFLICT (driver_id, zone_id) DO UPDATE SET is_primary = EXCLUDED.is_primary`, driverID, zoneID, isPrimary).Error; err != nil {
 				return err
 			}
 		}

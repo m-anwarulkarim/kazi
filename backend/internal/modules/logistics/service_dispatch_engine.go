@@ -330,7 +330,7 @@ func (s *logisticsService) loadSmartDispatchCandidatePool(ctx context.Context, c
 				(SELECT COUNT(*)::int FROM ride_trips rt2 WHERE rt2.driver_id = d.id AND rt2.status NOT IN ('completed','cancelled')) +
 				(SELECT COUNT(*)::int FROM parcel_orders p2 WHERE p2.driver_id = d.id AND p2.status NOT IN ('delivered','cancelled'))
 			) AS active_orders,
-			GREATEST(COALESCE(d.max_concurrent_orders, 1), 1) AS max_capacity,
+			GREATEST(COALESCE(d.max_concurrent_orders, 3), 1) AS max_capacity,
 			COALESCE(ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) / 1000.0, 5.0)::float8 AS distance_km,
 			COALESCE(d.rating_avg, 4.0)::float8 AS rating_avg,
 			COALESCE(d.total_deliveries, 0) AS total_deliveries,
@@ -363,7 +363,12 @@ func (s *logisticsService) loadSmartDispatchCandidatePool(ctx context.Context, c
 		          WHERE dz.driver_id = d.id
 		            AND ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
 		      )
-		      OR NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id)
+		      OR EXISTS (
+		          SELECT 1 FROM zones z_pri
+		          WHERE z_pri.id = d.zone_id
+		            AND ST_Contains(z_pri.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+		      )
+		      OR (d.zone_id IS NULL AND NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id))
 		  )
 		LIMIT 100
 	`, lng, lat, countryFilter).Scan(&rows).Error
@@ -760,8 +765,13 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, cou
 		          WHERE dz.driver_id = d.id
 		            AND ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
 		      )
+		      OR EXISTS (
+		          SELECT 1 FROM zones z_pri
+		          WHERE z_pri.id = d.zone_id
+		            AND ST_Contains(z_pri.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+		      )
 		      -- Fallback: drivers with no zone assignment are still eligible (opt-in zone feature)
-		      OR NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id)
+		      OR (d.zone_id IS NULL AND NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id))
 		  )
 		  AND d.current_active_orders < d.max_concurrent_orders
 		ORDER BY score DESC

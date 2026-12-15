@@ -270,21 +270,23 @@ func dispatchCoreErrNotConfirmed() *dispatchCoreError {
 // ── Driver row ──────────────────────────────────────────────────────────────
 
 type dispatchCoreDriver struct {
-	ID            uuid.UUID `gorm:"column:id"`
-	UserID        uuid.UUID `gorm:"column:user_id"`
-	Status        string    `gorm:"column:status"`
-	IsVerified    bool      `gorm:"column:is_verified"`
-	FullName      string    `gorm:"column:full_name"`
-	Phone         string    `gorm:"column:phone"`
-	VehicleType   string    `gorm:"column:vehicle_type"`
-	VehicleNumber string    `gorm:"column:vehicle_number"`
-	RatingAvg     float64   `gorm:"column:rating_avg"`
+	ID                  uuid.UUID `gorm:"column:id"`
+	UserID              uuid.UUID `gorm:"column:user_id"`
+	Status              string    `gorm:"column:status"`
+	IsVerified          bool      `gorm:"column:is_verified"`
+	FullName            string    `gorm:"column:full_name"`
+	Phone               string    `gorm:"column:phone"`
+	VehicleType         string    `gorm:"column:vehicle_type"`
+	VehicleNumber       string    `gorm:"column:vehicle_number"`
+	RatingAvg           float64   `gorm:"column:rating_avg"`
+	MaxConcurrentOrders int       `gorm:"column:max_concurrent_orders"`
 }
 
 const dispatchCoreDriverCols = `d.id, d.user_id, d.status, COALESCE(d.is_verified, false) AS is_verified,
 	COALESCE(u.full_name, 'KAZI Rider') AS full_name, COALESCE(u.phone, '') AS phone,
 	COALESCE(d.vehicle_type, 'bike') AS vehicle_type, COALESCE(d.vehicle_number, '') AS vehicle_number,
-	COALESCE(d.rating_avg, 5.0) AS rating_avg`
+	COALESCE(d.rating_avg, 5.0) AS rating_avg,
+	GREATEST(COALESCE(d.max_concurrent_orders, 3), 1) AS max_concurrent_orders`
 
 func dispatchCoreErrDriverUnavailable() *dispatchCoreError {
 	return dispatchCoreErr(http.StatusBadRequest, "driver_unavailable",
@@ -310,6 +312,7 @@ func dispatchCoreLoadDriver(tx *gorm.DB, driverID uuid.UUID) (*dispatchCoreDrive
 
 type dispatchCoreAssignOpts struct {
 	ForceOffline     bool
+	ForceCapacity    bool
 	ExpectedProvided bool    // expected_driver_id key was sent
 	Expected         *string // nil / "" means "expect nobody"
 	SkipChecks       bool    // auto-assign already vetted the driver
@@ -422,6 +425,17 @@ func dispatchCoreAssignTx(tx *gorm.DB, eType string, id, driverID uuid.UUID, o d
 		`, drv.ID, id).Scan(&loadStats).Error
 		res.ActiveCountBefore = loadStats.ActiveCnt
 		res.Chained = loadStats.ActiveCnt > 0
+		maxCap := drv.MaxConcurrentOrders
+		if maxCap <= 0 {
+			maxCap = dispatchCoreCapacity
+		}
+		if !o.SkipChecks && !o.ForceCapacity && loadStats.ActiveCnt >= maxCap {
+			return nil, dispatchCoreErr(http.StatusConflict, "driver_at_capacity",
+				fmt.Sprintf("This rider already has %d/%d active orders. Increase their capacity or force assign.", loadStats.ActiveCnt, maxCap), "").
+				with("driver_name", drv.FullName).
+				with("active_count", loadStats.ActiveCnt).
+				with("max_concurrent_orders", maxCap)
+		}
 		if o.RouteSequence != nil && *o.RouteSequence > 0 {
 			routeSeq = *o.RouteSequence
 		} else if loadStats.MaxSeq > 0 {
@@ -443,6 +457,7 @@ type dispatchCoreAssignReq struct {
 	EntityID         string          `json:"entity_id"`
 	DriverID         string          `json:"driver_id"`
 	ForceOffline     bool            `json:"force_offline"`
+	ForceCapacity    bool            `json:"force_capacity"`
 	RouteSequence    *int            `json:"route_sequence,omitempty"`
 	ExpectedDriverID json.RawMessage `json:"expected_driver_id"`
 }

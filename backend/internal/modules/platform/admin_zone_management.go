@@ -589,7 +589,7 @@ func (h *Handler) ListZoneDrivers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(u.phone, '') AS phone,
 			COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
 			COALESCE(d.is_online, false) AS is_online,
-			(d.zone_id = ?) AS in_this_zone,
+			(d.zone_id = ? OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id = ?)) AS in_this_zone,
 			dra.return_point_id,
 			COALESCE(rp.name, '') AS return_point_name
 		FROM drivers d
@@ -602,9 +602,9 @@ func (h *Handler) ListZoneDrivers(w http.ResponseWriter, r *http.Request) {
 		) dra ON true
 		LEFT JOIN return_points rp ON rp.id = dra.return_point_id
 		WHERE d.deleted_at IS NULL
-		ORDER BY (d.zone_id = ?) DESC, d.is_online DESC, name ASC
+		ORDER BY (d.zone_id = ? OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id = ?)) DESC, d.is_online DESC, name ASC
 		LIMIT 100
-	`, zoneID, zoneID).Scan(&drivers).Error; err != nil {
+	`, zoneID, zoneID, zoneID, zoneID).Scan(&drivers).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}

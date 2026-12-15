@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
@@ -452,7 +453,7 @@ func (h *Handler) AdminListLiveRidersWithRoutes(w http.ResponseWriter, r *http.R
 			d.assigned_lng,
 			COALESCE(d.assigned_label, '') AS assigned_label,
 			COALESCE(cnt.active_cnt, 0) AS active_order_count,
-			GREATEST(COALESCE(d.max_concurrent_orders, 1), 1) AS max_capacity,
+			GREATEST(COALESCE(d.max_concurrent_orders, 3), 1) AS max_capacity,
 			ao.id AS order_id,
 			COALESCE(ao.order_number, '') AS order_number,
 			COALESCE(ao.status, '') AS order_status,
@@ -560,14 +561,29 @@ func (h *Handler) AdminListZonesOverlay(w http.ResponseWriter, r *http.Request) 
 		GeoJSON json.RawMessage `gorm:"column:geojson" json:"geojson"`
 	}
 	var rows []zoneOverlay
-	if err := h.db.WithContext(r.Context()).Raw(`
-		SELECT id, name, COALESCE(type, 'area') AS type, ST_AsGeoJSON(boundary::geometry)::jsonb AS geojson
-		FROM zones
-		WHERE is_active = true AND boundary IS NOT NULL
-		ORDER BY name ASC
-	`).Scan(&rows).Error; err != nil {
+	gc := middleware.GetGeoContext(r)
+	var err error
+	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		err = h.db.WithContext(r.Context()).Raw(`
+			SELECT id, name, COALESCE(type, 'area') AS type, ST_AsGeoJSON(boundary::geometry)::jsonb AS geojson
+			FROM zones
+			WHERE is_active = true AND boundary IS NOT NULL AND country_id = ?
+			ORDER BY name ASC
+		`, gc.CountryID).Scan(&rows).Error
+	} else {
+		err = h.db.WithContext(r.Context()).Raw(`
+			SELECT id, name, COALESCE(type, 'area') AS type, ST_AsGeoJSON(boundary::geometry)::jsonb AS geojson
+			FROM zones
+			WHERE is_active = true AND boundary IS NOT NULL
+			ORDER BY name ASC
+		`).Scan(&rows).Error
+	}
+	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load zone overlays")
 		return
+	}
+	if rows == nil {
+		rows = []zoneOverlay{}
 	}
 	response.Success(w, http.StatusOK, "Zone overlays retrieved", rows)
 }

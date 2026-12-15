@@ -553,6 +553,7 @@
 				<div style="margin-top:8px;padding-top:7px;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
 					<button type="button" onclick="window.__zonePlaceRiderOnMap('${escapeHtml(r.id)}')" style="padding:5px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:10.5px;font-weight:800;cursor:pointer;">Place on Map</button>
 					<button type="button" onclick="window.__zoneChainOrderForRider('${escapeHtml(r.id)}')" style="padding:5px 7px;border-radius:8px;border:none;background:${activeCount > 0 ? '#4f46e5' : '#059669'};color:#ffffff;font-size:10.5px;font-weight:800;cursor:pointer;">${activeCount > 0 ? '+ Chain Order' : '+ Assign Order'}</button>
+					<button type="button" onclick="window.__zoneInspectRider('${escapeHtml(r.id)}')" style="grid-column:1 / -1;padding:5px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-size:10.5px;font-weight:800;cursor:pointer;">Inspect &amp; Cargo</button>
 				</div>
 				<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;">
 					<span style="font-size:9.5px;color:#64748b;">Or drag pin anywhere</span>
@@ -568,7 +569,7 @@
 			}).addTo(ridersLayer);
 			marker.bindPopup(popupHtml);
 			marker.on('click', () => {
-				store.selectedRiderId = store.selectedRiderId === r.id ? null : r.id;
+				store.openRiderInspector(r.id, false);
 			});
 			marker.on('contextmenu', (e: any) => {
 				L.DomEvent.stopPropagation(e);
@@ -1291,6 +1292,10 @@
 				map?.closePopup();
 				store.openChainOrderForRider(riderId);
 			};
+			(window as any).__zoneInspectRider = (riderId: string) => {
+				map?.closePopup();
+				store.openRiderInspector(riderId, false);
+			};
 		}
 
 		currentZoom = Math.round(map.getZoom());
@@ -1514,6 +1519,7 @@
 		if (typeof window !== 'undefined') {
 			delete (window as any).__zonePlaceRiderOnMap;
 			delete (window as any).__zoneChainOrderForRider;
+			delete (window as any).__zoneInspectRider;
 		}
 		if (map) {
 			map.remove();
@@ -2215,8 +2221,8 @@
 						<div class="text-xs font-bold text-slate-800 dark:text-slate-100">{rider.name}</div>
 						<div class="text-[10px] text-slate-500">{rider.phone || 'Rider'}</div>
 					</div>
-					<button type="button" onclick={() => { store.selectedRiderId = rider.id; store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">
-						<Bike class="h-3.5 w-3.5" /> Track Rider
+					<button type="button" onclick={() => { store.openRiderInspector(rider.id, false); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer">
+						<Bike class="h-3.5 w-3.5" /> Inspect &amp; Cargo
 					</button>
 					<button type="button" onclick={() => { store.startPlaceDriverOnMap({ id: rider.id, name: rider.name, zone_name: rider.zone_name }); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-slate-800 cursor-pointer">
 						<Crosshair class="h-3.5 w-3.5" /> Place on Map

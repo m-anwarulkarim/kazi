@@ -1008,24 +1008,53 @@ type UpdateDriverStatusInput struct {
 	Status string `json:"status" validate:"required,oneof=online offline busy active inactive suspended"`
 }
 
+type DriverZoneRef struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	City      string    `json:"city,omitempty"`
+	IsPrimary bool      `json:"is_primary"`
+}
+
+type LiveJobItem struct {
+	Name          string `json:"name"`
+	Quantity      int    `json:"quantity"`
+	VariantOrUnit string `json:"variant_or_unit,omitempty"`
+}
+
 type LiveDriverActiveJob struct {
-	ID            uuid.UUID `json:"id"`
-	Kind          string    `json:"kind"` // "order" | "ride" | "parcel"
-	Ref           string    `json:"ref"`
-	Status        string    `json:"status"`
-	RouteSequence int       `json:"route_sequence"`
-	PickupLabel   string    `json:"pickup_label"`
-	DropoffLabel  string    `json:"dropoff_label"`
-	PickupLat     *float64  `json:"pickup_lat,omitempty"`
-	PickupLng     *float64  `json:"pickup_lng,omitempty"`
-	DropoffLat    *float64  `json:"dropoff_lat,omitempty"`
-	DropoffLng    *float64  `json:"dropoff_lng,omitempty"`
-	Href          string    `json:"href"`
+	ID             uuid.UUID     `json:"id"`
+	Kind           string        `json:"kind"`     // "order" | "ride" | "parcel"
+	JobType        string        `json:"job_type"` // "delivery" | "parcel" | "ride"
+	Vertical       string        `json:"vertical"` // "food" | "grocery_mart" | "pharmacy" | "retail" | "parcel" | "ride"
+	Ref            string        `json:"ref"`
+	OrderNumber    string        `json:"order_number"`
+	Status         string        `json:"status"`
+	RouteSequence  int           `json:"route_sequence"`
+	MerchantID     *uuid.UUID    `json:"merchant_id,omitempty"`
+	MerchantName   string        `json:"merchant_name,omitempty"`
+	PickupLabel    string        `json:"pickup_label"`
+	PickupAddress  string        `json:"pickup_address,omitempty"`
+	CustomerName   string        `json:"customer_name,omitempty"`
+	CustomerPhone  string        `json:"customer_phone,omitempty"`
+	DropoffLabel   string        `json:"dropoff_label"`
+	DropoffAddress string        `json:"dropoff_address,omitempty"`
+	PickupLat      *float64      `json:"pickup_lat,omitempty"`
+	PickupLng      *float64      `json:"pickup_lng,omitempty"`
+	DropoffLat     *float64      `json:"dropoff_lat,omitempty"`
+	DropoffLng     *float64      `json:"dropoff_lng,omitempty"`
+	TotalAmount    int64         `json:"total_amount"`
+	Currency       string        `json:"currency"`
+	PaymentMethod  string        `json:"payment_method,omitempty"`
+	PaymentStatus  string        `json:"payment_status,omitempty"`
+	ItemCount      int           `json:"item_count"`
+	Items          []LiveJobItem `json:"items"`
+	Href           string        `json:"href"`
 }
 
 type LiveDriverItem struct {
 	models.Driver
 	AvatarURL       string                `json:"avatar_url,omitempty"`
+	WorkingZones    []DriverZoneRef       `json:"working_zones"`
 	ActiveTotal     int                   `json:"active_total"`
 	MaxCapacity     int                   `json:"max_capacity"`
 	LiveStatus      string                `json:"live_status"`

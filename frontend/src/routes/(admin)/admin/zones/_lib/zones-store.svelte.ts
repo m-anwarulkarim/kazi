@@ -3,6 +3,10 @@ import { api } from '$lib/api';
 import { country } from '$lib/stores/country.svelte';
 import { toast } from 'svelte-sonner';
 import { getSavedMapStyle } from '$lib/utils/vps-map';
+import type {
+	InspectorActiveJob,
+	InspectorRiderData
+} from '$lib/components/admin/fleet/rider-inspector-types';
 import {
 	CITY_CENTER_PRESETS,
 	type CityRow,
@@ -91,26 +95,10 @@ export class ZoneStudioStore {
 
 	// Live Fleet Riders, Active Stores, Routes & Zoom>=16 Deep Address Layer state
 	liveRiders = $state<LiveFleetRider[]>([]);
-	driverActiveJobs = $state<
-		Record<
-			string,
-			Array<{
-				id: string;
-				kind?: string;
-				ref: string;
-				status: string;
-				route_sequence?: number;
-				pickup_label: string;
-				dropoff_label: string;
-				pickup_lat?: number | null;
-				pickup_lng?: number | null;
-				dropoff_lat?: number | null;
-				dropoff_lng?: number | null;
-			}>
-		>
-	>({});
+	driverActiveJobs = $state<Record<string, InspectorActiveJob[]>>({});
 	showLiveRiders = $state(true);
 	ridersDrawerOpen = $state(false);
+	inspectedRiderId = $state<string | null>(null);
 	placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
 	chainOrderRider = $state<{
 		id: string;
@@ -143,6 +131,30 @@ export class ZoneStudioStore {
 	selectedZone = $derived.by(() =>
 		this.selectedZoneId ? this.zones.find((z) => z.id === this.selectedZoneId) ?? null : null
 	);
+
+	inspectedRider = $derived.by<InspectorRiderData | null>(() => {
+		if (!this.inspectedRiderId) return null;
+		const lr = this.liveRiders.find((r) => r.id === this.inspectedRiderId);
+		if (!lr) return null;
+		return {
+			id: lr.id,
+			user_id: lr.user_id,
+			name: lr.name,
+			phone: lr.phone,
+			vehicle_type: lr.vehicle_type,
+			status: lr.status,
+			is_online: lr.is_online,
+			zone_id: lr.zone_id,
+			zone_name: lr.zone_name,
+			assigned_label: lr.assigned_label,
+			lat: lr.lat,
+			lng: lr.lng,
+			max_concurrent_orders: lr.max_concurrent_orders ?? lr.max_capacity ?? 3,
+			max_capacity: lr.max_capacity ?? lr.max_concurrent_orders ?? 3,
+			working_zones: lr.working_zones,
+			active_jobs: this.driverActiveJobs[lr.id] ?? lr.active_jobs ?? []
+		};
+	});
 
 	filteredZones = $derived.by(() => {
 		const q = this.searchQuery.trim().toLowerCase();
@@ -963,6 +975,48 @@ export class ZoneStudioStore {
 		this.placingDriver = null;
 	}
 
+	openRiderInspector(riderId: string, center = false) {
+		this.selectedRiderId = riderId;
+		this.inspectedRiderId = riderId;
+		this.showLiveRiders = true;
+		if (center) {
+			const lr = this.liveRiders.find((r) => r.id === riderId);
+			if (lr) {
+				if (
+					typeof lr.lat === 'number' &&
+					typeof lr.lng === 'number' &&
+					Number.isFinite(lr.lat) &&
+					Number.isFinite(lr.lng) &&
+					(lr.lat !== 0 || lr.lng !== 0)
+				) {
+					this.focusTarget = { lat: lr.lat, lng: lr.lng, zoom: 15, ts: Date.now() };
+				}
+			}
+		}
+	}
+
+	closeRiderInspector() {
+		this.inspectedRiderId = null;
+	}
+
+	focusZoneById(zoneId: string) {
+		const z = this.zones.find((item) => item.id === zoneId);
+		if (!z) return;
+		const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+		const c = pts.length >= 3 ? computeCentroid(pts) : null;
+		const lat = c ? c[0] : z.lat;
+		const lng = c ? c[1] : z.lng;
+		if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
+			this.focusTarget = {
+				lat,
+				lng,
+				zoom: 14,
+				bounds: pts.length >= 3 ? pts : undefined,
+				ts: Date.now()
+			};
+		}
+	}
+
 	focusRiderOnMap(rider: { id: string; name: string; lat?: number | null; lng?: number | null; zone_name?: string }) {
 		this.showLiveRiders = true;
 		this.selectedRiderId = rider.id;
@@ -1027,8 +1081,11 @@ export class ZoneStudioStore {
 				? fleetRes.value.data
 				: [];
 
+		const fleetById = new Map<string, any>();
 		for (const d of fleetList) {
-			if (d?.id && Array.isArray(d.active_jobs) && d.active_jobs.length > 0) {
+			if (!d?.id) continue;
+			fleetById.set(String(d.id), d);
+			if (Array.isArray(d.active_jobs) && d.active_jobs.length > 0) {
 				jobsMap[String(d.id)] = [...d.active_jobs].sort(
 					(a: any, b: any) => (a.route_sequence || 0) - (b.route_sequence || 0)
 				);
@@ -1038,11 +1095,23 @@ export class ZoneStudioStore {
 
 		if (liveRes.status === 'fulfilled' && liveRes.value.success && Array.isArray(liveRes.value.data)) {
 			const merged = liveRes.value.data.map((lr) => {
-				const jobs = jobsMap[lr.id];
-				if (jobs && jobs.length > (lr.active_order_count ?? 0)) {
-					return { ...lr, active_order_count: jobs.length };
-				}
-				return lr;
+				const jobs = jobsMap[lr.id] ?? lr.active_jobs ?? [];
+				const fd = fleetById.get(lr.id);
+				const maxCap =
+					fd?.max_concurrent_orders ??
+					fd?.max_capacity ??
+					lr.max_concurrent_orders ??
+					lr.max_capacity ??
+					3;
+				return {
+					...lr,
+					user_id: fd?.user_id ?? lr.user_id,
+					working_zones: Array.isArray(fd?.working_zones) ? fd.working_zones : lr.working_zones,
+					max_concurrent_orders: maxCap,
+					max_capacity: maxCap,
+					active_jobs: jobs,
+					active_order_count: Math.max(jobs.length, lr.active_order_count ?? 0)
+				};
 			});
 			this.liveRiders = merged;
 			return;
@@ -1051,6 +1120,7 @@ export class ZoneStudioStore {
 		if (fleetList.length > 0) {
 			this.liveRiders = fleetList.map((d: any) => ({
 				id: d.id,
+				user_id: d.user_id,
 				name: d.user?.full_name || d.name || d.full_name || d.phone || 'Rider',
 				phone: d.user?.phone || d.phone || '',
 				vehicle_type: d.vehicle_type || 'motorcycle',
@@ -1058,6 +1128,7 @@ export class ZoneStudioStore {
 				status: d.status || (d.is_online ? 'online' : 'offline'),
 				zone_id: d.zone_id,
 				zone_name: d.zone_name || '',
+				working_zones: Array.isArray(d.working_zones) ? d.working_zones : undefined,
 				lat:
 					typeof d.current_location?.lat === 'number'
 						? d.current_location.lat
@@ -1074,7 +1145,9 @@ export class ZoneStudioStore {
 				assigned_lng: typeof d.assigned_lng === 'number' ? d.assigned_lng : null,
 				assigned_label: d.assigned_label || '',
 				active_order_count: jobsMap[d.id]?.length ?? d.active_total ?? 0,
-				max_capacity: d.max_capacity ?? d.max_concurrent_orders ?? 3
+				max_capacity: d.max_concurrent_orders ?? d.max_capacity ?? 3,
+				max_concurrent_orders: d.max_concurrent_orders ?? d.max_capacity ?? 3,
+				active_jobs: jobsMap[d.id] ?? []
 			}));
 		}
 	}

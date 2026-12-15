@@ -11,6 +11,7 @@
 	import ZoneInspector from './_components/ZoneInspector.svelte';
 	import RiderQuickDrawer from '$lib/components/admin/fleet/RiderQuickDrawer.svelte';
 	import RiderOrderChainPopover from '$lib/components/admin/fleet/RiderOrderChainPopover.svelte';
+	import RiderInspectorDrawer from '$lib/components/admin/fleet/RiderInspectorDrawer.svelte';
 	import {
 		MapPin,
 		Plus,
@@ -234,7 +235,10 @@
 					placingRiderId={store.placingDriver?.id ?? null}
 					selectedRiderId={store.selectedRiderId}
 					onClose={() => (store.ridersDrawerOpen = false)}
-					onFocusRider={(r) => store.focusRiderOnMap(r)}
+					onFocusRider={(r) => {
+						store.focusRiderOnMap(r);
+						store.openRiderInspector(r.id, false);
+					}}
 					onStartPlaceOnMap={(r) =>
 						store.startPlaceDriverOnMap({ id: r.id, name: r.name, zone_name: r.zone_name })}
 					onOpenChainOrder={(r) => store.openChainOrderForRider(r.id)}
@@ -251,6 +255,7 @@
 						onClose={() => (store.ridersDrawerOpen = false)}
 						onFocusRider={(r) => {
 							store.focusRiderOnMap(r);
+							store.openRiderInspector(r.id, false);
 							store.ridersDrawerOpen = false;
 						}}
 						onStartPlaceOnMap={(r) => {
@@ -274,6 +279,21 @@
 		{/if}
 	</div>
 </div>
+
+<RiderInspectorDrawer
+	open={store.inspectedRider !== null}
+	rider={store.inspectedRider}
+	allZones={store.zones.map((z) => ({ id: z.id, name: z.name, city_name: z.city_name }))}
+	placingRiderId={store.placingDriver?.id ?? null}
+	onClose={() => store.closeRiderInspector()}
+	onChainOrder={(r) => store.openChainOrderForRider(r.id)}
+	onPlaceOnMap={(r) => store.startPlaceDriverOnMap({ id: r.id, name: r.name, zone_name: r.zone_name })}
+	onCenterRider={(r) => store.focusRiderOnMap(r)}
+	onFocusZone={(zoneId) => store.focusZoneById(zoneId)}
+	onUpdated={async () => {
+		await Promise.allSettled([store.loadLiveRiders(), store.loadAll(true)]);
+	}}
+/>
 
 <RiderOrderChainPopover
 	open={store.chainOrderRider !== null}

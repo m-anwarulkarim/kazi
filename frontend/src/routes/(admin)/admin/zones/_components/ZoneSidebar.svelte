@@ -15,8 +15,20 @@
 	} = $props();
 
 	let isBn = $derived(i18n.locale === 'bn');
+	let sidebarTab = $state<'zones' | 'riders'>('zones');
 	let addingCity = $state(false);
 	let newCityName = $state('');
+
+	let filteredRiders = $derived.by(() => {
+		const q = store.searchQuery.trim().toLowerCase();
+		return store.liveRiders.filter((r) => {
+			if (!q) return true;
+			const zoneNames = (r.working_zones ?? []).map((z) => z.name).join(' ');
+			return `${r.name} ${r.phone || ''} ${r.zone_name || ''} ${zoneNames} ${r.vehicle_type || ''}`
+				.toLowerCase()
+				.includes(q);
+		});
+	});
 
 	async function handleAddCity(e: Event) {
 		e.preventDefault();
@@ -69,9 +81,29 @@
 	<!-- Compact Filter Header -->
 	<div class="space-y-2 border-b border-slate-100 p-3 dark:border-slate-800">
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-				{t('ui_zones_2', { p0: store.filteredZones.length })}
-			</span>
+			<div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800/80">
+				<button
+					type="button"
+					onclick={() => (sidebarTab = 'zones')}
+					class="rounded-md px-2 py-1 text-[11px] font-bold transition cursor-pointer {sidebarTab === 'zones'
+						? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+						: 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}"
+				>
+					Zones ({store.filteredZones.length})
+				</button>
+				<button
+					type="button"
+					onclick={() => {
+						sidebarTab = 'riders';
+						store.showLiveRiders = true;
+					}}
+					class="rounded-md px-2 py-1 text-[11px] font-bold transition cursor-pointer {sidebarTab === 'riders'
+						? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-700 dark:text-indigo-300'
+						: 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}"
+				>
+					Riders ({store.liveRiders.length})
+				</button>
+			</div>
 			<div class="flex items-center gap-1">
 				<button
 					type="button"
@@ -102,11 +134,12 @@
 			<input
 				type="text"
 				bind:value={store.searchQuery}
-				placeholder={t('ui_filter_zones')}
+				placeholder={sidebarTab === 'riders' ? 'Search riders, phone, zones...' : t('ui_filter_zones')}
 				class="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
 			/>
 		</div>
 
+		{#if sidebarTab === 'zones'}
 		<div class="space-y-1.5">
 			<div class="flex items-center gap-1.5">
 				<Select.Root
@@ -192,10 +225,49 @@
 				</button>
 			{/each}
 		</div>
+		{/if}
 	</div>
 
-	<!-- Scrollable Compact Zone Cards -->
+	<!-- Scrollable Compact Zone or Rider Cards -->
 	<div class="flex-1 space-y-1.5 overflow-y-auto p-2.5">
+		{#if sidebarTab === 'riders'}
+			{#if filteredRiders.length === 0}
+				<div class="rounded-xl border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
+					<Bike class="mx-auto mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
+					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">No matching riders</p>
+				</div>
+			{:else}
+				{#each filteredRiders as r (r.id)}
+					{@const activeCount = store.driverActiveJobs[r.id]?.length ?? r.active_order_count ?? 0}
+					{@const maxCap = r.max_concurrent_orders ?? r.max_capacity ?? 3}
+					{@const isBusy = activeCount > 0 || r.status === 'busy'}
+					{@const isSelected = store.inspectedRiderId === r.id}
+					<button
+						type="button"
+						onclick={() => {
+							store.openRiderInspector(r.id, true);
+							onSelectMobileClose?.();
+						}}
+						class="w-full rounded-xl border p-2.5 text-left transition cursor-pointer {isSelected
+							? 'border-indigo-500 bg-indigo-50/70 shadow-xs dark:border-indigo-500/80 dark:bg-indigo-950/40'
+							: 'border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}"
+					>
+						<div class="flex items-center justify-between gap-2">
+							<div class="flex min-w-0 items-center gap-1.5">
+								<span class="h-2 w-2 shrink-0 rounded-full {isBusy ? 'bg-rose-500' : r.is_online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+								<p class="truncate text-xs font-bold text-slate-900 dark:text-white">{r.name}</p>
+							</div>
+							<span class="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+								{activeCount}/{maxCap}
+							</span>
+						</div>
+						<p class="mt-0.5 truncate text-[10.5px] text-slate-500 dark:text-slate-400">
+							{r.zone_name || 'Unassigned'}{#if (r.working_zones?.length ?? 0) > 1} · +{r.working_zones!.length - 1} zones{/if}
+						</p>
+					</button>
+				{/each}
+			{/if}
+		{:else}
 		{#if store.draggingDriver}
 			<div class="sticky top-0 z-10 mb-1 flex items-center gap-2 rounded-xl border border-emerald-400 bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-md">
 				<ArrowDownToLine class="h-3.5 w-3.5 shrink-0 animate-bounce" />
@@ -298,6 +370,7 @@
 					</div>
 				</div>
 			{/each}
+		{/if}
 		{/if}
 	</div>
 </div>

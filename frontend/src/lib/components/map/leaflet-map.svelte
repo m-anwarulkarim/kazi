@@ -119,6 +119,9 @@
 	let isFullscreen = $state(false);
 	let routeSummary = $state<{ distanceKm: number; durationMin: number } | null>(null);
 	let routeRenderGen = 0;
+	let userHasInteracted = false;
+	let lastFittedSignature = '';
+	let tileErrorCount = 0;
 
 	function enableScrollZoomOnce() {
 		if (scrollZoomEnabled || !map) return;
@@ -142,6 +145,26 @@
 			}
 		}
 		baseLayer = nextLayer;
+		tileErrorCount = 0;
+		if (typeof baseLayer.on === 'function' && style !== 'dark') {
+			baseLayer.on('tileerror', () => {
+				tileErrorCount += 1;
+				if (tileErrorCount === 4 && map && L && gen === baseLayerGen) {
+					try {
+						map.removeLayer(baseLayer);
+					} catch {
+						// ignore
+					}
+					const osmFallback = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+						maxZoom: 19,
+						attribution: '&copy; OpenStreetMap contributors'
+					});
+					baseLayer = osmFallback;
+					baseLayer.addTo(map);
+					if (typeof baseLayer.bringToBack === 'function') baseLayer.bringToBack();
+				}
+			});
+		}
 		baseLayer.addTo(map);
 		if (typeof baseLayer.bringToBack === 'function') {
 			baseLayer.bringToBack();
@@ -455,14 +478,40 @@
 			boundsPoints.push([m.lat, m.lng]);
 		}
 
-		if (fitBounds && boundsPoints.length >= 2) {
+		const fitKey = `${center?.[0]?.toFixed(2) ?? ''},${center?.[1]?.toFixed(2) ?? ''}|${effectiveLegs.length}|${markers.length > 0 ? 1 : 0}`;
+		const shouldFit = fitBounds && (!userHasInteracted || effectiveLegs.length > 0) && fitKey !== lastFittedSignature;
+
+		if (shouldFit && boundsPoints.length >= 2) {
 			try {
-				map.fitBounds(L.latLngBounds(boundsPoints), { padding: [44, 44], maxZoom: 16 });
+				const bounds = L.latLngBounds(boundsPoints);
+				const spanMeters = bounds.getNorthEast().distanceTo(bounds.getSouthWest());
+				// Guard against cross-continent outlier points (e.g. UK + BD = 8,000km) zooming out to 2000km world view
+				if (Number.isFinite(spanMeters) && spanMeters > 1_500_000) {
+					const markerPts = markers
+						.filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng))
+						.map((m) => [m.lat, m.lng] as [number, number]);
+					if (markerPts.length === 1) {
+						map.setView(markerPts[0], Math.max(zoom, 11));
+					} else if (markerPts.length >= 2) {
+						const mBounds = L.latLngBounds(markerPts);
+						if (mBounds.getNorthEast().distanceTo(mBounds.getSouthWest()) <= 1_500_000) {
+							map.fitBounds(mBounds, { padding: [44, 44], maxZoom: 15 });
+						} else if (center) {
+							map.setView(center, zoom);
+						}
+					} else if (center) {
+						map.setView(center, zoom);
+					}
+				} else {
+					map.fitBounds(bounds, { padding: [44, 44], maxZoom: 16 });
+				}
+				lastFittedSignature = fitKey;
 			} catch {
 				// ignore bounds edge case
 			}
-		} else if (boundsPoints.length === 1) {
+		} else if (shouldFit && boundsPoints.length === 1) {
 			map.setView(boundsPoints[0], zoom);
+			lastFittedSignature = fitKey;
 		}
 	}
 
@@ -476,10 +525,18 @@
 		map = L.map(mapEl, {
 			center,
 			zoom,
+			minZoom: 3,
 			zoomControl: true,
 			// Scroll-to-zoom starts off so scrolling the page over the map doesn't hijack
 			// the scroll; the first click/tap/drag on the map enables it (see enableScrollZoomOnce).
 			scrollWheelZoom: false
+		});
+
+		map.on('dragstart', () => {
+			userHasInteracted = true;
+		});
+		map.on('zoomend', () => {
+			if (scrollZoomEnabled) userHasInteracted = true;
 		});
 
 		mapStyle = defaultStyle ?? getSavedMapStyle('hybrid');

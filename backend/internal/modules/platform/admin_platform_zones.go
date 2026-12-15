@@ -240,7 +240,7 @@ func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 		       z.name,
 		       COALESCE(z.type, 'area') AS type, z.is_active, z.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.zone_id = z.id AND m.deleted_at IS NULL) AS store_count,
-		       (SELECT COUNT(*) FROM drivers d WHERE d.zone_id = z.id AND d.deleted_at IS NULL) AS driver_count,
+		       (SELECT COUNT(*) FROM drivers d WHERE (d.zone_id = z.id OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id = z.id)) AND d.deleted_at IS NULL) AS driver_count,
 		       (SELECT COUNT(*) FROM return_points rp WHERE rp.zone_id = z.id AND rp.is_active = true) AS return_point_count,
 		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'exclude') AS excluded_count,
 		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'include') AS included_count,

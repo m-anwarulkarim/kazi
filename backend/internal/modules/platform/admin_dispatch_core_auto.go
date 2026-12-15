@@ -286,7 +286,7 @@ func dispatchCoreSmartOrderAutoAssignTx(tx *gorm.DB, e *dispatchCoreEntity, id u
 			COALESCE(d.fleet_type, 'kazi_system') AS fleet_type,
 			d.merchant_id,
 			COALESCE(d.max_weight_kg, 10.0)::float8 AS max_weight_kg,
-			GREATEST(COALESCE(d.max_concurrent_orders, 1), 1) AS max_concurrent_orders,
+			GREATEST(COALESCE(d.max_concurrent_orders, 3), 1) AS max_concurrent_orders,
 			COALESCE(d.home_zone_id, d.zone_id) AS home_zone_id,
 			d.zone_id,
 			d.current_dropoff_zone_id,

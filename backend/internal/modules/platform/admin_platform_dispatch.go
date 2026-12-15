@@ -136,6 +136,7 @@ func (h *Handler) AdminAssignRider(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := dispatchCoreAssignOpts{
 		ForceOffline:     req.ForceOffline,
+		ForceCapacity:    req.ForceCapacity,
 		ExpectedProvided: provided,
 		Expected:         expected,
 		RouteSequence:    req.RouteSequence,

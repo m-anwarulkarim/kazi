@@ -44,7 +44,7 @@ type Driver struct {
 	Postcode            *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
 	CityName            *string    `gorm:"size:100;column:city_name" json:"city_name,omitempty"`
 	Landmark            *string    `gorm:"size:255;column:landmark" json:"landmark,omitempty"`
-	MaxConcurrentOrders  int        `gorm:"default:1" json:"max_concurrent_orders"`
+	MaxConcurrentOrders  int        `gorm:"default:3" json:"max_concurrent_orders"`
 	CurrentActiveOrders  int        `gorm:"default:0" json:"current_active_orders"`
 	FleetType            string     `gorm:"size:20;column:fleet_type;default:'kazi_system'" json:"fleet_type"`
 	MerchantID           *uuid.UUID `gorm:"type:uuid;column:merchant_id" json:"merchant_id,omitempty"`

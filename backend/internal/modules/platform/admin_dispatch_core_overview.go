@@ -48,6 +48,7 @@ type dispatchCoreDriverRow struct {
 	FleetType            string     `gorm:"column:fleet_type" json:"fleet_type"`
 	MerchantID           *uuid.UUID `gorm:"column:merchant_id" json:"merchant_id,omitempty"`
 	MaxWeightKg          float64    `gorm:"column:max_weight_kg" json:"max_weight_kg"`
+	MaxConcurrentOrders  int        `gorm:"column:max_concurrent_orders" json:"max_concurrent_orders"`
 	HomeZoneID           *uuid.UUID `gorm:"column:home_zone_id" json:"home_zone_id,omitempty"`
 	CurrentDropoffZoneID *uuid.UUID `gorm:"column:current_dropoff_zone_id" json:"current_dropoff_zone_id,omitempty"`
 	ETAFreeAt            *time.Time `gorm:"column:eta_free_at" json:"eta_free_at,omitempty"`
@@ -84,6 +85,7 @@ const dispatchCoreDriversSQL = `
 			COALESCE(d.fleet_type, 'kazi_system') AS fleet_type,
 			d.merchant_id,
 			COALESCE(d.max_weight_kg, 10.0)::float8 AS max_weight_kg,
+			GREATEST(COALESCE(d.max_concurrent_orders, 3), 1) AS max_concurrent_orders,
 			COALESCE(d.home_zone_id, d.zone_id) AS home_zone_id,
 			d.current_dropoff_zone_id,
 			d.eta_free_at,
@@ -130,6 +132,9 @@ func dispatchCoreDecorate(rows []dispatchCoreDriverRow, cfg dispatchCapacityConf
 			d.MaxWeightKg = logistics.DefaultMaxWeightKgForVehicle(d.VehicleType)
 		}
 		limit := cfg.limitFor(d.VehicleType, entityType)
+		if entityType != "ride" && d.MaxConcurrentOrders > 0 {
+			limit = d.MaxConcurrentOrders
+		}
 		d.MaxCapacity = limit
 		avail := limit - d.ActiveTotal
 		if avail < 0 {

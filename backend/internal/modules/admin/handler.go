@@ -197,6 +197,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("riders.edit")).Patch("/fleet/drivers/{id}", h.UpdateDriver)
 		r.With(h.requirePerm("riders.edit")).Post("/fleet/drivers/{id}/release", h.ReleaseDriver)
 		r.With(h.requirePerm("riders.edit")).Put("/fleet/drivers/{id}/status", h.UpdateDriverStatus)
+		r.With(h.requirePerm("riders.edit")).Put("/fleet/drivers/{id}/zones", h.UpdateDriverZones)
 		r.With(h.requirePerm("riders.delete")).Delete("/fleet/drivers/{id}", h.DeleteDriver)
 		r.With(h.requirePerm("merchants.view")).Get("/stores", h.GetStores)
 		r.With(h.requirePerm("merchants.view")).Get("/stores/{id}", h.GetStoreByID)

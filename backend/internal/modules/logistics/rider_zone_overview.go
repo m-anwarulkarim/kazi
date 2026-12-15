@@ -152,9 +152,9 @@ func (h *LogisticsHandler) GetRiderZoneOverview(w http.ResponseWriter, r *http.R
 		_ = svc.db.WithContext(ctx).Raw(`
 			SELECT
 				(SELECT COUNT(*) FROM merchants m WHERE m.zone_id = ? AND m.status = 'active' AND m.deleted_at IS NULL) AS stores_count,
-				(SELECT COUNT(*) FROM drivers d WHERE d.zone_id = ? AND d.is_online = true AND d.deleted_at IS NULL) AS online_riders_count,
+				(SELECT COUNT(*) FROM drivers d WHERE (d.zone_id = ? OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id = ?)) AND d.is_online = true AND d.deleted_at IS NULL) AS online_riders_count,
 				(SELECT COUNT(*) FROM return_points rp WHERE rp.zone_id = ? AND rp.is_active = true) AS return_points_count
-		`, zoneID, zoneID, zoneID).Scan(&zoneStats).Error
+		`, zoneID, zoneID, zoneID, zoneID).Scan(&zoneStats).Error
 	}
 
 	var assignedRPPtr *RiderReturnPointDTO

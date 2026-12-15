@@ -54,9 +54,10 @@ func (a dispatchAccess) driverFilter() (string, []interface{}) {
 	if len(a.Zones) == 0 {
 		return "AND FALSE", nil
 	}
-	return `AND (EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id IN ?)
+	return `AND (d.zone_id IN ?
+		OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = d.id AND dz.zone_id IN ?)
 		OR EXISTS (SELECT 1 FROM zones z WHERE z.id IN ? AND ST_Covers(z.boundary, d.current_location)))`,
-		[]interface{}{a.Zones, a.Zones}
+		[]interface{}{a.Zones, a.Zones, a.Zones}
 }
 
 // requireDispatchAccess admits admins, and active dispatchers limited to their zones.
