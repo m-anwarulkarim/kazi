@@ -22,6 +22,7 @@ type MasterProductInput struct {
 	ServiceSlug      string     `json:"service_slug"`
 	Name             string     `json:"name"`
 	NameBn           string     `json:"name_bn"`
+	BrandID          *uuid.UUID `json:"brand_id,omitempty"`
 	Brand            string     `json:"brand"`
 	SKU              string     `json:"sku"`
 	Barcode          string     `json:"barcode"`
@@ -175,6 +176,7 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		ServiceSlug:      trimStrPtrVal(req.ServiceSlug),
 		Name:             name,
 		NameBn:           trimStrPtrVal(req.NameBn),
+		BrandID:          req.BrandID,
 		Brand:            trimStrPtrVal(req.Brand),
 		SKU:              trimStrPtrVal(req.SKU),
 		Barcode:          trimStrPtrVal(req.Barcode),
@@ -246,6 +248,7 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	mp.MasterCategoryID = req.MasterCategoryID
 	mp.ServiceSlug = trimStrPtrVal(req.ServiceSlug)
 	mp.NameBn = trimStrPtrVal(req.NameBn)
+	mp.BrandID = req.BrandID
 	mp.Brand = trimStrPtrVal(req.Brand)
 	mp.SKU = trimStrPtrVal(req.SKU)
 	mp.Barcode = trimStrPtrVal(req.Barcode)
@@ -419,6 +422,7 @@ func assignMasterProductTx(
 			MasterProductID:      &mp.ID,
 			Name:                 mp.Name,
 			NameBn:               mp.NameBn,
+			BrandID:              mp.BrandID,
 			Brand:                mp.Brand,
 			SKU:                  mp.SKU,
 			Barcode:              mp.Barcode,
@@ -940,6 +944,7 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 				ServiceSlug:      trimStrPtrVal(req.ServiceSlug),
 				Name:             name,
 				NameBn:           trimStrPtrVal(req.NameBn),
+				BrandID:          req.BrandID,
 				Brand:            trimStrPtrVal(req.Brand),
 				SKU:              trimStrPtrVal(req.SKU),
 				Barcode:          trimStrPtrVal(req.Barcode),

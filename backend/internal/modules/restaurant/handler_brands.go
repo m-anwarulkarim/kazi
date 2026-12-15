@@ -19,6 +19,8 @@ type merchantBrandRow struct {
 	Name          string         `json:"name" gorm:"column:name"`
 	Slug          string         `json:"slug" gorm:"column:slug"`
 	LogoURL       *string        `json:"logo_url,omitempty" gorm:"column:logo_url"`
+	IsGlobal      bool           `json:"is_global" gorm:"column:is_global"`
+	CountryID     *uuid.UUID     `json:"country_id,omitempty" gorm:"column:country_id"`
 	VerticalSlug  string         `json:"vertical_slug" gorm:"column:vertical_slug"`
 	VerticalSlugs pq.StringArray `json:"vertical_slugs" gorm:"column:vertical_slugs;type:text[]"`
 	Status        string         `json:"status" gorm:"column:status"`
@@ -94,7 +96,27 @@ func (h *RestaurantHandler) resolveMerchantVerticalSlugs(ctx context.Context, r 
 	return out
 }
 
-// ListMyBrands handles GET /api/v1/restaurants/my/brands?q=...&vertical=...
+func (h *RestaurantHandler) resolveMerchantCountryID(ctx context.Context, r *http.Request) *uuid.UUID {
+	if raw := strings.TrimSpace(r.URL.Query().Get("country_id")); raw != "" {
+		if cid, err := uuid.Parse(raw); err == nil {
+			return &cid
+		}
+	}
+	userID := middleware.GetUserID(r)
+	db := h.service.GetDB()
+	if userID != uuid.Nil && db != nil {
+		if access, err := h.service.ResolveMerchantAccess(ctx, userID); err == nil && access != nil && access.MerchantID != uuid.Nil {
+			var cid *uuid.UUID
+			if err := db.WithContext(ctx).Table("merchants").Select("country_id").Where("id = ?", access.MerchantID).Scan(&cid).Error; err == nil && cid != nil && *cid != uuid.Nil {
+				return cid
+			}
+		}
+	}
+	return nil
+}
+
+// ListMyBrands handles GET /api/v1/restaurants/my/brands?q=...&country_id=...
+// Brands are open across all verticals and scoped only by Global vs Merchant Country.
 func (h *RestaurantHandler) ListMyBrands(w http.ResponseWriter, r *http.Request) {
 	db := h.service.GetDB()
 	if db == nil {
@@ -102,21 +124,21 @@ func (h *RestaurantHandler) ListMyBrands(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	verticals := h.resolveMerchantVerticalSlugs(r.Context(), r)
+	countryID := h.resolveMerchantCountryID(r.Context(), r)
 
 	var rows []merchantBrandRow
 	tx := db.WithContext(r.Context()).
 		Table("brands b").
-		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Select("b.id, b.name, b.slug, b.logo_url, b.is_global, b.country_id, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
 		Where("b.is_active = true AND b.status = 'active'")
-	if len(verticals) > 0 {
-		tx = tx.Where("('all' = ANY(b.vertical_slugs) OR b.vertical_slugs && ? OR COALESCE(b.vertical_slug, '') = '')", pq.Array(verticals))
+	if countryID != nil {
+		tx = tx.Where("(b.is_global = true OR b.country_id = ?)", *countryID)
 	}
 	if q != "" {
 		like := "%" + q + "%"
 		tx = tx.Where("b.name ILIKE ? OR b.slug ILIKE ?", like, like)
 	}
-	if err := tx.Order("b.name ASC").Limit(200).Find(&rows).Error; err != nil {
+	if err := tx.Order("b.name ASC").Limit(250).Find(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load brands")
 		return
 	}
@@ -153,22 +175,14 @@ func (h *RestaurantHandler) CreateMyBrand(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	vSlug := normalizeMerchantBrandVertical(req.VerticalSlug)
-	if vSlug == "" {
-		if resolved := h.resolveMerchantVerticalSlugs(r.Context(), r); len(resolved) > 0 {
-			vSlug = resolved[0]
-		}
-	}
-	vSlugs := pq.StringArray{"all"}
-	if vSlug != "" {
-		vSlugs = pq.StringArray{vSlug}
-	}
+	countryID := h.resolveMerchantCountryID(r.Context(), r)
+	isGlobal := countryID == nil
 
 	db := h.service.GetDB()
 	var existing merchantBrandRow
 	if err := db.WithContext(r.Context()).
 		Table("brands b").
-		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Select("b.id, b.name, b.slug, b.logo_url, b.is_global, b.country_id, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
 		Where("b.slug = ?", slug).First(&existing).Error; err == nil && existing.ID != uuid.Nil {
 		if existing.VerticalSlugs == nil {
 			existing.VerticalSlugs = pq.StringArray{}
@@ -182,29 +196,29 @@ func (h *RestaurantHandler) CreateMyBrand(w http.ResponseWriter, r *http.Request
 		Name:          name,
 		Slug:          slug,
 		LogoURL:       req.LogoURL,
-		VerticalSlug:  vSlug,
-		VerticalSlugs: vSlugs,
+		IsGlobal:      isGlobal,
+		CountryID:     countryID,
+		VerticalSlug:  "",
+		VerticalSlugs: pq.StringArray{"all"},
 		Status:        "active",
 		IsActive:      true,
 		CreatedAt:     time.Now().UTC(),
 	}
 	if err := db.WithContext(r.Context()).Exec(`
-		INSERT INTO brands (id, name, slug, logo_url, vertical_slug, vertical_slugs, status, is_active, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, 'active', true, now(), now())
+		INSERT INTO brands (id, name, slug, logo_url, is_global, country_id, vertical_slug, vertical_slugs, status, is_active, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, '', ARRAY['all']::text[], 'active', true, now(), now())
 		ON CONFLICT (slug) DO UPDATE SET
 			name = EXCLUDED.name,
-			vertical_slug = CASE WHEN brands.vertical_slug = '' THEN EXCLUDED.vertical_slug ELSE brands.vertical_slug END,
-			vertical_slugs = CASE WHEN cardinality(brands.vertical_slugs) = 0 THEN EXCLUDED.vertical_slugs ELSE brands.vertical_slugs END,
 			is_active = true,
 			status = 'active',
 			updated_at = now()
-	`, created.ID, created.Name, created.Slug, created.LogoURL, created.VerticalSlug, pq.Array(vSlugs)).Error; err != nil {
+	`, created.ID, created.Name, created.Slug, created.LogoURL, created.IsGlobal, created.CountryID).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create brand")
 		return
 	}
 	_ = db.WithContext(r.Context()).
 		Table("brands b").
-		Select("b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
+		Select("b.id, b.name, b.slug, b.logo_url, b.is_global, b.country_id, b.vertical_slug, b.vertical_slugs, b.status, b.is_active, b.created_at").
 		Where("b.slug = ?", slug).First(&created).Error
 	if created.VerticalSlugs == nil {
 		created.VerticalSlugs = pq.StringArray{}

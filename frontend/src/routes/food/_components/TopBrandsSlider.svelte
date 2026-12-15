@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ArrowLeft, ArrowRight, Sparkles, Store } from "lucide-svelte";
   import { t } from "$lib/i18n/index.svelte.js";
+  import { mediaUrl } from "$lib/utils/media-url";
   import type { RestaurantNearby } from "../_lib/types";
 
   interface Props {
@@ -108,7 +109,7 @@
               : 'border-slate-200 dark:border-white/[0.1] bg-white dark:bg-slate-900 group-hover:border-violet-400/30'}"
           >
             {#if brand.logo_url || brand.cover_image_url}
-              <img src={brand.logo_url || brand.cover_image_url} alt={brand.business_name} class="w-full h-full object-cover" loading="lazy" />
+              <img src={mediaUrl(brand.logo_url || brand.cover_image_url)} alt={brand.business_name} class="w-full h-full object-cover" loading="lazy" />
             {:else}
               <Store class="w-6 h-6 text-slate-400" />
             {/if}

@@ -9,6 +9,7 @@
 	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
+	import { verticalsTree } from '$lib/stores/verticals-tree.svelte';
 	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
@@ -112,14 +113,13 @@
 
 	const CURRENCIES = ['BDT', 'USD', 'GBP', 'EUR', 'AED', 'SAR'];
 	const SHIPPING_CATS = ['ambient', 'dry', 'frozen', 'fragile'];
-	const MASTER_VERTICALS = [
-		{ value: 'food', label: 'Food & Dining' },
-		{ value: 'grocery_mart', label: 'Grocery & Convenience' },
-		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'retail', label: 'Retail & Shopping' },
-		{ value: 'fashion', label: 'Fashion' },
-		{ value: 'electronics', label: 'Electronics' }
-	];
+	let MASTER_VERTICALS = $derived.by(() => {
+		const opts = verticalsTree.options({
+			legacyMasterSlug: true,
+			lang: i18n.isBangla ? 'bn' : 'en'
+		});
+		return opts.map((o) => ({ value: o.id, label: o.label }));
+	});
 
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
@@ -561,7 +561,7 @@
 					metaDescription = mp.meta_description || '';
 					metaKeywords = Array.isArray(mp.meta_keywords) ? [...mp.meta_keywords] : [];
 					brand = mp.brand || '';
-					brandId = null;
+					brandId = mp.brand_id ?? null;
 					sku = mp.sku || '';
 					barcode = mp.barcode || '';
 					basePrice = Number(((mp.default_price || 0) / 100).toFixed(2));
@@ -856,6 +856,7 @@
 					currency: selectedStoreCurrency,
 					unit: resolvedUnit || undefined,
 					unit_value: Number(unitValue) > 0 ? Number(unitValue) : null,
+					brand_id: brandId || undefined,
 					brand: brand.trim() || undefined,
 					sku: sku.trim() || undefined,
 					barcode: barcode.trim() || undefined,
@@ -1230,6 +1231,7 @@
 	}
 
 	onMount(() => {
+		void verticalsTree.load();
 		void loadInitialData();
 	});
 </script>

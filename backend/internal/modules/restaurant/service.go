@@ -724,6 +724,14 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.PickupEnabled != nil {
 		configPatch["pickup_enabled"] = *req.PickupEnabled
 	}
+	if req.BrandID != nil {
+		trimmedBID := strings.TrimSpace(*req.BrandID)
+		if trimmedBID == "" {
+			u["brand_id"] = nil
+		} else if bid, bErr := uuid.Parse(trimmedBID); bErr == nil {
+			u["brand_id"] = bid
+		}
+	}
 	if req.ReturnWindowDays != nil {
 		days := *req.ReturnWindowDays
 		if days < 0 || days > 365 {

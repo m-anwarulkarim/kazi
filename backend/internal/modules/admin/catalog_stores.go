@@ -843,10 +843,12 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		BusinessType    string    `gorm:"column:business_type"`
 		ConfigDineIn    *bool     `gorm:"column:config_dine_in"`
 		ConfigDelivery  *bool     `gorm:"column:config_delivery"`
-		ConfigPickup    *bool     `gorm:"column:config_pickup"`
-		BookingEnabled  *bool     `gorm:"column:booking_enabled"`
-		OverrideEnabled *bool     `gorm:"column:override_enabled"`
-		BTFlagEnabled   *bool     `gorm:"column:bt_flag_enabled"`
+		ConfigPickup    *bool      `gorm:"column:config_pickup"`
+		BookingEnabled  *bool      `gorm:"column:booking_enabled"`
+		OverrideEnabled *bool      `gorm:"column:override_enabled"`
+		BTFlagEnabled   *bool      `gorm:"column:bt_flag_enabled"`
+		BrandID         *uuid.UUID `gorm:"column:brand_id"`
+		BrandName       *string    `gorm:"column:brand_name"`
 	}
 	var capRows []capRow
 	_ = r.db.WithContext(ctx).Raw(`
@@ -861,8 +863,11 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 				THEN (m.config->>'pickup_enabled')::boolean ELSE NULL END AS config_pickup,
 			mbs.enabled AS booking_enabled,
 			mfo.enabled AS override_enabled,
-			btff.enabled AS bt_flag_enabled
+			btff.enabled AS bt_flag_enabled,
+			m.brand_id AS brand_id,
+			b.name AS brand_name
 		FROM merchants m
+		LEFT JOIN brands b ON b.id = m.brand_id
 		LEFT JOIN merchant_booking_settings mbs ON mbs.merchant_id = m.id
 		LEFT JOIN merchant_feature_overrides mfo ON mfo.merchant_id = m.id AND mfo.feature_key = 'dine_in'
 		LEFT JOIN business_type_feature_flags btff ON btff.business_type = m.business_type AND btff.feature_key = 'dine_in'
@@ -1012,6 +1017,8 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 				}
 				return true
 			}(),
+			BrandID:   capByMerchant[row.ID].BrandID,
+			BrandName: capByMerchant[row.ID].BrandName,
 		})
 	}
 	return items
@@ -1498,6 +1505,11 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		if err := tablebooking.SyncMerchantDineInEnabled(ctx, tx, newID, dineInVal, true); err != nil {
 			return err
 		}
+		if req.BrandID != nil && strings.TrimSpace(*req.BrandID) != "" {
+			if bid, bErr := uuid.Parse(strings.TrimSpace(*req.BrandID)); bErr == nil {
+				_ = tx.Exec(`UPDATE merchants SET brand_id = ? WHERE id = ?`, bid, newID).Error
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -1682,6 +1694,14 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		if req.DineInEnabled != nil {
 			if err := tablebooking.SyncMerchantDineInEnabled(ctx, tx, id, *req.DineInEnabled, true); err != nil {
 				return err
+			}
+		}
+		if req.BrandID != nil {
+			trimmedBID := strings.TrimSpace(*req.BrandID)
+			if trimmedBID == "" {
+				_ = tx.Exec(`UPDATE merchants SET brand_id = NULL WHERE id = ?`, id).Error
+			} else if bid, bErr := uuid.Parse(trimmedBID); bErr == nil {
+				_ = tx.Exec(`UPDATE merchants SET brand_id = ? WHERE id = ?`, bid, id).Error
 			}
 		}
 		return nil

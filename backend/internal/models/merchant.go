@@ -28,6 +28,7 @@ type Merchant struct {
 	CountryID             *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
 	VerticalID            *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
 	ServiceID             *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+	BrandID               *uuid.UUID `gorm:"type:uuid" json:"brand_id,omitempty"`
 	Lat                   *float64   `json:"lat,omitempty"`
 	Lng                   *float64   `json:"lng,omitempty"`
 	TaxID                 *string    `gorm:"size:100" json:"tax_id,omitempty"`
@@ -299,6 +300,7 @@ type MasterProduct struct {
 	ServiceSlug      *string    `gorm:"size:64;column:service_slug" json:"service_slug,omitempty"`
 	Name             string     `gorm:"size:200;not null" json:"name"`
 	NameBn           *string    `gorm:"size:200;column:name_bn" json:"name_bn,omitempty"`
+	BrandID          *uuid.UUID `gorm:"type:uuid;column:brand_id" json:"brand_id,omitempty"`
 	Brand            *string    `gorm:"size:120" json:"brand,omitempty"`
 	SKU              *string    `gorm:"size:100;column:sku" json:"sku,omitempty"`
 	Barcode          *string    `gorm:"size:64" json:"barcode,omitempty"`

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -12,7 +13,7 @@
 		Loader2,
 		X,
 		Globe,
-		Check,
+		MapPin,
 		Clock,
 		CheckCircle2,
 		PauseCircle,
@@ -21,6 +22,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 
 	let {
@@ -31,47 +33,29 @@
 		brandId?: string;
 	} = $props();
 
-	const VERTICAL_OPTIONS = [
-		{ value: 'food', label: 'Food & Dining' },
-		{ value: 'grocery_mart', label: 'Grocery & Mart' },
-		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'retail', label: 'Retail & Convenience' },
-		{ value: 'fashion', label: 'Fashion' },
-		{ value: 'electronics', label: 'Electronics' },
-		{ value: 'beauty_cosmetics', label: 'Beauty & Cosmetics' },
-		{ value: 'hardware_tools', label: 'Hardware & Tools' },
-		{ value: 'flowers_gifts', label: 'Flowers & Gifts' },
-		{ value: 'pet_supplies', label: 'Pet Supplies' },
-		{ value: 'books_stationery', label: 'Books & Stationery' }
-	];
-
 	const STATUS_OPTIONS = [
 		{
 			value: 'pending',
 			label: 'Pending Review',
 			desc: 'Hidden until an Admin approves & activates',
-			badgeClass: 'border-amber-300 bg-amber-50 text-amber-800',
 			icon: Clock
 		},
 		{
 			value: 'active',
 			label: 'Active (Live)',
 			desc: 'Visible in Admin & Merchant brand pickers',
-			badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800',
 			icon: CheckCircle2
 		},
 		{
 			value: 'inactive',
 			label: 'Inactive',
 			desc: 'Paused and hidden from new selections',
-			badgeClass: 'border-slate-300 bg-slate-100 text-slate-700',
 			icon: PauseCircle
 		},
 		{
 			value: 'suspended',
 			label: 'Suspended',
 			desc: 'Blocked across catalog and storefront',
-			badgeClass: 'border-rose-300 bg-rose-50 text-rose-800',
 			icon: Ban
 		}
 	] as const;
@@ -85,33 +69,32 @@
 
 	let name = $state('');
 	let slug = $state('');
-	let verticalSlugs = $state<string[]>(['all']);
+	let isGlobal = $state(mode === 'edit');
+	let countryId = $state('');
 	let logoUrl = $state('');
-	let status = $state<BrandStatus>(mode === 'create' ? 'pending' : 'active');
+	let status = $state<BrandStatus>(mode === 'create' ? 'active' : 'active');
 	let metaTitle = $state('');
 	let metaDescription = $state('');
 	let metaKeywords = $state<string[]>([]);
 
-	let isAllVerticals = $derived(verticalSlugs.length === 0 || verticalSlugs.includes('all'));
-
-	function toggleAllVerticals() {
-		verticalSlugs = ['all'];
-	}
-
-	function toggleVertical(v: string) {
-		if (verticalSlugs.includes('all')) {
-			verticalSlugs = [v];
-			return;
-		}
-		if (verticalSlugs.includes(v)) {
-			const next = verticalSlugs.filter((item) => item !== v);
-			verticalSlugs = next.length === 0 ? ['all'] : next;
-		} else {
-			verticalSlugs = [...verticalSlugs, v];
-		}
-	}
+	let availableCountries = $derived(country.countries.filter((c) => c.id && c.id.length > 0));
+	let selectedCountryLabel = $derived.by(() => {
+		const found = availableCountries.find((c) => c.id === countryId);
+		return found ? `${found.name} (${found.code})` : 'Select country...';
+	});
 
 	onMount(async () => {
+		await country.init();
+		if (mode === 'create') {
+			const activeCountry = availableCountries.find((c) => c.code === country.current?.code) ?? availableCountries[0];
+			if (activeCountry?.id) {
+				isGlobal = false;
+				countryId = activeCountry.id;
+			} else {
+				isGlobal = true;
+			}
+			return;
+		}
 		if (mode === 'edit' && brandId) {
 			loading = true;
 			try {
@@ -119,8 +102,8 @@
 					id: string;
 					name: string;
 					slug?: string;
-					vertical_slug?: string;
-					vertical_slugs?: string[];
+					is_global?: boolean;
+					country_id?: string | null;
 					logo_url?: string | null;
 					status?: BrandStatus;
 					is_active?: boolean;
@@ -131,13 +114,8 @@
 				if (res.success && res.data) {
 					name = res.data.name || '';
 					slug = res.data.slug || '';
-					if (Array.isArray(res.data.vertical_slugs) && res.data.vertical_slugs.length > 0) {
-						verticalSlugs = res.data.vertical_slugs;
-					} else if (res.data.vertical_slug) {
-						verticalSlugs = [res.data.vertical_slug];
-					} else {
-						verticalSlugs = ['all'];
-					}
+					isGlobal = res.data.is_global !== false && !res.data.country_id;
+					countryId = res.data.country_id || '';
 					logoUrl = res.data.logo_url || '';
 					status =
 						res.data.status ||
@@ -190,14 +168,17 @@
 			toast.error('Brand name must be at least 2 characters');
 			return;
 		}
+		if (!isGlobal && !countryId) {
+			toast.error('Please select a country for a Local Country brand, or switch to Global');
+			return;
+		}
 		saving = true;
 		try {
-			const finalVerticals = verticalSlugs.length > 0 ? verticalSlugs : ['all'];
 			const payload = {
 				name: trimmed,
 				slug: slug.trim() || undefined,
-				vertical_slugs: finalVerticals,
-				vertical_slug: finalVerticals.includes('all') ? '' : finalVerticals[0],
+				is_global: isGlobal,
+				country_id: isGlobal ? null : countryId,
 				logo_url: logoUrl.trim(),
 				status,
 				is_active: status === 'active',
@@ -239,7 +220,7 @@
 					{mode === 'edit' ? 'Edit Brand' : 'New Brand'}
 				</h1>
 				<p class="text-xs text-slate-500">
-					Manage brand identity, multi-vertical targeting, approval status, and SEO.
+					Open across all store verticals — control country visibility, logo, lifecycle status, and SEO.
 				</p>
 			</div>
 		</div>
@@ -263,59 +244,85 @@
 						<Input
 							id="brand-name"
 							bind:value={name}
-							placeholder="e.g. Aarong, PRAN, Samsung"
+							placeholder="e.g. Aarong, PRAN, Bento & Box, Samsung"
 							required
 							maxlength={120}
 						/>
 					</div>
 
-					<!-- Multi-Vertical Toggle Chips -->
-					<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+					<!-- Visibility Scope (Local Country vs Global) -->
+					<div class="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
 						<div class="flex items-center justify-between gap-2">
 							<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-								Target Verticals
+								Visibility Scope
 							</span>
 							<span class="text-[11px] text-slate-400">
-								{isAllVerticals
-									? 'All Verticals (Global)'
-									: `${verticalSlugs.length} vertical${verticalSlugs.length === 1 ? '' : 's'} selected`}
+								Available across all verticals & store types
 							</span>
 						</div>
-						<div class="flex flex-wrap gap-2">
+
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							<button
 								type="button"
-								onclick={toggleAllVerticals}
-								class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer {isAllVerticals
-									? 'border-[#5B4DFF] bg-[#5B4DFF] text-white shadow-2xs'
-									: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}"
+								onclick={() => {
+									isGlobal = false;
+									if (!countryId && availableCountries[0]?.id) {
+										const active = availableCountries.find((c) => c.code === country.current?.code) ?? availableCountries[0];
+										countryId = active.id;
+									}
+								}}
+								class="flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer {!isGlobal
+									? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]'
+									: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900'}"
 							>
-								<Globe class="h-3.5 w-3.5" />
-								All Verticals
-								{#if isAllVerticals}
-									<Check class="h-3 w-3" />
-								{/if}
+								<MapPin class="mt-0.5 h-4 w-4 shrink-0 {!isGlobal ? 'text-[#5B4DFF]' : 'text-slate-400'}" />
+								<div class="min-w-0">
+									<p class="text-xs font-bold text-slate-900 dark:text-white">Local Country</p>
+									<p class="text-[11px] text-slate-500">Visible to stores & customers in one specific market</p>
+								</div>
 							</button>
 
-							{#each VERTICAL_OPTIONS as opt (opt.value)}
-								{@const selected = !isAllVerticals && verticalSlugs.includes(opt.value)}
-								<button
-									type="button"
-									onclick={() => toggleVertical(opt.value)}
-									class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer {selected
-										? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-[#5B4DFF]/20 dark:text-indigo-300'
-										: 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300'}"
-								>
-									{#if selected}
-										<Check class="h-3 w-3" />
-									{/if}
-									{opt.label}
-								</button>
-							{/each}
+							<button
+								type="button"
+								onclick={() => {
+									isGlobal = true;
+									countryId = '';
+								}}
+								class="flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer {isGlobal
+									? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]'
+									: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900'}"
+							>
+								<Globe class="mt-0.5 h-4 w-4 shrink-0 {isGlobal ? 'text-[#5B4DFF]' : 'text-slate-400'}" />
+								<div class="min-w-0">
+									<p class="text-xs font-bold text-slate-900 dark:text-white">Global — All Countries</p>
+									<p class="text-[11px] text-slate-500">Available in every country & store vertical</p>
+								</div>
+							</button>
 						</div>
-						<p class="flex items-center gap-1 text-[11px] text-slate-400">
-							<Globe class="h-3 w-3 shrink-0" />
-							<span>Select one or more verticals, or choose "All Verticals" to make this brand global.</span>
-						</p>
+
+						{#if !isGlobal}
+							<div class="max-w-sm space-y-1.5">
+								<span class="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+									Country *
+								</span>
+								<Select.Root
+									type="single"
+									value={countryId}
+									onValueChange={(v) => (countryId = v || '')}
+								>
+									<Select.Trigger class="w-full h-10 rounded-xl text-xs">
+										{selectedCountryLabel}
+									</Select.Trigger>
+									<Select.Content>
+										{#each availableCountries as c (c.id)}
+											<Select.Item value={c.id} label="{c.name} ({c.code})">
+												{c.name} ({c.code})
+											</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</div>
+						{/if}
 					</div>
 
 					<!-- Brand Logo -->
@@ -400,9 +407,7 @@
 										? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]'
 										: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900'}"
 								>
-									<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border {opt.badgeClass}">
-										<Icon class="h-3.5 w-3.5" />
-									</span>
+									<Icon class="mt-0.5 h-4 w-4 shrink-0 {isSelected ? 'text-[#5B4DFF]' : 'text-slate-400'}" />
 									<div class="min-w-0">
 										<p class="text-xs font-bold text-slate-900 dark:text-white">{opt.label}</p>
 										<p class="text-[11px] text-slate-500">{opt.desc}</p>
@@ -414,7 +419,6 @@
 				</CardContent>
 			</Card>
 
-			<!-- Universal SEO Metadata -->
 			<SeoMetadataSection
 				bind:slug
 				bind:metaTitle
@@ -427,15 +431,11 @@
 			<div class="flex items-center justify-end gap-2">
 				<a
 					href="/admin/catalog/brands"
-					class="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+					class="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
 				>
 					Cancel
 				</a>
-				<Button
-					type="submit"
-					disabled={saving}
-					class="h-10 rounded-xl bg-[#5B4DFF] px-5 text-xs font-bold text-white hover:bg-[#4838F5] cursor-pointer"
-				>
+				<Button type="submit" disabled={saving} class="h-10 rounded-xl bg-[#5B4DFF] px-5 text-xs font-bold text-white hover:bg-[#4838F5] cursor-pointer">
 					{#if saving}
 						<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />
 						Saving...

@@ -1,21 +1,25 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { toast } from 'svelte-sonner';
-	import { Check, ChevronDown, Loader2, Plus, Search, Tag, X } from 'lucide-svelte';
+	import { Check, ChevronDown, Globe, Loader2, MapPin, Plus, Search, Tag, X } from 'lucide-svelte';
 
 	export interface BrandOption {
 		id: string;
 		name: string;
 		slug?: string;
 		logo_url?: string | null;
-		vertical_slug?: string;
-		vertical_slugs?: string[];
+		is_global?: boolean;
+		country_id?: string | null;
+		country_code?: string | null;
+		country_name?: string | null;
 		status?: string;
 	}
 
 	let {
 		endpoint = '/admin/catalog/brands',
+		countryId = '',
 		verticalSlug = '',
 		brandId = $bindable<string | null>(null),
 		brandName = $bindable(''),
@@ -24,6 +28,8 @@
 		class: className = ''
 	}: {
 		endpoint?: '/admin/catalog/brands' | '/restaurants/my/brands';
+		countryId?: string;
+		/** @deprecated Brands are vertical-free; kept optional for call-site compatibility. */
 		verticalSlug?: string;
 		brandId?: string | null;
 		brandName?: string;
@@ -37,7 +43,7 @@
 	let creating = $state(false);
 	let open = $state(false);
 	let search = $state('');
-	let showAllVerticals = $state(false);
+	let failedLogos = $state<Record<string, boolean>>({});
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let popoverEl = $state<HTMLDivElement | null>(null);
@@ -45,6 +51,18 @@
 	let lastLoadedKey = $state('');
 	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 	let requestSeq = 0;
+
+	let selectedBrand = $derived.by(() => {
+		if (brandId) {
+			const byId = brands.find((b) => b.id === brandId);
+			if (byId) return byId;
+		}
+		const target = brandName?.trim().toLowerCase();
+		if (target) {
+			return brands.find((b) => b.name.trim().toLowerCase() === target) ?? null;
+		}
+		return null;
+	});
 
 	function portal(node: HTMLElement) {
 		document.body.appendChild(node);
@@ -58,11 +76,11 @@
 	function updatePosition() {
 		if (!triggerEl) return;
 		const rect = triggerEl.getBoundingClientRect();
-		const minW = Math.min(Math.max(rect.width, 260), window.innerWidth - 16);
+		const minW = Math.min(Math.max(rect.width, 280), window.innerWidth - 16);
 		const left = Math.min(Math.max(8, rect.left), window.innerWidth - minW - 8);
 		const spaceBelow = window.innerHeight - rect.bottom - 12;
 		const spaceAbove = rect.top - 12;
-		if (spaceBelow < 240 && spaceAbove > spaceBelow) {
+		if (spaceBelow < 260 && spaceAbove > spaceBelow) {
 			const bottom = window.innerHeight - rect.top + 6;
 			popoverStyle = `left:${left}px;bottom:${bottom}px;width:${minW}px;`;
 		} else {
@@ -71,39 +89,18 @@
 		}
 	}
 
-	async function loadBrands(q = '', vSlug = verticalSlug, forceAll = showAllVerticals) {
+	async function loadBrands(q = '', cid = countryId) {
 		const seq = ++requestSeq;
 		loading = true;
 		try {
-			const trimmedQ = q.trim();
-			const trimmedV = (vSlug || '').trim();
 			const params = new URLSearchParams();
-			if (trimmedQ) params.set('q', trimmedQ);
-			// Search across all verticals when typing or when "All Brands" is toggled on
-			if (trimmedV && !trimmedQ && !forceAll) params.set('vertical', trimmedV);
+			if (q.trim()) params.set('q', q.trim());
+			if (cid?.trim()) params.set('country_id', cid.trim());
 			const qs = params.toString() ? `?${params.toString()}` : '';
 			const res = await api.get<BrandOption[] | { brands: BrandOption[] }>(`${endpoint}${qs}`);
 			if (seq !== requestSeq) return;
 			const raw = res?.data;
-			let list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
-			// Auto-expand to all active brands when no vertical-specific brands exist (excluding global '' / ['all'] brands)
-			const verticalSpecificCount = list.filter((b) => {
-				if (Array.isArray(b.vertical_slugs) && b.vertical_slugs.length > 0) {
-					return !b.vertical_slugs.includes('all');
-				}
-				return (b.vertical_slug || '').trim() !== '';
-			}).length;
-			if (trimmedV && !trimmedQ && !forceAll && verticalSpecificCount === 0) {
-				const fbRes = await api.get<BrandOption[] | { brands: BrandOption[] }>(endpoint);
-				if (seq !== requestSeq) return;
-				const fbRaw = fbRes?.data;
-				const fbList = Array.isArray(fbRaw) ? fbRaw : Array.isArray(fbRaw?.brands) ? fbRaw.brands : [];
-				if (fbList.length > list.length) {
-					list = fbList;
-					showAllVerticals = true;
-				}
-			}
-			brands = list;
+			brands = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
 		} catch {
 			// non-blocking
 		} finally {
@@ -114,21 +111,15 @@
 	function handleSearchInput() {
 		if (searchDebounce) clearTimeout(searchDebounce);
 		searchDebounce = setTimeout(() => {
-			void loadBrands(search, verticalSlug, showAllVerticals);
-		}, 220);
-	}
-
-	function toggleAllVerticals() {
-		showAllVerticals = !showAllVerticals;
-		void loadBrands(search, verticalSlug, showAllVerticals);
+			void loadBrands(search, countryId);
+		}, 200);
 	}
 
 	$effect(() => {
-		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}`;
+		const key = `${endpoint}|${(countryId || '').trim()}`;
 		if (key !== lastLoadedKey) {
 			lastLoadedKey = key;
-			showAllVerticals = false;
-			void loadBrands('', verticalSlug, false);
+			void loadBrands('', countryId);
 		}
 	});
 
@@ -181,7 +172,7 @@
 		brandName = b.name;
 		if (search.trim()) {
 			search = '';
-			void loadBrands('', verticalSlug, showAllVerticals);
+			void loadBrands('', countryId);
 		}
 		open = false;
 	}
@@ -192,7 +183,7 @@
 		brandName = '';
 		if (search.trim()) {
 			search = '';
-			void loadBrands('', verticalSlug, showAllVerticals);
+			void loadBrands('', countryId);
 		}
 	}
 
@@ -201,11 +192,11 @@
 		if (name.length < 2 || creating) return;
 		creating = true;
 		try {
-			const trimmedV = verticalSlug?.trim() || '';
+			const trimmedCid = countryId?.trim() || '';
 			const res = await api.post<BrandOption | { brand: BrandOption }>(endpoint, {
 				name,
-				vertical_slug: trimmedV || undefined,
-				vertical_slugs: trimmedV ? [trimmedV] : ['all'],
+				is_global: !trimmedCid,
+				country_id: trimmedCid || undefined,
 				status: 'active',
 				is_active: true
 			});
@@ -223,6 +214,10 @@
 		} finally {
 			creating = false;
 		}
+	}
+
+	function markLogoFailed(id: string) {
+		failedLogos = { ...failedLogos, [id]: true };
 	}
 </script>
 
@@ -243,7 +238,16 @@
 		class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
 	>
 		<span class="flex items-center gap-2 min-w-0 truncate">
-			<Tag class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+			{#if selectedBrand?.logo_url && !failedLogos[selectedBrand.id]}
+				<img
+					src={mediaUrl(selectedBrand.logo_url)}
+					alt={selectedBrand.name}
+					onerror={() => selectedBrand && markLogoFailed(selectedBrand.id)}
+					class="w-5 h-5 rounded-md object-contain bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0 p-0.5"
+				/>
+			{:else}
+				<Tag class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+			{/if}
 			{#if brandName?.trim()}
 				<span class="truncate font-semibold text-slate-900 dark:text-slate-100">{brandName}</span>
 			{:else}
@@ -280,14 +284,14 @@
 			style={popoverStyle}
 			class="fixed z-[80] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
 		>
-			<div class="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-1.5">
+			<div class="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90">
 				<div class="relative">
 					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 					<input
 						type="text"
 						bind:value={search}
 						oninput={handleSearchInput}
-						placeholder="Search all brands or type new..."
+						placeholder="Search brands or type new..."
 						class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 						onkeydown={(e) => {
 							if (e.key === 'Enter' && search.trim().length >= 2 && !exactMatch) {
@@ -297,25 +301,9 @@
 						}}
 					/>
 				</div>
-				{#if verticalSlug?.trim() && !search.trim()}
-					<div class="flex items-center justify-between gap-2 px-0.5">
-						<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-							{showAllVerticals ? `Showing all brands (${brands.length})` : `Filtered by vertical (${brands.length})`}
-						</span>
-						<button
-							type="button"
-							onclick={toggleAllVerticals}
-							class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer {showAllVerticals
-								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
-								: 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
-						>
-							{showAllVerticals ? 'All Brands ✓' : 'All Brands'}
-						</button>
-					</div>
-				{/if}
 			</div>
 
-			<div class="max-h-56 overflow-y-auto p-1">
+			<div class="max-h-60 overflow-y-auto p-1">
 				{#if loading && brands.length === 0}
 					<div class="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
 						<Loader2 class="w-3.5 h-3.5 animate-spin" /> Loading brands...
@@ -330,14 +318,38 @@
 						<button
 							type="button"
 							onclick={() => selectBrand(b)}
-							class="w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors {isSelected
+							class="w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer {isSelected
 								? 'bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-indigo-300 font-semibold'
 								: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 						>
-							<span class="truncate">{b.name}</span>
-							{#if isSelected}
-								<Check class="w-3.5 h-3.5 shrink-0" />
-							{/if}
+							<span class="flex items-center gap-2 min-w-0">
+								<span class="w-6 h-6 rounded-md border border-slate-200/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0">
+									{#if b.logo_url && !failedLogos[b.id]}
+										<img
+											src={mediaUrl(b.logo_url)}
+											alt={b.name}
+											onerror={() => markLogoFailed(b.id)}
+											class="w-full h-full object-contain p-0.5"
+										/>
+									{:else}
+										<Tag class="w-3 h-3 text-slate-400" />
+									{/if}
+								</span>
+								<span class="truncate">{b.name}</span>
+							</span>
+							<span class="flex items-center gap-1.5 shrink-0">
+								{#if b.is_global === false && b.country_code}
+									<span class="inline-flex items-center gap-0.5 rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-500 dark:text-slate-400">
+										<MapPin class="w-2.5 h-2.5" />
+										{b.country_code}
+									</span>
+								{:else if b.is_global !== false}
+									<Globe class="w-3 h-3 text-slate-300 dark:text-slate-600" />
+								{/if}
+								{#if isSelected}
+									<Check class="w-3.5 h-3.5 shrink-0" />
+								{/if}
+							</span>
 						</button>
 					{/each}
 				{/if}
@@ -348,7 +360,7 @@
 							type="button"
 							disabled={creating}
 							onclick={createAndSelectBrand}
-							class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1.5 transition-colors disabled:opacity-60"
+							class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
 						>
 							{#if creating}
 								<Loader2 class="w-3.5 h-3.5 animate-spin shrink-0" />

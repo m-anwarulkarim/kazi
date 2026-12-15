@@ -32,6 +32,7 @@
 	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
+	import { mediaUrl } from '$lib/utils/media-url';
 
 	// A "brand" is the set of real merchants whose slug or name matches the URL slug
 	// (e.g. /brand/kacchi-bhai -> every "Kacchi Bhai ..." outlet). Nothing here is hardcoded.
@@ -97,8 +98,12 @@
 			title: first ? brandNameOf(first.business_name) : fallbackTitle,
 			titleEn: first ? brandNameOf(first.business_name) : fallbackTitle,
 			subtitle: first?.description || '',
-			logoUrl: first?.logo_url || '',
-			bannerImage: first?.cover_image_url || first?.logo_url || PLACEHOLDER_IMG,
+			logoUrl: first?.logo_url ? mediaUrl(first.logo_url) : '',
+			bannerImage: first?.cover_image_url
+				? mediaUrl(first.cover_image_url)
+				: first?.logo_url
+					? mediaUrl(first.logo_url)
+					: PLACEHOLDER_IMG,
 			rating: totalReviews > 0 ? Math.round((weighted / totalReviews) * 10) / 10 : 0,
 			reviewsCount: totalReviews,
 			outlets: outlets.length

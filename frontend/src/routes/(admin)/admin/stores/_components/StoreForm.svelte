@@ -47,6 +47,7 @@
   import AddressMapPicker from "$lib/components/map/AddressMapPicker.svelte";
   import ImageUploadField from "$lib/components/shared/ImageUploadField.svelte";
   import SeoMetadataSection from "$lib/components/shared/SeoMetadataSection.svelte";
+  import BrandPicker from "$lib/components/shared/BrandPicker.svelte";
 
   type ServiceOption = { value: string; label: string; vertical?: string };
 
@@ -99,6 +100,8 @@
   }
 
   let businessName = $state(initialStore?.business_name ?? "");
+  let brandId = $state<string | null>(initialStore?.brand_id ?? null);
+  let brandName = $state(initialStore?.brand_name ?? "");
   let storeSlug = $state(initialStore?.slug ?? "");
   let metaTitle = $state(initialStore?.meta_title ?? "");
   let metaDescription = $state(initialStore?.meta_description ?? "");
@@ -429,6 +432,7 @@
 
     const payload: Record<string, unknown> = {
       business_name: trimmedName,
+      brand_id: brandId || "",
       business_type: businessType,
       business_models: businessModels,
       phone: phone.trim(),
@@ -601,6 +605,22 @@
           {#if fieldErrors.business_name}
             <p class="text-xs font-medium text-red-600">{fieldErrors.business_name}</p>
           {/if}
+        </div>
+
+        <div class="space-y-1.5 sm:col-span-2">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            Brand (optional)
+          </span>
+          <BrandPicker
+            endpoint="/admin/catalog/brands"
+            {countryId}
+            bind:brandId
+            bind:brandName
+            placeholder="Link store to a brand (optional)..."
+          />
+          <p class="text-[11px] text-slate-400">
+            Optional — link flagship or chain stores to a catalog brand.
+          </p>
         </div>
 
         <div class="space-y-2 sm:col-span-2">

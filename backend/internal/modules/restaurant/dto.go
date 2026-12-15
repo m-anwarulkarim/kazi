@@ -92,6 +92,7 @@ type UpdateRestaurantRequest struct {
 	DineInEnabled     *bool   `json:"dine_in_enabled,omitempty"`
 	DeliveryEnabled   *bool   `json:"delivery_enabled,omitempty"`
 	PickupEnabled     *bool   `json:"pickup_enabled,omitempty"`
+	BrandID           *string `json:"brand_id,omitempty"`
 	ReturnWindowDays  *int    `json:"return_window_days,omitempty"`
 	WarrantyPolicy    *string `json:"warranty_policy,omitempty"`
 

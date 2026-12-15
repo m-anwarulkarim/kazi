@@ -822,9 +822,11 @@ type AdminStoreItem struct {
 	Landmark          *string  `json:"landmark,omitempty"`
 	CODEnabled        bool     `json:"cod_enabled"`
 	CODStatus         string   `json:"cod_status"`
-	DineInEnabled     bool     `json:"dine_in_enabled"`
-	DeliveryEnabled   bool     `json:"delivery_enabled"`
-	PickupEnabled     bool     `json:"pickup_enabled"`
+	DineInEnabled     bool       `json:"dine_in_enabled"`
+	DeliveryEnabled   bool       `json:"delivery_enabled"`
+	PickupEnabled     bool       `json:"pickup_enabled"`
+	BrandID           *uuid.UUID `json:"brand_id,omitempty"`
+	BrandName         *string    `json:"brand_name,omitempty"`
 	MetaTitle         *string  `json:"meta_title,omitempty"`
 	MetaDescription   *string  `json:"meta_description,omitempty"`
 	MetaKeywords      []string `json:"meta_keywords"`
@@ -873,6 +875,7 @@ type AdminStoreFormInput struct {
 	DineInEnabled        *bool                  `json:"dine_in_enabled,omitempty"`
 	DeliveryEnabled      *bool                  `json:"delivery_enabled,omitempty"`
 	PickupEnabled        *bool                  `json:"pickup_enabled,omitempty"`
+	BrandID              *string                `json:"brand_id,omitempty"`
 	FreeDeliveryRadius   *float64               `json:"free_delivery_radius,omitempty"`
 	FreeDeliveryMinOrder *int64                 `json:"free_delivery_min_order,omitempty"`
 	ExtraPerMileCharge   *int64                 `json:"extra_per_mile_charge,omitempty"`

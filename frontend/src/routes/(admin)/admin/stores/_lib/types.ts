@@ -6,6 +6,8 @@ export interface AdminStoreItem {
   user_id?: string;
   business_name: string;
   slug?: string;
+  brand_id?: string | null;
+  brand_name?: string | null;
   business_type: string;
   description?: string;
   phone?: string;

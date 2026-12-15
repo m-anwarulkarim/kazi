@@ -14,24 +14,34 @@ import (
 )
 
 type BrandRow struct {
-	ID              uuid.UUID      `json:"id" gorm:"column:id"`
-	Name            string         `json:"name" gorm:"column:name"`
-	Slug            string         `json:"slug" gorm:"column:slug"`
-	LogoURL         *string        `json:"logo_url,omitempty" gorm:"column:logo_url"`
-	VerticalSlug    string         `json:"vertical_slug" gorm:"column:vertical_slug"`
-	VerticalSlugs   pq.StringArray `json:"vertical_slugs" gorm:"column:vertical_slugs;type:text[]"`
-	Status          string         `json:"status" gorm:"column:status"`
-	IsActive        bool           `json:"is_active" gorm:"column:is_active"`
-	MetaTitle       *string        `json:"meta_title,omitempty" gorm:"column:meta_title"`
-	MetaDescription *string        `json:"meta_description,omitempty" gorm:"column:meta_description"`
-	MetaKeywords    pq.StringArray `json:"meta_keywords" gorm:"column:meta_keywords;type:text[]"`
-	ProductCount    int64          `json:"product_count" gorm:"column:product_count"`
-	CreatedAt       time.Time      `json:"created_at" gorm:"column:created_at"`
+	ID                 uuid.UUID      `json:"id" gorm:"column:id"`
+	Name               string         `json:"name" gorm:"column:name"`
+	Slug               string         `json:"slug" gorm:"column:slug"`
+	LogoURL            *string        `json:"logo_url,omitempty" gorm:"column:logo_url"`
+	IsGlobal           bool           `json:"is_global" gorm:"column:is_global"`
+	CountryID          *uuid.UUID     `json:"country_id,omitempty" gorm:"column:country_id"`
+	CountryCode        *string        `json:"country_code,omitempty" gorm:"column:country_code"`
+	CountryName        *string        `json:"country_name,omitempty" gorm:"column:country_name"`
+	VerticalSlug       string         `json:"vertical_slug" gorm:"column:vertical_slug"`
+	VerticalSlugs      pq.StringArray `json:"vertical_slugs" gorm:"column:vertical_slugs;type:text[]"`
+	Status             string         `json:"status" gorm:"column:status"`
+	IsActive           bool           `json:"is_active" gorm:"column:is_active"`
+	MetaTitle          *string        `json:"meta_title,omitempty" gorm:"column:meta_title"`
+	MetaDescription    *string        `json:"meta_description,omitempty" gorm:"column:meta_description"`
+	MetaKeywords       pq.StringArray `json:"meta_keywords" gorm:"column:meta_keywords;type:text[]"`
+	ProductCount       int64          `json:"product_count" gorm:"column:product_count"`
+	MasterProductCount int64          `json:"master_product_count" gorm:"column:master_product_count"`
+	StoreCount         int64          `json:"store_count" gorm:"column:store_count"`
+	CreatedAt          time.Time      `json:"created_at" gorm:"column:created_at"`
 }
 
-const brandSelectSQL = `b.id, b.name, b.slug, b.logo_url, b.vertical_slug, b.vertical_slugs, b.status, b.is_active,
+const brandSelectSQL = `b.id, b.name, b.slug, b.logo_url, b.is_global, b.country_id,
+	c.code AS country_code, c.name AS country_name,
+	b.vertical_slug, b.vertical_slugs, b.status, b.is_active,
 	b.meta_title, b.meta_description, b.meta_keywords, b.created_at,
-	(SELECT COUNT(*)::bigint FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS product_count`
+	(SELECT COUNT(*)::bigint FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) AS product_count,
+	(SELECT COUNT(*)::bigint FROM master_products mp WHERE mp.brand_id = b.id) AS master_product_count,
+	(SELECT COUNT(*)::bigint FROM merchants m WHERE m.brand_id = b.id AND m.deleted_at IS NULL) AS store_count`
 
 func normalizeBrandRowSlices(row *BrandRow) {
 	if row.VerticalSlugs == nil {
@@ -138,7 +148,8 @@ func normalizeBrandVertical(raw string) string {
 	}
 }
 
-// ListBrands handles GET /api/v1/admin/catalog/brands?q=...&vertical=...&status=...&include_inactive=1
+// ListBrands handles GET /api/v1/admin/catalog/brands?q=...&scope=all|global|local&country_id=...&status=...&include_inactive=1
+// Brands are completely open across all verticals and scoped only by Global vs Local Country.
 func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 	db := h.service.GetDB()
 	if db == nil {
@@ -146,13 +157,15 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	vertical := normalizeBrandVertical(r.URL.Query().Get("vertical"))
+	scope := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("scope")))
+	countryIDParam := strings.TrimSpace(r.URL.Query().Get("country_id"))
 	statusParam := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
 	includeInactive := r.URL.Query().Get("include_inactive") == "1" || strings.EqualFold(r.URL.Query().Get("include_inactive"), "true")
 
 	var rows []BrandRow
 	tx := db.WithContext(r.Context()).
 		Table("brands b").
+		Joins("LEFT JOIN countries c ON c.id = b.country_id").
 		Select(brandSelectSQL)
 
 	if statusParam != "" && statusParam != "all" {
@@ -163,13 +176,25 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 		tx = tx.Where("b.is_active = true AND b.status = 'active'")
 	}
 
-	if vertical == "global" {
-		tx = tx.Where("('all' = ANY(b.vertical_slugs) OR COALESCE(b.vertical_slug, '') = '')")
-	} else if vertical == "retail" {
-		retailSlugs := pq.Array([]string{"retail", "fashion", "electronics", "beauty_cosmetics", "hardware_tools", "flowers_gifts", "pet_supplies", "books_stationery"})
-		tx = tx.Where("('all' = ANY(b.vertical_slugs) OR b.vertical_slugs && ? OR COALESCE(b.vertical_slug, '') = '')", retailSlugs)
-	} else if vertical != "" && vertical != "all" {
-		tx = tx.Where("('all' = ANY(b.vertical_slugs) OR ? = ANY(b.vertical_slugs) OR COALESCE(b.vertical_slug, '') = '')", vertical)
+	var parsedCountryID *uuid.UUID
+	if countryIDParam != "" {
+		if cid, err := uuid.Parse(countryIDParam); err == nil {
+			parsedCountryID = &cid
+		}
+	}
+
+	switch scope {
+	case "global":
+		tx = tx.Where("b.is_global = true")
+	case "local":
+		tx = tx.Where("b.is_global = false")
+		if parsedCountryID != nil {
+			tx = tx.Where("b.country_id = ?", *parsedCountryID)
+		}
+	default:
+		if parsedCountryID != nil {
+			tx = tx.Where("(b.is_global = true OR b.country_id = ?)", *parsedCountryID)
+		}
 	}
 	if q != "" {
 		like := "%" + q + "%"
@@ -199,6 +224,7 @@ func (h *AdminHandler) GetBrandByID(w http.ResponseWriter, r *http.Request) {
 	var row BrandRow
 	if err := db.WithContext(r.Context()).
 		Table("brands b").
+		Joins("LEFT JOIN countries c ON c.id = b.country_id").
 		Select(brandSelectSQL).
 		Where("b.id = ?", id).
 		First(&row).Error; err != nil {
@@ -215,8 +241,8 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 		Name            string   `json:"name"`
 		Slug            *string  `json:"slug,omitempty"`
 		LogoURL         *string  `json:"logo_url,omitempty"`
-		VerticalSlug    string   `json:"vertical_slug,omitempty"`
-		VerticalSlugs   []string `json:"vertical_slugs,omitempty"`
+		IsGlobal        *bool    `json:"is_global,omitempty"`
+		CountryID       *string  `json:"country_id,omitempty"`
 		Status          string   `json:"status,omitempty"`
 		IsActive        *bool    `json:"is_active,omitempty"`
 		MetaTitle       *string  `json:"meta_title,omitempty"`
@@ -242,7 +268,20 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	vSlugs, primaryVertical := normalizeBrandVerticalSlugs(req.VerticalSlugs, req.VerticalSlug)
+	isGlobal := true
+	if req.IsGlobal != nil {
+		isGlobal = *req.IsGlobal
+	}
+	var countryID *uuid.UUID
+	if !isGlobal && req.CountryID != nil && strings.TrimSpace(*req.CountryID) != "" {
+		if cid, err := uuid.Parse(strings.TrimSpace(*req.CountryID)); err == nil {
+			countryID = &cid
+		}
+	}
+	if !isGlobal && countryID == nil {
+		response.Error(w, http.StatusBadRequest, "Country is required for a Local Country brand")
+		return
+	}
 
 	// Default status = "pending" (is_active = false) unless Admin explicitly sets status or is_active = true
 	status := "pending"
@@ -265,7 +304,7 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 
 	db := h.service.GetDB()
 	var existing BrandRow
-	if err := db.WithContext(r.Context()).Table("brands b").Select(brandSelectSQL).Where("b.slug = ?", slug).First(&existing).Error; err == nil && existing.ID != uuid.Nil {
+	if err := db.WithContext(r.Context()).Table("brands b").Joins("LEFT JOIN countries c ON c.id = b.country_id").Select(brandSelectSQL).Where("b.slug = ?", slug).First(&existing).Error; err == nil && existing.ID != uuid.Nil {
 		normalizeBrandRowSlices(&existing)
 		response.Success(w, http.StatusOK, "Brand already exists", existing)
 		return
@@ -274,28 +313,30 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 	newID := uuid.New()
 	if err := db.WithContext(r.Context()).Exec(`
 		INSERT INTO brands (
-			id, name, slug, logo_url, vertical_slug, vertical_slugs,
+			id, name, slug, logo_url, is_global, country_id, vertical_slug, vertical_slugs,
 			status, is_active, meta_title, meta_description, meta_keywords,
 			created_at, updated_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
+		VALUES (?, ?, ?, ?, ?, ?, '', ARRAY['all']::text[], ?, ?, ?, ?, ?, now(), now())
 		ON CONFLICT (slug) DO UPDATE SET
 			name = EXCLUDED.name,
 			logo_url = COALESCE(EXCLUDED.logo_url, brands.logo_url),
-			vertical_slug = EXCLUDED.vertical_slug,
-			vertical_slugs = EXCLUDED.vertical_slugs,
+			is_global = EXCLUDED.is_global,
+			country_id = EXCLUDED.country_id,
+			vertical_slug = '',
+			vertical_slugs = ARRAY['all']::text[],
 			status = EXCLUDED.status,
 			is_active = EXCLUDED.is_active,
 			meta_title = COALESCE(EXCLUDED.meta_title, brands.meta_title),
 			meta_description = COALESCE(EXCLUDED.meta_description, brands.meta_description),
 			meta_keywords = EXCLUDED.meta_keywords,
 			updated_at = now()
-	`, newID, name, slug, logoURL, primaryVertical, pq.Array(vSlugs), status, isActive, metaTitle, metaDesc, pq.Array(metaKeywords)).Error; err != nil {
+	`, newID, name, slug, logoURL, isGlobal, countryID, status, isActive, metaTitle, metaDesc, pq.Array(metaKeywords)).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create brand")
 		return
 	}
 	var created BrandRow
-	_ = db.WithContext(r.Context()).Table("brands b").Select(brandSelectSQL).Where("b.slug = ?", slug).First(&created).Error
+	_ = db.WithContext(r.Context()).Table("brands b").Joins("LEFT JOIN countries c ON c.id = b.country_id").Select(brandSelectSQL).Where("b.slug = ?", slug).First(&created).Error
 	normalizeBrandRowSlices(&created)
 	response.Success(w, http.StatusCreated, "Brand created", created)
 }
@@ -311,8 +352,8 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		Name            *string   `json:"name,omitempty"`
 		Slug            *string   `json:"slug,omitempty"`
 		LogoURL         *string   `json:"logo_url,omitempty"`
-		VerticalSlug    *string   `json:"vertical_slug,omitempty"`
-		VerticalSlugs   *[]string `json:"vertical_slugs,omitempty"`
+		IsGlobal        *bool     `json:"is_global,omitempty"`
+		CountryID       *string   `json:"country_id,omitempty"`
 		Status          *string   `json:"status,omitempty"`
 		IsActive        *bool     `json:"is_active,omitempty"`
 		MetaTitle       *string   `json:"meta_title,omitempty"`
@@ -323,7 +364,11 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
-	updates := map[string]interface{}{"updated_at": time.Now().UTC()}
+	updates := map[string]interface{}{
+		"updated_at":     time.Now().UTC(),
+		"vertical_slug":  "",
+		"vertical_slugs": pq.Array([]string{"all"}),
+	}
 	if req.Name != nil {
 		trimmed := strings.TrimSpace(*req.Name)
 		if len(trimmed) < 2 || len(trimmed) > 120 {
@@ -345,14 +390,28 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 			updates["logo_url"] = trimmedLogo
 		}
 	}
-	if req.VerticalSlugs != nil {
-		vSlugs, primaryVertical := normalizeBrandVerticalSlugs(*req.VerticalSlugs, "")
-		updates["vertical_slugs"] = pq.Array(vSlugs)
-		updates["vertical_slug"] = primaryVertical
-	} else if req.VerticalSlug != nil {
-		vSlugs, primaryVertical := normalizeBrandVerticalSlugs(nil, *req.VerticalSlug)
-		updates["vertical_slugs"] = pq.Array(vSlugs)
-		updates["vertical_slug"] = primaryVertical
+	if req.IsGlobal != nil {
+		updates["is_global"] = *req.IsGlobal
+		if *req.IsGlobal {
+			updates["country_id"] = nil
+		} else if req.CountryID != nil && strings.TrimSpace(*req.CountryID) != "" {
+			if cid, err := uuid.Parse(strings.TrimSpace(*req.CountryID)); err == nil {
+				updates["country_id"] = cid
+			} else {
+				response.Error(w, http.StatusBadRequest, "Invalid country_id")
+				return
+			}
+		} else {
+			response.Error(w, http.StatusBadRequest, "Country is required for a Local Country brand")
+			return
+		}
+	} else if req.CountryID != nil {
+		trimmedCID := strings.TrimSpace(*req.CountryID)
+		if trimmedCID == "" {
+			updates["country_id"] = nil
+		} else if cid, err := uuid.Parse(trimmedCID); err == nil {
+			updates["country_id"] = cid
+		}
 	}
 	if req.Status != nil {
 		st, ok := normalizeBrandStatus(*req.Status)
@@ -393,11 +452,17 @@ func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 	var updated BrandRow
 	if err := db.WithContext(r.Context()).
 		Table("brands b").
+		Joins("LEFT JOIN countries c ON c.id = b.country_id").
 		Select(brandSelectSQL).
 		Where("b.id = ?", id).
 		First(&updated).Error; err != nil {
 		response.Error(w, http.StatusNotFound, "Brand not found")
 		return
+	}
+	// If brand name changed, keep denormalized products.brand / master_products.brand text synced
+	if req.Name != nil {
+		_ = db.WithContext(r.Context()).Exec(`UPDATE products SET brand = ? WHERE brand_id = ?`, updated.Name, id).Error
+		_ = db.WithContext(r.Context()).Exec(`UPDATE master_products SET brand = ? WHERE brand_id = ?`, updated.Name, id).Error
 	}
 	normalizeBrandRowSlices(&updated)
 	response.Success(w, http.StatusOK, "Brand updated", updated)
@@ -439,6 +504,7 @@ func (h *AdminHandler) UpdateBrandStatus(w http.ResponseWriter, r *http.Request)
 	var updated BrandRow
 	if err := db.WithContext(r.Context()).
 		Table("brands b").
+		Joins("LEFT JOIN countries c ON c.id = b.country_id").
 		Select(brandSelectSQL).
 		Where("b.id = ?", id).
 		First(&updated).Error; err != nil {

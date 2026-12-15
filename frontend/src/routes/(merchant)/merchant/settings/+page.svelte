@@ -18,6 +18,7 @@
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
+	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
 		Settings,
@@ -109,6 +110,8 @@
 	let autoPrintCopies = $state<number>(1);
 	let testPrinting = $state(false);
 	let businessName = $state('');
+	let brandId = $state<string | null>(null);
+	let brandName = $state('');
 	let storeSlug = $state('');
 	let metaTitle = $state('');
 	let metaDescription = $state('');
@@ -416,6 +419,7 @@
 	/** values as loaded from the server, so only what really changed is sent */
 	let saved = $state({
 		businessName: '',
+		brandId: '',
 		storePhone: '',
 		storeEmail: '',
 		ownerName: '',
@@ -460,6 +464,7 @@
 	const DESC_MAX = 5000;
 	const dirty = $derived(
 		businessName.trim() !== saved.businessName ||
+			(brandId ?? '') !== saved.brandId ||
 			storePhone.trim() !== saved.storePhone ||
 			storeEmail.trim() !== saved.storeEmail ||
 			ownerName.trim() !== saved.ownerName ||
@@ -694,6 +699,8 @@
 				deliveryEnabled = rawAny.delivery_enabled !== undefined ? Boolean(rawAny.delivery_enabled) : (cfgObj.delivery_enabled !== undefined ? Boolean(cfgObj.delivery_enabled) : true);
 				pickupEnabled = rawAny.pickup_enabled !== undefined ? Boolean(rawAny.pickup_enabled) : (cfgObj.pickup_enabled !== undefined ? Boolean(cfgObj.pickup_enabled) : true);
 				storeSlug = String(rawAny.slug ?? '').trim();
+				brandId = rawAny.brand_id ? String(rawAny.brand_id) : null;
+				brandName = String(rawAny.brand_name ?? '').trim();
 				metaTitle = String(rawAny.meta_title ?? '').trim();
 				metaDescription = String(rawAny.meta_description ?? '').trim();
 				metaKeywords = Array.isArray(rawAny.meta_keywords)
@@ -702,6 +709,7 @@
 
 				saved = {
 					businessName: businessName.trim(),
+					brandId: brandId ?? '',
 					storePhone: storePhone.trim(),
 					storeEmail: storeEmail.trim(),
 					ownerName: ownerName.trim(),
@@ -836,6 +844,7 @@
 		// Only changed fields are sent. 0 / "" are deliberate "clear" values (the backend uses pointer fields).
 		const body: Record<string, unknown> = {};
 		if (businessName.trim() !== saved.businessName) body.name = businessName.trim();
+		if ((brandId ?? '') !== saved.brandId) body.brand_id = brandId ?? '';
 		if (storePhone.trim() !== saved.storePhone) body.phone = storePhone.trim();
 		if (storeEmail.trim() !== saved.storeEmail) body.email = storeEmail.trim();
 		if (ownerName.trim() !== saved.ownerName) body.owner_name = ownerName.trim();
@@ -941,6 +950,7 @@
 			}
 			saved = {
 				businessName: businessName.trim(),
+				brandId: brandId ?? '',
 				storePhone: storePhone.trim(),
 				storeEmail: storeEmail.trim(),
 				ownerName: ownerName.trim(),
@@ -1475,6 +1485,15 @@
 							bind:value={ownerName}
 							placeholder="Owner or manager full name"
 							class="h-10 text-xs rounded-xl bg-muted border-border"
+						/>
+					</div>
+					<div class="space-y-1.5 sm:col-span-2">
+						<span class="text-xs font-medium text-muted-foreground block">Store Brand (optional)</span>
+						<BrandPicker
+							endpoint="/restaurants/my/brands"
+							bind:brandId
+							bind:brandName
+							placeholder="Link your store to a catalog brand (optional)..."
 						/>
 					</div>
 					<div class="space-y-1.5">

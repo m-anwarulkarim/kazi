@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { verticalsTree } from '$lib/stores/verticals-tree.svelte';
+	import { i18n } from '$lib/i18n/index.svelte';
 	import { goto } from '$app/navigation';
 	import {
 		Package,
@@ -57,15 +59,12 @@
 		city_name?: string;
 	}
 
-	const VERTICALS = [
+	let VERTICALS = $derived.by(() => [
 		{ value: 'all', label: 'All Verticals' },
-		{ value: 'food', label: 'Food & Dining' },
-		{ value: 'grocery_mart', label: 'Grocery & Mart' },
-		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'retail', label: 'Retail & Convenience' },
-		{ value: 'fashion', label: 'Fashion' },
-		{ value: 'electronics', label: 'Electronics' }
-	];
+		...verticalsTree
+			.options({ legacyMasterSlug: true, lang: i18n.isBangla ? 'bn' : 'en' })
+			.map((o) => ({ value: o.id, label: o.label }))
+	]);
 
 	let items = $state<MasterProduct[]>([]);
 	let loading = $state(true);
@@ -272,6 +271,7 @@
 	}
 
 	onMount(() => {
+		void verticalsTree.load();
 		void goto('/admin/catalog/products?tab=unassigned', { replaceState: true });
 	});
 
