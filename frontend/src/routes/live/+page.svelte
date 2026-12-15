@@ -14,6 +14,7 @@
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
 	let streams = $state<any[]>([]);
+	let liveVid = $derived(parseVideoEmbed(activeStream?.stream_url, { autoplay: true, muted: true }));
 	let activeStream = $state<any | null>(null);
 	let comments = $state<any[]>([]);
 	let commentText = $state('');
@@ -152,7 +153,6 @@
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 				<!-- Player + Pinned Products -->
 				<div class="space-y-4 lg:col-span-2">
-					{@const liveVid = parseVideoEmbed(activeStream.stream_url, { autoplay: true, muted: true })}
 					<div class="relative aspect-video overflow-hidden rounded-3xl border border-white/15 bg-black shadow-2xl">
 						{#if liveVid.kind === 'iframe'}
 							<iframe
