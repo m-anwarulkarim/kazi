@@ -71,6 +71,18 @@ func (s *orderService) deliveryRangeInfo(ctx context.Context, merchantID uuid.UU
 	}
 	d := math.Round(distanceKm(*m.Lat, *m.Lng, lat, lng)*10) / 10
 	if maxKm > 0 && d > maxKm {
+		// Allow orders when the customer's drop-off falls inside any active virtual service zone
+		// assigned to this store (merchant_service_zones), even if physical distance exceeds radius.
+		var covered int64
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT COUNT(*)
+			FROM merchant_service_zones msz
+			JOIN zones z ON z.id = msz.zone_id AND z.is_active = true AND z.boundary IS NOT NULL
+			WHERE msz.merchant_id = ?
+			  AND ST_Covers(z.boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+		`, merchantID, lng, lat).Scan(&covered).Error; err == nil && covered > 0 {
+			return &d, maxKm, nil
+		}
 		return &d, maxKm, &DeliveryRangeError{DistanceKm: d, MaxKm: maxKm}
 	}
 	return &d, maxKm, nil

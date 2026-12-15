@@ -15,6 +15,18 @@
 	} = $props();
 
 	let isBn = $derived(i18n.locale === 'bn');
+	let addingCity = $state(false);
+	let newCityName = $state('');
+
+	async function handleAddCity(e: Event) {
+		e.preventDefault();
+		if (!newCityName.trim() || store.creatingCity) return;
+		const created = await store.createCity(newCityName);
+		if (created) {
+			newCityName = '';
+			addingCity = false;
+		}
+	}
 
 	function getTypeInfo(type: string) {
 		return ZONE_TYPES.find((t) => t.value === type) ?? ZONE_TYPES[0];
@@ -95,24 +107,72 @@
 			/>
 		</div>
 
-		<div class="flex items-center gap-1.5">
-			<Select.Root type="single" bind:value={store.cityFilter}>
-				<Select.Trigger class="h-8 flex-1 rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
-					{#if store.cityFilter === 'all'}
-						{t('ui_all_cities')}
-					{:else}
-						{store.cities.find((c) => c.id === store.cityFilter)?.name ?? store.cityFilter}
-					{/if}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label={t('ui_all_cities')}>
-						{t('ui_all_cities')}
-					</Select.Item>
-					{#each store.cities as c}
-						<Select.Item value={c.id} label={c.name}>{c.name}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
+		<div class="space-y-1.5">
+			<div class="flex items-center gap-1.5">
+				<Select.Root
+					type="single"
+					value={store.cityFilter}
+					onValueChange={(v) => store.focusCity(v)}
+				>
+					<Select.Trigger class="h-8 flex-1 rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
+						{#if store.cityFilter === 'all'}
+							{t('ui_all_cities')}
+						{:else}
+							{store.cities.find((c) => c.id === store.cityFilter)?.name ?? store.cityFilter}
+						{/if}
+					</Select.Trigger>
+					<Select.Content class="max-h-72 overflow-y-auto">
+						<Select.Item value="all" label={t('ui_all_cities')}>
+							{t('ui_all_cities')}
+						</Select.Item>
+						{#each store.cities as c}
+							<Select.Item value={c.id} label={c.name}>{c.name}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<button
+					type="button"
+					onclick={() => (addingCity = !addingCity)}
+					title="Add new city"
+					class="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 transition hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-emerald-400"
+				>
+					<Plus class="h-3.5 w-3.5" />
+					<span class="hidden sm:inline">City</span>
+				</button>
+			</div>
+
+			{#if addingCity}
+				<form onsubmit={handleAddCity} class="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-1.5 dark:border-emerald-500/30 dark:bg-emerald-950/30">
+					<input
+						type="text"
+						bind:value={newCityName}
+						placeholder="City / Borough name..."
+						class="h-7 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+					/>
+					<button
+						type="submit"
+						disabled={store.creatingCity || !newCityName.trim()}
+						class="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+					>
+						{#if store.creatingCity}
+							<Loader2 class="h-3 w-3 animate-spin" />
+						{:else}
+							Add
+						{/if}
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							addingCity = false;
+							newCityName = '';
+						}}
+						class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800"
+						aria-label="Cancel add city"
+					>
+						<X class="h-3.5 w-3.5" />
+					</button>
+				</form>
+			{/if}
 		</div>
 
 		<div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800/80">

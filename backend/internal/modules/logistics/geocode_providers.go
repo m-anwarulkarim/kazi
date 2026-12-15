@@ -521,10 +521,8 @@ func fetchGooglePlaces(ctx context.Context, query string, biasLat, biasLng *floa
 		params.Set("location", fmt.Sprintf("%.5f,%.5f", *biasLat, *biasLng))
 		params.Set("radius", "30000")
 	}
-	// Soft country bias only when not a cross-country postcode/plus-code query
-	if countryFilter != "" && !ukOutwardOrPartialRe.MatchString(query) && !olcFullRe.MatchString(query) && !olcShortRe.MatchString(query) {
-		params.Set("components", "country:"+strings.ToLower(countryFilter))
-	}
+	// Never hard-lock Google Places to a single country (`components=country:...`),
+	// so cross-country searches (e.g. UK address from Bangladesh) work worldwide.
 
 	client := &http.Client{Timeout: 4 * time.Second}
 	acURL := "https://maps.googleapis.com/maps/api/place/autocomplete/json?" + params.Encode()

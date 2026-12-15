@@ -26,6 +26,7 @@
 		showAddressInput?: boolean;
 		showCityPostcode?: boolean;
 		addressPlaceholder?: string;
+		oncountrychange?: (code: string) => void;
 	}
 
 	let {
@@ -38,7 +39,8 @@
 		compact = false,
 		showAddressInput = true,
 		showCityPostcode = true,
-		addressPlaceholder = 'Street address, house, road, area...'
+		addressPlaceholder = 'Street address, house, road, area...',
+		oncountrychange
 	}: Props = $props();
 
 	let mapContainer = $state<HTMLDivElement | null>(null);
@@ -173,6 +175,7 @@
 				city?: string;
 				town?: string;
 				village?: string;
+				country_code?: string;
 			}>(`/logistics/geocode/reverse?lat=${encodeURIComponent(la)}&lng=${encodeURIComponent(lo)}`);
 			const d = res.data;
 			if (res.success && d) {
@@ -182,6 +185,9 @@
 				if (resolvedPostcode) postcode = resolvedPostcode.toUpperCase();
 				const resolvedCity = d.city || d.town || d.village || '';
 				if (resolvedCity) city = resolvedCity;
+				if (d.country_code && oncountrychange) {
+					oncountrychange(String(d.country_code).toUpperCase());
+				}
 			}
 		} catch {
 			// Reverse geocode is best-effort
@@ -194,6 +200,9 @@
 		address = place.display_name;
 		if (place.city) city = place.city;
 		if (place.postcode) postcode = place.postcode.toUpperCase();
+		if (place.country_code && oncountrychange) {
+			oncountrychange(String(place.country_code).toUpperCase());
+		}
 		if (hasValidCoords(place.lat, place.lng)) {
 			lat = Number(place.lat.toFixed(6));
 			lng = Number(place.lng.toFixed(6));

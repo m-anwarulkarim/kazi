@@ -813,6 +813,7 @@ type AdminStoreItem struct {
 	CancellationRate  float64         `json:"cancellation_rate"`
 	CompletedOrders   int64           `json:"completed_orders"`
 	GlobalCategoryIDs []string        `json:"global_category_ids"`
+	ServiceZoneIDs    []string        `json:"service_zone_ids"`
 	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
 	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.
 	ServiceSlugs      []string `json:"service_ids"`
@@ -861,6 +862,7 @@ type AdminStoreFormInput struct {
 	LogoURL           string      `json:"logo_url"`
 	CoverImageURL     string      `json:"cover_image_url"`
 	GlobalCategoryIDs []uuid.UUID `json:"global_category_ids"`
+	ServiceZoneIDs    []uuid.UUID `json:"service_zone_ids"`
 	// ServiceSlugs (wire name "service_ids" for parity with the frontend's getStoreFormSchema)
 	// are service slugs such as "grocery"/"pharmacy", not UUIDs - resolved server-side against
 	// the services table. nil means "leave merchant_services untouched" on update; a non-nil

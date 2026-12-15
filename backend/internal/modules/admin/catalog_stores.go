@@ -817,6 +817,20 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		globalCatByMerchant[cm.MerchantID] = append(globalCatByMerchant[cm.MerchantID], cm.CategoryID.String())
 	}
 
+	type svcZoneRow struct {
+		MerchantID uuid.UUID `gorm:"column:merchant_id"`
+		ZoneID     uuid.UUID `gorm:"column:zone_id"`
+	}
+	var svcZones []svcZoneRow
+	_ = r.db.WithContext(ctx).Table("merchant_service_zones").
+		Select("merchant_id, zone_id").
+		Where("merchant_id IN ?", merchantIDs).
+		Scan(&svcZones).Error
+	serviceZonesByMerchant := make(map[uuid.UUID][]string, len(rows))
+	for _, sz := range svcZones {
+		serviceZonesByMerchant[sz.MerchantID] = append(serviceZonesByMerchant[sz.MerchantID], sz.ZoneID.String())
+	}
+
 	type svcRow struct {
 		MerchantID uuid.UUID `gorm:"column:merchant_id"`
 		Slug       string    `gorm:"column:slug"`
@@ -975,6 +989,12 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			CancellationRate:  row.CancellationRate,
 			CompletedOrders:   row.CompletedOrders,
 			GlobalCategoryIDs: gCats,
+			ServiceZoneIDs: func() []string {
+				if list := serviceZonesByMerchant[row.ID]; len(list) > 0 {
+					return list
+				}
+				return []string{}
+			}(),
 			ServiceSlugs:      svcSlugs,
 			PrimaryServiceIDs: primarySlugs,
 			DrugLicenseNumber: row.DrugLicenseNumber,
@@ -1478,6 +1498,26 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			}
 		}
 
+		// Sync virtual service zones (merchant_service_zones)
+		svcZoneSet := make(map[uuid.UUID]bool)
+		for _, zid := range req.ServiceZoneIDs {
+			if zid != uuid.Nil {
+				svcZoneSet[zid] = true
+			}
+		}
+		if len(svcZoneSet) == 0 && zoneID != nil && *zoneID != uuid.Nil {
+			svcZoneSet[*zoneID] = true
+		}
+		for zid := range svcZoneSet {
+			if err := tx.Exec(`
+				INSERT INTO merchant_service_zones (merchant_id, zone_id)
+				VALUES (?, ?)
+				ON CONFLICT (merchant_id, zone_id) DO NOTHING
+			`, newID, zid).Error; err != nil {
+				return err
+			}
+		}
+
 		if len(req.ServiceSlugs) > 0 {
 			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, businessType, req.PrimaryServiceIDs, false); err != nil {
 				return err
@@ -1666,6 +1706,24 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 					VALUES (?, ?)
 					ON CONFLICT (merchant_id, category_id) DO NOTHING
 				`, id, catID).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		if req.ServiceZoneIDs != nil {
+			if err := tx.Exec("DELETE FROM merchant_service_zones WHERE merchant_id = ?", id).Error; err != nil {
+				return err
+			}
+			for _, zid := range req.ServiceZoneIDs {
+				if zid == uuid.Nil {
+					continue
+				}
+				if err := tx.Exec(`
+					INSERT INTO merchant_service_zones (merchant_id, zone_id)
+					VALUES (?, ?)
+					ON CONFLICT (merchant_id, zone_id) DO NOTHING
+				`, id, zid).Error; err != nil {
 					return err
 				}
 			}

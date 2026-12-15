@@ -13,6 +13,7 @@
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type MapStyleKey } from '../_lib/types';
 	import { api } from '$lib/api';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		circleToLatLngs,
@@ -937,11 +938,43 @@
 			}).addTo(storesLayer);
 
 			marker.bindTooltip(tooltipHtml, { direction: 'top', offset: [0, -12] });
-			marker.bindPopup(`<div style="min-width:180px;font-family:system-ui,sans-serif;">
-				<div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:2px;">${escapeHtml(st.business_name)}</div>
-				<div style="font-size:11px;color:#64748b;margin-bottom:6px;">${zoneHint}</div>
+			const safePhone = st.phone ? st.phone.replace(/[^+\d]/g, '') : '';
+			const ownerRow = st.owner_name
+				? `<div style="font-size:11px;color:#475569;margin-bottom:2px;">Manager: <strong>${escapeHtml(st.owner_name)}</strong></div>`
+				: '';
+			const phoneRow = st.phone
+				? `<div style="font-size:11px;color:#475569;margin-bottom:6px;font-family:ui-monospace,monospace;">${escapeHtml(st.phone)}</div>`
+				: '';
+			const callButtons = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+				<button type="button" data-voip-store="${escapeHtml(st.id)}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;border:none;background:#10b981;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">VoIP Call</button>
+				${safePhone ? `<a href="tel:${escapeHtml(safePhone)}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11px;font-weight:700;text-decoration:none;">Dial Phone</a>` : ''}
+			</div>`;
+			marker.bindPopup(`<div style="min-width:205px;font-family:system-ui,sans-serif;">
+				<div style="font-weight:800;font-size:12.5px;color:#0f172a;margin-bottom:2px;">${escapeHtml(st.business_name)}</div>
+				<div style="font-size:11px;color:#64748b;margin-bottom:4px;">${zoneHint}</div>
+				${ownerRow}
+				${phoneRow}
+				${callButtons}
 				<a href="/admin/stores/${encodeURIComponent(st.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Store Profile →</a>
 			</div>`);
+			marker.on('popupopen', (ev: any) => {
+				const popupEl = ev?.popup?.getElement?.() as HTMLElement | null;
+				const btn = popupEl?.querySelector?.(`[data-voip-store="${st.id}"]`) as HTMLButtonElement | null;
+				if (btn) {
+					btn.onclick = (clickEv) => {
+						clickEv.preventDefault();
+						clickEv.stopPropagation();
+						void callStore.startCall({
+							caller_role: 'admin',
+							target_type: 'merchant',
+							target_merchant_id: st.id,
+							target_user_id: st.user_id || undefined,
+							target_name: st.business_name,
+							topic: `Zone Ops · ${st.zone_name || 'Store'}`
+						});
+					};
+				}
+			});
 
 			marker.on('dragend', async () => {
 				if (!canDragStores) {
@@ -1146,16 +1179,37 @@
 					}
 				}
 
-				const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${encodeURIComponent(cc)}&limit=5&q=${encodeURIComponent(q)}`;
-				const resp = await fetch(url, { headers: { 'Accept-Language': isBn ? 'bn,en' : 'en' } });
-				if (resp.ok) {
-					const data = await resp.json();
-					for (const d of Array.isArray(data) ? data : []) {
-						results.push({
-							display_name: String(d.display_name || ''),
-							lat: Number(d.lat),
-							lon: Number(d.lon)
-						});
+				// Worldwide Google-Maps-grade search via unified backend geocoder (soft country bias, never hard-locked)
+				const params = new URLSearchParams({ q });
+				if (cc && cc !== 'all') {
+					params.set('country', cc.toUpperCase());
+				}
+				if (map) {
+					const c = map.getCenter?.();
+					if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
+						params.set('lat', String(c.lat));
+						params.set('lng', String(c.lng));
+					}
+				}
+				if (isBn) {
+					params.set('lang', 'bn,en;q=0.8');
+				}
+				const geoRes = await api.get<Array<{ display_name?: string; lat?: number; lng?: number }>>(
+					`/logistics/geocode?${params.toString()}`
+				);
+				if (geoRes.success && Array.isArray(geoRes.data)) {
+					for (const d of geoRes.data) {
+						const lat = Number(d.lat);
+						const lon = Number(d.lng);
+						if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) continue;
+						const label = String(d.display_name || '').trim();
+						if (!label) continue;
+						const dup = results.some(
+							(r) => Math.abs(r.lat - lat) < 0.001 && Math.abs(r.lon - lon) < 0.001
+						);
+						if (!dup) {
+							results.push({ display_name: label, lat, lon });
+						}
 					}
 				}
 				placeResults = results.slice(0, 8);

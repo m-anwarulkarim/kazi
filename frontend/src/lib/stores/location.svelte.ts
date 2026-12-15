@@ -39,6 +39,9 @@ export interface PlaceSuggestion {
 	area: string;
 	lat: number;
 	lng: number;
+	postcode?: string;
+	city?: string;
+	suburb?: string;
 	countryCode?: string;
 }
 
@@ -672,7 +675,7 @@ class LocationStore {
 	 * place in any country can still be found and ambiguous same-named places resolve toward
 	 * wherever the user actually is.
 	 */
-	async searchPlaces(query: string, opts: { bangla?: boolean; signal?: AbortSignal } = {}): Promise<PlaceSuggestion[]> {
+	async searchPlaces(query: string, opts: { bangla?: boolean; signal?: AbortSignal; countryCode?: string } = {}): Promise<PlaceSuggestion[]> {
 		const q = query.trim();
 		if (q.length < 2) return [];
 
@@ -680,8 +683,11 @@ class LocationStore {
 		const looksLikeUK =
 			/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(q) ||
 			UK_POSTCODE_PATTERN.test(q);
+		const explicitCC = (opts.countryCode || '').trim().toUpperCase();
 		if (looksLikeUK) {
 			params.set('country', 'GB');
+		} else if (explicitCC && explicitCC !== 'ALL') {
+			params.set('country', explicitCC);
 		} else if (country.code && country.code !== 'ALL') {
 			params.set('country', country.code);
 		}
@@ -735,6 +741,9 @@ class LocationStore {
 					area,
 					lat: Number(r.lat),
 					lng: Number(r.lng),
+					postcode: r.postcode ? String(r.postcode).trim().toUpperCase() : undefined,
+					city: r.city ? String(r.city).trim() : undefined,
+					suburb: r.suburb ? String(r.suburb).trim() : undefined,
 					countryCode: r.country_code ? String(r.country_code).toUpperCase() : undefined
 				};
 			});

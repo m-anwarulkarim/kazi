@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -765,6 +766,8 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 	fetchNominatim := func(q string, boxDelta float64, countryFilter string) []GeocodeLocation {
 		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=jsonv2&q=%s&limit=10&addressdetails=1",
 			url.QueryEscape(q))
+		// Only apply countrycodes when explicitly scoped to a verified UK postcode lookup;
+		// general free-text queries stay worldwide (Google-Maps-grade) using soft viewbox bias.
 		if countryFilter != "" {
 			searchURL += fmt.Sprintf("&countrycodes=%s", url.QueryEscape(countryFilter))
 		}
@@ -867,42 +870,76 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			}
 		}
 	} else {
-		results = fetchNominatim(normalized, 5.0, cc)
-		if len(results) == 0 && normalized != trimmed {
-			results = fetchNominatim(trimmed, 5.0, cc)
-		}
-		// If the user typed a leading house/property number (e.g. "18 Hartness Close" or
-		// "House 12, Road 5, Dhanmondi") and Nominatim returned 0 results for the numbered query,
-		// retry without the leading number and prepend the typed property number onto matching streets.
-		if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
-			results = fetchNominatim(normalizeGeocodeQuery(propRest), 5.0, cc)
-			if len(results) == 0 {
-				results = fetchNominatim(propRest, 5.0, cc)
+		// Worldwide Google-Maps-grade search: query Nominatim (unrestricted, soft viewbox bias)
+		// and Photon in parallel so cross-country streets/postcodes (e.g. UK from BD) resolve
+		// immediately without hitting countrycodes hard-locks or sequential Nominatim 429 limits.
+		var nomRes, photonRes []GeocodeLocation
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			nomRes = fetchNominatim(trimmed, 5.0, "")
+			if len(nomRes) == 0 && normalized != trimmed {
+				nomRes = fetchNominatim(normalized, 5.0, "")
 			}
-		}
-		// Cross-country fallback: if country-scoped search returned 0 results (e.g. admin on BD
-		// topbar searching "14 Richmond Road, Romford"), retry globally without countrycodes.
-		if len(results) == 0 && cc != "" {
-			results = fetchNominatim(trimmed, 0, "")
-			if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
-				results = fetchNominatim(propRest, 0, "")
+			if len(nomRes) == 0 && propPrefix != "" && len(propRest) >= 2 {
+				nomRes = fetchNominatim(propRest, 5.0, "")
 			}
-		}
-		// Prefix/typeahead fallback via Photon (handles mid-word typing like "14 Richmond Road, Rush Gre")
-		if len(results) == 0 {
-			results = fetchPhoton(ctx, trimmed, biasLat, biasLng, "")
+		}()
+		go func() {
+			defer wg.Done()
+			photonRes = fetchPhoton(ctx, trimmed, biasLat, biasLng, "")
+			if len(photonRes) == 0 && propPrefix != "" && len(propRest) >= 2 {
+				photonRes = fetchPhoton(ctx, propRest, biasLat, biasLng, "")
+			}
+		}()
+		wg.Wait()
+
+		// Merge Nominatim first (richer postcode/city details), then non-duplicate Photon hits
+		results = append(results, nomRes...)
+		for _, pLoc := range photonRes {
+			dup := false
+			for _, existing := range results {
+				if math.Abs(existing.Lat-pLoc.Lat) < 0.002 && math.Abs(existing.Lng-pLoc.Lng) < 0.002 {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				results = append(results, pLoc)
+			}
 		}
 	}
 	if propPrefix != "" && len(results) > 0 {
 		results = applyLeadingPropertyNumber(results, propPrefix, propUseComma)
 	}
 
-	// Nominatim's own relevance ranking doesn't always put the nearest match first even with
-	// a viewbox bias (e.g. a more "prominent" same-named place worldwide can still rank above
-	// a closer, smaller one). Re-sort by actual distance to the caller when we know where they
-	// are, so "Domar" searched from Nilphamari surfaces the Nilphamari Domar first, not Tibet's.
+	// Soft proximity ranking: prefer results matching the caller's country ONLY when results
+	// actually exist in that country AND the query doesn't name a different city/country.
+	// Within the same relevance tier, sort by distance to biasLat/biasLng.
 	if biasLat != nil && biasLng != nil && len(results) > 1 {
+		lowerTrim := strings.ToLower(trimmed)
+		scoreMatch := func(loc GeocodeLocation) int {
+			score := 0
+			if loc.Postcode != "" {
+				score += 1
+			}
+			if loc.City != "" && strings.Contains(lowerTrim, strings.ToLower(loc.City)) {
+				score += 4
+			}
+			if loc.Suburb != "" && strings.Contains(lowerTrim, strings.ToLower(loc.Suburb)) {
+				score += 3
+			}
+			if loc.Road != "" && strings.Contains(lowerTrim, strings.ToLower(loc.Road)) {
+				score += 3
+			}
+			return score
+		}
 		sort.SliceStable(results, func(i, j int) bool {
+			si, sj := scoreMatch(results[i]), scoreMatch(results[j])
+			if si != sj {
+				return si > sj
+			}
 			return haversineDistance(*biasLat, *biasLng, results[i].Lat, results[i].Lng) <
 				haversineDistance(*biasLat, *biasLng, results[j].Lat, results[j].Lng)
 		})

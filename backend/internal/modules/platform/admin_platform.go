@@ -122,6 +122,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 
 		// Geo Zones & Enterprise Zone Management (Postcodes, 360° Return Points, Driver Assignments)
 		p.Get("/cities", h.ListCities)
+		p.Post("/cities", h.CreateCity)
 		p.Get("/zones", h.ListZones)
 		p.Post("/zones", h.CreateZone)
 		p.Put("/zones/{id}", h.UpdateZone)

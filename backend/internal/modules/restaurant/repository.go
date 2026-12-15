@@ -187,7 +187,7 @@ func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, b
 		Where("EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')")
 
 	if zoneID != nil {
-		query = query.Where("zone_id = ?", *zoneID)
+		query = query.Where("(zone_id = ? OR EXISTS (SELECT 1 FROM merchant_service_zones msz WHERE msz.merchant_id = merchants.id AND msz.zone_id = ?))", *zoneID, *zoneID)
 	}
 	if businessType != nil {
 		slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
@@ -223,10 +223,19 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		FROM merchants m
 		WHERE m.status IN ('active', 'closed') AND m.deleted_at IS NULL
 			AND m.location IS NOT NULL
-			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+			AND (
+				ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+				OR EXISTS (
+					SELECT 1
+					FROM merchant_service_zones msz
+					JOIN zones z ON z.id = msz.zone_id AND z.is_active = true AND z.boundary IS NOT NULL
+					WHERE msz.merchant_id = m.id
+					  AND ST_Covers(z.boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+				)
+			)
 			AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = m.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
 	`
-	args := []interface{}{lng, lat, lng, lat, radiusKm}
+	args := []interface{}{lng, lat, lng, lat, radiusKm, lng, lat}
 
 	if countryID != nil {
 		query += " AND m.country_id = ?"

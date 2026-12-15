@@ -145,6 +145,13 @@
   );
   let description = $state(initialStore?.description ?? "");
   let zoneId = $state(resolveInitialZoneId(initialStore, zones));
+  let serviceZoneIds = $state<string[]>(
+    Array.isArray(initialStore?.service_zone_ids) && initialStore.service_zone_ids.length > 0
+      ? [...initialStore.service_zone_ids]
+      : resolveInitialZoneId(initialStore, zones)
+        ? [resolveInitialZoneId(initialStore, zones)]
+        : [],
+  );
   let commissionRate = $state<number>(Number(initialStore?.commission_rate ?? 15));
   let prepTimeAvg = $state<number>(Number(initialStore?.prep_time_avg ?? 25));
   let status = $state<StoreStatus>((initialStore?.status || "active") as StoreStatus);
@@ -368,7 +375,10 @@
     addrTimer = setTimeout(async () => {
       addrAbort = new AbortController();
       try {
-        const results = await userLocation.searchPlaces(q, { signal: addrAbort.signal });
+        const results = await userLocation.searchPlaces(q, {
+          signal: addrAbort.signal,
+          countryCode: selectedCountryObj.code || undefined,
+        });
         addrSuggestions = results;
         showAddrDropdown = results.length > 0;
       } catch {
@@ -380,12 +390,32 @@
     }, 320);
   }
 
+  function syncCountryFromCode(code: string) {
+    const upper = code.trim().toUpperCase();
+    if (!upper) return;
+    const match = countries.find((c) => c.code.toUpperCase() === upper);
+    if (match && match.id !== countryId) {
+      countryId = match.id;
+    }
+  }
+
   function pickAddressSuggestion(s: PlaceSuggestion) {
     fullAddress = s.address || s.title;
+    if (s.postcode) postcode = s.postcode.toUpperCase();
+    if (s.city) cityName = s.city;
+    if (s.countryCode) syncCountryFromCode(s.countryCode);
     latitude = s.lat;
     longitude = s.lng;
     showAddrDropdown = false;
     addrSuggestions = [];
+  }
+
+  function toggleServiceZone(id: string) {
+    if (serviceZoneIds.includes(id)) {
+      serviceZoneIds = serviceZoneIds.filter((z) => z !== id);
+    } else {
+      serviceZoneIds = [...serviceZoneIds, id];
+    }
   }
 
   function toggleGlobalCategory(catId: string) {
@@ -493,6 +523,11 @@
     } else if (mode === "edit") {
       payload.zone_id = null;
     }
+
+    const effectiveServiceZones = Array.from(
+      new Set([...serviceZoneIds, ...(zoneId ? [zoneId] : [])]),
+    );
+    payload.service_zone_ids = effectiveServiceZones;
 
     if (countryId) {
       payload.country_id = countryId;
@@ -871,6 +906,7 @@
             bind:lat={latitude}
             bind:lng={longitude}
             countryCode={selectedCountryObj.code || country.code}
+            oncountrychange={syncCountryFromCode}
             compact
             addressPlaceholder="Enter full street address..."
           />
@@ -971,6 +1007,66 @@
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
         </div>
+
+        {#if zones.length > 0}
+          <div class="sm:col-span-2 space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Virtual Customer Service Zones
+                  </span>
+                  {#if serviceZoneIds.length > 0}
+                    <Badge
+                      class="text-[10px] bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
+                    >
+                      {serviceZoneIds.length} active
+                    </Badge>
+                  {/if}
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                  Customers inside any selected zone can discover &amp; order from this store without changing its physical address.
+                </p>
+              </div>
+              {#if serviceZoneIds.length > (zoneId ? 1 : 0)}
+                <button
+                  type="button"
+                  onclick={() => (serviceZoneIds = zoneId ? [zoneId] : [])}
+                  class="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer shrink-0"
+                >
+                  Reset to Primary
+                </button>
+              {/if}
+            </div>
+            <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+              {#each zones as z (z.id)}
+                {@const isPrimary = zoneId === z.id}
+                {@const isChecked = isPrimary || serviceZoneIds.includes(z.id)}
+                <button
+                  type="button"
+                  disabled={isPrimary}
+                  onclick={() => toggleServiceZone(z.id)}
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all {isChecked
+                    ? isPrimary
+                      ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] cursor-default'
+                      : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40 cursor-pointer'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50 cursor-pointer'}"
+                >
+                  <MapPin class="w-3 h-3 shrink-0" />
+                  <span>{z.name}</span>
+                  {#if z.city_name}
+                    <span class="opacity-65 text-[10px]">({z.city_name})</span>
+                  {/if}
+                  {#if isPrimary}
+                    <span class="ml-0.5 px-1 py-0.2 rounded bg-white/20 text-[9px] font-black uppercase">
+                      Primary
+                    </span>
+                  {/if}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
     </section>
 

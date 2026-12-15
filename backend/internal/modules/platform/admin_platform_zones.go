@@ -112,10 +112,16 @@ func (h *Handler) ListCities(w http.ResponseWriter, r *http.Request) {
 		Name      string    `json:"name"`
 		Slug      string    `json:"slug"`
 		IsActive  bool      `json:"is_active"`
+		CenterLat *float64  `json:"center_lat,omitempty"`
+		CenterLng *float64  `json:"center_lng,omitempty"`
 	}, 0)
 	q := h.db.WithContext(r.Context()).Table("cities").
-		Select("id, country_id, name, slug, is_active")
-	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		Select("id, country_id, name, slug, is_active, center_lat, center_lng")
+	if rawCid := strings.TrimSpace(r.URL.Query().Get("country_id")); rawCid != "" && !strings.EqualFold(rawCid, "all") {
+		if cid, err := uuid.Parse(rawCid); err == nil && cid != uuid.Nil {
+			q = q.Where("country_id = ?", cid)
+		}
+	} else if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
 		q = q.Where("country_id = ?", gc.CountryID)
 	}
 	if err := q.Order("name ASC").Scan(&cities).Error; err != nil {
@@ -123,6 +129,81 @@ func (h *Handler) ListCities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Cities list", cities)
+}
+
+func (h *Handler) CreateCity(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name      string   `json:"name"`
+		CountryID string   `json:"country_id"`
+		CenterLat *float64 `json:"center_lat"`
+		CenterLng *float64 `json:"center_lng"`
+		Timezone  string   `json:"timezone"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	if len([]rune(name)) < 2 {
+		response.Error(w, http.StatusBadRequest, "City name must be at least 2 characters")
+		return
+	}
+	gc := middleware.GetGeoContext(r)
+	var cid uuid.UUID
+	if parsed, err := uuid.Parse(strings.TrimSpace(req.CountryID)); err == nil && parsed != uuid.Nil {
+		cid = parsed
+	} else if gc != nil && gc.CountryID != uuid.Nil {
+		cid = gc.CountryID
+	}
+	if cid == uuid.Nil {
+		response.Error(w, http.StatusBadRequest, "Select a country before adding a city")
+		return
+	}
+	slug := strings.ToLower(strings.TrimSpace(name))
+	slug = strings.ReplaceAll(slug, "'", "")
+	var b strings.Builder
+	prevDash := false
+	for _, ch := range slug {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	cleanSlug := strings.Trim(b.String(), "-")
+	if cleanSlug == "" {
+		cleanSlug = "city-" + uuid.NewString()[:8]
+	}
+	tz := strings.TrimSpace(req.Timezone)
+	if tz == "" {
+		tz = "UTC"
+	}
+	var out struct {
+		ID        uuid.UUID `json:"id"`
+		CountryID uuid.UUID `json:"country_id"`
+		Name      string    `json:"name"`
+		Slug      string    `json:"slug"`
+		IsActive  bool      `json:"is_active"`
+		CenterLat *float64  `json:"center_lat,omitempty"`
+		CenterLng *float64  `json:"center_lng,omitempty"`
+	}
+	err := h.db.WithContext(r.Context()).Raw(`
+		INSERT INTO cities (country_id, name, slug, timezone, is_active, center_lat, center_lng)
+		VALUES (?, ?, ?, ?, true, ?, ?)
+		ON CONFLICT (slug) DO UPDATE SET
+			name = EXCLUDED.name,
+			is_active = true,
+			center_lat = COALESCE(EXCLUDED.center_lat, cities.center_lat),
+			center_lng = COALESCE(EXCLUDED.center_lng, cities.center_lng)
+		RETURNING id, country_id, name, slug, is_active, center_lat, center_lng
+	`, cid, name, cleanSlug, tz, req.CenterLat, req.CenterLng).Scan(&out).Error
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save city: "+err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "City saved", out)
 }
 
 // ListZones returns zones scoped to the GeoContext-resolved active country

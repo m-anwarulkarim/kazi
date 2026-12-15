@@ -3,6 +3,8 @@ export interface CityRow {
 	name: string;
 	slug?: string;
 	is_active?: boolean;
+	center_lat?: number | null;
+	center_lng?: number | null;
 }
 
 export interface ZoneRow {
@@ -121,6 +123,9 @@ export interface ZoneMapStoreItem {
 	lat: number;
 	lng: number;
 	full_address?: string;
+	phone?: string;
+	owner_name?: string;
+	user_id?: string;
 }
 
 export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit' | 'move';

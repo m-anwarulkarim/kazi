@@ -24,6 +24,7 @@ export interface AdminStoreItem {
   longitude?: number;
   country_id?: string | null;
   zone_id?: string;
+  service_zone_ids?: string[];
   zone?: { id: string; name: string };
   zone_name?: string;
   city_name?: string;

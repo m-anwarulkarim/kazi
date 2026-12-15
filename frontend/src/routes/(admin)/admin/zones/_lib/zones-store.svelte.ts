@@ -3,20 +3,21 @@ import { api } from '$lib/api';
 import { country } from '$lib/stores/country.svelte';
 import { toast } from 'svelte-sonner';
 import { getSavedMapStyle } from '$lib/utils/vps-map';
-import type {
-	CityRow,
-	DrawTool,
-	InspectorTab,
-	MapStyleKey,
-	PostcodeRule,
-	ReturnPoint,
-	StatusFilter,
-	ZoneDraftShape,
-	ZoneDriver,
-	LiveFleetRider,
-	ZoneAddressEntry,
-	ZoneMapStoreItem,
-	ZoneRow
+import {
+	CITY_CENTER_PRESETS,
+	type CityRow,
+	type DrawTool,
+	type InspectorTab,
+	type MapStyleKey,
+	type PostcodeRule,
+	type ReturnPoint,
+	type StatusFilter,
+	type ZoneDraftShape,
+	type ZoneDriver,
+	type LiveFleetRider,
+	type ZoneAddressEntry,
+	type ZoneMapStoreItem,
+	type ZoneRow
 } from './types';
 import {
 	circleToLatLngs,
@@ -67,6 +68,7 @@ export class ZoneStudioStore {
 	// Busy flags
 	saving = $state(false);
 	deleting = $state(false);
+	creatingCity = $state(false);
 	togglingId = $state<string | null>(null);
 	grabbingPostcodes = $state(false);
 	generatingPoints = $state(false);
@@ -171,8 +173,9 @@ export class ZoneStudioStore {
 	async loadAll(silent = false) {
 		if (!silent) this.loading = true;
 		try {
+			const countryParam = country.current?.id ? `?country_id=${encodeURIComponent(country.current.id)}` : '';
 			const [citiesRes, zonesRes] = await Promise.allSettled([
-				api.get<CityRow[]>('/admin/cities'),
+				api.get<CityRow[]>(`/admin/cities${countryParam}`),
 				api.get<ZoneRow[]>('/admin/zones')
 			]);
 			if (citiesRes.status === 'fulfilled' && Array.isArray(citiesRes.value.data)) {
@@ -191,6 +194,66 @@ export class ZoneStudioStore {
 			toast.error(err?.message || 'Failed to load zones');
 		} finally {
 			this.loading = false;
+		}
+	}
+
+	focusCity(cityId: string) {
+		this.cityFilter = cityId;
+		if (!cityId || cityId === 'all') return;
+		const c = this.cities.find((x) => x.id === cityId);
+		if (!c) return;
+		if (
+			typeof c.center_lat === 'number' &&
+			typeof c.center_lng === 'number' &&
+			Number.isFinite(c.center_lat) &&
+			Number.isFinite(c.center_lng) &&
+			(c.center_lat !== 0 || c.center_lng !== 0)
+		) {
+			this.focusTarget = {
+				lat: c.center_lat,
+				lng: c.center_lng,
+				zoom: 12,
+				ts: Date.now()
+			};
+			return;
+		}
+		const key = (c.slug || c.name || '').toLowerCase().trim();
+		const preset = CITY_CENTER_PRESETS[key];
+		if (preset) {
+			this.focusTarget = {
+				lat: preset[0],
+				lng: preset[1],
+				zoom: 12,
+				ts: Date.now()
+			};
+		}
+	}
+
+	async createCity(name: string): Promise<CityRow | null> {
+		const trimmed = name.trim();
+		if (!trimmed) return null;
+		this.creatingCity = true;
+		try {
+			const res = await api.post<CityRow>('/admin/cities', {
+				name: trimmed,
+				country_id: country.current?.id || undefined
+			});
+			if (res.success && res.data) {
+				const created = res.data;
+				if (!this.cities.some((c) => c.id === created.id)) {
+					this.cities = [...this.cities, created].sort((a, b) => a.name.localeCompare(b.name));
+				}
+				this.focusCity(created.id);
+				toast.success(`City "${created.name}" added`);
+				return created;
+			}
+			toast.error(res.error || res.message || 'Failed to create city');
+			return null;
+		} catch (err: any) {
+			toast.error(err?.message || 'Failed to create city');
+			return null;
+		} finally {
+			this.creatingCity = false;
 		}
 	}
 
@@ -827,7 +890,10 @@ export class ZoneStudioStore {
 					country_id: s.country_id || null,
 					lat,
 					lng,
-					full_address: s.full_address ? String(s.full_address) : undefined
+					full_address: s.full_address ? String(s.full_address) : undefined,
+					phone: s.phone ? String(s.phone) : undefined,
+					owner_name: s.owner_name ? String(s.owner_name) : undefined,
+					user_id: s.user_id ? String(s.user_id) : undefined
 				});
 			}
 			this.stores = parsed;
