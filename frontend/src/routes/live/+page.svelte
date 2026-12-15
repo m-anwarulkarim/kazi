@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { parseVideoEmbed } from '$lib/utils/video-embed';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
@@ -151,9 +152,18 @@
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 				<!-- Player + Pinned Products -->
 				<div class="space-y-4 lg:col-span-2">
+					{@const liveVid = parseVideoEmbed(activeStream.stream_url, { autoplay: true, muted: true })}
 					<div class="relative aspect-video overflow-hidden rounded-3xl border border-white/15 bg-black shadow-2xl">
-						{#if activeStream.stream_url && (activeStream.stream_url.endsWith('.mp4') || activeStream.stream_url.endsWith('.webm'))}
-							<video src={activeStream.stream_url} poster={activeStream.thumbnail_url} controls autoplay muted class="h-full w-full object-cover"></video>
+						{#if liveVid.kind === 'iframe'}
+							<iframe
+								src={liveVid.embedUrl}
+								title={activeStream.title || 'Live Shopping Stream'}
+								class="h-full w-full border-0"
+								allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+								allowfullscreen
+							></iframe>
+						{:else if liveVid.kind === 'video'}
+							<video src={liveVid.src} poster={activeStream.thumbnail_url} controls autoplay muted class="h-full w-full object-cover"></video>
 						{:else if activeStream.thumbnail_url}
 							<img src={activeStream.thumbnail_url} alt={activeStream.title} class="h-full w-full object-cover" />
 						{:else}

@@ -40,7 +40,8 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		Globe,
 		Baby,
 		WifiOff,
-		RefreshCw
+		RefreshCw,
+		Video
 	} from 'lucide-svelte';
 
 	const getIcon = serviceIcon;
@@ -366,6 +367,10 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 				<a href="/profile?tab=rewards" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<Sparkles class="w-3.5 h-3.5" />
 					Rewards
+				</a>
+				<a href="/reels" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 backdrop-blur-md border border-rose-400/40 text-xs font-bold text-rose-200 transition-colors">
+					<Video class="w-3.5 h-3.5" />
+					Reels
 				</a>
 			</div>
 		</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { parseVideoEmbed } from '$lib/utils/video-embed';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
@@ -285,11 +286,20 @@
 					class="h-[calc(100vh-140px)] w-full max-w-[430px] snap-y snap-mandatory overflow-y-auto rounded-3xl border border-white/10 bg-black shadow-2xl scrollbar-none"
 				>
 					{#each reels as reel, i (reel.id)}
+						{@const vid = parseVideoEmbed(reel.video_url, { autoplay: i === activeIndex && !paused, muted, loop: true })}
 						<article class="relative flex h-[calc(100vh-140px)] w-full snap-start flex-col justify-between overflow-hidden bg-slate-900">
-							<!-- Video / Visual Backdrop -->
-							{#if reel.video_url && (reel.video_url.endsWith('.mp4') || reel.video_url.endsWith('.webm') || reel.video_url.includes('video'))}
+							<!-- Video / Visual Backdrop (MP4/WebM + YouTube/Shorts/Vimeo/Facebook Embed) -->
+							{#if vid.kind === 'iframe'}
+								<iframe
+									src={vid.embedUrl}
+									title={reel.title || 'Shoppable Reel'}
+									class="absolute inset-0 h-full w-full border-0"
+									allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+									allowfullscreen
+								></iframe>
+							{:else if vid.kind === 'video'}
 								<video
-									src={reel.video_url}
+									src={vid.src}
 									poster={reel.thumbnail_url}
 									class="absolute inset-0 h-full w-full object-cover"
 									autoplay={i === activeIndex && !paused}
