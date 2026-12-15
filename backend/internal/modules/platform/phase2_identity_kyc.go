@@ -365,13 +365,19 @@ func (h *Handler) AdminListKYC(w http.ResponseWriter, r *http.Request) {
 				END AS document_type,
 				COALESCE(NULLIF(TRIM(m.trade_license), ''), NULLIF(TRIM(m.nid_number), ''), NULLIF(TRIM(m.tin_number), ''), m.business_name) AS document_number,
 				COALESCE(
+					NULLIF(TRIM(m.documents->>'trade_license'), ''),
 					NULLIF(TRIM(m.documents->>'trade_license_url'), ''),
+					NULLIF(TRIM(m.documents->>'uk_company_reg'), ''),
+					NULLIF(TRIM(m.documents->>'owner_id_proof'), ''),
+					NULLIF(TRIM(m.documents->>'nid_front'), ''),
 					NULLIF(TRIM(m.documents->>'nid_front_url'), ''),
 					NULLIF(TRIM(m.documents->>'document_url'), ''),
+					(SELECT NULLIF(TRIM(d.file_url), '') FROM merchant_kyc_documents d WHERE d.application_id = m.id AND TRIM(d.file_url) <> '' ORDER BY d.created_at ASC LIMIT 1),
 					NULLIF(TRIM(m.store_photo_url), ''),
 					''
 				) AS document_url,
 				COALESCE(
+					NULLIF(TRIM(m.documents->>'nid_back'), ''),
 					NULLIF(TRIM(m.documents->>'nid_back_url'), ''),
 					NULLIF(TRIM(m.documents->>'selfie_url'), ''),
 					NULLIF(TRIM(m.logo_url), '')

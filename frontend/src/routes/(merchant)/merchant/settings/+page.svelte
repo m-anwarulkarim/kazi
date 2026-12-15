@@ -19,6 +19,8 @@
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
+	import MerchantFxProtectionCard from '../_components/MerchantFxProtectionCard.svelte';
+	import MerchantKycDocumentsCard from '../_components/MerchantKycDocumentsCard.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
 		Settings,
@@ -2785,6 +2787,9 @@
 				</div>
 			</div>
 		</section>
+
+		<MerchantFxProtectionCard />
+		<MerchantKycDocumentsCard />
 	{/if}
 </div>
 

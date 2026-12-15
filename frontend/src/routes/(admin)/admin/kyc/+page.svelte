@@ -213,10 +213,16 @@
 				{t('p4_review_and_verify_customer_rider_and')}
 			</p>
 		</div>
-		<Button variant="outline" size="sm" onclick={loadQueue} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
-			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{t('p4_refresh')}
-		</Button>
+		<div class="flex items-center gap-2">
+			<Button href="/admin/kyc/templates" size="sm" class="rounded-xl text-xs font-bold gap-1.5 bg-[#5B4DFF] hover:bg-[#4b3de8] text-white">
+				<FileCheck2 class="w-3.5 h-3.5" />
+				Manage KYC Templates
+			</Button>
+			<Button variant="outline" size="sm" onclick={loadQueue} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+				{t('p4_refresh')}
+			</Button>
+		</div>
 	</div>
 
 	<!-- Summary Strip -->

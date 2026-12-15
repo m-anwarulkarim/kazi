@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/shared/kyc"
 	"github.com/kazi/delivery-platform/internal/shared/storageurl"
 )
 
@@ -359,19 +360,32 @@ func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.U
 		return restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application")
 	}
 
-	fileURL, err := storageurl.Validate(req.FileURL, s.storageBase)
-	if err != nil {
-		if errors.Is(err, storageurl.ErrRequired) {
-			return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File is required")
+	docCode := strings.ToLower(strings.TrimSpace(req.DocType))
+	if !kyc.IsValidDocCode(docCode) {
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_doc_type", "Invalid document type code")
+	}
+
+	var fileURL string
+	if strings.TrimSpace(req.FileURL) != "" {
+		validatedURL, vErr := storageurl.Validate(req.FileURL, s.storageBase)
+		if vErr != nil {
+			if errors.Is(vErr, storageurl.ErrRequired) {
+				return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File is required")
+			}
+			return restoFixUserErrCode(http.StatusBadRequest, "invalid_file_url", "The file must be uploaded through the app")
 		}
-		return restoFixUserErrCode(http.StatusBadRequest, "invalid_file_url", "The file must be uploaded through the app")
+		fileURL = validatedURL
+	} else if strings.TrimSpace(req.DocumentNumber) == "" {
+		return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File or document number is required")
 	}
 
 	docs := make(map[string]string)
 	if app.Documents != nil {
 		_ = json.Unmarshal(app.Documents, &docs)
 	}
-	docs[req.DocType] = fileURL
+	if fileURL != "" {
+		docs[docCode] = fileURL
+	}
 	docJSON, _ := json.Marshal(docs)
 
 	updates := map[string]interface{}{"documents": models.JSON(docJSON)}
@@ -380,7 +394,21 @@ func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.U
 	if app.Status == models.MerchantOnboardingPending {
 		updates["status"] = models.MerchantOnboardingDocsUploaded
 	}
-	return s.repo.UpdateMerchantOnboarding(ctx, app.ID, updates)
+	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, updates); err != nil {
+		return err
+	}
+	// Persist structured KYC metadata (document_number, issued_at, expires_at) in merchant_kyc_documents
+	if s.db != nil {
+		_ = kyc.UpsertMerchantKYCDocuments(ctx, s.db, nil, &app.ID, []kyc.DocumentInput{{
+			DocCode:        docCode,
+			FileURL:        fileURL,
+			DocumentNumber: strings.TrimSpace(req.DocumentNumber),
+			IssuedAt:       strings.TrimSpace(req.IssuedAt),
+			ExpiresAt:      strings.TrimSpace(req.ExpiresAt),
+			Status:         "pending",
+		}})
+	}
+	return nil
 }
 
 // SubmitMerchantOnboardingForReview moves a complete application to under_review.
@@ -398,7 +426,7 @@ func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Contex
 	case models.MerchantOnboardingUnderReview:
 		return app, nil
 	}
-	if missing := computeMerchantMissingDocs(app.Status, app.Documents); len(missing) > 0 {
+	if missing := computeDynamicMerchantMissingDocs(ctx, s.db, app); len(missing) > 0 {
 		return nil, restoFixUserErrData(http.StatusConflict, "documents_missing",
 			"Upload all required documents before submitting",
 			map[string]interface{}{"missing": missing})

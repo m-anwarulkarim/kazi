@@ -16,6 +16,7 @@
 	import OnboardingStepper, { type Step } from '$lib/components/onboarding/OnboardingStepper.svelte';
 	import SubmitReviewBar from '$lib/components/onboarding/SubmitReviewBar.svelte';
 	import ConfirmSubmitModal from '$lib/components/onboarding/ConfirmSubmitModal.svelte';
+	import DynamicKycForm, { type KycDocRecord } from '$lib/components/shared/DynamicKycForm.svelte';
 	import { DocUploader } from '$lib/onboarding/doc-uploader.svelte';
 	import {
 		Upload,
@@ -107,6 +108,23 @@
 	let showReapplyForm = $state(false);
 	let pollFailed = $state(false);
 	let submittingReview = $state(false);
+	let dynamicKycDocs = $state<Record<string, KycDocRecord>>({});
+
+	async function handleDynamicKycUpload(doc: KycDocRecord) {
+		if (!application) return;
+		try {
+			await api.post('/restaurants/onboarding/docs', {
+				doc_type: doc.doc_code,
+				file_url: doc.file_url,
+				document_number: doc.document_number,
+				issued_at: doc.issued_at,
+				expires_at: doc.expires_at
+			});
+		} catch {
+			// saved locally in dynamicKycDocs until application exists
+		}
+	}
+
 	let showApplyConfirm = $state(false);
 	let lightboxIndex = $state<number | null>(null);
 
@@ -1525,6 +1543,17 @@
 									<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.nid_number}</p>
 								{/if}
 							</div>
+						</div>
+						<div class="pt-3 border-t border-border space-y-2.5">
+							<div class="text-xs font-bold text-foreground">
+								Country &amp; Vertical Compliance Documents ({form.country_code || 'BD'})
+							</div>
+							<DynamicKycForm
+								countryCode={form.country_code || 'BD'}
+								verticals={[form.business_type || 'restaurant']}
+								bind:documents={dynamicKycDocs}
+								onUploadDoc={handleDynamicKycUpload}
+							/>
 						</div>
 					</div>
 

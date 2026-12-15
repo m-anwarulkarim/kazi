@@ -5,6 +5,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import FxScheduleCard from './_components/FxScheduleCard.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeftRight,
@@ -474,21 +476,29 @@
 				</button>
 			</div>
 
-			<label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 h-10 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs">
+			<div class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-3 pr-1 h-10 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs">
 				<span class="text-slate-400">Base Currency:</span>
-				<select
+				<Select.Root
+					type="single"
 					value={baseCurrency}
 					disabled={changingBase || loading || rows.length === 0}
-					onchange={(e) => handleBaseCurrencyChange((e.currentTarget as HTMLSelectElement).value)}
-					class="bg-transparent font-black text-[#5B4DFF] dark:text-indigo-300 outline-none cursor-pointer"
+					onValueChange={(v) => handleBaseCurrencyChange(v)}
 				>
-					{#each rows as r (r.currency)}
-						<option value={r.currency} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-							{r.currency} ({r.symbol})
-						</option>
-					{/each}
-				</select>
-			</label>
+					<Select.Trigger class="h-8 border-0 bg-transparent px-2 font-black text-[#5B4DFF] dark:text-indigo-300 shadow-none">
+						{(() => {
+							const r = rows.find((x) => x.currency === baseCurrency);
+							return r ? `${r.currency} (${r.symbol})` : baseCurrency;
+						})()}
+					</Select.Trigger>
+					<Select.Content>
+						{#each rows as r (r.currency)}
+							<Select.Item value={r.currency} label={`${r.currency} (${r.symbol})`}>
+								{r.currency} ({r.symbol})
+							</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</div>
 
 			<Button
 				onclick={syncLiveRates}
@@ -500,6 +510,8 @@
 			</Button>
 		</div>
 	</div>
+
+	<FxScheduleCard {syncing} onSyncNow={syncLiveRates} />
 
 	<!-- Cross-Currency Live Preview -->
 	{#if previewRows.length > 0}
@@ -665,22 +677,27 @@
 						</div>
 
 						<div>
-							<label for="mm-{row.currency}" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+							<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
 								Markup Mode
-							</label>
-							<select
-								id="mm-{row.currency}"
+							</span>
+							<Select.Root
+								type="single"
+								value={row.markup_mode}
 								disabled={row.currency === baseCurrency}
-								bind:value={row.markup_mode}
-								onchange={() => {
+								onValueChange={(v) => {
+									row.markup_mode = v as FXMarkupMode;
 									row.dirty = true;
 								}}
-								class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
 							>
-								<option value="percentage">Percentage %</option>
-								<option value="fixed">Fixed</option>
-								<option value="both">Both</option>
-							</select>
+								<Select.Trigger class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60">
+									{row.markup_mode === 'percentage' ? 'Percentage %' : row.markup_mode === 'fixed' ? 'Fixed' : 'Both'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="percentage" label="Percentage %">Percentage %</Select.Item>
+									<Select.Item value="fixed" label="Fixed">Fixed</Select.Item>
+									<Select.Item value="both" label="Both">Both</Select.Item>
+								</Select.Content>
+							</Select.Root>
 						</div>
 
 						<div>
@@ -810,28 +827,36 @@
 				<!-- Quick Override Form -->
 				<div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
 					<div>
-						<label for="new-pair-src" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Source</label>
-						<select
-							id="new-pair-src"
-							bind:value={newPairSrc}
-							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100"
-						>
-							{#each rows as r (r.currency)}
-								<option value={r.currency}>{r.currency} ({r.symbol})</option>
-							{/each}
-						</select>
+						<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Source</span>
+						<Select.Root type="single" bind:value={newPairSrc}>
+							<Select.Trigger class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100">
+								{(() => {
+									const r = rows.find((x) => x.currency === newPairSrc);
+									return r ? `${r.currency} (${r.symbol})` : newPairSrc;
+								})()}
+							</Select.Trigger>
+							<Select.Content>
+								{#each rows as r (r.currency)}
+									<Select.Item value={r.currency} label={`${r.currency} (${r.symbol})`}>{r.currency} ({r.symbol})</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div>
-						<label for="new-pair-dst" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Target</label>
-						<select
-							id="new-pair-dst"
-							bind:value={newPairDst}
-							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100"
-						>
-							{#each rows as r (r.currency)}
-								<option value={r.currency}>{r.currency} ({r.symbol})</option>
-							{/each}
-						</select>
+						<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Target</span>
+						<Select.Root type="single" bind:value={newPairDst}>
+							<Select.Trigger class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100">
+								{(() => {
+									const r = rows.find((x) => x.currency === newPairDst);
+									return r ? `${r.currency} (${r.symbol})` : newPairDst;
+								})()}
+							</Select.Trigger>
+							<Select.Content>
+								{#each rows as r (r.currency)}
+									<Select.Item value={r.currency} label={`${r.currency} (${r.symbol})`}>{r.currency} ({r.symbol})</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div>
 						<label for="new-pair-rate" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">

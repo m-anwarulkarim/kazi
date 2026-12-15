@@ -5,6 +5,9 @@
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import FilterDropdown from "$lib/components/admin/FilterDropdown.svelte";
+  import DynamicKycForm, { type KycDocRecord } from "$lib/components/shared/DynamicKycForm.svelte";
+  import { api } from "$lib/api";
+  import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
   import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
   import {
@@ -197,6 +200,51 @@
   );
   let logoUrl = $state(initialStore?.logo_url ?? "");
   let coverImageUrl = $state(initialStore?.cover_image_url ?? "");
+  let kycDocs = $state<Record<string, KycDocRecord>>({});
+  let savingKycDocs = $state(false);
+
+  onMount(async () => {
+    if (mode === "edit" && initialStore?.id) {
+      try {
+        const res = await api.get<Array<any>>(`/admin/stores/${initialStore.id}/kyc-documents`);
+        if (res.success && Array.isArray(res.data)) {
+          const map: Record<string, KycDocRecord> = {};
+          for (const d of res.data) {
+            map[d.doc_code] = {
+              template_id: d.template_id ?? null,
+              doc_code: d.doc_code,
+              file_url: d.file_url || "",
+              document_number: d.document_number || "",
+              issued_at: d.issued_at ? String(d.issued_at).slice(0, 10) : "",
+              expires_at: d.expires_at ? String(d.expires_at).slice(0, 10) : "",
+              status: d.status || "pending",
+              rejection_reason: d.rejection_reason || "",
+            };
+          }
+          kycDocs = map;
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+  });
+
+  async function saveAdminStoreKycDocs(docs: KycDocRecord[]) {
+    if (!initialStore?.id) return;
+    savingKycDocs = true;
+    try {
+      const res = await api.put(`/admin/stores/${initialStore.id}/kyc-documents`, { documents: docs });
+      if (res.success) {
+        toast.success("Store compliance documents saved");
+      } else {
+        toast.error(res.error || "Failed to save compliance documents");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save compliance documents");
+    } finally {
+      savingKycDocs = false;
+    }
+  }
 
   // Optional Merchant Portal Login fields (create mode only)
   let ownerEmail = $state("");
@@ -534,6 +582,9 @@
     } else if (mode === "create" && country.current?.id) {
       payload.country_id = country.current.id;
     }
+    if (selectedCountryObj.currency_code) {
+      payload.currency = selectedCountryObj.currency_code.toUpperCase();
+    }
 
     if (freeDeliveryRadius.trim() !== "") {
       const n = Number(freeDeliveryRadius);
@@ -738,6 +789,23 @@
           </div>
         {/if}
 
+        <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/25 px-3.5 py-2.5">
+          <div class="flex items-center gap-2">
+            <Banknote class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-slate-900 dark:text-white">
+                Native Primary Settlement Currency
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                Auto-synced from store Country; used for catalog pricing, payouts, and FX rate-drop protection.
+              </div>
+            </div>
+          </div>
+          <Badge class="bg-emerald-600 text-white font-mono text-xs px-2.5 py-1">
+            {selectedCountryObj.currency_code || initialStore?.currency || "BDT"} ({selectedCountryObj.currency_symbol || "৳"})
+          </Badge>
+        </div>
+
         <div class="space-y-1.5 sm:col-span-2">
           <label
             for="store-description"
@@ -754,6 +822,40 @@
           ></textarea>
         </div>
       </div>
+    </section>
+
+    <!-- Dynamic Country + Vertical KYC & Compliance Documents -->
+    <section
+      class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4"
+    >
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <BadgeCheck class="w-4 h-4" />
+          </div>
+          <div>
+            <h2 class="text-sm font-black text-slate-900 dark:text-white">
+              Compliance &amp; KYC Documents
+            </h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Dynamic country &amp; vertical licenses required for {selectedCountryObj.name || "this store"}
+            </p>
+          </div>
+        </div>
+        <a href="/admin/kyc/templates" class="text-xs font-semibold text-[#5B4DFF] hover:underline">
+          Manage Templates →
+        </a>
+      </div>
+
+      <DynamicKycForm
+        countryId={countryId || null}
+        countryCode={selectedCountryObj.code || ""}
+        verticals={serviceIds.length > 0 ? serviceIds : [businessType]}
+        bind:documents={kycDocs}
+        showSaveButton={mode === "edit" && Boolean(initialStore?.id)}
+        saving={savingKycDocs}
+        onSaveAll={saveAdminStoreKycDocs}
+      />
     </section>
 
     <!-- Contact & Location -->

@@ -518,6 +518,8 @@ func main() {
 			paymentHandler.RegisterRoutes(r, authMiddleware)
 		})
 
+		api.Get("/kyc-templates", adminHandler.PublicResolveKYCTemplates)
+
 		api.Route("/admin", func(r chi.Router) {
 			adminHandler.RegisterRoutes(r, authMiddleware)
 			adminHandler.RegisterExtendedRoutes(r, authMiddleware)

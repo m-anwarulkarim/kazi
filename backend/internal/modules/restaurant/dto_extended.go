@@ -48,8 +48,11 @@ type SubmitMerchantOnboardingRequest struct {
 }
 
 type UploadMerchantDocRequest struct {
-	DocType string `json:"doc_type" validate:"required,oneof=trade_license tin_cert nid_front nid_back bank_cheque store_photo"`
-	FileURL string `json:"file_url" validate:"required,url"`
+	DocType        string `json:"doc_type" validate:"required,min=2,max=64"`
+	FileURL        string `json:"file_url,omitempty"`
+	DocumentNumber string `json:"document_number,omitempty"`
+	IssuedAt       string `json:"issued_at,omitempty"`
+	ExpiresAt      string `json:"expires_at,omitempty"`
 }
 
 type ReviewMerchantOnboardingRequest struct {

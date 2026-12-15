@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,6 +27,7 @@ type Merchant struct {
 	CityID                *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID                *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	CountryID             *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	Currency              string     `gorm:"column:currency;type:varchar(8);not null;default:'BDT'" json:"currency"`
 	VerticalID            *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
 	ServiceID             *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
 	BrandID               *uuid.UUID `gorm:"type:uuid" json:"brand_id,omitempty"`
@@ -120,14 +122,17 @@ func (Merchant) TableName() string { return "merchants" }
 // falling back to "BDT" when CountryID is unset — preserving behavior for
 // every pre-existing (Bangladesh) merchant created before multi-country support.
 func (m *Merchant) ResolveCurrency(db *gorm.DB) string {
+	if c := strings.ToUpper(strings.TrimSpace(m.Currency)); len(c) == 3 {
+		return c
+	}
 	if m.CountryID == nil {
 		return "BDT"
 	}
-	var country Country
-	if err := db.Select("currency").First(&country, "id = ?", *m.CountryID).Error; err != nil {
+	var cur string
+	if err := db.Raw(`SELECT COALESCE(NULLIF(TRIM(currency_code), ''), 'BDT') FROM countries WHERE id = ? LIMIT 1`, *m.CountryID).Scan(&cur).Error; err != nil || strings.TrimSpace(cur) == "" {
 		return "BDT"
 	}
-	return country.Currency
+	return strings.ToUpper(strings.TrimSpace(cur))
 }
 
 type MerchantCategory struct {

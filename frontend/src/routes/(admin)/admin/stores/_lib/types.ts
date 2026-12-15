@@ -23,6 +23,7 @@ export interface AdminStoreItem {
   latitude?: number;
   longitude?: number;
   country_id?: string | null;
+  currency?: string;
   zone_id?: string;
   service_zone_ids?: string[];
   zone?: { id: string; name: string };

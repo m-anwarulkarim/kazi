@@ -786,6 +786,7 @@ type AdminStoreItem struct {
 	CityID               *uuid.UUID      `json:"city_id,omitempty"`
 	ZoneID               *uuid.UUID      `json:"zone_id,omitempty"`
 	CountryID            *uuid.UUID      `json:"country_id,omitempty"`
+	Currency             string          `json:"currency"`
 	CommissionRate       float64         `json:"commission_rate"`
 	FreeDeliveryRadius   float64         `json:"free_delivery_radius"`
 	FreeDeliveryMinOrder int64           `json:"free_delivery_min_order"`
@@ -838,6 +839,7 @@ type AdminStoreFormInput struct {
 	Slug                 string                 `json:"slug,omitempty"`
 	BusinessType         string                 `json:"business_type" validate:"required,min=2,max=64"`
 	CountryID         *uuid.UUID  `json:"country_id,omitempty"`
+	Currency          string      `json:"currency,omitempty"`
 	Description       string      `json:"description"`
 	Phone             string      `json:"phone"`
 	Email             string      `json:"email"`

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"github.com/kazi/delivery-platform/internal/shared/kyc"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -70,21 +71,28 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		return nil
 	}
 
-	// 1) Mandatory documents: trade_license, nid_front, nid_back (store_photo optional)
+	// 1) Mandatory documents resolved dynamically by Country + Vertical (falling back to legacy defaults if unseeded)
 	docs := make(map[string]string)
 	if app.Documents != nil {
 		_ = json.Unmarshal(app.Documents, &docs)
 	}
 
 	var missing []string
-	if strings.TrimSpace(docs["trade_license"]) == "" {
-		missing = append(missing, "trade_license")
-	}
-	if strings.TrimSpace(docs["nid_front"]) == "" {
-		missing = append(missing, "nid_front")
-	}
-	if strings.TrimSpace(docs["nid_back"]) == "" {
-		missing = append(missing, "nid_back")
+	templates, tmplErr := kyc.ResolveRequiredKYCTemplates(ctx, tx, nil, app.CountryCode, []string{app.BusinessType})
+	if tmplErr == nil && len(templates) > 0 {
+		var structured []kyc.MerchantDocument
+		_ = tx.Where("application_id = ?", app.ID).Find(&structured).Error
+		missing = kyc.ComputeMissingRequiredDocs(templates, docs, structured)
+	} else {
+		if strings.TrimSpace(docs["trade_license"]) == "" {
+			missing = append(missing, "trade_license")
+		}
+		if strings.TrimSpace(docs["nid_front"]) == "" {
+			missing = append(missing, "nid_front")
+		}
+		if strings.TrimSpace(docs["nid_back"]) == "" {
+			missing = append(missing, "nid_back")
+		}
 	}
 
 	isForceAudit := false

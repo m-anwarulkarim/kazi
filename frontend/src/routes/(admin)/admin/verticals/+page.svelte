@@ -1074,16 +1074,26 @@
 						</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
-						<select bind:value={docVertical} class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
-							{#each DOC_VERTICALS as dv}
-								<option value={dv.value}>{dv.label}</option>
-							{/each}
-						</select>
-						<select bind:value={docCountry} class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
-							{#each getCountryOptions() as co}
-								<option value={co.value}>{co.label}</option>
-							{/each}
-						</select>
+						<Select.Root type="single" bind:value={docVertical}>
+							<Select.Trigger class="h-9 min-w-[150px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
+								{DOC_VERTICALS.find((dv) => dv.value === docVertical)?.label ?? docVertical}
+							</Select.Trigger>
+							<Select.Content>
+								{#each DOC_VERTICALS as dv}
+									<Select.Item value={dv.value} label={dv.label}>{dv.label}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
+						<Select.Root type="single" bind:value={docCountry}>
+							<Select.Trigger class="h-9 min-w-[140px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
+								{getCountryOptions().find((co) => co.value === docCountry)?.label ?? docCountry}
+							</Select.Trigger>
+							<Select.Content class="max-h-72 overflow-y-auto">
+								{#each getCountryOptions() as co}
+									<Select.Item value={co.value} label={co.label}>{co.label}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 						<Button size="sm" onclick={saveDocRequirements} disabled={savingDocs} class="rounded-xl h-9 px-4 bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
 							{savingDocs ? (t('ui_saving')) : t('ui_save_form')}
 						</Button>
@@ -1106,12 +1116,17 @@
 						{#each activeDocFields as fld (fld.id)}
 							<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
 								<input bind:value={fld.label} placeholder="Field Label" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold" />
-								<select bind:value={fld.type} class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
-									<option value="text">Text</option>
-									<option value="number">Numeric</option>
-									<option value="datetime">Date / Time</option>
-									<option value="file">File Upload</option>
-								</select>
+								<Select.Root type="single" bind:value={fld.type}>
+									<Select.Trigger class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
+										{fld.type === 'text' ? 'Text' : fld.type === 'number' ? 'Numeric' : fld.type === 'datetime' ? 'Date / Time' : 'File Upload'}
+									</Select.Trigger>
+									<Select.Content>
+										<Select.Item value="text" label="Text">Text</Select.Item>
+										<Select.Item value="number" label="Numeric">Numeric</Select.Item>
+										<Select.Item value="datetime" label="Date / Time">Date / Time</Select.Item>
+										<Select.Item value="file" label="File Upload">File Upload</Select.Item>
+									</Select.Content>
+								</Select.Root>
 								<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
 									<input type="checkbox" bind:checked={fld.required} class="accent-[#5B4DFF]" />
 									<span>{t('ui_required')}</span>
@@ -1158,16 +1173,29 @@
 					<div class="space-y-2">
 						{#each visRules as vr (vr.id)}
 							<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-								<select bind:value={vr.vertical} class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
-									{#each ALL_VISIBILITY_VERTICALS as vOpt}
-										<option value={vOpt.value}>{isBn ? vOpt.bn : vOpt.en}</option>
-									{/each}
-								</select>
-								<select bind:value={vr.country} class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
-									{#each getCountryOptions() as co}
-										<option value={co.value}>{co.label}</option>
-									{/each}
-								</select>
+								<Select.Root type="single" bind:value={vr.vertical}>
+									<Select.Trigger class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
+										{(() => {
+											const m = ALL_VISIBILITY_VERTICALS.find((vOpt) => vOpt.value === vr.vertical);
+											return m ? (isBn ? m.bn : m.en) : vr.vertical;
+										})()}
+									</Select.Trigger>
+									<Select.Content class="max-h-72 overflow-y-auto">
+										{#each ALL_VISIBILITY_VERTICALS as vOpt}
+											<Select.Item value={vOpt.value} label={isBn ? vOpt.bn : vOpt.en}>{isBn ? vOpt.bn : vOpt.en}</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+								<Select.Root type="single" bind:value={vr.country}>
+									<Select.Trigger class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
+										{getCountryOptions().find((co) => co.value === vr.country)?.label ?? vr.country}
+									</Select.Trigger>
+									<Select.Content class="max-h-72 overflow-y-auto">
+										{#each getCountryOptions() as co}
+											<Select.Item value={co.value} label={co.label}>{co.label}</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
 								<label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
 									<input type="checkbox" bind:checked={vr.enabled} class="accent-[#5B4DFF]" />
 									<span class={vr.enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>

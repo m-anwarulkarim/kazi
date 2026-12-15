@@ -30,6 +30,8 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Post("/onboarding/docs", h.UploadOnboardingDoc)
 		p.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		p.Get("/onboarding/status", h.GetOnboardingStatus)
+		p.Get("/my/kyc-documents", h.GetMyKYCDocuments)
+		p.Put("/my/kyc-documents", h.UpsertMyKYCDocuments)
 		p.Post("/onboarding/change-request", h.SubmitChangeRequest)
 		p.Get("/onboarding/change-request", h.GetMyChangeRequest)
 		p.Delete("/onboarding/change-request", h.WithdrawChangeRequest)
@@ -270,7 +272,7 @@ func (h *RestaurantHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *
 	}
 	response.Success(w, http.StatusOK, "Application submitted for review", MerchantOnboardingStatusResponse{
 		MerchantOnboardingApplication: *app,
-		MissingDocuments:              computeMerchantMissingDocs(app.Status, app.Documents),
+		MissingDocuments:              computeDynamicMerchantMissingDocs(r.Context(), h.service.GetDB(), app),
 	})
 }
 
@@ -303,7 +305,7 @@ func (h *RestaurantHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.R
 		response.Success(w, http.StatusOK, "No application submitted yet", nil)
 		return
 	}
-	missing := computeMerchantMissingDocs(app.Status, app.Documents)
+	missing := computeDynamicMerchantMissingDocs(r.Context(), h.service.GetDB(), app)
 	resp := MerchantOnboardingStatusResponse{
 		MerchantOnboardingApplication: *app,
 		MissingDocuments:              missing,

@@ -13,6 +13,7 @@
 	import CommissionRatesTab from './_components/CommissionRatesTab.svelte';
 	import PayoutReviewModal from './_components/PayoutReviewModal.svelte';
 	import CancelPayoutModal from './_components/CancelPayoutModal.svelte';
+	import MerchantFxProtectionCard from '../_components/MerchantFxProtectionCard.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
@@ -655,6 +656,8 @@
 			</Button>
 		</div>
 	{/if}
+
+	<MerchantFxProtectionCard />
 
 	{#if loading}
 		<!-- Loading Skeletons -->

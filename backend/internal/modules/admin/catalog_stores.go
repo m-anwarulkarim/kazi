@@ -756,6 +756,7 @@ type adminStoreScanRow struct {
 	CityID               *uuid.UUID       `gorm:"column:city_id"`
 	ZoneID               *uuid.UUID       `gorm:"column:zone_id"`
 	CountryID            *uuid.UUID       `gorm:"column:country_id"`
+	Currency             string           `gorm:"column:currency"`
 	CommissionRate       float64          `gorm:"column:commission_rate"`
 	FreeDeliveryRadius   float64          `gorm:"column:free_delivery_radius"`
 	FreeDeliveryMinOrder int64            `gorm:"column:free_delivery_min_order"`
@@ -972,6 +973,7 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			IsFeatured:        row.IsFeatured,
 			IsBusy:            row.IsBusy,
 			Status:            row.Status,
+			Currency:          row.Currency,
 			RatingAvg:         row.RatingAvg,
 			RatingCount:       row.RatingCount,
 			PrepTimeAvg:       row.PrepTimeAvg,
@@ -1138,6 +1140,7 @@ const adminStoreSelectSQL = `
 		m.city_id,
 		m.zone_id,
 		m.country_id,
+		UPPER(COALESCE(NULLIF(TRIM(m.currency), ''), 'BDT')) AS currency,
 		COALESCE(m.commission_rate, 20.00) AS commission_rate,
 		COALESCE(m.free_delivery_radius, 0) AS free_delivery_radius,
 		COALESCE(m.free_delivery_min_order, 0) AS free_delivery_min_order,
@@ -1416,9 +1419,19 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			return ownErr
 		}
 
+		storeCurrency := strings.ToUpper(strings.TrimSpace(req.Currency))
+		if len(storeCurrency) != 3 && countryID != nil {
+			var cc string
+			_ = tx.Raw(`SELECT COALESCE(NULLIF(TRIM(currency_code), ''), 'BDT') FROM countries WHERE id = ? LIMIT 1`, *countryID).Scan(&cc).Error
+			storeCurrency = strings.ToUpper(strings.TrimSpace(cc))
+		}
+		if len(storeCurrency) != 3 {
+			storeCurrency = "BDT"
+		}
+
 		err := tx.Exec(`
 			INSERT INTO merchants (
-				id, user_id, country_id, business_name, slug, business_type, description,
+				id, user_id, country_id, currency, business_name, slug, business_type, description,
 				logo_url, cover_image_url, phone, email, owner_name, tax_id, vat_rate_override,
 				location, full_address, postcode, city_name,
 				city_id, zone_id, commission_rate,
@@ -1429,7 +1442,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				meta_title, meta_description, meta_keywords,
 				created_at, updated_at
 			) VALUES (
-				?, ?, ?, ?, ?, ?, ?,
+				?, ?, ?, ?, ?, ?, ?, ?,
 				?, ?, ?, ?, ?, ?, ?,
 				ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?, ?,
 				?, ?, ?,
@@ -1444,6 +1457,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			newID,
 			effectiveOwnerID,
 			countryID,
+			storeCurrency,
 			strings.TrimSpace(req.BusinessName),
 			slug,
 			businessType,
@@ -1595,6 +1609,16 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 	}
 	if req.CountryID != nil && *req.CountryID != uuid.Nil {
 		updates["country_id"] = *req.CountryID
+		if curOverride := strings.ToUpper(strings.TrimSpace(req.Currency)); len(curOverride) == 3 {
+			updates["currency"] = curOverride
+		} else {
+			var cc string
+			if err := r.db.WithContext(ctx).Raw(`SELECT COALESCE(NULLIF(TRIM(currency_code), ''), '') FROM countries WHERE id = ? LIMIT 1`, *req.CountryID).Scan(&cc).Error; err == nil && len(strings.TrimSpace(cc)) == 3 {
+				updates["currency"] = strings.ToUpper(strings.TrimSpace(cc))
+			}
+		}
+	} else if curOverride := strings.ToUpper(strings.TrimSpace(req.Currency)); len(curOverride) == 3 {
+		updates["currency"] = curOverride
 	}
 	if req.FreeDeliveryRadius != nil {
 		updates["free_delivery_radius"] = *req.FreeDeliveryRadius

@@ -9,6 +9,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
 		ShieldCheck,
@@ -169,13 +170,26 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1.5">
 						<Label for="kyc-type" class="text-xs font-bold">{t('ui_document_type')}</Label>
-						<select id="kyc-type" bind:value={docType} class="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs sm:text-sm font-medium">
-							<option value="nid">{t('p4_national_id_nid')}</option>
-							<option value="passport">{t('ui_passport')}</option>
-							<option value="driving_license">{t('driving_license')}</option>
-							<option value="trade_license">{t('ui_trade_license')}</option>
-							<option value="tin">TIN Certificate</option>
-						</select>
+						<Select.Root type="single" bind:value={docType}>
+							<Select.Trigger id="kyc-type" class="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs sm:text-sm font-medium">
+								{docType === 'nid'
+									? t('p4_national_id_nid')
+									: docType === 'passport'
+										? t('ui_passport')
+										: docType === 'driving_license'
+											? t('driving_license')
+											: docType === 'trade_license'
+												? t('ui_trade_license')
+												: 'TIN Certificate'}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="nid" label={t('p4_national_id_nid')}>{t('p4_national_id_nid')}</Select.Item>
+								<Select.Item value="passport" label={t('ui_passport')}>{t('ui_passport')}</Select.Item>
+								<Select.Item value="driving_license" label={t('driving_license')}>{t('driving_license')}</Select.Item>
+								<Select.Item value="trade_license" label={t('ui_trade_license')}>{t('ui_trade_license')}</Select.Item>
+								<Select.Item value="tin" label="TIN Certificate">TIN Certificate</Select.Item>
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div class="space-y-1.5">
 						<Label for="kyc-num" class="text-xs font-bold">{t('ui_document_number')}</Label>

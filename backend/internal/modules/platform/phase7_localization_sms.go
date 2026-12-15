@@ -30,6 +30,14 @@ func (h *Handler) RegisterPhase7Routes(api chi.Router, authMw, optMw func(http.H
 		})
 	})
 
+	// Merchant FX Rate-Drop Protection (authenticated merchant owner/staff)
+	api.Group(func(p chi.Router) {
+		p.Use(authMw)
+		p.Get("/restaurants/my/fx-protection", h.GetMyFXProtection)
+		p.Put("/restaurants/my/fx-protection", h.UpdateMyFXProtection)
+		p.Post("/restaurants/my/fx-protection/decision", h.SubmitMyFXProtectionDecision)
+	})
+
 	// AI Real-Time Translation for Menu Items & Rider/Customer Chat
 	api.With(optMw).Post("/ai/translate", h.AITranslateText)
 
@@ -42,6 +50,8 @@ func (h *Handler) RegisterPhase7AdminRoutes(p chi.Router) {
 	p.Put("/localization/base-currency", h.AdminSetBaseCurrency)
 	p.Put("/localization/fx-mode", h.AdminSetFXMode)
 	p.Put("/localization/pair-rates", h.AdminUpsertPairRate)
+	p.Get("/localization/fx-schedule", h.AdminGetFXSchedule)
+	p.Put("/localization/fx-schedule", h.AdminUpdateFXSchedule)
 	p.Post("/localization/currencies/sync", h.AdminSyncCurrencyRates)
 	p.Put("/localization/currencies/{code}", h.AdminUpdateCurrencyRate)
 	p.Get("/sms-orders", h.AdminListSMSOrders)
@@ -430,31 +440,38 @@ func (h *Handler) QuoteCurrencyAmount(w http.ResponseWriter, r *http.Request) {
 			activeFixedMarkup = srcRateCfg.FixedMarkup
 		}
 		effectiveRate = applyFXMarkup(rawRate, activeMarkupMode, activeCommissionPct, activeFixedMarkup)
+		fxSchedule := h.LoadFXScheduleSettings(r.Context())
+		effectiveRate = ApplyVolatilityBuffer(effectiveRate, fxSchedule.VolatilityBufferPct, false)
 	}
 
+	volBufPct := 0.0
+	if srcCur != cur {
+		volBufPct = h.LoadFXScheduleSettings(r.Context()).VolatilityBufferPct
+	}
 	baseConverted := math.Round(amt*rawRate*100) / 100
 	converted := math.Round(amt*effectiveRate*100) / 100
 	vatAmount := math.Round(converted*rate.VatPct) / 100
 	total := math.Round((converted+vatAmount)*100) / 100
 
 	response.Success(w, http.StatusOK, "", map[string]interface{}{
-		"source_currency":    srcCur,
-		"currency":           rate.Currency,
-		"symbol":             rate.Symbol,
-		"rate_from_bdt":      rate.RateFromBDT,
-		"raw_rate":           math.Round(rawRate*1000000) / 1000000,
-		"effective_rate":     math.Round(effectiveRate*1000000) / 1000000,
-		"fx_conversion_mode": fxMode,
-		"markup_mode":        activeMarkupMode,
-		"fixed_markup":       activeFixedMarkup,
-		"vat_pct":            rate.VatPct,
-		"commission_pct":     activeCommissionPct,
-		"fx_buffer_pct":      activeCommissionPct,
-		"base_bdt":           amt,
-		"base_converted":     baseConverted,
-		"converted_amount":   converted,
-		"vat_amount":         vatAmount,
-		"total_with_vat":     total,
+		"source_currency":       srcCur,
+		"currency":              rate.Currency,
+		"symbol":                rate.Symbol,
+		"rate_from_bdt":         rate.RateFromBDT,
+		"raw_rate":              math.Round(rawRate*1000000) / 1000000,
+		"effective_rate":        math.Round(effectiveRate*1000000) / 1000000,
+		"fx_conversion_mode":    fxMode,
+		"markup_mode":           activeMarkupMode,
+		"fixed_markup":          activeFixedMarkup,
+		"vat_pct":               rate.VatPct,
+		"commission_pct":        activeCommissionPct,
+		"fx_buffer_pct":         activeCommissionPct,
+		"volatility_buffer_pct": volBufPct,
+		"base_bdt":              amt,
+		"base_converted":        baseConverted,
+		"converted_amount":      converted,
+		"vat_amount":            vatAmount,
+		"total_with_vat":        total,
 	})
 }
 
@@ -654,6 +671,8 @@ func (h *Handler) SyncLiveFXRates(ctx context.Context) (int, error) {
 			updated_at = now()
 		WHERE COALESCE(currency_pair_rates.is_manual_override, false) = false
 	`).Error
+	h.upsertSetting(ctx, "localization.fx_last_sync_at", time.Now().UTC().Format(time.RFC3339))
+	h.EvaluateMerchantFXProtections(ctx)
 	return updated, nil
 }
 
@@ -677,24 +696,16 @@ func (h *Handler) StartFXSyncWorker(ctx context.Context) {
 			return
 		case <-time.After(5 * time.Second):
 		}
-		if n, err := h.SyncLiveFXRates(ctx); err != nil {
-			log.Printf("[fx-sync] initial sync skipped (keeping existing DB rates): %v", err)
-		} else {
-			log.Printf("[fx-sync] initial sync updated %d currency rates", n)
-		}
+		h.runSmartFXSyncTick(ctx)
 
-		ticker := time.NewTicker(12 * time.Hour)
+		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if n, err := h.SyncLiveFXRates(ctx); err != nil {
-					log.Printf("[fx-sync] periodic sync failed (keeping existing DB rates): %v", err)
-				} else {
-					log.Printf("[fx-sync] periodic sync updated %d currency rates", n)
-				}
+				h.runSmartFXSyncTick(ctx)
 			}
 		}
 	}()
