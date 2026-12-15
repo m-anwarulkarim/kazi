@@ -183,13 +183,15 @@ func ResolveRequiredKYCTemplates(ctx context.Context, db *gorm.DB, countryID *uu
 	}
 	resolvedCountryID := countryID
 	if resolvedCountryID == nil && strings.TrimSpace(countryCode) != "" {
-		var cid uuid.UUID
+		var cidStr string
 		err := db.WithContext(ctx).Raw(
-			`SELECT id FROM countries WHERE UPPER(code) = UPPER(?) LIMIT 1`,
+			`SELECT id::text FROM countries WHERE UPPER(code) = UPPER(?) LIMIT 1`,
 			strings.TrimSpace(countryCode),
-		).Scan(&cid).Error
-		if err == nil && cid != uuid.Nil {
-			resolvedCountryID = &cid
+		).Scan(&cidStr).Error
+		if err == nil {
+			if cid, pErr := uuid.Parse(strings.TrimSpace(cidStr)); pErr == nil && cid != uuid.Nil {
+				resolvedCountryID = &cid
+			}
 		}
 	}
 
