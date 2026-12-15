@@ -61,7 +61,7 @@ func (r *promotionRepository) GetActiveCoupons(ctx context.Context, countryID, z
 		return nil, 0, err
 	}
 
-	if err := query.Order("created_at DESC").Limit(limit).Offset(offset).Find(&coupons).Error; err != nil {
+	if err := query.Preload("Country").Order("created_at DESC").Limit(limit).Offset(offset).Find(&coupons).Error; err != nil {
 		return nil, 0, err
 	}
 

@@ -39,7 +39,7 @@
 
 	function selectTab(tab: AccountTab) {
 		activeTab = tab;
-		goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(`?tab=${tab}`, { replace: true, reset: false });
 	}
 
 	function exportMyData() {

@@ -71,7 +71,7 @@
 
 	function handleSelectTab(tab: FoodpandaTab) {
 		activeTab = tab;
-		goto(`?tab=${tab}`, { replaceState: true, keepFocus: true });
+		goto(`?tab=${tab}`, { replace: true, reset: false });
 	}
 
 	// Profile Edit

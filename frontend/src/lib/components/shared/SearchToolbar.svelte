@@ -11,6 +11,7 @@
 		resultCount = undefined,
 		totalCount = undefined,
 		onclear = undefined,
+		oninput = undefined,
 		filters = undefined,
 		actions = undefined,
 		enableVoice = false,
@@ -24,6 +25,7 @@
 		resultCount?: number;
 		totalCount?: number;
 		onclear?: () => void;
+		oninput?: () => void;
 		filters?: Snippet;
 		actions?: Snippet;
 		enableVoice?: boolean;
@@ -44,6 +46,7 @@
 	function clearSearch() {
 		value = '';
 		onclear?.();
+		oninput?.();
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -69,6 +72,7 @@
 			{placeholder}
 			aria-label={placeholder}
 			onkeydown={handleKeydown}
+			oninput={() => oninput?.()}
 			class="pl-10 {hasMediaControls ? (hasQuery ? 'pr-24' : 'pr-16') : 'pr-9'} h-10 bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#5B4DFF]/30 focus-visible:border-[#5B4DFF]"
 		/>
 		<div class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
@@ -90,7 +94,10 @@
 					{enableVoice}
 					{enableImage}
 					compact={true}
-					onQuery={(next) => (value = next)}
+					onQuery={(next) => {
+						value = next;
+						oninput?.();
+					}}
 				/>
 			{/if}
 		</div>

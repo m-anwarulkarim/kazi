@@ -858,7 +858,7 @@ const uiStrings = {
 	ui_click_to_inspect_expired: "Click to inspect expired",
 	ui_search_by_campaign_name_or_coupon_code: "Search by campaign name or coupon code...",
 	ui_all_discount_types: "All Discount Types",
-	ui_flat_amount: "Flat Amount (৳)",
+	ui_flat_amount: "Flat Amount",
 	ui_auto_synced_to_checkout: "Auto-synced to Checkout",
 	ui_loading_campaigns: "Loading campaigns...",
 	ui_no_campaigns_found: "No campaigns found",

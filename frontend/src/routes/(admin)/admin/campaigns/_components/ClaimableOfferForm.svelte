@@ -3,7 +3,9 @@
 	import { toast } from 'svelte-sonner';
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { cleanMojibake } from '$lib/utils/clean-mojibake';
 	import {
 		type FieldErrors,
 		fieldErrorClass,
@@ -67,19 +69,19 @@
 		onsubmit: (payload: ClaimableOfferSubmitPayload) => void | Promise<void>;
 	} = $props();
 
-	const OFFER_TYPES = [
-		{ value: 'mystery_box', label: 'Mystery Box' },
-		{ value: 'coupon', label: 'Coupon' },
-		{ value: 'free_delivery', label: 'Free Delivery' },
-		{ value: 'cashback', label: 'Cashback' },
-		{ value: 'bundle', label: 'Bundle' }
+	const OFFER_TYPES: FilterOption[] = [
+		{ value: 'mystery_box', label: 'Mystery Box', dotColor: 'amber' },
+		{ value: 'coupon', label: 'Coupon', dotColor: 'indigo' },
+		{ value: 'free_delivery', label: 'Free Delivery', dotColor: 'emerald' },
+		{ value: 'cashback', label: 'Cashback', dotColor: 'emerald' },
+		{ value: 'bundle', label: 'Bundle', dotColor: 'rose' }
 	];
 
-	const THEMES: Array<{ value: string; label: string; previewClass: string }> = [
-		{ value: 'emerald', label: 'Emerald', previewClass: 'from-emerald-600 to-teal-600' },
-		{ value: 'amber', label: 'Amber', previewClass: 'from-amber-500 to-orange-600' },
-		{ value: 'violet', label: 'Violet', previewClass: 'from-[#5B4DFF] to-violet-600' },
-		{ value: 'rose', label: 'Rose', previewClass: 'from-rose-500 to-pink-600' }
+	const THEMES: Array<{ value: string; label: string; previewClass: string; dotColor: FilterOption['dotColor'] }> = [
+		{ value: 'emerald', label: 'Emerald', previewClass: 'from-emerald-600 to-teal-600', dotColor: 'emerald' },
+		{ value: 'amber', label: 'Amber', previewClass: 'from-amber-500 to-orange-600', dotColor: 'amber' },
+		{ value: 'violet', label: 'Violet', previewClass: 'from-[#5B4DFF] to-violet-600', dotColor: 'indigo' },
+		{ value: 'rose', label: 'Rose', previewClass: 'from-rose-500 to-pink-600', dotColor: 'rose' }
 	];
 
 	let title = $state('');
@@ -106,10 +108,10 @@
 
 	$effect(() => {
 		if (mode === 'edit' && initial && initializedId !== initial.id) {
-			title = initial.title || '';
-			subtitle = initial.subtitle ?? '';
-			badgeText = initial.badge_text ?? '';
-			ctaLabel = initial.cta_label || 'CLAIM NOW';
+			title = cleanMojibake(initial.title || '');
+			subtitle = cleanMojibake(initial.subtitle ?? '');
+			badgeText = cleanMojibake(initial.badge_text ?? '');
+			ctaLabel = cleanMojibake(initial.cta_label || 'CLAIM NOW');
 			offerType = initial.offer_type || 'mystery_box';
 			bannerTheme = initial.banner_theme || 'emerald';
 			verticalId = initial.vertical_id ?? '';
@@ -121,6 +123,16 @@
 			initializedId = initial.id;
 		}
 	});
+
+	const verticalOptions = $derived<FilterOption[]>(
+		verticals.map((v) => ({ value: v.id, label: cleanMojibake(v.name) }))
+	);
+
+	const themeOptions: FilterOption[] = THEMES.map((th) => ({
+		value: th.value,
+		label: th.label,
+		dotColor: th.dotColor
+	}));
 
 	const activeThemeClass = $derived(
 		THEMES.find((t) => t.value === bannerTheme)?.previewClass ?? 'from-emerald-600 to-teal-600'
@@ -273,34 +285,34 @@
 
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<div>
-					<label for="of-type" class="mb-1.5 block text-xs font-bold text-slate-700">
+					<span class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
 						Offer Type
-					</label>
-					<select
-						id="of-type"
+					</span>
+					<FilterDropdown
 						bind:value={offerType}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
-					>
-						{#each OFFER_TYPES as ot (ot.value)}
-							<option value={ot.value}>{ot.label}</option>
-						{/each}
-					</select>
+						options={OFFER_TYPES}
+						showAllOption={false}
+						searchable={false}
+						icon={Gift}
+						widthClass="w-full"
+						menuWidthClass="w-64"
+					/>
 				</div>
 
 				<div>
-					<label for="of-vertical" class="mb-1.5 block text-xs font-bold text-slate-700">
+					<span class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
 						Vertical
-					</label>
-					<select
-						id="of-vertical"
-						bind:value={verticalId}
-						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
-					>
-						<option value="">All Verticals</option>
-						{#each verticals as v (v.id)}
-							<option value={v.id}>{v.name}</option>
-						{/each}
-					</select>
+					</span>
+					<FilterDropdown
+						value={verticalId || 'ALL'}
+						options={verticalOptions}
+						allLabel="All Verticals"
+						searchable={verticalOptions.length > 5}
+						icon={Layers}
+						widthClass="w-full"
+						menuWidthClass="w-64"
+						onchange={(val) => (verticalId = val === 'ALL' ? '' : val)}
+					/>
 				</div>
 			</div>
 
@@ -380,18 +392,18 @@
 			</div>
 
 			<div>
-				<label for="of-theme" class="mb-1.5 block text-xs font-bold text-slate-700">
+				<span class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
 					Banner Theme
-				</label>
-				<select
-					id="of-theme"
+				</span>
+				<FilterDropdown
 					bind:value={bannerTheme}
-					class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
-				>
-					{#each THEMES as th (th.value)}
-						<option value={th.value}>{th.label}</option>
-					{/each}
-				</select>
+					options={themeOptions}
+					showAllOption={false}
+					searchable={false}
+					icon={Palette}
+					widthClass="w-full"
+					menuWidthClass="w-56"
+				/>
 			</div>
 
 			<div class="rounded-2xl bg-gradient-to-br {activeThemeClass} p-4 text-white shadow-sm space-y-2">

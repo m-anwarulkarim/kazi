@@ -850,7 +850,7 @@ const uiStrings = {
 	ui_click_to_inspect_expired: "ক্লিক করে ফিল্টার করুন",
 	ui_search_by_campaign_name_or_coupon_code: "ক্যাম্পেইনের নাম বা কুপন কোড দিয়ে খুঁজুন...",
 	ui_all_discount_types: "সব ডিসকাউন্ট ধরন",
-	ui_flat_amount: "ফ্ল্যাট (৳)",
+	ui_flat_amount: "ফ্ল্যাট ডিসকাউন্ট",
 	ui_auto_synced_to_checkout: "চেকআউটে অটো-সিঙ্ক চালু",
 	ui_loading_campaigns: "লোড হচ্ছে...",
 	ui_no_campaigns_found: "কোনো ক্যাম্পেইন পাওয়া যায়নি",

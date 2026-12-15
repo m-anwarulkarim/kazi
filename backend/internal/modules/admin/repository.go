@@ -262,31 +262,16 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		return nil, err
 	}
 
-	var countRows []struct {
-		DriverID        uuid.UUID `gorm:"column:driver_id"`
-		ActiveTotal     int       `gorm:"column:active_total"`
-		IsReturningFlag bool      `gorm:"column:is_returning_flag"`
-	}
-	_ = r.db.WithContext(ctx).Raw(`
-		SELECT d.id AS driver_id,
-			(
-				(SELECT COUNT(*) FROM orders o WHERE o.driver_id = d.id AND o.status NOT IN ('delivered','cancelled','refunded')) +
-				(SELECT COUNT(*) FROM ride_trips rt WHERE rt.driver_id = d.id AND rt.status NOT IN ('completed','cancelled')) +
-				(SELECT COUNT(*) FROM parcel_orders p WHERE p.driver_id = d.id AND p.status NOT IN ('delivered','cancelled'))
-			)::int AS active_total,
-			EXISTS (
-				SELECT 1 FROM driver_return_assignments dra
-				WHERE dra.driver_id = d.id AND dra.status IN ('assigned','en_route')
-			) AS is_returning_flag
-		FROM drivers d
-		WHERE d.deleted_at IS NULL
-	`).Scan(&countRows).Error
-
-	activeMap := make(map[uuid.UUID]int, len(countRows))
-	returningMap := make(map[uuid.UUID]bool, len(countRows))
-	for _, row := range countRows {
-		activeMap[row.DriverID] = row.ActiveTotal
-		returningMap[row.DriverID] = row.IsReturningFlag
+	// Active load is derived from the jobs query below (same status filters), so no per-driver
+	// correlated COUNT subqueries are needed; only the returning flag needs its own lookup.
+	var returningIDs []uuid.UUID
+	logAdminErr("returning drivers", r.db.WithContext(ctx).Raw(`
+		SELECT DISTINCT driver_id FROM driver_return_assignments
+		WHERE status IN ('assigned','en_route')
+	`).Scan(&returningIDs).Error)
+	returningMap := make(map[uuid.UUID]bool, len(returningIDs))
+	for _, id := range returningIDs {
+		returningMap[id] = true
 	}
 
 	// Single batched UNION ALL query across orders, ride_trips, and parcel_orders for all returned drivers (zero N+1)
@@ -311,7 +296,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 			DropoffLng    *float64  `gorm:"column:dropoff_lng"`
 			Href          string    `gorm:"column:href"`
 		}
-		_ = r.db.WithContext(ctx).Raw(`
+		logAdminErr("fleet active jobs", r.db.WithContext(ctx).Raw(`
 			SELECT
 				o.driver_id,
 				o.id,
@@ -373,7 +358,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 			WHERE p.driver_id IN ? AND p.status NOT IN ('delivered','cancelled')
 
 			ORDER BY route_sequence ASC, created_at ASC
-		`, driverIDs, driverIDs, driverIDs).Scan(&jobRows).Error
+		`, driverIDs, driverIDs, driverIDs).Scan(&jobRows).Error)
 
 		for _, j := range jobRows {
 			jobsByDriver[j.DriverID] = append(jobsByDriver[j.DriverID], LiveDriverActiveJob{
@@ -399,10 +384,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		if activeJobs == nil {
 			activeJobs = []LiveDriverActiveJob{}
 		}
-		activeTotal := activeMap[d.ID]
-		if len(activeJobs) > activeTotal {
-			activeTotal = len(activeJobs)
-		}
+		activeTotal := len(activeJobs)
 		maxCap := d.MaxConcurrentOrders
 		if maxCap <= 0 {
 			maxCap = 1

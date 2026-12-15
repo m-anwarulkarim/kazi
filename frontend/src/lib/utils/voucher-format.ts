@@ -1,5 +1,6 @@
 import { country } from '$lib/stores/country.svelte';
 import { formatCurrency } from '$lib/utils/formatters';
+import { cleanMojibake } from '$lib/utils/clean-mojibake';
 import { t } from '$lib/i18n/index.svelte.js';
 
 export interface VoucherLike {
@@ -84,7 +85,7 @@ export function formatVoucherBenefit(v: VoucherLike): string {
 		return `${formatCurrency(val, country.current, { isMinorUnits: true })} off`;
 	}
 	// Strip any legacy "Tk " prefix from old reward_summary strings if no numeric value exists.
-	const raw = (v.reward_summary || v.title || '').trim();
+	const raw = cleanMojibake(v.reward_summary || v.title || '').trim();
 	if (raw && !raw.includes('Tk ') && !raw.includes('৳')) return raw;
 	return t('ui_reward_claimed') || 'Mystery Box Reward';
 }

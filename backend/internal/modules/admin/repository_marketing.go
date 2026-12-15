@@ -73,11 +73,21 @@ func (r *adminRepo) SyncCampaignToCoupon(ctx context.Context, c *Campaign, oldCo
 	switch couponType {
 	case "flat", "fixed":
 		couponType = "fixed"
-		// Campaign stores BDT integer; coupons.value is in paisa.
+		// Campaign stores major currency integer; coupons.value is in minor units (paisa/pence).
 		couponVal = int64(c.DiscountValue) * 100
 	case "free_delivery":
 		couponType = "free_delivery"
 		couponVal = 0
+	case "bogo", "buy_one_get_one", "buy_1_get_1":
+		couponType = "bogo"
+		if c.DiscountValue > 0 {
+			couponVal = int64(c.DiscountValue)
+		} else {
+			couponVal = 100
+		}
+	case "cashback":
+		couponType = "cashback"
+		couponVal = int64(c.DiscountValue) * 100
 	default:
 		couponType = "percentage"
 		// coupons.value stores basis points (15% = 1500), matching order.ValidateCoupon and admin UI.

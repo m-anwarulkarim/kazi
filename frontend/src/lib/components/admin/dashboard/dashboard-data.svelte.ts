@@ -86,7 +86,7 @@ export class DashboardData {
 				safe<unknown[]>('/admin/support-tickets?status=open'),
 				safe<unknown[]>('/admin/approvals?status=pending'),
 				safe<unknown[]>('/admin/anomaly-alerts?acknowledged=false'),
-				safe<{ live_online_count?: number }>('/admin/visitors/stats'),
+				safe<{ live_online_count?: number }>('/admin/visitors/live-count'),
 				safe<{ threats_blocked_today?: number; redis_waf_status?: string }>('/admin/security/stats')
 			]);
 			this.actions = {

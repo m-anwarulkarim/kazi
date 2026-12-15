@@ -17,6 +17,7 @@
     options = [],
     allLabel = "All",
     allCount,
+    showAllOption = true,
     placeholder = "Search...",
     searchable = true,
     icon: TriggerIcon,
@@ -28,6 +29,7 @@
     options: FilterOption[];
     allLabel?: string;
     allCount?: number;
+    showAllOption?: boolean;
     placeholder?: string;
     searchable?: boolean;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -191,7 +193,7 @@
     </span>
 
     <span class="flex shrink-0 items-center gap-1">
-      {#if selectedOption}
+      {#if selectedOption && showAllOption}
         <span
           role="button"
           tabindex="0"
@@ -248,7 +250,7 @@
 
       <div class="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
         <!-- Default "All" Option -->
-        {#if !query.trim()}
+        {#if showAllOption && !query.trim()}
           <button
             type="button"
             role="option"

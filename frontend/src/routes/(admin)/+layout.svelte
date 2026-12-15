@@ -98,9 +98,9 @@
   async function checkUrgentPharmacyAlerts() {
     if (!auth.isLoggedIn || !auth.isAdmin || page.url.pathname === "/admin/login") return;
     try {
-      const res = await api.get<Array<{ id: string; alert_type: string; title: string; description: string; status: string }>>("/admin/anomaly-alerts?status=open&limit=5");
+      const res = await api.get<Array<{ id: string; alert_type: string; title: string; description: string; is_acknowledged: boolean }>>("/admin/anomaly-alerts?alert_type=no_rider_pharmacy&acknowledged=false&limit=5");
       if (res.success && Array.isArray(res.data)) {
-        const hit = res.data.find((a) => a.alert_type === "no_rider_pharmacy" && a.status === "open");
+        const hit = res.data.find((a) => a.alert_type === "no_rider_pharmacy" && !a.is_acknowledged);
         if (hit) {
           urgentPharmacyAlert = { id: hit.id, title: hit.title, description: hit.description };
           playAdminAlarmBeep();

@@ -2,16 +2,21 @@
 	import {
 		BadgeDollarSign,
 		Calendar,
+		Gift,
+		Layers,
 		Percent,
 		Sparkles,
 		Tag,
 		Truck,
+		Wallet,
 		Wand2
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { cleanMojibake } from '$lib/utils/clean-mojibake';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
 		type FieldErrors,
@@ -53,7 +58,7 @@
 		description: string;
 		coupon_code: string;
 		campaign_type: 'free_delivery' | 'discount';
-		discount_type: 'percentage' | 'fixed' | 'free_delivery';
+		discount_type: 'percentage' | 'fixed' | 'free_delivery' | 'bogo' | 'cashback';
 		discount_value: number;
 		min_order: number;
 		max_discount: number | null;
@@ -92,13 +97,20 @@
 	let name = $state('');
 	let description = $state('');
 	let code = $state('');
-	let discountType = $state<'percentage' | 'fixed' | 'free_delivery'>('percentage');
+	let discountType = $state<'percentage' | 'fixed' | 'free_delivery' | 'bogo' | 'cashback'>('percentage');
 	let discountValue = $state(15);
 	let minOrderAmount = $state(200);
 	let maxDiscountAmount = $state(150);
 	let budgetAmount = $state(10000);
 	let usageLimit = $state(500);
 	let applicableTo = $state<'all' | 'food' | 'grocery' | 'pharmacy'>('all');
+
+	const applicableOptions: FilterOption[] = [
+		{ value: 'all', label: 'All Verticals', dotColor: 'indigo' },
+		{ value: 'food', label: 'Food Only', dotColor: 'amber' },
+		{ value: 'grocery', label: 'Grocery & Mart', dotColor: 'emerald' },
+		{ value: 'pharmacy', label: 'Pharmacy', dotColor: 'rose' }
+	];
 	let startsAt = $state(toDateInput(now));
 	let endsAt = $state(toDateInput(nextMonth));
 	let isActive = $state(true);
@@ -114,15 +126,19 @@
 
 	$effect(() => {
 		if (mode === 'edit' && initial && initializedId !== initial.id) {
-			name = resolveLocalized(initial, 'name', 'en') || initial.name || '';
-			description = resolveLocalized(initial, 'description', 'en') || initial.description || '';
+			name = cleanMojibake(resolveLocalized(initial, 'name', 'en') || initial.name || '');
+			description = cleanMojibake(resolveLocalized(initial, 'description', 'en') || initial.description || '');
 			code = initial.coupon_code || '';
 			discountType =
 				initial.discount_type === 'flat' || initial.discount_type === 'fixed'
 					? 'fixed'
 					: initial.discount_type === 'free_delivery'
 						? 'free_delivery'
-						: 'percentage';
+						: initial.discount_type === 'bogo'
+							? 'bogo'
+							: initial.discount_type === 'cashback'
+								? 'cashback'
+								: 'percentage';
 			discountValue = initial.discount_value || 0;
 			minOrderAmount = Math.round((initial.min_order || 0) / 100);
 			maxDiscountAmount = initial.max_discount ? Math.round(initial.max_discount / 100) : 0;
@@ -146,9 +162,13 @@
 		const prefix =
 			discountType === 'free_delivery'
 				? 'FREEDEL'
-				: discountType === 'fixed'
-					? `SAVE${discountValue || 50}`
-					: `KAZI${discountValue || 15}`;
+				: discountType === 'bogo'
+					? 'BOGO'
+					: discountType === 'cashback'
+						? `CASH${discountValue || 10}`
+						: discountType === 'fixed'
+							? `SAVE${discountValue || 50}`
+							: `KAZI${discountValue || 15}`;
 		const suffix = Math.random().toString(36).substring(2, 5).toUpperCase();
 		code = `${prefix}${suffix}`;
 		clearFieldError('code');
@@ -162,12 +182,12 @@
 		if (!code.trim()) {
 			nextErrors.code = 'Coupon code is required.';
 		}
-		if (discountType !== 'free_delivery') {
+		if (discountType !== 'free_delivery' && discountType !== 'bogo') {
 			const val = Number(discountValue);
 			if (!Number.isFinite(val) || val <= 0) {
 				nextErrors.discount_value = 'Discount value must be greater than 0.';
-			} else if (discountType === 'percentage' && val > 100) {
-				nextErrors.discount_value = 'Percentage discount cannot exceed 100%.';
+			} else if ((discountType === 'percentage' || discountType === 'cashback') && val > 100) {
+				nextErrors.discount_value = 'Percentage cannot exceed 100%.';
 			}
 		}
 		if (startsAt && endsAt && startsAt > endsAt) {
@@ -194,15 +214,21 @@
 		try {
 			await onsubmit({
 				name: name.trim(),
-				title_bn: linkedCoupon?.title_bn ?? '',
+				title_bn: cleanMojibake(linkedCoupon?.title_bn ?? ''),
 				description: description.trim(),
 				coupon_code: code.trim().toUpperCase().replace(/\s+/g, ''),
 				campaign_type: discountType === 'free_delivery' ? 'free_delivery' : 'discount',
 				discount_type: discountType,
-				discount_value: discountType === 'free_delivery' ? 0 : Math.max(0, Number(discountValue) || 0),
+				discount_value:
+					discountType === 'free_delivery'
+						? 0
+						: discountType === 'bogo'
+							? 100
+							: Math.max(0, Number(discountValue) || 0),
 				min_order: Math.max(0, Math.round((Number(minOrderAmount) || 0) * 100)),
 				max_discount:
-					discountType === 'percentage' && Number(maxDiscountAmount) > 0
+					(discountType === 'percentage' || discountType === 'cashback' || discountType === 'bogo') &&
+					Number(maxDiscountAmount) > 0
 						? Math.round(Number(maxDiscountAmount) * 100)
 						: null,
 				budget: Math.max(0, Math.round((Number(budgetAmount) || 0) * 100)),
@@ -300,19 +326,18 @@
 					</div>
 
 					<div>
-						<label for="camp-vertical" class="mb-1.5 block text-xs font-bold text-slate-700">
+						<span class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
 							Applicable To
-						</label>
-						<select
-							id="camp-vertical"
+						</span>
+						<FilterDropdown
 							bind:value={applicableTo}
-							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
-						>
-							<option value="all">All Verticals</option>
-							<option value="food">Food Only</option>
-							<option value="grocery">Grocery & Mart</option>
-							<option value="pharmacy">Pharmacy</option>
-						</select>
+							options={applicableOptions}
+							showAllOption={false}
+							searchable={false}
+							icon={Layers}
+							widthClass="w-full"
+							menuWidthClass="w-64"
+						/>
 					</div>
 				</div>
 
@@ -344,12 +369,14 @@
 			</div>
 
 			<div>
-				<span class="mb-1.5 block text-xs font-bold text-slate-700">Discount Type</span>
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+				<span class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">Discount Type</span>
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
 					{#each [
 						{ k: 'percentage' as const, label: 'Percentage (%)', icon: Percent },
-						{ k: 'fixed' as const, label: `Flat Amount (${country.current.currency_code})`, icon: Tag },
-						{ k: 'free_delivery' as const, label: 'Free Delivery', icon: Truck }
+						{ k: 'fixed' as const, label: `Flat (${country.current.currency_code})`, icon: Tag },
+						{ k: 'free_delivery' as const, label: 'Free Delivery', icon: Truck },
+						{ k: 'bogo' as const, label: 'Buy 1 Get 1', icon: Gift },
+						{ k: 'cashback' as const, label: 'Cashback (%)', icon: Wallet }
 					] as opt (opt.k)}
 						{@const Icon = opt.icon}
 						<button
@@ -357,7 +384,7 @@
 							onclick={() => (discountType = opt.k)}
 							class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border p-2.5 text-xs font-bold transition-all {discountType === opt.k
 								? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF]'
-								: 'border-slate-200 text-slate-600 hover:bg-slate-50'}"
+								: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 						>
 							<Icon class="h-3.5 w-3.5" />
 							<span>{opt.label}</span>
@@ -367,18 +394,20 @@
 			</div>
 
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-				{#if discountType !== 'free_delivery'}
+				{#if discountType !== 'free_delivery' && discountType !== 'bogo'}
 					<div data-field="discount_value">
-						<label for="camp-val" class="mb-1 block text-xs font-bold text-slate-700">
+						<label for="camp-val" class="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
 							{discountType === 'percentage'
 								? 'Discount (%)'
-								: `Discount (${country.current.currency_symbol})`}
+								: discountType === 'cashback'
+									? 'Cashback (%)'
+									: `Discount (${country.current.currency_symbol})`}
 						</label>
 						<input
 							id="camp-val"
 							type="number"
 							min="1"
-							max={discountType === 'percentage' ? 100 : 100000}
+							max={discountType === 'percentage' || discountType === 'cashback' ? 100 : 100000}
 							bind:value={discountValue}
 							oninput={() => clearFieldError('discount_value')}
 							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs font-bold text-slate-900 outline-none focus:border-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.discount_value))}"
@@ -402,9 +431,9 @@
 					/>
 				</div>
 
-				{#if discountType === 'percentage'}
+				{#if discountType === 'percentage' || discountType === 'cashback' || discountType === 'bogo'}
 					<div>
-						<label for="camp-max" class="mb-1 block text-xs font-bold text-slate-700">
+						<label for="camp-max" class="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
 							Max Cap ({country.current.currency_symbol})
 						</label>
 						<input
@@ -513,9 +542,13 @@
 				<p class="text-xs font-bold text-emerald-700">
 					{discountType === 'free_delivery'
 						? 'Free Delivery'
-						: discountType === 'fixed'
-							? `${country.current.currency_symbol} ${discountValue || 0} OFF`
-							: `${discountValue || 0}% OFF`}
+						: discountType === 'bogo'
+							? 'Buy 1 Get 1'
+							: discountType === 'cashback'
+								? `${discountValue || 0}% Cashback`
+								: discountType === 'fixed'
+									? `${country.current.currency_symbol} ${discountValue || 0} OFF`
+									: `${discountValue || 0}% OFF`}
 				</p>
 				<p class="text-[11px] text-slate-500">
 					{#if minOrderAmount > 0}
@@ -523,7 +556,7 @@
 					{:else}
 						No minimum order
 					{/if}
-					{#if discountType === 'percentage' && maxDiscountAmount > 0}
+					{#if (discountType === 'percentage' || discountType === 'cashback' || discountType === 'bogo') && maxDiscountAmount > 0}
 						· Up to {country.current.currency_symbol} {maxDiscountAmount}
 					{/if}
 				</p>

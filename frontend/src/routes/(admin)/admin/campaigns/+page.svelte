@@ -9,6 +9,9 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
+	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
+	import { cleanMojibake } from '$lib/utils/clean-mojibake';
+	import { normalizeCouponPercent } from '$lib/utils/voucher-format';
 	import { i18n, t, formatNumber } from '$lib/i18n';
 	import { country } from '$lib/stores/country.svelte';
 	import {
@@ -32,6 +35,14 @@
 	let isBn = $derived(i18n.isBangla);
 	let view = $state<'campaigns' | 'offers'>('campaigns');
 
+	interface CouponCountryMeta {
+		id?: string;
+		code?: string;
+		currency_code?: string;
+		currency_symbol?: string;
+		currency_decimals?: number;
+	}
+
 	interface Coupon {
 		id: string;
 		code: string;
@@ -49,6 +60,8 @@
 		starts_at: string;
 		expires_at: string;
 		is_active: boolean;
+		country_id?: string | null;
+		country?: CouponCountryMeta | null;
 	}
 
 	interface AdminCampaign {
@@ -84,10 +97,20 @@
 	let page = $state(1);
 	const limit = 25;
 
+	type DiscountKind = 'percentage' | 'fixed' | 'free_delivery' | 'bogo' | 'cashback';
+
 	// Search & filters
 	let searchQuery = $state('');
 	let statusTab = $state<'all' | 'active' | 'paused' | 'expired'>('all');
-	let typeFilter = $state<'all' | 'percentage' | 'fixed' | 'free_delivery'>('all');
+	let typeFilter = $state<'all' | DiscountKind>('all');
+
+	const typeFilterOptions = $derived<FilterOption[]>([
+		{ value: 'percentage', label: t('percentage'), dotColor: 'indigo' },
+		{ value: 'fixed', label: t('ui_flat_amount'), dotColor: 'emerald' },
+		{ value: 'free_delivery', label: t('free_delivery'), dotColor: 'slate' },
+		{ value: 'bogo', label: t('bogo_discount'), dotColor: 'amber' },
+		{ value: 'cashback', label: t('cashback_reward'), dotColor: 'emerald' }
+	]);
 
 	async function toggleCampaign(camp: AdminCampaign) {
 		const next = !camp.is_active;
@@ -204,11 +227,27 @@
 			).length
 	);
 
-	function normalizeDiscountType(raw?: string): 'percentage' | 'fixed' | 'free_delivery' {
-		const v = (raw || '').toLowerCase();
+	function normalizeDiscountType(raw?: string): DiscountKind {
+		const v = (raw || '').toLowerCase().trim();
 		if (v === 'free_delivery') return 'free_delivery';
 		if (v === 'fixed' || v === 'flat') return 'fixed';
+		if (v === 'bogo' || v === 'buy_one_get_one' || v === 'buy_1_get_1') return 'bogo';
+		if (v === 'cashback' || v === 'percentage_cashback') return 'cashback';
 		return 'percentage';
+	}
+
+	function couponSymbol(c: Coupon): string {
+		if (c.country?.currency_symbol) return c.country.currency_symbol;
+		const match = c.country_id
+			? country.countries.find((x) => x.id === c.country_id)
+			: null;
+		return match?.currency_symbol || country.current.currency_symbol;
+	}
+
+	function formatMinorMajor(minor: number | undefined | null): string {
+		const val = Number(minor || 0) / 100;
+		if (!Number.isFinite(val)) return '0';
+		return Number.isInteger(val) ? formatNumber(val) : val.toFixed(2);
 	}
 
 	const filteredCampaigns = $derived.by(() => {
@@ -223,7 +262,7 @@
 			return (
 				(c.name || '').toLowerCase().includes(q) ||
 				(c.coupon_code || '').toLowerCase().includes(q) ||
-				(c.description || '').toLowerCase().includes(q)
+				cleanMojibake(c.description || '').toLowerCase().includes(q)
 			);
 		});
 	});
@@ -239,8 +278,9 @@
 			if (!q) return true;
 			return (
 				(c.code || '').toLowerCase().includes(q) ||
-				(c.title || '').toLowerCase().includes(q) ||
-				(c.title_bn || '').toLowerCase().includes(q)
+				cleanMojibake(c.title || '').toLowerCase().includes(q) ||
+				cleanMojibake(c.title_bn || '').toLowerCase().includes(q) ||
+				cleanMojibake(c.description || '').toLowerCase().includes(q)
 			);
 		});
 	});
@@ -269,6 +309,16 @@
 
 	function typeLabel(type: string): { label: string; cls: string } {
 		const norm = normalizeDiscountType(type);
+		if (norm === 'bogo')
+			return {
+				label: t('bogo_discount'),
+				cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
+			};
+		if (norm === 'cashback')
+			return {
+				label: t('cashback_reward'),
+				cls: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20'
+			};
 		if (norm === 'percentage')
 			return {
 				label: t('discount_14'),
@@ -286,16 +336,27 @@
 	}
 
 	function formatCouponValue(c: Coupon): string {
-		if (c.type === 'percentage') {
-			const pct = c.value > 100 ? c.value / 100 : c.value;
-			return `${pct}% OFF`;
+		const norm = normalizeDiscountType(c.type);
+		const sym = couponSymbol(c);
+		if (norm === 'bogo') {
+			return t('bogo_discount');
 		}
-		if (c.type === 'free_delivery') return t('free_delivery');
-		return `${country.current.currency_symbol} ${Math.round((c.value || 0) / 100)} OFF`;
+		if (norm === 'cashback') {
+			const pct = normalizeCouponPercent(c.value);
+			return `${formatNumber(pct)}% ${t('cashback_reward')}`;
+		}
+		if (norm === 'percentage') {
+			const pct = normalizeCouponPercent(c.value);
+			return `${formatNumber(pct)}% OFF`;
+		}
+		if (norm === 'free_delivery') return t('free_delivery');
+		return `${sym} ${formatMinorMajor(c.value)} OFF`;
 	}
 
 	function formatCampaignValue(c: AdminCampaign): string {
 		const norm = normalizeDiscountType(c.discount_type);
+		if (norm === 'bogo') return t('bogo_discount');
+		if (norm === 'cashback') return `${formatNumber(c.discount_value || 0)}% ${t('cashback_reward')}`;
 		if (norm === 'free_delivery') return t('free_delivery');
 		if (norm === 'fixed') return `${country.current.currency_symbol} ${formatNumber(c.discount_value || 0)} OFF`;
 		return `${formatNumber(c.discount_value || 0)}% OFF`;
@@ -321,6 +382,11 @@
 	onMount(() => {
 		const v = pageStore.url.searchParams.get('view');
 		if (v === 'offers') view = 'offers';
+	});
+
+	$effect(() => {
+		void country.code;
+		void country.isGlobalView;
 		void loadCoupons();
 	});
 </script>
@@ -519,16 +585,16 @@
 				{/each}
 			</div>
 
-			<select
-				bind:value={typeFilter}
-				aria-label="Filter by discount type"
-				class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
-			>
-				<option value="all">{t('ui_all_discount_types')}</option>
-				<option value="percentage">{t('percentage')}</option>
-				<option value="fixed">{t('ui_flat_amount')}</option>
-				<option value="free_delivery">{t('free_delivery')}</option>
-			</select>
+			<FilterDropdown
+				value={typeFilter === 'all' ? 'ALL' : typeFilter}
+				options={typeFilterOptions}
+				allLabel={t('ui_all_discount_types')}
+				searchable={false}
+				icon={Tag}
+				widthClass="w-48"
+				menuWidthClass="w-56"
+				onchange={(val) => (typeFilter = val === 'ALL' ? 'all' : (val as DiscountKind))}
+			/>
 		</div>
 	</div>
 
@@ -587,9 +653,9 @@
 							{@const tinfo = typeLabel(camp.discount_type)}
 							<Table.Row class="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
 								<Table.Cell class="max-w-[220px]">
-									<div class="font-bold text-sm text-slate-900 dark:text-white truncate">{camp.name}</div>
+									<div class="font-bold text-sm text-slate-900 dark:text-white truncate">{cleanMojibake(camp.name)}</div>
 									{#if camp.description}
-										<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{camp.description}</div>
+										<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{cleanMojibake(camp.description)}</div>
 									{/if}
 								</Table.Cell>
 
@@ -772,9 +838,11 @@
 								</Table.Cell>
 
 								<Table.Cell>
-									<div class="font-semibold text-sm text-slate-800 dark:text-slate-200">{coupon.title}</div>
+									<div class="font-semibold text-sm text-slate-800 dark:text-slate-200">{cleanMojibake(coupon.title)}</div>
 									{#if coupon.title_bn}
-										<div class="text-[11px] text-slate-400">{coupon.title_bn}</div>
+										<div class="text-[11px] text-slate-400">{cleanMojibake(coupon.title_bn)}</div>
+									{:else if coupon.description}
+										<div class="text-[11px] text-slate-400 truncate max-w-[260px]">{cleanMojibake(coupon.description)}</div>
 									{/if}
 								</Table.Cell>
 
@@ -783,15 +851,16 @@
 								</Table.Cell>
 
 								<Table.Cell>
+									{@const csym = couponSymbol(coupon)}
 									<div class="font-mono font-black text-xs text-slate-900 dark:text-white">
 										{formatCouponValue(coupon)}
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1.5">
 										{#if coupon.min_order_amount}
-											<span>{t('min_order_30')} {country.current.currency_symbol} {Math.round(coupon.min_order_amount / 100)}</span>
+											<span>{t('min_order_30')} {csym} {formatMinorMajor(coupon.min_order_amount)}</span>
 										{/if}
 										{#if coupon.max_discount}
-											<span>• {t('max')} {country.current.currency_symbol} {Math.round(coupon.max_discount / 100)}</span>
+											<span>• {t('max')} {csym} {formatMinorMajor(coupon.max_discount)}</span>
 										{/if}
 									</div>
 								</Table.Cell>

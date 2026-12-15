@@ -7,6 +7,7 @@
 	import { Card } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -55,7 +56,7 @@
 		if (searchQuery.trim()) params.set('search', searchQuery.trim());
 		if (pageSize !== 20) params.set('limit', String(pageSize));
 		const qs = params.toString();
-		void goto(qs ? `/admin/customers?${qs}` : '/admin/customers', { replaceState: true, noScroll: true });
+		void goto(qs ? `/admin/customers?${qs}` : '/admin/customers', { replace: true, reset: false });
 	}
 
 	async function loadCustomers(pg = 1) {
@@ -233,16 +234,26 @@
 						{t('showing') || 'Showing'} <strong class="text-foreground">{formatNumber(rangeStart)}–{formatNumber(rangeEnd)}</strong>
 						{t('of') || 'of'} <strong class="text-foreground">{formatNumber(totalCount)}</strong>
 					</span>
-					<select
-						bind:value={pageSize}
-						onchange={() => void loadCustomers(1)}
-						aria-label={t('rows_per_page') || 'Rows per page'}
-						class="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs font-semibold"
+					<Select.Root
+						type="single"
+						value={String(pageSize)}
+						onValueChange={(v) => {
+							pageSize = Number(v) || 20;
+							void loadCustomers(1);
+						}}
 					>
-						<option value={20}>{formatNumber(20)} / {t('page') || 'page'}</option>
-						<option value={50}>{formatNumber(50)} / {t('page') || 'page'}</option>
-						<option value={100}>{formatNumber(100)} / {t('page') || 'page'}</option>
-					</select>
+						<Select.Trigger
+							aria-label={t('rows_per_page') || 'Rows per page'}
+							class="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs font-semibold"
+						>
+							{formatNumber(pageSize)} / {t('page') || 'page'}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="20" label={`${formatNumber(20)} / ${t('page') || 'page'}`}>{formatNumber(20)} / {t('page') || 'page'}</Select.Item>
+							<Select.Item value="50" label={`${formatNumber(50)} / ${t('page') || 'page'}`}>{formatNumber(50)} / {t('page') || 'page'}</Select.Item>
+							<Select.Item value="100" label={`${formatNumber(100)} / ${t('page') || 'page'}`}>{formatNumber(100)} / {t('page') || 'page'}</Select.Item>
+						</Select.Content>
+					</Select.Root>
 				</div>
 
 				{#if totalPages > 1}
