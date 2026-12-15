@@ -25,7 +25,7 @@ const maxCatalogAssistImageBytes = 4 << 20 // 4 MB
 
 // CatalogAssistRequest is the payload for POST /api/v1/ai/catalog-assist.
 type CatalogAssistRequest struct {
-	EntityType  string `json:"entity_type"`            // "product" | "category"
+	EntityType  string `json:"entity_type"`            // "product" | "category" | "cuisine"
 	RawText     string `json:"raw_text,omitempty"`     // 2-3 keywords or rough draft
 	ImageURL    string `json:"image_url,omitempty"`    // uploaded/external image URL
 	ImageBase64 string `json:"image_base64,omitempty"` // optional data-URI or raw base64
@@ -37,10 +37,14 @@ type CatalogAssistRequest struct {
 // CatalogAssistResponse is the strict structured JSON returned to Admin & Merchant catalog forms.
 type CatalogAssistResponse struct {
 	Title               string   `json:"title"`
+	NameBn              string   `json:"name_bn,omitempty"`
 	Description         string   `json:"description"`
 	SuggestedTags       []string `json:"suggested_tags"`
 	SuggestedAllergens  []string `json:"suggested_allergens"`
 	SuggestedSpiceLevel string   `json:"suggested_spice_level,omitempty"`
+	MetaTitle           string   `json:"meta_title,omitempty"`
+	MetaDescription     string   `json:"meta_description,omitempty"`
+	MetaKeywords        []string `json:"meta_keywords,omitempty"`
 	ModelUsed           string   `json:"model_used"`
 	Mode                string   `json:"mode"` // "text" | "vision" | "hybrid"
 	Cached              bool     `json:"cached"`
@@ -265,14 +269,26 @@ func titleCaseSimple(s string) string {
 func buildFallbackCatalogAssist(entityType, rawText, bucket string, isBn bool) CatalogAssistResponse {
 	baseTitle := titleCaseSimple(rawText)
 	if baseTitle == "" {
-		if entityType == "category" {
+		if entityType == "cuisine" {
+			baseTitle = "Signature Cuisine"
+		} else if entityType == "category" {
 			baseTitle = "Featured Collection"
 		} else {
 			baseTitle = "Featured Item"
 		}
 	}
 	desc := fmt.Sprintf("Freshly curated %s available for fast delivery.", baseTitle)
-	if entityType == "category" {
+	metaTitle := ""
+	metaDesc := ""
+	var metaKeywords []string
+	var suggestedTags []string
+	if entityType == "cuisine" {
+		desc = fmt.Sprintf("Explore authentic %s dishes crafted with traditional spices, fresh ingredients, and signature local flavors.", baseTitle)
+		metaTitle = fmt.Sprintf("Best %s Restaurants & Food Delivery | KAZI", baseTitle)
+		metaDesc = fmt.Sprintf("Order authentic %s food online for fast delivery. Discover top-rated %s restaurants and signature dishes near you.", baseTitle, baseTitle)
+		metaKeywords = []string{strings.ToLower(baseTitle), strings.ToLower(baseTitle) + " food", strings.ToLower(baseTitle) + " delivery", "restaurants"}
+		suggestedTags = []string{"Signature Mains", "Starters & Snacks", "Combos", "Desserts & Drinks"}
+	} else if entityType == "category" {
 		desc = fmt.Sprintf("Explore our curated %s selection.", baseTitle)
 	} else if bucket == "pharmacy" {
 		desc = fmt.Sprintf("%s — check packaging label for usage directions and pack details.", baseTitle)
@@ -282,11 +298,17 @@ func buildFallbackCatalogAssist(entityType, rawText, bucket string, isBn bool) C
 	if isBn {
 		desc = fmt.Sprintf("%s — মানসম্মত ও নির্ভরযোগ্য পণ্য, দ্রুত ডেলিভারির জন্য প্রস্তুত।", baseTitle)
 	}
+	if suggestedTags == nil {
+		suggestedTags = []string{}
+	}
 	return CatalogAssistResponse{
 		Title:              baseTitle,
 		Description:        desc,
-		SuggestedTags:      []string{},
+		SuggestedTags:      suggestedTags,
 		SuggestedAllergens: []string{},
+		MetaTitle:          metaTitle,
+		MetaDescription:    metaDesc,
+		MetaKeywords:       metaKeywords,
 		ModelUsed:          "fallback",
 	}
 }
@@ -301,7 +323,17 @@ func buildCatalogAssistSystemPrompt(entityType, bucket, countryCode, tone string
 	}
 
 	var verticalRule string
-	if entityType == "category" {
+	if entityType == "cuisine" {
+		verticalRule = `You are a culinary editorial & SEO specialist for a food delivery superapp.
+- title: clean, canonical cuisine name (1-3 words, e.g. "Bangladeshi", "Italian", "Thai").
+- name_bn: natural Bengali (Bangla) translation of the cuisine name (e.g. "বাংলাদেশি", "ইতালিয়ান").
+- description: 2 rich, appetizing sentences (max 200 characters) describing culinary origin, signature flavors, and cooking style.
+- suggested_tags: 4-6 authentic signature menu categories or popular dish types for this cuisine (e.g. for Italian: ["Wood-Fired Pizza", "Fresh Pasta", "Risotto", "Antipasti", "Tiramisu"]; for Bangladeshi: ["Kacchi Biryani", "Bhuna & Curry", "Vorta & Bhaji", "Kebab & Grill", "Mishti"]).
+- meta_title: SEO title under 60 characters (e.g. "Best Italian Food & Restaurants Near You | KAZI").
+- meta_description: compelling SEO meta description under 155 characters.
+- meta_keywords: 4-6 concise lowercase SEO keywords.
+- suggested_allergens: MUST be an empty array [].`
+	} else if entityType == "category" {
 		verticalRule = `You are creating a clean storefront Category title and short customer-facing subtitle.
 - title: 2 to 4 words, concise and scannable.
 - description: 1 short sentence (max 110 characters) explaining what customers will find inside.
@@ -361,10 +393,14 @@ func buildCatalogAssistSystemPrompt(entityType, bucket, countryCode, tone string
 Return ONLY a raw, valid JSON object with NO markdown fences and these exact keys:
 {
   "title": "string",
+  "name_bn": "string (optional Bengali name for cuisines)",
   "description": "string",
   "suggested_tags": ["string"],
   "suggested_allergens": ["string"],
-  "suggested_spice_level": "none|mild|medium|hot|extra_hot"
+  "suggested_spice_level": "none|mild|medium|hot|extra_hot",
+  "meta_title": "string (optional SEO title)",
+  "meta_description": "string (optional SEO description)",
+  "meta_keywords": ["string"]
 }`, langRule, toneLine, verticalRule)
 }
 
@@ -372,7 +408,7 @@ Return ONLY a raw, valid JSON object with NO markdown fences and these exact key
 func (s *AIService) GenerateCatalogAssist(ctx context.Context, req CatalogAssistRequest) (*CatalogAssistResponse, error) {
 	start := time.Now()
 	entityType := strings.ToLower(strings.TrimSpace(req.EntityType))
-	if entityType != "category" {
+	if entityType != "category" && entityType != "cuisine" {
 		entityType = "product"
 	}
 	rawText := strings.TrimSpace(req.RawText)
@@ -443,20 +479,36 @@ func (s *AIService) GenerateCatalogAssist(ctx context.Context, req CatalogAssist
 			cleaned := stripMarkdownFences(rawOut)
 			var parsed struct {
 				Title               string   `json:"title"`
+				NameBn              string   `json:"name_bn"`
 				Description         string   `json:"description"`
 				SuggestedTags       []string `json:"suggested_tags"`
 				SuggestedAllergens  []string `json:"suggested_allergens"`
 				SuggestedSpiceLevel string   `json:"suggested_spice_level"`
+				MetaTitle           string   `json:"meta_title"`
+				MetaDescription     string   `json:"meta_description"`
+				MetaKeywords        []string `json:"meta_keywords"`
 			}
 			if jErr := json.Unmarshal([]byte(cleaned), &parsed); jErr == nil && (strings.TrimSpace(parsed.Title) != "" || strings.TrimSpace(parsed.Description) != "") {
 				if strings.TrimSpace(parsed.Title) != "" {
 					result.Title = strings.TrimSpace(parsed.Title)
+				}
+				if strings.TrimSpace(parsed.NameBn) != "" {
+					result.NameBn = strings.TrimSpace(parsed.NameBn)
 				}
 				if strings.TrimSpace(parsed.Description) != "" {
 					result.Description = strings.TrimSpace(parsed.Description)
 				}
 				if parsed.SuggestedTags != nil {
 					result.SuggestedTags = parsed.SuggestedTags
+				}
+				if strings.TrimSpace(parsed.MetaTitle) != "" {
+					result.MetaTitle = strings.TrimSpace(parsed.MetaTitle)
+				}
+				if strings.TrimSpace(parsed.MetaDescription) != "" {
+					result.MetaDescription = strings.TrimSpace(parsed.MetaDescription)
+				}
+				if len(parsed.MetaKeywords) > 0 {
+					result.MetaKeywords = parsed.MetaKeywords
 				}
 				if bucket == "food" && entityType == "product" && parsed.SuggestedAllergens != nil {
 					result.SuggestedAllergens = parsed.SuggestedAllergens

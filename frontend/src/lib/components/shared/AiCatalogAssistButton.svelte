@@ -7,10 +7,14 @@
 
 	export interface CatalogAssistResult {
 		title: string;
+		name_bn?: string;
 		description: string;
 		suggested_tags: string[];
 		suggested_allergens: string[];
 		suggested_spice_level?: SpiceLevelValue;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 		mode?: 'text' | 'vision' | 'hybrid';
 	}
 
@@ -27,7 +31,7 @@
 		onApply,
 		onUndo
 	}: {
-		entityType: 'product' | 'category';
+		entityType: 'product' | 'category' | 'cuisine';
 		currentTitle?: string;
 		currentDescription?: string;
 		currentTags?: string[];

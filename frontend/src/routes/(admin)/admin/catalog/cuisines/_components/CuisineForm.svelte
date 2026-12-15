@@ -16,6 +16,9 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
+	import AiCatalogAssistButton, {
+		type CatalogAssistResult
+	} from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -144,6 +147,7 @@
 	});
 
 	let name = $state('');
+	let nameBn = $state('');
 	let slug = $state('');
 	let description = $state('');
 	let metaTitle = $state('');
@@ -178,6 +182,7 @@
 
 		if (mode === 'edit' && initial) {
 			name = resolveLocalized(initial, 'name', 'en') || initial.name || '';
+			nameBn = initial.name_bn || '';
 			slug = initial.slug || '';
 			description = resolveLocalized(initial, 'description', 'en') || initial.description || '';
 			metaTitle = initial.meta_title || '';
@@ -261,6 +266,29 @@
 		}
 	}
 
+	function applyAiCuisineAssist(res: CatalogAssistResult) {
+		if (res.title?.trim() && !name.trim()) name = res.title.trim();
+		if (res.name_bn?.trim()) nameBn = res.name_bn.trim();
+		if (res.description?.trim()) description = res.description.trim();
+		if (res.meta_title?.trim()) metaTitle = res.meta_title.trim();
+		if (res.meta_description?.trim()) metaDescription = res.meta_description.trim();
+		if (Array.isArray(res.meta_keywords) && res.meta_keywords.length > 0) {
+			metaKeywords = res.meta_keywords.map((k) => k.trim()).filter(Boolean);
+		}
+		if (Array.isArray(res.suggested_tags) && res.suggested_tags.length > 0) {
+			const existing = new Set(suggestions.map((s) => s.category_name.toLowerCase()));
+			const next = [...suggestions];
+			for (const tag of res.suggested_tags) {
+				const clean = tag.trim();
+				if (clean && !existing.has(clean.toLowerCase())) {
+					existing.add(clean.toLowerCase());
+					next.push({ category_name: clean, category_name_bn: '', sort_order: next.length + 1 });
+				}
+			}
+			suggestions = next;
+		}
+	}
+
 	async function handleSubmit() {
 		const nextErrors: FieldErrors = {};
 		const trimmedName = name.trim();
@@ -283,7 +311,7 @@
 		try {
 			await onsubmit({
 				name: trimmedName,
-				name_bn: initial?.name_bn ?? '',
+				name_bn: nameBn.trim() || initial?.name_bn || '',
 				slug: slug.trim(),
 				icon_url: iconUrl.trim(),
 				cover_url: coverUrl.trim(),
@@ -330,20 +358,29 @@
 >
 	{#snippet main()}
 		<!-- Core Information -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
 				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
 					<UtensilsCrossed class="h-4 w-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-black text-slate-900">Cuisine Details</h2>
-					<p class="text-xs text-slate-500">Shown on Food & Cuisines filters and restaurant profiles</p>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">Cuisine Details</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400">Shown on Food & Cuisines filters and restaurant profiles</p>
 				</div>
 			</div>
 
+			<AiCatalogAssistButton
+				entityType="cuisine"
+				currentTitle={name}
+				currentDescription={description}
+				imageUrl={coverUrl || iconUrl}
+				serviceSlug="food"
+				onApply={applyAiCuisineAssist}
+			/>
+
 			<div class="space-y-4">
 				<div data-field="name">
-					<label for="cuisine-name" class="mb-1.5 block text-xs font-bold text-slate-700">
+					<label for="cuisine-name" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
 						Name <span class="text-rose-500">*</span>
 					</label>
 					<Input
@@ -351,7 +388,7 @@
 						bind:value={name}
 						oninput={() => clearFieldError('name')}
 						placeholder="e.g. Bangladeshi, Biryani, Italian"
-						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900 {fieldErrorClass(Boolean(fieldErrors.name))}"
+						class="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.name))}"
 						required
 					/>
 					{#if fieldErrors.name}
@@ -438,27 +475,32 @@
 		</section>
 
 		<!-- Media & Visuals -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
 					<ImageIcon class="h-4 w-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-black text-slate-900">Icon & Cover Banner</h2>
-					<p class="text-xs text-slate-500">Upload images or provide direct image URLs</p>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">Icon & Cover Banner</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400">Upload images or provide direct image URLs</p>
 				</div>
 			</div>
 
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				{#each [
-					{ k: 'icon' as const, label: 'Icon Image', id: 'cuisine-icon' },
-					{ k: 'cover' as const, label: 'Cover Banner', id: 'cuisine-cover' }
+					{ k: 'icon' as const, label: 'Icon Image', hint: 'Recommended: 256 × 256 px (1:1)', id: 'cuisine-icon' },
+					{ k: 'cover' as const, label: 'Cover Banner', hint: 'Recommended: 1200 × 400 px (3:1)', id: 'cuisine-cover' }
 				] as field (field.k)}
 					{@const currentUrl = field.k === 'icon' ? iconUrl : coverUrl}
 					<div class="space-y-2">
-						<label for={field.id} class="block text-xs font-bold text-slate-700">
-							{field.label}
-						</label>
+						<div class="flex flex-wrap items-center justify-between gap-1">
+							<label for={field.id} class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+								{field.label}
+							</label>
+							<span class="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
+								{field.hint}
+							</span>
+						</div>
 						<div class="flex items-center gap-2">
 							{#if currentUrl}
 								<img
@@ -500,14 +542,14 @@
 		</section>
 
 		<!-- Suggested Menu Categories -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
 					<Tag class="h-4 w-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-black text-slate-900">Suggested Menu Categories</h2>
-					<p class="text-xs text-slate-500">Auto-suggested to merchants who select this cuisine</p>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">Suggested Menu Categories</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400">Auto-suggested to merchants who select this cuisine</p>
 				</div>
 			</div>
 
@@ -569,10 +611,10 @@
 
 	{#snippet sidebar()}
 		<!-- Accent Color -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
 				<Palette class="h-4 w-4 text-[#5B4DFF]" />
-				<h2 class="text-sm font-black text-slate-900">Theme Accent</h2>
+				<h2 class="text-sm font-black text-slate-900 dark:text-white">Theme Accent</h2>
 			</div>
 
 			<div data-field="color_hex">
@@ -600,33 +642,33 @@
 		</section>
 
 		<!-- Status & Visibility -->
-		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
 				<Sparkles class="h-4 w-4 text-[#5B4DFF]" />
-				<h2 class="text-sm font-black text-slate-900">Visibility & Status</h2>
+				<h2 class="text-sm font-black text-slate-900 dark:text-white">Visibility & Status</h2>
 			</div>
 
 			<div class="space-y-3">
-				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 p-3">
 					<div>
-						<p class="text-xs font-bold text-slate-900">Active</p>
-						<p class="text-[11px] text-slate-500">
+						<p class="text-xs font-bold text-slate-900 dark:text-white">Active</p>
+						<p class="text-[11px] text-slate-500 dark:text-slate-400">
 							{isActive ? 'Visible in storefront and merchant signup' : 'Hidden from storefront'}
 						</p>
 					</div>
 					<Switch bind:checked={isActive} />
 				</div>
 
-				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 p-3">
 					<div>
-						<p class="text-xs font-bold text-slate-900">Featured Cuisine</p>
-						<p class="text-[11px] text-slate-500">Highlight in homepage discovery carousel</p>
+						<p class="text-xs font-bold text-slate-900 dark:text-white">Featured Cuisine</p>
+						<p class="text-[11px] text-slate-500 dark:text-slate-400">Highlight in homepage discovery carousel</p>
 					</div>
 					<Switch bind:checked={isFeatured} />
 				</div>
 			</div>
 
-			<div class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500 flex items-start gap-2">
+			<div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-[11px] text-slate-500 dark:text-slate-300 flex items-start gap-2">
 				<Layers class="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
 				<span>Cuisines are scoped to the Food & Cuisines vertical.</span>
 			</div>

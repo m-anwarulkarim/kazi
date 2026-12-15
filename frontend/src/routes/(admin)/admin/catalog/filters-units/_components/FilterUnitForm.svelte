@@ -2,13 +2,20 @@
 	import {
 		FolderPlus,
 		Globe,
+		Image as ImageIcon,
 		Layers,
+		Loader2,
 		Ruler,
 		SlidersHorizontal,
-		Tag
+		Tag,
+		Upload,
+		X
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
+	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -36,7 +43,11 @@
 		filter_type: string;
 		tag_value: string;
 		icon_name: string;
+		image_url?: string;
 		vertical_slug?: string;
+		meta_title?: string;
+		meta_description?: string;
+		meta_keywords?: string[];
 		sort_order: number;
 		is_active: boolean;
 	}
@@ -66,12 +77,17 @@
 		| {
 				kind: 'filter';
 				data: {
+					slug: string;
 					label: string;
 					label_bn: string;
 					filter_type: 'dietary' | 'attribute' | 'sort';
 					tag_value: string;
 					icon_name: string;
+					image_url: string;
 					vertical_slug: string;
+					meta_title: string;
+					meta_description: string;
+					meta_keywords: string[];
 					sort_order: number;
 					is_active: boolean;
 				};
@@ -127,13 +143,20 @@
 	let kind = $state<EntityKind>('filter');
 
 	// Filter fields
+	let filterSlug = $state('');
 	let filterLabel = $state('');
 	let filterType = $state<'dietary' | 'attribute' | 'sort'>('dietary');
 	let filterTagValue = $state('');
 	let filterIconName = $state('');
+	let filterImageUrl = $state('');
 	let filterVerticalSlug = $state('');
+	let filterMetaTitle = $state('');
+	let filterMetaDescription = $state('');
+	let filterMetaKeywords = $state<string[]>([]);
 	let filterSortOrder = $state(10);
 	let filterIsActive = $state(true);
+	let uploadingBadge = $state(false);
+	let badgeInputEl = $state<HTMLInputElement | null>(null);
 
 	// Unit fields
 	let unitGroupId = $state('');
@@ -168,6 +191,7 @@
 		kind = initialKind;
 
 		if (mode === 'edit' && initialKind === 'filter' && initialFilter) {
+			filterSlug = initialFilter.slug || '';
 			filterLabel = resolveLocalized(initialFilter, 'label', 'en') || initialFilter.label || '';
 			filterType =
 				initialFilter.filter_type === 'attribute' || initialFilter.filter_type === 'sort'
@@ -175,7 +199,13 @@
 					: 'dietary';
 			filterTagValue = initialFilter.tag_value || '';
 			filterIconName = initialFilter.icon_name || '';
+			filterImageUrl = initialFilter.image_url || '';
 			filterVerticalSlug = initialFilter.vertical_slug || '';
+			filterMetaTitle = initialFilter.meta_title || '';
+			filterMetaDescription = initialFilter.meta_description || '';
+			filterMetaKeywords = Array.isArray(initialFilter.meta_keywords)
+				? [...initialFilter.meta_keywords]
+				: [];
 			filterSortOrder = initialFilter.sort_order ?? 10;
 			filterIsActive = initialFilter.is_active ?? true;
 			initializedKey = key;
@@ -242,6 +272,29 @@
 					: 'Create Unit Group'
 	);
 
+	async function handleBadgeUpload(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		uploadingBadge = true;
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const res = await api.upload<{ url: string }>('/upload?folder=filters', fd);
+			if (res.success && res.data?.url) {
+				filterImageUrl = res.data.url;
+				toast.success('Filter badge image uploaded.');
+			} else {
+				toast.error(res.error || res.message || 'Upload failed.');
+			}
+		} catch (err: any) {
+			toast.error(err?.message || 'Upload failed.');
+		} finally {
+			uploadingBadge = false;
+			input.value = '';
+		}
+	}
+
 	async function handleSubmit() {
 		const nextErrors: FieldErrors = {};
 
@@ -260,12 +313,17 @@
 				await onsubmit({
 					kind: 'filter',
 					data: {
+						slug: filterSlug.trim(),
 						label: filterLabel.trim(),
 						label_bn: initialFilter?.label_bn ?? '',
 						filter_type: filterType,
 						tag_value: filterTagValue.trim(),
 						icon_name: filterIconName.trim(),
+						image_url: filterImageUrl.trim(),
 						vertical_slug: filterVerticalSlug.trim(),
+						meta_title: filterMetaTitle.trim(),
+						meta_description: filterMetaDescription.trim(),
+						meta_keywords: filterMetaKeywords,
 						sort_order: Math.max(0, Number(filterSortOrder) || 0),
 						is_active: filterIsActive
 					}
@@ -501,8 +559,79 @@
 							/>
 						</div>
 					</div>
+
+					<!-- Optional Badge / Sign Image Upload -->
+					<div class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<span class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+								Badge / Sign Image (Optional)
+							</span>
+							<span class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+								Recommended: 128 × 128 px (1:1), PNG / SVG / WebP with transparent background
+							</span>
+						</div>
+						<div class="flex flex-wrap items-center gap-3">
+							<div class="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 shrink-0">
+								{#if filterImageUrl.trim()}
+									<img
+										src={mediaUrl(filterImageUrl)}
+										alt={filterLabel || 'Filter badge'}
+										class="h-full w-full object-contain p-1"
+									/>
+									<button
+										type="button"
+										onclick={() => (filterImageUrl = '')}
+										class="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/80 text-white hover:bg-rose-600 cursor-pointer"
+										aria-label="Clear badge image"
+									>
+										<X class="h-2.5 w-2.5" />
+									</button>
+								{:else}
+									<ImageIcon class="h-5 w-5 text-slate-400" />
+								{/if}
+							</div>
+							<div class="flex-1 min-w-[220px] flex flex-wrap items-center gap-2">
+								<input
+									bind:this={badgeInputEl}
+									type="file"
+									accept="image/png,image/jpeg,image/webp,image/svg+xml"
+									class="hidden"
+									onchange={handleBadgeUpload}
+								/>
+								<button
+									type="button"
+									disabled={uploadingBadge}
+									onclick={() => badgeInputEl?.click()}
+									class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+								>
+									{#if uploadingBadge}
+										<Loader2 class="h-3.5 w-3.5 animate-spin" />
+										<span>Uploading...</span>
+									{:else}
+										<Upload class="h-3.5 w-3.5" />
+										<span>Upload Sign</span>
+									{/if}
+								</button>
+								<Input
+									bind:value={filterImageUrl}
+									placeholder="Or paste badge image URL (e.g. Halal sign, Veg icon)..."
+									class="h-10 flex-1 min-w-[180px] rounded-xl border-slate-200 bg-slate-50/70 text-xs"
+								/>
+							</div>
+						</div>
+					</div>
 				</div>
 			</section>
+
+			<SeoMetadataSection
+				bind:slug={filterSlug}
+				bind:metaTitle={filterMetaTitle}
+				bind:metaDescription={filterMetaDescription}
+				bind:metaKeywords={filterMetaKeywords}
+				sourceName={filterLabel}
+				urlPrefix="/filters/"
+				defaultOpen={true}
+			/>
 		{:else if kind === 'unit'}
 			<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
 				<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">

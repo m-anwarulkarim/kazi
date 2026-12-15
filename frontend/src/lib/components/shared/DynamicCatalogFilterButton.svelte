@@ -8,12 +8,14 @@
     filter_type: string; // dietary | attribute | sort
     tag_value: string;
     icon_name?: string;
+    image_url?: string;
     vertical_slug?: string;
   }
 </script>
 
 <script lang="ts">
   import { api } from "$lib/api";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { resolveLocalized } from "$lib/utils/localized-field";
   import {
@@ -50,6 +52,7 @@
   let open = $state(false);
   let filters = $state<CatalogFilterItem[]>([]);
   let loaded = $state(false);
+  let failedImages = $state<Record<string, boolean>>({});
 
   $effect(() => {
     const v = (vertical || "").trim();
@@ -238,7 +241,16 @@
                     : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}"
                 >
                   <span class="flex items-center gap-2 min-w-0">
-                    <Icon class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    {#if f.image_url && !failedImages[f.id]}
+                      <img
+                        src={mediaUrl(f.image_url)}
+                        alt={displayLabel}
+                        onerror={() => (failedImages = { ...failedImages, [f.id]: true })}
+                        class="w-4 h-4 rounded-sm object-contain shrink-0"
+                      />
+                    {:else}
+                      <Icon class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    {/if}
                     <span class="truncate">{displayLabel}</span>
                   </span>
                   {#if active}

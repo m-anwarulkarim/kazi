@@ -22,11 +22,15 @@ type CatalogFilter struct {
 	Label        string      `gorm:"size:100;not null" json:"label"`
 	LabelBn      string      `gorm:"size:100" json:"label_bn"`
 	FilterType   string      `gorm:"size:30;default:'dietary'" json:"filter_type"` // dietary | attribute | sort
-	TagValue     string      `gorm:"size:80;not null" json:"tag_value"`
-	IconName     string      `gorm:"size:50;default:'sparkles'" json:"icon_name"`
-	VerticalSlug string      `gorm:"size:60;default:''" json:"vertical_slug"` // '' = Global (all verticals)
-	Translations models.JSON `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
-	SortOrder    int         `gorm:"default:0" json:"sort_order"`
+	TagValue        string           `gorm:"size:80;not null" json:"tag_value"`
+	IconName        string           `gorm:"size:50;default:'sparkles'" json:"icon_name"`
+	ImageURL        string           `gorm:"size:500;column:image_url" json:"image_url,omitempty"`
+	VerticalSlug    string           `gorm:"size:60;default:''" json:"vertical_slug"` // '' = Global (all verticals)
+	Translations    models.JSON      `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	MetaTitle       string           `gorm:"size:160;column:meta_title" json:"meta_title,omitempty"`
+	MetaDescription string           `gorm:"type:text;column:meta_description" json:"meta_description,omitempty"`
+	MetaKeywords    models.StringArr `gorm:"type:text[];column:meta_keywords;default:'{}'" json:"meta_keywords,omitempty"`
+	SortOrder       int              `gorm:"default:0" json:"sort_order"`
 	IsActive     bool        `gorm:"default:true" json:"is_active"`
 	CreatedAt    time.Time   `json:"created_at"`
 	UpdatedAt    time.Time   `json:"updated_at"`
@@ -75,6 +79,10 @@ func (h *Handler) RegisterCatalogFiltersAndUnitsRoutes(
 	if h.db != nil {
 		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS vertical_slug VARCHAR(60) NOT NULL DEFAULT ''`).Error
 		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS image_url VARCHAR(500)`).Error
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS meta_title VARCHAR(160)`).Error
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS meta_description TEXT`).Error
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS meta_keywords TEXT[] NOT NULL DEFAULT '{}'`).Error
 		_ = h.db.Exec(`ALTER TABLE product_unit_groups ADD COLUMN IF NOT EXISTS vertical_slug VARCHAR(60) NOT NULL DEFAULT ''`).Error
 		_ = h.db.Exec(`ALTER TABLE product_unit_groups ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
 	}
@@ -140,16 +148,20 @@ func (h *Handler) AdminListCatalogFilters(w http.ResponseWriter, r *http.Request
 
 func (h *Handler) AdminCreateCatalogFilter(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Slug         string          `json:"slug"`
-		Label        string          `json:"label"`
-		LabelBn      string          `json:"label_bn"`
-		FilterType   string          `json:"filter_type"`
-		TagValue     string          `json:"tag_value"`
-		IconName     string          `json:"icon_name"`
-		VerticalSlug string          `json:"vertical_slug"`
-		Translations json.RawMessage `json:"translations"`
-		SortOrder    int             `json:"sort_order"`
-		IsActive     *bool           `json:"is_active"`
+		Slug            string          `json:"slug"`
+		Label           string          `json:"label"`
+		LabelBn         string          `json:"label_bn"`
+		FilterType      string          `json:"filter_type"`
+		TagValue        string          `json:"tag_value"`
+		IconName        string          `json:"icon_name"`
+		ImageURL        string          `json:"image_url"`
+		VerticalSlug    string          `json:"vertical_slug"`
+		Translations    json.RawMessage `json:"translations"`
+		MetaTitle       string          `json:"meta_title"`
+		MetaDescription string          `json:"meta_description"`
+		MetaKeywords    []string        `json:"meta_keywords"`
+		SortOrder       int             `json:"sort_order"`
+		IsActive        *bool           `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -179,16 +191,20 @@ func (h *Handler) AdminCreateCatalogFilter(w http.ResponseWriter, r *http.Reques
 
 	trBytes := localize.MergeTranslation(nil, map[string]string{"label": req.Label}, req.Translations)
 	item := CatalogFilter{
-		Slug:         req.Slug,
-		Label:        req.Label,
-		LabelBn:      localize.ResolveBnField(req.Label, strings.TrimSpace(req.LabelBn), "", false),
-		FilterType:   req.FilterType,
-		TagValue:     strings.TrimSpace(req.TagValue),
-		IconName:     strings.TrimSpace(req.IconName),
-		VerticalSlug: strings.ToLower(strings.TrimSpace(req.VerticalSlug)),
-		Translations: models.JSON(trBytes),
-		SortOrder:    req.SortOrder,
-		IsActive:     active,
+		Slug:            strings.ToLower(strings.TrimSpace(req.Slug)),
+		Label:           req.Label,
+		LabelBn:         localize.ResolveBnField(req.Label, strings.TrimSpace(req.LabelBn), "", false),
+		FilterType:      req.FilterType,
+		TagValue:        strings.TrimSpace(req.TagValue),
+		IconName:        strings.TrimSpace(req.IconName),
+		ImageURL:        strings.TrimSpace(req.ImageURL),
+		VerticalSlug:    strings.ToLower(strings.TrimSpace(req.VerticalSlug)),
+		Translations:    models.JSON(trBytes),
+		MetaTitle:       strings.TrimSpace(req.MetaTitle),
+		MetaDescription: strings.TrimSpace(req.MetaDescription),
+		MetaKeywords:    models.StringArr(req.MetaKeywords),
+		SortOrder:       req.SortOrder,
+		IsActive:        active,
 	}
 	if err := h.db.WithContext(r.Context()).Create(&item).Error; err != nil {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Failed to create filter: %v", err))
@@ -209,15 +225,20 @@ func (h *Handler) AdminUpdateCatalogFilter(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req struct {
-		Label        *string         `json:"label"`
-		LabelBn      *string         `json:"label_bn"`
-		FilterType   *string         `json:"filter_type"`
-		TagValue     *string         `json:"tag_value"`
-		IconName     *string         `json:"icon_name"`
-		VerticalSlug *string         `json:"vertical_slug"`
-		Translations json.RawMessage `json:"translations"`
-		SortOrder    *int            `json:"sort_order"`
-		IsActive     *bool           `json:"is_active"`
+		Slug            *string         `json:"slug"`
+		Label           *string         `json:"label"`
+		LabelBn         *string         `json:"label_bn"`
+		FilterType      *string         `json:"filter_type"`
+		TagValue        *string         `json:"tag_value"`
+		IconName        *string         `json:"icon_name"`
+		ImageURL        *string         `json:"image_url"`
+		VerticalSlug    *string         `json:"vertical_slug"`
+		Translations    json.RawMessage `json:"translations"`
+		MetaTitle       *string         `json:"meta_title"`
+		MetaDescription *string         `json:"meta_description"`
+		MetaKeywords    *[]string       `json:"meta_keywords"`
+		SortOrder       *int            `json:"sort_order"`
+		IsActive        *bool           `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -240,11 +261,26 @@ func (h *Handler) AdminUpdateCatalogFilter(w http.ResponseWriter, r *http.Reques
 	if req.TagValue != nil && *req.TagValue != "" {
 		item.TagValue = strings.TrimSpace(*req.TagValue)
 	}
+	if req.Slug != nil && strings.TrimSpace(*req.Slug) != "" {
+		item.Slug = strings.ToLower(strings.TrimSpace(*req.Slug))
+	}
 	if req.IconName != nil && *req.IconName != "" {
 		item.IconName = strings.TrimSpace(*req.IconName)
 	}
+	if req.ImageURL != nil {
+		item.ImageURL = strings.TrimSpace(*req.ImageURL)
+	}
 	if req.VerticalSlug != nil {
 		item.VerticalSlug = strings.ToLower(strings.TrimSpace(*req.VerticalSlug))
+	}
+	if req.MetaTitle != nil {
+		item.MetaTitle = strings.TrimSpace(*req.MetaTitle)
+	}
+	if req.MetaDescription != nil {
+		item.MetaDescription = strings.TrimSpace(*req.MetaDescription)
+	}
+	if req.MetaKeywords != nil {
+		item.MetaKeywords = models.StringArr(*req.MetaKeywords)
 	}
 	if req.SortOrder != nil {
 		item.SortOrder = *req.SortOrder

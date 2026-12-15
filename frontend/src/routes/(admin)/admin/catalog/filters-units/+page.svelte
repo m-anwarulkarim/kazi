@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { toast } from "svelte-sonner";
+  import * as Select from "$lib/components/ui/select/index.js";
   import {
     SlidersHorizontal,
     Layers,
@@ -30,6 +32,7 @@
     filter_type: string;
     tag_value: string;
     icon_name: string;
+    image_url?: string;
     vertical_slug?: string;
     sort_order: number;
     is_active: boolean;
@@ -304,19 +307,35 @@
     totalCount={activeTotalCount}
   >
     {#snippet filters()}
-      <div class="relative flex items-center">
-        <Globe class="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-        <select
-          aria-label="Filter by vertical scope"
-          bind:value={verticalFilter}
-          class="h-10 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
+      <div class="w-48">
+        <Select.Root
+          type="single"
+          value={verticalFilter}
+          onValueChange={(v) => (verticalFilter = v || "all")}
         >
-          <option value="all">All Verticals</option>
-          <option value="global">Global Only</option>
-          {#each verticals as v (v.slug)}
-            <option value={v.slug}>{v.name}</option>
-          {/each}
-        </select>
+          <Select.Trigger
+            aria-label="Filter by vertical scope"
+            class="h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-200"
+          >
+            <span class="flex items-center gap-1.5 truncate">
+              <Globe class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span class="truncate">
+                {verticalFilter === "all"
+                  ? "All Verticals"
+                  : verticalFilter === "global"
+                    ? "Global Only"
+                    : resolveVerticalLabel(verticalFilter)}
+              </span>
+            </span>
+          </Select.Trigger>
+          <Select.Content class="max-h-72 overflow-y-auto">
+            <Select.Item value="all" label="All Verticals">All Verticals</Select.Item>
+            <Select.Item value="global" label="Global Only">Global Only</Select.Item>
+            {#each verticals as v (v.slug)}
+              <Select.Item value={v.slug} label={v.name}>{v.name}</Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
       </div>
     {/snippet}
   </SearchToolbar>
@@ -337,7 +356,17 @@
           {@const scopeLabel = resolveVerticalLabel(f.vertical_slug)}
           {@const isGlobal = !(f.vertical_slug ?? "").trim()}
           <div class="p-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0">
+            <div class="flex items-center gap-3 min-w-0">
+              {#if f.image_url}
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                  <img
+                    src={mediaUrl(f.image_url)}
+                    alt={f.label}
+                    class="h-full w-full object-contain p-1"
+                  />
+                </div>
+              {/if}
+              <div class="min-w-0">
               <p class="text-xs font-black text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                 <span>{f.label}</span>
                 <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase text-slate-500">
@@ -355,6 +384,7 @@
               <p class="text-[11px] text-slate-400 mt-0.5">
                 slug: <code>{f.slug}</code> · tag: <code>{f.tag_value}</code>
               </p>
+              </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button
