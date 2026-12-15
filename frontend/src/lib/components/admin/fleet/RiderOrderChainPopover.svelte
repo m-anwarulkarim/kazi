@@ -28,6 +28,7 @@
 
 	export interface UnassignedOrderCandidate {
 		id: string;
+		kind?: 'order' | 'ride';
 		order_number: string;
 		status: string;
 		merchant_name: string;
@@ -148,7 +149,7 @@
 			const res = await api.post<{ chained?: boolean; route_sequence?: number }>(
 				'/admin/dispatch/assign',
 				{
-					entity_type: 'order',
+					entity_type: order.kind === 'ride' ? 'ride' : 'order',
 					entity_id: order.id,
 					driver_id: rider.id,
 					force_offline: true

@@ -54,6 +54,35 @@ export interface InspectorActiveJob {
 	href: string;
 }
 
+export interface RiderPlannedWaypoint {
+	id: string;
+	zone_id?: string | null;
+	label: string;
+	note?: string;
+	lat: number;
+	lng: number;
+	sequence_order: number;
+	status: string;
+}
+
+export interface PendingMapJob {
+	id: string;
+	kind?: 'order' | 'ride';
+	order_number: string;
+	status: string;
+	merchant_name: string;
+	customer_name: string;
+	delivery_address: string;
+	pickup_lat?: number | null;
+	pickup_lng?: number | null;
+	dropoff_lat?: number | null;
+	dropoff_lng?: number | null;
+	total_amount: number;
+	currency: string;
+	item_count?: number;
+	created_at: string;
+}
+
 export interface InspectorRiderData {
 	id: string;
 	user_id?: string;
@@ -71,6 +100,7 @@ export interface InspectorRiderData {
 	max_capacity?: number;
 	working_zones?: RiderWorkingZone[];
 	active_jobs?: InspectorActiveJob[];
+	planned_waypoints?: RiderPlannedWaypoint[];
 }
 
 export function sanitizeTel(phone?: string): string {

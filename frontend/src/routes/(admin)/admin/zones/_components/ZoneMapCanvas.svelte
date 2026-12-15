@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatMinorPrice, t } from '$lib/i18n/index.svelte.js';
 	import {
 		createMapBaseLayer,
 		fetchVpsRoute,
@@ -24,6 +24,12 @@
 	} from '../_lib/geo';
 	import ZoneDrawingToolbar from './ZoneDrawingToolbar.svelte';
 	import PlaceOnMapBanner from '$lib/components/admin/fleet/PlaceOnMapBanner.svelte';
+	import ChainModeBanner from '$lib/components/admin/fleet/ChainModeBanner.svelte';
+	import {
+		buildRiderRouteStops,
+		createRouteAnimator,
+		type RouteAnimator
+	} from '$lib/components/admin/fleet/route-animator';
 	import {
 		Search,
 		Plus,
@@ -43,6 +49,7 @@
 		Home,
 		MousePointerClick,
 		Info,
+		Package,
 		PackagePlus
 	} from 'lucide-svelte';
 
@@ -71,6 +78,10 @@
 	let storeMarkers: any[] = [];
 	let ridersLayer: any = null;
 	let routesLayer: any = null;
+	let animatedRouteLayer: any = null;
+	let pendingLayer: any = null;
+	let routeAnimator: RouteAnimator | null = null;
+	let lastPlayRouteTs = 0;
 	let addressesLayer: any = null;
 	let zoneLabelsLayer: any = null;
 	let transferLayer: any = null;
@@ -94,6 +105,9 @@
 	let onlineRiderCount = $derived(store.liveRiders.filter((r) => r.is_online).length);
 	let busyRiderCount = $derived(
 		store.liveRiders.filter((r) => Boolean(r.order_id) || r.status === 'busy').length
+	);
+	let chainingRider = $derived(
+		store.chainingRiderId ? store.liveRiders.find((r) => r.id === store.chainingRiderId) ?? null : null
 	);
 	let isDrawing = $derived(
 		store.activeTool === 'circle' ||
@@ -239,8 +253,8 @@
 				});
 				poly.bindTooltip(tooltipHtml, { sticky: true, direction: 'top' });
 				poly.on('click', (e: any) => {
-					// When Inspect House or 2-Click Rider Placement is active, let click fall through to map.on('click')
-					if (store.inspectAddressMode || store.placingDriver) return;
+					// When Inspect House, 2-Click Rider Placement, or Chain/Waypoint Mode is active, let click fall through to map.on('click')
+					if (store.inspectAddressMode || store.placingDriver || store.chainingRiderId) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
 						// Never hijack/teleport camera on map click — select in place
@@ -265,7 +279,7 @@
 				});
 				circle.bindTooltip(tooltipHtml, { sticky: true });
 				circle.on('click', (e: any) => {
-					if (store.inspectAddressMode || store.placingDriver) return;
+					if (store.inspectAddressMode || store.placingDriver || store.chainingRiderId) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
 						store.selectZone(z, false);
@@ -594,7 +608,9 @@
 			});
 
 			// Build multi-stop chained route (Rider -> P1 -> D1 -> P2 -> D2...) with animated flow overlay
-			if (store.showActiveRoutes || isSelected) {
+			const isAnimatedFocusRider =
+				r.id === store.inspectedRiderId || r.id === store.chainingRiderId;
+			if (!isAnimatedFocusRider && (store.showActiveRoutes || isSelected)) {
 				const currentRoutesLayer = routesLayer;
 				const riderCoords: [number, number] = [displayLat, displayLng];
 
@@ -726,6 +742,113 @@
 						.addTo(currentRoutesLayer);
 				}
 			}
+		}
+	}
+
+	function resolveRiderCoords(riderId: string): [number, number] | null {
+		const r = store.liveRiders.find((x) => x.id === riderId);
+		if (!r) return null;
+		if (
+			typeof r.lat === 'number' &&
+			typeof r.lng === 'number' &&
+			Number.isFinite(r.lat) &&
+			Number.isFinite(r.lng) &&
+			(r.lat !== 0 || r.lng !== 0)
+		) {
+			return [r.lat, r.lng];
+		}
+		if (r.zone_id) {
+			const z = store.zones.find((item) => item.id === r.zone_id);
+			if (z) {
+				const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+				const c = pts.length >= 3 ? computeCentroid(pts) : null;
+				if (c) return c;
+				if (typeof z.lat === 'number' && typeof z.lng === 'number' && Number.isFinite(z.lat) && Number.isFinite(z.lng)) {
+					return [z.lat, z.lng];
+				}
+			}
+		}
+		return null;
+	}
+
+	function renderPendingJobPins() {
+		if (!L || !map || !pendingLayer) return;
+		pendingLayer.clearLayers();
+		if (!store.showPendingJobs) return;
+
+		const targetRiderId = store.chainingRiderId ?? store.inspectedRiderId ?? store.selectedRiderId;
+		const targetRider = targetRiderId ? store.liveRiders.find((r) => r.id === targetRiderId) ?? null : null;
+
+		for (const job of store.pendingJobs) {
+			const hasPickup =
+				typeof job.pickup_lat === 'number' &&
+				typeof job.pickup_lng === 'number' &&
+				Number.isFinite(job.pickup_lat) &&
+				Number.isFinite(job.pickup_lng) &&
+				(job.pickup_lat !== 0 || job.pickup_lng !== 0);
+			const hasDrop =
+				typeof job.dropoff_lat === 'number' &&
+				typeof job.dropoff_lng === 'number' &&
+				Number.isFinite(job.dropoff_lat) &&
+				Number.isFinite(job.dropoff_lng) &&
+				(job.dropoff_lat !== 0 || job.dropoff_lng !== 0);
+			if (!hasPickup && !hasDrop) continue;
+
+			const lat = hasPickup ? (job.pickup_lat as number) : (job.dropoff_lat as number);
+			const lng = hasPickup ? (job.pickup_lng as number) : (job.dropoff_lng as number);
+			const isRide = job.kind === 'ride';
+			const bg = isRide ? '#ea580c' : '#f59e0b';
+			const svgPath = isRide
+				? '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>'
+				: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>';
+
+			const icon = L.divIcon({
+				className: 'kazi-pending-job-pin',
+				html: `<div style="position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">
+					<span style="position:absolute;inset:-4px;border-radius:9999px;background:rgba(245,158,11,0.38);animation:kazi-target-ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>
+					<div style="position:relative;width:30px;height:30px;border-radius:10px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(245,158,11,0.5);display:flex;align-items:center;justify-content:center;color:#ffffff;cursor:pointer;">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${svgPath}</svg>
+					</div>
+				</div>`,
+				iconSize: [32, 32],
+				iconAnchor: [16, 16]
+			});
+
+			const marker = L.marker([lat, lng], {
+				icon,
+				pane: 'kaziRidersPane',
+				zIndexOffset: 620
+			}).addTo(pendingLayer);
+
+			const amtText = formatMinorPrice(job.total_amount, job.currency);
+			const kindLabel = isRide ? 'Pending Ride' : 'Pending Order';
+			const tipText = store.chainingRiderId && targetRider
+				? `Click to chain #${escapeHtml(job.order_number)} onto ${escapeHtml(targetRider.name)}`
+				: `${kindLabel} #${escapeHtml(job.order_number)} · ${escapeHtml(job.merchant_name)} · ${escapeHtml(amtText)}`;
+			marker.bindTooltip(tipText, { direction: 'top', offset: [0, -14] });
+
+			const assignBtn = targetRider
+				? `<button type="button" onclick="window.__zoneAssignPendingJob('${escapeHtml(job.id)}','${escapeHtml(targetRider.id)}')" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;border:none;background:#4f46e5;color:#ffffff;font-size:11px;font-weight:800;cursor:pointer;">Assign to ${escapeHtml(targetRider.name)}</button>`
+				: `<div style="margin-top:6px;font-size:10px;color:#64748b;">Select a rider to 1-click assign</div>`;
+
+			marker.bindPopup(`<div style="min-width:205px;font-family:system-ui,sans-serif;">
+				<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+					<span style="font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:${bg};color:#fff;text-transform:uppercase;">${kindLabel}</span>
+					<strong style="font-size:11.5px;color:#059669;">${escapeHtml(amtText)}</strong>
+				</div>
+				<div style="font-weight:800;font-size:12.5px;color:#0f172a;">#${escapeHtml(job.order_number)}</div>
+				<div style="font-size:11px;color:#334155;margin-top:2px;"><strong>${escapeHtml(job.merchant_name)}</strong></div>
+				<div style="font-size:10.5px;color:#64748b;margin-top:2px;">${escapeHtml(job.delivery_address || job.customer_name)}</div>
+				${assignBtn}
+			</div>`);
+
+			marker.on('click', (ev: any) => {
+				if (store.chainingRiderId) {
+					L.DomEvent.stopPropagation(ev);
+					marker.closePopup();
+					void store.assignPendingJobToRider(job, store.chainingRiderId);
+				}
+			});
 		}
 	}
 
@@ -1274,11 +1397,14 @@
 		draftLayer = L.layerGroup().addTo(map);
 		addressesLayer = L.layerGroup().addTo(map);
 		routesLayer = L.layerGroup().addTo(map);
+		animatedRouteLayer = L.layerGroup().addTo(map);
 		pinsLayer = L.layerGroup().addTo(map);
 		storesLayer = L.layerGroup().addTo(map);
 		zoneLabelsLayer = L.layerGroup().addTo(map);
+		pendingLayer = L.layerGroup().addTo(map);
 		ridersLayer = L.layerGroup().addTo(map);
 		transferLayer = L.layerGroup().addTo(map);
+		routeAnimator = createRouteAnimator(L, map, animatedRouteLayer);
 
 		if (typeof window !== 'undefined') {
 			(window as any).__zonePlaceRiderOnMap = (riderId: string) => {
@@ -1295,6 +1421,13 @@
 			(window as any).__zoneInspectRider = (riderId: string) => {
 				map?.closePopup();
 				store.openRiderInspector(riderId, false);
+			};
+			(window as any).__zoneAssignPendingJob = (jobId: string, riderId: string) => {
+				const job = store.pendingJobs.find((p) => p.id === jobId);
+				if (job) {
+					map?.closePopup();
+					void store.assignPendingJobToRider(job, riderId);
+				}
 			};
 		}
 
@@ -1333,6 +1466,22 @@
 				store.placingDriver = null;
 				store.selectedRiderId = placing.id;
 				void store.pinpointDriverPosition(placing.id, placing.name, e.latlng.lat, e.latlng.lng, targetZone);
+				return;
+			}
+			// Chain & Waypoint Mode: click any empty spot on map to drop a Go-To Stop for the rider
+			if (store.chainingRiderId && e?.latlng) {
+				let targetZone: string | null = null;
+				const candidates = [...store.filteredZones].sort(
+					(a, b) => (a.avg_radius_km || 999) - (b.avg_radius_km || 999)
+				);
+				for (const z of candidates) {
+					const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+					if (pts.length >= 3 && pointInPolygon([e.latlng.lat, e.latlng.lng], pts)) {
+						targetZone = z.id;
+						break;
+					}
+				}
+				void store.addWaypointForRider(store.chainingRiderId, e.latlng.lat, e.latlng.lng, targetZone);
 				return;
 			}
 			// Pure-Leaflet fallback for Polygon drawing if Geoman pm is unavailable
@@ -1494,6 +1643,7 @@
 		renderDraftLayer();
 		renderReturnPointPins();
 		renderStorePins();
+		renderPendingJobPins();
 		renderLiveRidersAndRoutes();
 		renderAddressPins();
 		// Stay centered on the active country default (e.g. Dhaka / London) — never auto-snap to giant outlier polygons on load
@@ -1516,10 +1666,13 @@
 			cancelAnimationFrame(transferRafId);
 			transferRafId = null;
 		}
+		routeAnimator?.clear();
+		routeAnimator = null;
 		if (typeof window !== 'undefined') {
 			delete (window as any).__zonePlaceRiderOnMap;
 			delete (window as any).__zoneChainOrderForRider;
 			delete (window as any).__zoneInspectRider;
+			delete (window as any).__zoneAssignPendingJob;
 		}
 		if (map) {
 			map.remove();
@@ -1605,6 +1758,59 @@
 			void _transferId;
 			renderLiveRidersAndRoutes();
 		}
+	});
+
+	$effect(() => {
+		const _pending = store.pendingJobs;
+		const _showPending = store.showPendingJobs;
+		const _chaining = store.chainingRiderId;
+		const _inspected = store.inspectedRiderId;
+		const _sel = store.selectedRiderId;
+		const _riders = store.liveRiders;
+		if (mapReady) {
+			void _pending;
+			void _showPending;
+			void _chaining;
+			void _inspected;
+			void _sel;
+			void _riders;
+			renderPendingJobPins();
+		}
+	});
+
+	$effect(() => {
+		const trigger = store.playRouteTrigger;
+		const focusId = trigger?.riderId ?? store.chainingRiderId ?? store.inspectedRiderId;
+		const _riders = store.liveRiders;
+		const _jobs = store.driverActiveJobs;
+		const _showRoutes = store.showActiveRoutes;
+		if (!mapReady || !routeAnimator) return;
+		void _riders;
+		void _jobs;
+
+		if (!focusId || (!_showRoutes && !trigger && !store.chainingRiderId)) {
+			routeAnimator.clear();
+			return;
+		}
+		const rider = store.liveRiders.find((r) => r.id === focusId);
+		const coords = rider ? resolveRiderCoords(rider.id) : null;
+		if (!rider || !coords) {
+			routeAnimator.clear();
+			return;
+		}
+		const stops = buildRiderRouteStops(
+			store.driverActiveJobs[rider.id] ?? rider.active_jobs ?? [],
+			rider.planned_waypoints ?? []
+		);
+		if (stops.length === 0) {
+			routeAnimator.clear();
+			return;
+		}
+		const shouldAutoPlay = Boolean(trigger && trigger.ts !== lastPlayRouteTs);
+		if (trigger && trigger.ts !== lastPlayRouteTs) {
+			lastPlayRouteTs = trigger.ts;
+		}
+		void routeAnimator.renderAndAnimate(coords[0], coords[1], stops, { autoPlay: shouldAutoPlay });
 	});
 
 	// Smooth cycling-rider transfer animation while rider zone reassignment is saving
@@ -1717,13 +1923,15 @@
 	$effect(() => {
 		const _inspect = store.inspectAddressMode;
 		const _placing = store.placingDriver;
+		const _chaining = store.chainingRiderId;
 		const _tool = store.activeTool;
 		if (mapReady && map) {
 			void _inspect;
 			void _placing;
+			void _chaining;
 			void _tool;
 			const container = map.getContainer();
-			if (store.placingDriver) {
+			if (store.placingDriver || store.chainingRiderId) {
 				container.style.cursor = 'crosshair';
 			} else if (store.activeTool === 'select') {
 				container.style.cursor = store.inspectAddressMode ? 'crosshair' : '';
@@ -1779,7 +1987,7 @@
 
 <div class="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
 	<!-- Leaflet Map Root -->
-	<div bind:this={mapEl} class="h-full w-full z-0 {store.placingDriver ? '[&_*]:!cursor-crosshair' : ''}"></div>
+	<div bind:this={mapEl} class="h-full w-full z-0 {store.placingDriver || store.chainingRiderId ? '[&_*]:!cursor-crosshair' : ''}"></div>
 
 	{#if store.placingDriver}
 		<div class="pointer-events-none absolute top-15 right-3 left-3 z-[520] flex justify-center">
@@ -1788,6 +1996,15 @@
 					riderName={store.placingDriver.name}
 					currentZoneLabel={store.placingDriver.currentZoneLabel}
 					onCancel={() => store.cancelPlaceDriverOnMap()}
+				/>
+			</div>
+		</div>
+	{:else if chainingRider}
+		<div class="pointer-events-none absolute top-15 right-3 left-3 z-[520] flex justify-center">
+			<div class="w-full max-w-2xl">
+				<ChainModeBanner
+					riderName={chainingRider.name}
+					onDone={() => store.cancelChainOnMap()}
 				/>
 			</div>
 		</div>
@@ -2033,6 +2250,21 @@
 
 			<button
 				type="button"
+				onclick={() => {
+					store.showPendingJobs = !store.showPendingJobs;
+					if (store.showPendingJobs) void store.loadLiveRiders();
+				}}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showPendingJobs
+					? 'bg-amber-500 text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Toggle unassigned pending orders & rides on map"
+			>
+				<Package class="h-3 w-3" />
+				<span>Pending ({store.pendingJobs.length})</span>
+			</button>
+
+			<button
+				type="button"
 				onclick={() => (store.showAddresses = !store.showAddresses)}
 				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showAddresses
 					? 'bg-indigo-600 text-white shadow-2xs'
@@ -2252,6 +2484,9 @@
 	:global(.kazi-zone-label),
 	:global(.kazi-store-pin),
 	:global(.kazi-live-rider-pin),
+	:global(.kazi-pending-job-pin),
+	:global(.kazi-route-stop-pin),
+	:global(.kazi-route-anim-bike),
 	:global(.kazi-transfer-dest),
 	:global(.kazi-transfer-rider) {
 		background: none !important;

@@ -410,34 +410,36 @@
 		aria-label="Mobile Navigation Drawer"
 	>
 		<!-- Drawer Header -->
-		<div class="p-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between">
-			<a href="/" onclick={closeAll} class="flex items-center gap-2">
-				<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center">
-					<Flame class="w-4 h-4 stroke-[2.5]" />
-				</div>
-				<span class="text-lg font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79]">KAZI</span>
-			</a>
-			<div class="flex items-center gap-2">
-				<!-- Language Toggle inside Drawer -->
-				<button
-					type="button"
-					onclick={handleLanguageToggle}
-					class="px-2.5 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-					title={i18n.isBangla ? 'Switch to English' : 'Switch to Bangla'}
-				>
-					<Globe class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-					<span>{i18n.isBangla ? 'EN' : 'BN'}</span>
-				</button>
-				<!-- Theme row inside drawer: all themes fit, no popover needed -->
-				<PublicThemeSwitcher variant="row" />
+		<div class="px-4 pt-4 pb-3 border-b border-slate-200/80 dark:border-white/10 space-y-3 shrink-0">
+			<div class="flex items-center justify-between gap-2">
+				<a href="/" onclick={closeAll} class="flex items-center gap-2 shrink-0">
+					<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center shrink-0">
+						<Flame class="w-4 h-4 stroke-[2.5]" />
+					</div>
+					<span class="text-lg font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79]">KAZI</span>
+				</a>
 				<button
 					type="button"
 					onclick={closeAll}
-					class="w-8.5 h-8.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors"
+					class="w-8.5 h-8.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors shrink-0"
 					aria-label="Close menu"
 				>
 					<X class="w-5 h-5" />
 				</button>
+			</div>
+
+			<!-- Quick Language & Theme Controls (own row so nothing ever clips on 320px-360px screens) -->
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<button
+					type="button"
+					onclick={handleLanguageToggle}
+					class="px-2.5 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+					title={i18n.isBangla ? 'Switch to English' : 'Switch to Bangla'}
+				>
+					<Globe class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+					<span>{i18n.isBangla ? 'English' : 'বাংলা (BN)'}</span>
+				</button>
+				<PublicThemeSwitcher variant="row" />
 			</div>
 		</div>
 

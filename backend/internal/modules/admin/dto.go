@@ -1015,6 +1015,17 @@ type DriverZoneRef struct {
 	IsPrimary bool      `json:"is_primary"`
 }
 
+type DriverWaypointRef struct {
+	ID            uuid.UUID  `json:"id"`
+	ZoneID        *uuid.UUID `json:"zone_id,omitempty"`
+	Label         string     `json:"label"`
+	Note          string     `json:"note,omitempty"`
+	Lat           float64    `json:"lat"`
+	Lng           float64    `json:"lng"`
+	SequenceOrder int        `json:"sequence_order"`
+	Status        string     `json:"status"`
+}
+
 type LiveJobItem struct {
 	Name          string `json:"name"`
 	Quantity      int    `json:"quantity"`
@@ -1053,13 +1064,14 @@ type LiveDriverActiveJob struct {
 
 type LiveDriverItem struct {
 	models.Driver
-	AvatarURL       string                `json:"avatar_url,omitempty"`
-	WorkingZones    []DriverZoneRef       `json:"working_zones"`
-	ActiveTotal     int                   `json:"active_total"`
-	MaxCapacity     int                   `json:"max_capacity"`
-	LiveStatus      string                `json:"live_status"`
-	IsReturningHome bool                  `json:"is_returning_home"`
-	ActiveJobs      []LiveDriverActiveJob `json:"active_jobs"`
+	AvatarURL        string                `json:"avatar_url,omitempty"`
+	WorkingZones     []DriverZoneRef       `json:"working_zones"`
+	PlannedWaypoints []DriverWaypointRef   `json:"planned_waypoints"`
+	ActiveTotal      int                   `json:"active_total"`
+	MaxCapacity      int                   `json:"max_capacity"`
+	LiveStatus       string                `json:"live_status"`
+	IsReturningHome  bool                  `json:"is_returning_home"`
+	ActiveJobs       []LiveDriverActiveJob `json:"active_jobs"`
 }
 
 type AdminUpdateDriverInput struct {

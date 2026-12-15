@@ -508,6 +508,7 @@ func (h *Handler) AdminListLiveRidersWithRoutes(w http.ResponseWriter, r *http.R
 func (h *Handler) AdminListUnassignedOrdersForMap(w http.ResponseWriter, r *http.Request) {
 	type unassignedOrderPin struct {
 		ID              uuid.UUID `gorm:"column:id" json:"id"`
+		Kind            string    `gorm:"column:kind" json:"kind"`
 		OrderNumber     string    `gorm:"column:order_number" json:"order_number"`
 		Status          string    `gorm:"column:status" json:"status"`
 		MerchantName    string    `gorm:"column:merchant_name" json:"merchant_name"`
@@ -519,33 +520,66 @@ func (h *Handler) AdminListUnassignedOrdersForMap(w http.ResponseWriter, r *http
 		DropoffLng      *float64  `gorm:"column:dropoff_lng" json:"dropoff_lng,omitempty"`
 		TotalAmount     int64     `gorm:"column:total_amount" json:"total_amount"`
 		Currency        string    `gorm:"column:currency" json:"currency"`
+		ItemCount       int       `gorm:"column:item_count" json:"item_count"`
 		CreatedAt       time.Time `gorm:"column:created_at" json:"created_at"`
 	}
 	rows := make([]unassignedOrderPin, 0)
 	if err := h.db.WithContext(r.Context()).Raw(`
-		SELECT
-			o.id,
-			COALESCE(NULLIF(o.order_number, ''), 'ORD-' || UPPER(LEFT(o.id::text, 6))) AS order_number,
-			o.status,
-			COALESCE(NULLIF(m.business_name, ''), 'Store') AS merchant_name,
-			COALESCE(NULLIF(o.customer_name_override, ''), NULLIF(u.full_name, ''), 'Customer') AS customer_name,
-			COALESCE(o.delivery_address, '') AS delivery_address,
-			CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS pickup_lat,
-			CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS pickup_lng,
-			COALESCE(o.delivery_lat, CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END) AS dropoff_lat,
-			COALESCE(o.delivery_lng, CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END) AS dropoff_lng,
-			o.total_amount,
-			COALESCE(NULLIF(o.currency, ''), 'BDT') AS currency,
-			o.created_at
-		FROM orders o
-		LEFT JOIN merchants m ON m.id = o.merchant_id
-		LEFT JOIN users u ON u.id = o.user_id
-		WHERE o.driver_id IS NULL
-		  AND o.archived_at IS NULL
-		  AND o.order_type IN ('delivery', 'scheduled')
-		  AND o.status IN ('pending', 'confirmed', 'preparing', 'ready_for_pickup')
-		ORDER BY o.created_at DESC
-		LIMIT 80
+		SELECT * FROM (
+			SELECT
+				o.id,
+				'order' AS kind,
+				COALESCE(NULLIF(o.order_number, ''), 'ORD-' || UPPER(LEFT(o.id::text, 6))) AS order_number,
+				o.status,
+				COALESCE(NULLIF(m.business_name, ''), 'Store') AS merchant_name,
+				COALESCE(NULLIF(o.customer_name_override, ''), NULLIF(u.full_name, ''), 'Customer') AS customer_name,
+				COALESCE(o.delivery_address, '') AS delivery_address,
+				CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS pickup_lat,
+				CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS pickup_lng,
+				COALESCE(o.delivery_lat, CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END) AS dropoff_lat,
+				COALESCE(o.delivery_lng, CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END) AS dropoff_lng,
+				COALESCE(o.total_amount, 0)::bigint AS total_amount,
+				COALESCE(NULLIF(o.currency, ''), 'BDT') AS currency,
+				COALESCE(ic.item_count, 0)::int AS item_count,
+				o.created_at
+			FROM orders o
+			LEFT JOIN merchants m ON m.id = o.merchant_id
+			LEFT JOIN users u ON u.id = o.user_id
+			LEFT JOIN LATERAL (
+				SELECT COALESCE(SUM(GREATEST(COALESCE(oi.quantity, 1), 1)), 0)::int AS item_count
+				FROM order_items oi
+				WHERE oi.order_id = o.id
+			) ic ON true
+			WHERE o.driver_id IS NULL
+			  AND o.archived_at IS NULL
+			  AND o.order_type IN ('delivery', 'scheduled')
+			  AND o.status IN ('pending', 'confirmed', 'preparing', 'ready_for_pickup')
+
+			UNION ALL
+
+			SELECT
+				rt.id,
+				'ride' AS kind,
+				'RID-' || UPPER(LEFT(rt.id::text, 6)) AS order_number,
+				rt.status,
+				COALESCE(NULLIF(rt.pickup_address, ''), 'Ride Pickup') AS merchant_name,
+				COALESCE(NULLIF(ru.full_name, ''), NULLIF(ru.phone, ''), 'Passenger') AS customer_name,
+				COALESCE(NULLIF(rt.dropoff_address, ''), '') AS delivery_address,
+				CASE WHEN rt.pickup_location IS NOT NULL THEN ST_Y(rt.pickup_location::geometry) END AS pickup_lat,
+				CASE WHEN rt.pickup_location IS NOT NULL THEN ST_X(rt.pickup_location::geometry) END AS pickup_lng,
+				CASE WHEN rt.dropoff_location IS NOT NULL THEN ST_Y(rt.dropoff_location::geometry) END AS dropoff_lat,
+				CASE WHEN rt.dropoff_location IS NOT NULL THEN ST_X(rt.dropoff_location::geometry) END AS dropoff_lng,
+				COALESCE(rt.total_fare, 0)::bigint AS total_amount,
+				COALESCE(NULLIF(rt.currency, ''), 'BDT') AS currency,
+				0::int AS item_count,
+				rt.created_at
+			FROM ride_trips rt
+			LEFT JOIN users ru ON ru.id = rt.rider_id
+			WHERE rt.driver_id IS NULL
+			  AND rt.status IN ('requested', 'searching', 'pending')
+		) candidates
+		ORDER BY created_at DESC
+		LIMIT 100
 	`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load unassigned orders")
 		return

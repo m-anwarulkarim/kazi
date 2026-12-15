@@ -1,7 +1,11 @@
 import type {
 	InspectorActiveJob,
+	PendingMapJob,
+	RiderPlannedWaypoint,
 	RiderWorkingZone
 } from '$lib/components/admin/fleet/rider-inspector-types';
+
+export type { PendingMapJob, RiderPlannedWaypoint };
 
 export interface CityRow {
 	id: string;
@@ -93,6 +97,7 @@ export interface LiveFleetRider {
 	max_capacity?: number;
 	max_concurrent_orders?: number;
 	active_jobs?: InspectorActiveJob[];
+	planned_waypoints?: RiderPlannedWaypoint[];
 	order_id?: string | null;
 	order_number?: string;
 	order_status?: string;

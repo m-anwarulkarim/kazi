@@ -13,7 +13,7 @@ func TestUploadFoldersUsedByTheApp(t *testing.T) {
 	folders := []string{
 		"avatars", "restaurants", "menu", "banners", "products", "onboarding", "deliveries",
 		"kyb", "prescriptions", "reviews", "verticals", "ads", "gallery", "categories",
-		"brands", "riders", "reels", "ai-copilot", "order-chat", "receipts", "shopforme", "lists",
+		"brands", "filters", "riders", "reels", "ai-copilot", "order-chat", "receipts", "shopforme", "lists",
 	}
 	for _, f := range folders {
 		if !allowedFolders[f] {

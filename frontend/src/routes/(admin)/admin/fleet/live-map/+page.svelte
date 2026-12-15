@@ -23,6 +23,12 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import DeleteRiderModal from './_components/DeleteRiderModal.svelte';
 	import PlaceOnMapBanner from '$lib/components/admin/fleet/PlaceOnMapBanner.svelte';
+	import ChainModeBanner from '$lib/components/admin/fleet/ChainModeBanner.svelte';
+	import {
+		buildRiderRouteStops,
+		createRouteAnimator,
+		type RouteAnimator
+	} from '$lib/components/admin/fleet/route-animator';
 	import RiderOrderChainPopover, {
 		type ChainableRiderTarget
 	} from '$lib/components/admin/fleet/RiderOrderChainPopover.svelte';
@@ -30,6 +36,8 @@
 	import type {
 		InspectorActiveJob,
 		InspectorRiderData,
+		PendingMapJob,
+		RiderPlannedWaypoint,
 		RiderWorkingZone,
 		ZoneOptionItem
 	} from '$lib/components/admin/fleet/rider-inspector-types';
@@ -47,6 +55,7 @@
 		AlertTriangle,
 		Sparkles,
 		Power,
+		Package,
 		PackageCheck,
 		PackagePlus,
 		Crosshair,
@@ -60,22 +69,7 @@
 	} from 'lucide-svelte';
 
 	type DriverActiveJob = InspectorActiveJob;
-
-	interface UnassignedOrderPin {
-		id: string;
-		order_number: string;
-		status: string;
-		merchant_name: string;
-		customer_name: string;
-		delivery_address: string;
-		pickup_lat?: number | null;
-		pickup_lng?: number | null;
-		dropoff_lat?: number | null;
-		dropoff_lng?: number | null;
-		total_amount: number;
-		currency: string;
-		created_at: string;
-	}
+	type UnassignedOrderPin = PendingMapJob;
 
 	interface DriverItem {
 		id: string;
@@ -111,6 +105,7 @@
 		is_returning_home?: boolean;
 		returning_home?: boolean;
 		active_jobs?: DriverActiveJob[];
+		planned_waypoints?: RiderPlannedWaypoint[];
 		user?: { full_name?: string; phone?: string; avatar_url?: string };
 	}
 
@@ -145,9 +140,15 @@
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let autoRefresh = $state(true);
 	let showMap = $state(true);
+	let showPendingJobs = $state(true);
 	let placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
+	let chainingRiderId = $state<string | null>(null);
 	let chainOrderRider = $state<ChainableRiderTarget | null>(null);
 	let inspectedDriverId = $state<string | null>(null);
+	let mapInstance: any = null;
+	let routeAnimator: RouteAnimator | null = null;
+	let routeAnimatorLayer: any = null;
+	let animatedRouteActive = $state(false);
 	let allZones = $state<ZoneOptionItem[]>([]);
 	let zonePolygons = $state<MapPolygon[]>([]);
 	let activeRouteDriverId = $state<string | null>(null);
@@ -248,6 +249,7 @@
 
 	function startPlaceRiderOnMap(d: DriverItem) {
 		showMap = true;
+		chainingRiderId = null;
 		selectedUnassignedOrder = null;
 		const name = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
 		placingDriver = {
@@ -259,6 +261,25 @@
 			document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 		}
 	}
+
+	function toggleChainOnMap(driverId: string) {
+		if (chainingRiderId === driverId) {
+			chainingRiderId = null;
+			return;
+		}
+		placingDriver = null;
+		selectedUnassignedOrder = null;
+		showMap = true;
+		showPendingJobs = true;
+		chainingRiderId = driverId;
+		if (typeof window !== 'undefined') {
+			document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		}
+	}
+
+	const chainingDriver = $derived(
+		chainingRiderId ? drivers.find((d) => d.id === chainingRiderId) ?? null : null
+	);
 
 	function resolveDriverMapCoords(d: DriverItem): { lat: number; lng: number } | null {
 		const hasCur =
@@ -333,17 +354,75 @@
 		};
 	}
 
+	async function addWaypointForDriver(driverId: string, lat: number, lng: number) {
+		const targetZone = zonePolygons.find((z) => pointInPolygon(lat, lng, z.points));
+		const d = drivers.find((x) => x.id === driverId);
+		const existingCount = (d?.planned_waypoints ?? []).filter((w) => (w.status || 'pending') !== 'completed').length;
+		const label = `Stop #${existingCount + 1} — ${targetZone?.popup || 'Area'}`;
+		try {
+			const res = await api.post<{ planned_waypoints?: RiderPlannedWaypoint[] }>(
+				`/admin/fleet/drivers/${driverId}/waypoints`,
+				{ lat, lng, label, zone_id: targetZone?.id ?? null }
+			);
+			if (res.success) {
+				toast.success(`Added Go-To pin "${label}"`);
+				await loadFleet(true);
+				const refreshed = drivers.find((x) => x.id === driverId);
+				if (refreshed) void playAnimatedRouteForDriver(refreshed, true);
+			} else {
+				toast.error(res.error || res.message || 'Failed to add Go-To waypoint');
+			}
+		} catch {
+			toast.error('Failed to add Go-To waypoint');
+		}
+	}
+
+	async function playAnimatedRouteForDriver(d: DriverItem, autoPlay = true) {
+		showMap = true;
+		const coords = resolveDriverMapCoords(d);
+		const stops = buildRiderRouteStops(getDriverJobs(d), d.planned_waypoints ?? []);
+		if (!coords || stops.length === 0) {
+			toast.info('No active orders or Go-To pins to animate for this rider');
+			clearActiveRoute();
+			return;
+		}
+		activeRouteDriverId = d.id;
+		activeRouteDriverName = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
+		activeRouteStopCount = stops.length;
+		if (routeAnimator) {
+			activeRoutePoints = [];
+			activeRouteLegs = [];
+			activeRouteStopMarkers = [];
+			animatedRouteActive = true;
+			await routeAnimator.renderAndAnimate(coords.lat, coords.lng, stops, { autoPlay });
+		} else {
+			showDriverRoute(d, false);
+		}
+	}
+
 	async function handleMapClickForPlacement(lat: number, lng: number) {
-		if (!placingDriver) return;
-		const targetDriver = placingDriver;
-		placingDriver = null;
-		await handleMarkerDragEnd(targetDriver.id, lat, lng);
+		if (placingDriver) {
+			const targetDriver = placingDriver;
+			placingDriver = null;
+			await handleMarkerDragEnd(targetDriver.id, lat, lng);
+			return;
+		}
+		if (chainingRiderId) {
+			await addWaypointForDriver(chainingRiderId, lat, lng);
+		}
 	}
 
 	function handleMapMarkerClick(markerId: string) {
 		if (markerId.startsWith('unassigned-')) {
 			const orderId = markerId.slice('unassigned-'.length);
 			const found = unassignedOrders.find((o) => o.id === orderId) || null;
+			if (found && chainingRiderId) {
+				const targetDriver = drivers.find((d) => d.id === chainingRiderId);
+				if (targetDriver) {
+					void assignOrChainOrder(found, targetDriver);
+					return;
+				}
+			}
 			selectedUnassignedOrder = found;
 			return;
 		}
@@ -374,7 +453,8 @@
 			max_concurrent_orders: getDriverMaxCapacity(d),
 			max_capacity: getDriverMaxCapacity(d),
 			working_zones: d.working_zones,
-			active_jobs: getDriverJobs(d)
+			active_jobs: getDriverJobs(d),
+			planned_waypoints: d.planned_waypoints ?? []
 		};
 	});
 
@@ -382,7 +462,7 @@
 		assigningOrderId = order.id;
 		try {
 			const res = await api.post<{ chained?: boolean; route_sequence?: number }>('/admin/dispatch/assign', {
-				entity_type: 'order',
+				entity_type: order.kind === 'ride' ? 'ride' : 'order',
 				entity_id: order.id,
 				driver_id: driver.id,
 				force_offline: driver.status === 'offline'
@@ -399,7 +479,7 @@
 				activeRouteDriverId = driver.id;
 				await loadFleet(true);
 				const refreshed = drivers.find((x) => x.id === driver.id);
-				if (refreshed) showDriverRoute(refreshed, false);
+				if (refreshed) void playAnimatedRouteForDriver(refreshed, true);
 			} else {
 				toast.error(res.error || 'Failed to assign order');
 			}
@@ -444,6 +524,8 @@
 		activeRouteDriverName = '';
 		activeRouteStopMarkers = [];
 		activeRouteStopCount = 0;
+		animatedRouteActive = false;
+		routeAnimator?.clear();
 	}
 
 	function buildRouteForDriver(d: DriverItem): { points: [number, number][]; legs: MapRouteLeg[]; stops: MapMarker[] } {
@@ -940,7 +1022,7 @@
 				};
 			}),
 		...activeRouteStopMarkers,
-		...unassignedOrders
+		...(showPendingJobs ? unassignedOrders : [])
 			.filter(
 				(o) =>
 					(typeof o.pickup_lat === 'number' && typeof o.pickup_lng === 'number' && (o.pickup_lat !== 0 || o.pickup_lng !== 0)) ||
@@ -949,16 +1031,19 @@
 			.map((o): MapMarker => {
 				const lat = o.pickup_lat || o.dropoff_lat || 0;
 				const lng = o.pickup_lng || o.dropoff_lng || 0;
+				const isRide = o.kind === 'ride';
 				return {
 					id: `unassigned-${o.id}`,
 					lat,
 					lng,
 					kind: 'hot',
-					color: '#f59e0b',
+					color: isRide ? '#ea580c' : '#f59e0b',
 					ringColor: '#ffffff',
 					pulse: true,
-					badgeText: 'NEW',
-					tooltip: `Pending ${o.order_number} · ${o.merchant_name} — Click to Assign / Chain onto Rider`
+					badgeText: isRide ? 'RIDE' : 'NEW',
+					tooltip: chainingDriver
+						? `Click to chain ${o.order_number} onto ${chainingDriver.user?.full_name || 'Rider'}`
+						: `Pending ${isRide ? 'Ride' : 'Order'} ${o.order_number} · ${o.merchant_name} — Click to Assign / Chain`
 				};
 			})
 	]);
@@ -1011,19 +1096,31 @@
 			if (unassignedRes?.success && Array.isArray(unassignedRes.data)) {
 				unassignedOrders = unassignedRes.data;
 			}
-			// Keep active route live as rider GPS & assigned jobs refresh
+			// Keep active route live as rider GPS, assigned jobs & planned waypoints refresh
 			if (activeRouteDriverId) {
 				const tracked = drivers.find((x) => x.id === activeRouteDriverId);
 				if (tracked) {
-					const { points, legs, stops } = buildRouteForDriver(tracked);
-					if (points.length >= 2) {
-						activeRoutePoints = points;
-						activeRouteLegs = legs;
-						activeRouteStopMarkers = stops;
-						activeRouteStopCount = stops.length;
-						activeRouteDriverName = tracked.user?.full_name || `Rider #${tracked.id.slice(0, 6)}`;
+					if (animatedRouteActive && routeAnimator) {
+						const stops = buildRiderRouteStops(getDriverJobs(tracked), tracked.planned_waypoints ?? []);
+						const coords = resolveDriverMapCoords(tracked);
+						if (coords && stops.length > 0) {
+							activeRouteStopCount = stops.length;
+							activeRouteDriverName = tracked.user?.full_name || `Rider #${tracked.id.slice(0, 6)}`;
+							void routeAnimator.renderAndAnimate(coords.lat, coords.lng, stops, { autoPlay: false });
+						} else {
+							clearActiveRoute();
+						}
 					} else {
-						clearActiveRoute();
+						const { points, legs, stops } = buildRouteForDriver(tracked);
+						if (points.length >= 2) {
+							activeRoutePoints = points;
+							activeRouteLegs = legs;
+							activeRouteStopMarkers = stops;
+							activeRouteStopCount = stops.length;
+							activeRouteDriverName = tracked.user?.full_name || `Rider #${tracked.id.slice(0, 6)}`;
+						} else {
+							clearActiveRoute();
+						}
 					}
 				} else {
 					clearActiveRoute();
@@ -1094,6 +1191,10 @@
 	});
 
 	onDestroy(() => {
+		routeAnimator?.clear();
+		routeAnimator = null;
+		routeAnimatorLayer = null;
+		mapInstance = null;
 		if (timer) clearInterval(timer);
 		if (clockTimer) clearInterval(clockTimer);
 		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
@@ -1276,15 +1377,27 @@
 	<Card id="live-fleet-map-card" class="rounded-3xl border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
 		{#if showMap}
 			<CardContent class="p-3">
-				<div class="flex items-center justify-between gap-2 mb-2 px-1">
+				<div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
 					<span class="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
 						<MapIcon class="w-3.5 h-3.5 text-[#5B4DFF]" />
 						{t('ui_live_fleet_map_active')}
 					</span>
-					<Button variant="outline" size="sm" class="h-7 rounded-lg text-xs" onclick={() => (showMap = false)}>
-						<EyeOff class="w-3.5 h-3.5 mr-1" />
-						{t('ui_turn_off_map')}
-					</Button>
+					<div class="flex items-center gap-1.5">
+						<button
+							type="button"
+							onclick={() => (showPendingJobs = !showPendingJobs)}
+							class="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition cursor-pointer {showPendingJobs
+								? 'bg-amber-500 text-white shadow-2xs'
+								: 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
+						>
+							<Package class="w-3.5 h-3.5" />
+							<span>Pending ({unassignedOrders.length})</span>
+						</button>
+						<Button variant="outline" size="sm" class="h-7 rounded-lg text-xs" onclick={() => (showMap = false)}>
+							<EyeOff class="w-3.5 h-3.5 mr-1" />
+							{t('ui_turn_off_map')}
+						</Button>
+					</div>
 				</div>
 				{#if placingDriver}
 					<div class="mb-2.5">
@@ -1294,8 +1407,15 @@
 							onCancel={() => (placingDriver = null)}
 						/>
 					</div>
+				{:else if chainingDriver}
+					<div class="mb-2.5">
+						<ChainModeBanner
+							riderName={chainingDriver.user?.full_name || `Rider #${chainingDriver.id.slice(0, 6)}`}
+							onDone={() => (chainingRiderId = null)}
+						/>
+					</div>
 				{/if}
-				{#if activeRoutePoints.length >= 2}
+				{#if activeRoutePoints.length >= 2 || animatedRouteActive}
 					<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 text-xs shadow-2xs">
 						<div class="flex items-center gap-2 min-w-0">
 							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
@@ -1385,11 +1505,16 @@
 					routeLegs={activeRouteLegs}
 					animatedRoute={true}
 					height="h-[460px]"
-					fitBounds={!placingDriver && mapMarkers.length > 1}
-					crosshairMode={placingDriver !== null}
+					fitBounds={!placingDriver && !chainingRiderId && mapMarkers.length > 1}
+					crosshairMode={placingDriver !== null || chainingRiderId !== null}
 					onMapClick={handleMapClickForPlacement}
 					onMarkerClick={handleMapMarkerClick}
 					onMarkerDragEnd={handleMarkerDragEnd}
+					onMapReady={({ L, map }) => {
+						mapInstance = map;
+						routeAnimatorLayer = L.layerGroup().addTo(map);
+						routeAnimator = createRouteAnimator(L, map, routeAnimatorLayer);
+					}}
 				/>
 				<div class="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
 					<div class="flex flex-wrap items-center gap-3">
@@ -1663,10 +1788,21 @@
 	rider={inspectedRider}
 	{allZones}
 	placingRiderId={placingDriver?.id ?? null}
+	{chainingRiderId}
 	onClose={() => (inspectedDriverId = null)}
 	onChainOrder={(r) => {
 		const d = drivers.find((x) => x.id === r.id);
 		if (d) openChainOrderForDriver(d);
+	}}
+	onToggleChainOnMap={(r) => toggleChainOnMap(r.id)}
+	onPlayRoute={(r) => {
+		const d = drivers.find((x) => x.id === r.id);
+		if (d) {
+			void playAnimatedRouteForDriver(d, true);
+			if (typeof window !== 'undefined') {
+				document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			}
+		}
 	}}
 	onPlaceOnMap={(r) => {
 		const d = drivers.find((x) => x.id === r.id);
@@ -1676,11 +1812,18 @@
 		const d = drivers.find((x) => x.id === r.id);
 		if (d) {
 			showMap = true;
-			showDriverRoute(d, false);
+			void playAnimatedRouteForDriver(d, false);
 			if (typeof window !== 'undefined') {
 				document.getElementById('live-fleet-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 			}
 		}
+	}}
+	onCenterPoint={(lat, lng) => {
+		showMap = true;
+		mapInstance?.flyTo?.([lat, lng], 16, { duration: 0.65 });
+	}}
+	onRefresh={async () => {
+		await loadFleet(true);
 	}}
 	onUpdated={async () => {
 		await loadFleet(true);
@@ -1697,7 +1840,7 @@
 		await loadFleet(true);
 		const refreshed = drivers.find((x) => x.id === riderId);
 		if (refreshed) {
-			showDriverRoute(refreshed, false);
+			void playAnimatedRouteForDriver(refreshed, true);
 			if (chainOrderRider?.id === riderId) {
 				openChainOrderForDriver(refreshed);
 			}
@@ -2128,5 +2271,20 @@
 	}
 	:global(.dark .kfp-link-inline) {
 		color: #a5b4fc !important;
+	}
+	:global(.kazi-route-stop-pin),
+	:global(.kazi-route-anim-bike) {
+		background: none !important;
+		border: none !important;
+	}
+	:global(.kazi-route-flow) {
+		animation: kazi-dash-flow 0.9s linear infinite;
+	}
+	@keyframes -global-kazi-target-ping {
+		0% { transform: scale(0.75); opacity: 0.95; }
+		100% { transform: scale(2.1); opacity: 0; }
+	}
+	@keyframes -global-kazi-dash-flow {
+		to { stroke-dashoffset: -32; }
 	}
 </style>

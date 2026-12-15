@@ -78,7 +78,8 @@
 		crosshairMode = false,
 		onMapClick,
 		onMarkerClick,
-		onMarkerDragEnd
+		onMarkerDragEnd,
+		onMapReady
 	}: {
 		center?: [number, number];
 		zoom?: number;
@@ -99,6 +100,7 @@
 		onMapClick?: (lat: number, lng: number) => void;
 		onMarkerClick?: (id: string) => void;
 		onMarkerDragEnd?: (id: string, lat: number, lng: number) => void;
+		onMapReady?: (ctx: { L: any; map: any }) => void;
 	} = $props();
 
 	let isBn = $derived(i18n.isBangla);
@@ -561,6 +563,7 @@
 		window.addEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
 
 		mapReady = true;
+		onMapReady?.({ L, map });
 		renderLayers();
 
 		setTimeout(() => map?.invalidateSize(), 150);

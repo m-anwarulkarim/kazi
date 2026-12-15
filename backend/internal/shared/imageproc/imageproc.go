@@ -37,6 +37,7 @@ var presets = map[string]Preset{
 	"gallery":       {MaxDim: 1920, Quality: 82},
 	"categories":    {MaxDim: 800, Quality: 82}, // shown as small circles and card covers
 	"brands":        {MaxDim: 512, Quality: 85}, // brand logos shown in pickers and catalog cards
+	"filters":       {MaxDim: 512, Quality: 88}, // crisp storefront filter badge/sign icons (Halal, Vegan, etc.)
 	"deliveries":    {MaxDim: 1600, Quality: 80},
 	"support":       {MaxDim: 1600, Quality: 80},
 	"general":       {MaxDim: 1600, Quality: 80},

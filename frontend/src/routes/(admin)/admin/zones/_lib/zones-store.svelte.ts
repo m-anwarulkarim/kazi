@@ -5,7 +5,9 @@ import { toast } from 'svelte-sonner';
 import { getSavedMapStyle } from '$lib/utils/vps-map';
 import type {
 	InspectorActiveJob,
-	InspectorRiderData
+	InspectorRiderData,
+	PendingMapJob,
+	RiderPlannedWaypoint
 } from '$lib/components/admin/fleet/rider-inspector-types';
 import {
 	CITY_CENTER_PRESETS,
@@ -93,10 +95,14 @@ export class ZoneStudioStore {
 		startedAt: number;
 	} | null>(null);
 
-	// Live Fleet Riders, Active Stores, Routes & Zoom>=16 Deep Address Layer state
+	// Live Fleet Riders, Active Stores, Pending Jobs, Chaining, Routes & Zoom>=16 Deep Address Layer state
 	liveRiders = $state<LiveFleetRider[]>([]);
 	driverActiveJobs = $state<Record<string, InspectorActiveJob[]>>({});
 	showLiveRiders = $state(true);
+	showPendingJobs = $state(true);
+	pendingJobs = $state<PendingMapJob[]>([]);
+	chainingRiderId = $state<string | null>(null);
+	playRouteTrigger = $state<{ riderId: string; ts: number } | null>(null);
 	ridersDrawerOpen = $state(false);
 	inspectedRiderId = $state<string | null>(null);
 	placingDriver = $state<{ id: string; name: string; currentZoneLabel?: string } | null>(null);
@@ -152,7 +158,8 @@ export class ZoneStudioStore {
 			max_concurrent_orders: lr.max_concurrent_orders ?? lr.max_capacity ?? 3,
 			max_capacity: lr.max_capacity ?? lr.max_concurrent_orders ?? 3,
 			working_zones: lr.working_zones,
-			active_jobs: this.driverActiveJobs[lr.id] ?? lr.active_jobs ?? []
+			active_jobs: this.driverActiveJobs[lr.id] ?? lr.active_jobs ?? [],
+			planned_waypoints: lr.planned_waypoints ?? []
 		};
 	});
 
@@ -963,6 +970,7 @@ export class ZoneStudioStore {
 	startPlaceDriverOnMap(driver: { id: string; name: string; zone_name?: string }) {
 		this.activeTool = 'select';
 		this.inspectAddressMode = false;
+		this.chainingRiderId = null;
 		this.showLiveRiders = true;
 		this.placingDriver = {
 			id: driver.id,
@@ -973,6 +981,77 @@ export class ZoneStudioStore {
 
 	cancelPlaceDriverOnMap() {
 		this.placingDriver = null;
+	}
+
+	toggleChainOnMap(riderId: string) {
+		if (this.chainingRiderId === riderId) {
+			this.chainingRiderId = null;
+			return;
+		}
+		this.placingDriver = null;
+		this.activeTool = 'select';
+		this.inspectAddressMode = false;
+		this.showLiveRiders = true;
+		this.showPendingJobs = true;
+		this.showActiveRoutes = true;
+		this.selectedRiderId = riderId;
+		this.chainingRiderId = riderId;
+	}
+
+	cancelChainOnMap() {
+		this.chainingRiderId = null;
+	}
+
+	triggerPlayRoute(riderId: string) {
+		this.selectedRiderId = riderId;
+		this.showLiveRiders = true;
+		this.showActiveRoutes = true;
+		this.playRouteTrigger = { riderId, ts: Date.now() };
+	}
+
+	async assignPendingJobToRider(job: PendingMapJob, riderId: string) {
+		const rider = this.liveRiders.find((r) => r.id === riderId);
+		const riderName = rider?.name || 'Rider';
+		try {
+			const res = await api.post<{ chained?: boolean; route_sequence?: number }>('/admin/dispatch/assign', {
+				entity_type: job.kind === 'ride' ? 'ride' : 'order',
+				entity_id: job.id,
+				driver_id: riderId,
+				force_offline: true
+			});
+			if (res.success) {
+				this.pendingJobs = this.pendingJobs.filter((p) => p.id !== job.id);
+				toast.success(`Chained #${job.order_number} onto ${riderName}'s route`);
+				await this.loadLiveRiders();
+				this.triggerPlayRoute(riderId);
+			} else {
+				toast.error(res.error || res.message || 'Failed to assign job');
+			}
+		} catch {
+			toast.error('Failed to assign job');
+		}
+	}
+
+	async addWaypointForRider(riderId: string, lat: number, lng: number, zoneId?: string | null) {
+		const rider = this.liveRiders.find((r) => r.id === riderId);
+		const existingCount = (rider?.planned_waypoints ?? []).filter((w) => (w.status || 'pending') !== 'completed').length;
+		const zoneName = zoneId ? this.zones.find((z) => z.id === zoneId)?.name : '';
+		const label = `Stop #${existingCount + 1} — ${zoneName || 'Area'}`;
+		try {
+			const res = await api.post<{ planned_waypoints?: RiderPlannedWaypoint[] }>(
+				`/admin/fleet/drivers/${riderId}/waypoints`,
+				{ lat, lng, label, zone_id: zoneId ?? null }
+			);
+			if (res.success) {
+				toast.success(`Added Go-To pin "${label}" for ${rider?.name || 'Rider'}`);
+				await this.loadLiveRiders();
+				this.triggerPlayRoute(riderId);
+			} else {
+				toast.error(res.error || res.message || 'Failed to add Go-To waypoint');
+			}
+		} catch {
+			toast.error('Failed to add Go-To waypoint');
+		}
 	}
 
 	openRiderInspector(riderId: string, center = false) {
@@ -1070,10 +1149,15 @@ export class ZoneStudioStore {
 	}
 
 	async loadLiveRiders() {
-		const [liveRes, fleetRes] = await Promise.allSettled([
+		const [liveRes, fleetRes, pendingRes] = await Promise.allSettled([
 			api.get<LiveFleetRider[]>('/admin/fleet/live-riders-with-routes'),
-			api.get<any[]>('/admin/fleet/drivers')
+			api.get<any[]>('/admin/fleet/drivers'),
+			api.get<PendingMapJob[]>('/admin/fleet/unassigned-orders')
 		]);
+
+		if (pendingRes.status === 'fulfilled' && pendingRes.value.success && Array.isArray(pendingRes.value.data)) {
+			this.pendingJobs = pendingRes.value.data;
+		}
 
 		const jobsMap: ZoneStudioStore['driverActiveJobs'] = {};
 		const fleetList: any[] =
@@ -1110,6 +1194,7 @@ export class ZoneStudioStore {
 					max_concurrent_orders: maxCap,
 					max_capacity: maxCap,
 					active_jobs: jobs,
+					planned_waypoints: Array.isArray(fd?.planned_waypoints) ? fd.planned_waypoints : lr.planned_waypoints ?? [],
 					active_order_count: Math.max(jobs.length, lr.active_order_count ?? 0)
 				};
 			});
@@ -1147,7 +1232,8 @@ export class ZoneStudioStore {
 				active_order_count: jobsMap[d.id]?.length ?? d.active_total ?? 0,
 				max_capacity: d.max_concurrent_orders ?? d.max_capacity ?? 3,
 				max_concurrent_orders: d.max_concurrent_orders ?? d.max_capacity ?? 3,
-				active_jobs: jobsMap[d.id] ?? []
+				active_jobs: jobsMap[d.id] ?? [],
+				planned_waypoints: Array.isArray(d.planned_waypoints) ? d.planned_waypoints : []
 			}));
 		}
 	}

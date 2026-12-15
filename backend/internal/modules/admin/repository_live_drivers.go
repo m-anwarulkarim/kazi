@@ -19,6 +19,18 @@ type liveDriverZoneRow struct {
 	IsPrimary bool      `gorm:"column:is_primary"`
 }
 
+type liveDriverWaypointRow struct {
+	DriverID      uuid.UUID  `gorm:"column:driver_id"`
+	ID            uuid.UUID  `gorm:"column:id"`
+	ZoneID        *uuid.UUID `gorm:"column:zone_id"`
+	Label         string     `gorm:"column:label"`
+	Note          string     `gorm:"column:note"`
+	Lat           float64    `gorm:"column:lat"`
+	Lng           float64    `gorm:"column:lng"`
+	SequenceOrder int        `gorm:"column:sequence_order"`
+	Status        string     `gorm:"column:status"`
+}
+
 type liveDriverJobRow struct {
 	DriverID        uuid.UUID  `gorm:"column:driver_id"`
 	ID              uuid.UUID  `gorm:"column:id"`
@@ -230,6 +242,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 	}
 
 	zonesByDriver := make(map[uuid.UUID][]DriverZoneRef)
+	waypointsByDriver := make(map[uuid.UUID][]DriverWaypointRef)
 	jobsByDriver := make(map[uuid.UUID][]LiveDriverActiveJob)
 
 	if len(drivers) > 0 {
@@ -252,6 +265,22 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		for _, zr := range zoneRows {
 			zonesByDriver[zr.DriverID] = append(zonesByDriver[zr.DriverID], DriverZoneRef{
 				ID: zr.ZoneID, Name: zr.ZoneName, City: zr.CityName, IsPrimary: zr.IsPrimary,
+			})
+		}
+
+		// Batched planned waypoints lookup across all drivers (zero N+1)
+		var waypointRows []liveDriverWaypointRow
+		logAdminErr("fleet planned waypoints", r.db.WithContext(ctx).Raw(`
+			SELECT driver_id, id, zone_id, label, COALESCE(note, '') AS note,
+			       lat, lng, sequence_order, status
+			FROM driver_route_waypoints
+			WHERE driver_id IN ? AND status = 'pending'
+			ORDER BY sequence_order ASC, created_at ASC
+		`, driverIDs).Scan(&waypointRows).Error)
+		for _, wp := range waypointRows {
+			waypointsByDriver[wp.DriverID] = append(waypointsByDriver[wp.DriverID], DriverWaypointRef{
+				ID: wp.ID, ZoneID: wp.ZoneID, Label: wp.Label, Note: wp.Note,
+				Lat: wp.Lat, Lng: wp.Lng, SequenceOrder: wp.SequenceOrder, Status: wp.Status,
 			})
 		}
 
@@ -323,6 +352,10 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 				workingZones = []DriverZoneRef{}
 			}
 		}
+		plannedWaypoints := waypointsByDriver[d.ID]
+		if plannedWaypoints == nil {
+			plannedWaypoints = []DriverWaypointRef{}
+		}
 		activeTotal := len(activeJobs)
 		maxCap := d.MaxConcurrentOrders
 		if maxCap <= 0 {
@@ -341,6 +374,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 		isReturning := returningMap[d.ID] || (d.HomeZoneID != nil && d.CurrentDropoffZoneID != nil && *d.HomeZoneID != *d.CurrentDropoffZoneID)
 		out = append(out, LiveDriverItem{
 			Driver: d, AvatarURL: resolveLiveDriverAvatarURL(d), WorkingZones: workingZones,
+			PlannedWaypoints: plannedWaypoints,
 			ActiveTotal: activeTotal, MaxCapacity: maxCap,
 			LiveStatus: logistics.ComputeLiveStatus(d.Status, activeTotal),
 			IsReturningHome: isReturning, ActiveJobs: activeJobs,

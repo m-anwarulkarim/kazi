@@ -39,6 +39,7 @@ var allowedFolders = map[string]bool{
 	"branding":      true,
 	"categories":    true, // cuisine / category icons and covers from the admin catalogue
 	"brands":        true, // brand logos from admin catalog
+	"filters":       true, // storefront filter badge / sign icons (e.g. Halal, Vegan) from admin catalog
 	"riders":        true, // rider avatars and documents from admin fleet
 	"reels":         true, // merchant reel thumbnails/covers
 	"ai-copilot":    true, // Kazi AI Copilot image attachments
@@ -53,6 +54,7 @@ var adminOnlyFolders = map[string]bool{
 	"verticals":  true,
 	"categories": true,
 	"brands":     true,
+	"filters":    true,
 	"riders":     true,
 }
 

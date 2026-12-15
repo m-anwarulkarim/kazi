@@ -50,6 +50,10 @@
 				store.cancelPlaceDriverOnMap();
 				return;
 			}
+			if (store.chainingRiderId) {
+				store.cancelChainOnMap();
+				return;
+			}
 			store.activeTool = 'select';
 		}
 	}
@@ -285,11 +289,20 @@
 	rider={store.inspectedRider}
 	allZones={store.zones.map((z) => ({ id: z.id, name: z.name, city_name: z.city_name }))}
 	placingRiderId={store.placingDriver?.id ?? null}
+	chainingRiderId={store.chainingRiderId}
 	onClose={() => store.closeRiderInspector()}
 	onChainOrder={(r) => store.openChainOrderForRider(r.id)}
+	onToggleChainOnMap={(r) => store.toggleChainOnMap(r.id)}
+	onPlayRoute={(r) => store.triggerPlayRoute(r.id)}
 	onPlaceOnMap={(r) => store.startPlaceDriverOnMap({ id: r.id, name: r.name, zone_name: r.zone_name })}
 	onCenterRider={(r) => store.focusRiderOnMap(r)}
+	onCenterPoint={(lat, lng) => {
+		store.focusTarget = { lat, lng, zoom: 16, ts: Date.now() };
+	}}
 	onFocusZone={(zoneId) => store.focusZoneById(zoneId)}
+	onRefresh={async () => {
+		await Promise.allSettled([store.loadLiveRiders(), store.loadAll(true)]);
+	}}
 	onUpdated={async () => {
 		await Promise.allSettled([store.loadLiveRiders(), store.loadAll(true)]);
 	}}
@@ -304,6 +317,7 @@
 		store.showActiveRoutes = true;
 		store.selectedRiderId = riderId;
 		await store.loadLiveRiders();
+		store.triggerPlayRoute(riderId);
 		if (store.chainOrderRider?.id === riderId) {
 			store.openChainOrderForRider(riderId);
 		}
