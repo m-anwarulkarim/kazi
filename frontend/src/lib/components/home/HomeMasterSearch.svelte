@@ -164,7 +164,7 @@
 
 <form
 	onsubmit={handleFormSubmit}
-	class="w-full max-w-[700px] mb-6 sm:mb-8 px-1"
+	class="w-full max-w-[700px] mx-auto mb-6 sm:mb-8 px-1"
 	role="search"
 	aria-label="Universal KAZI Search"
 >
@@ -264,8 +264,8 @@
 	</div>
 
 	<!-- Subtle Interactive Quick-Vertical Discovery Strip -->
-	<div class="mt-3 flex flex-wrap items-center justify-center gap-1.5 px-1">
-		<span class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#00EB79]/90 mr-0.5">
+	<div class="mt-3 w-full flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2">
+		<span class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#00EB79]/90 mr-0.5 shrink-0">
 			<Sparkles class="w-3 h-3 shrink-0" />
 			<span>AI</span>
 		</span>
@@ -273,7 +273,7 @@
 			<button
 				type="button"
 				onclick={() => submitSearch(item.q)}
-				class="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-white/75 hover:text-white bg-white/[0.06] hover:bg-[#00EB79]/18 border border-white/10 hover:border-[#00EB79]/40 backdrop-blur-md transition-all duration-200 cursor-pointer"
+				class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-white/75 hover:text-white bg-white/[0.06] hover:bg-[#00EB79]/18 border border-white/10 hover:border-[#00EB79]/40 backdrop-blur-md transition-all duration-200 cursor-pointer"
 			>
 				{item.label}
 			</button>
