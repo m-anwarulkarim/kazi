@@ -240,6 +240,10 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			return err
 		}
 
+		metaKW := mp.MetaKeywords
+		if metaKW == nil {
+			metaKW = models.StringArr{}
+		}
 		stockCopy := stock
 		created = models.Product{
 			ID:              uuid.New(),
@@ -249,6 +253,7 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			Name:            mp.Name,
 			NameBn:          mp.NameBn,
 			Brand:           mp.Brand,
+			BrandID:         mp.BrandID,
 			SKU:             mp.SKU,
 			Barcode:         mp.Barcode,
 			Description:          mp.Description,
@@ -270,6 +275,9 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			IsAvailable:     isAvail,
 			DietaryTags:     mp.DietaryTags,
 			Allergens:       mp.Allergens,
+			MetaTitle:       mp.MetaTitle,
+			MetaDescription: mp.MetaDescription,
+			MetaKeywords:    metaKW,
 			Status:          "active",
 			CreatedAt:       now,
 			UpdatedAt:       now,
