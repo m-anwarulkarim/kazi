@@ -208,7 +208,7 @@
 
     <PortalBackButton home="/admin" />
 
-    <h2 class="text-sm xl:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate min-w-0">
+    <h2 class="text-sm xl:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate min-w-[72px]">
       {currentTitle}
     </h2>
 
@@ -216,20 +216,20 @@
       href="/admin/analytics/ai-insights"
       title={t("admin_tutorial")}
       aria-label={t("admin_tutorial")}
-      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:h-8 2xl:px-3 rounded-xl 2xl:rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs shrink-0"
+      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 min-[1750px]:w-auto min-[1750px]:h-8 min-[1750px]:px-3 rounded-xl min-[1750px]:rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs shrink-0"
     >
-      <PlayCircle class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 fill-rose-600 text-white shrink-0" />
-      <span class="hidden 2xl:inline whitespace-nowrap">{t("admin_tutorial")}</span>
+      <PlayCircle class="w-4 h-4 min-[1750px]:w-3.5 min-[1750px]:h-3.5 fill-rose-600 text-white shrink-0" />
+      <span class="hidden min-[1750px]:inline whitespace-nowrap">{t("admin_tutorial")}</span>
     </a>
 
     <a
       href="/admin/support-tickets"
       title={t("admin_support")}
       aria-label={t("admin_support")}
-      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:h-8 2xl:px-3 rounded-xl 2xl:rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20 shrink-0"
+      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 min-[1750px]:w-auto min-[1750px]:h-8 min-[1750px]:px-3 rounded-xl min-[1750px]:rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20 shrink-0"
     >
-      <Headphones class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 shrink-0" />
-      <span class="hidden 2xl:inline whitespace-nowrap">{t("admin_support")}</span>
+      <Headphones class="w-4 h-4 min-[1750px]:w-3.5 min-[1750px]:h-3.5 shrink-0" />
+      <span class="hidden min-[1750px]:inline whitespace-nowrap">{t("admin_support")}</span>
     </a>
   </div>
 

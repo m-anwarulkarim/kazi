@@ -188,7 +188,7 @@
 
 	<aside
 		aria-label="Rider Inspector Drawer"
-		class="pointer-events-auto fixed top-16 right-4 bottom-4 z-[60] flex w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+		class="pointer-events-auto fixed top-16 right-4 bottom-4 z-[1300] flex w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
 	>
 		<div class="shrink-0 border-b border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/90">
 			<div class="flex items-start justify-between gap-2">

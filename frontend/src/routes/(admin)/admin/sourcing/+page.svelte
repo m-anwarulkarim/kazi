@@ -385,7 +385,7 @@
 		try {
 			const res = await api.post('/admin/sourcing/suppliers', {
 				url: headerQuickUrl.trim(),
-				country_code: country.code || ''
+				country_code: ''
 			});
 			if (res.success) {
 				toast.success('Supplier website added (active immediately for scrutiny).');

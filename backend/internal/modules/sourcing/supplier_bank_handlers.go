@@ -101,6 +101,8 @@ func (h *Handler) insertSupplierWebsite(ctx context.Context, r *http.Request, ad
 	cc := strings.ToUpper(strings.TrimSpace(req.CountryCode))
 	if cc == "ALL" || cc == "GLOBAL" {
 		cc = ""
+	} else if cc == "" {
+		cc = InferCountryCodeFromSupplierDomain(domain)
 	}
 	prio := req.Priority
 	if prio <= 0 {

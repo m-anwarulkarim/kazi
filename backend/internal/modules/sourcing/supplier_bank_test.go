@@ -54,3 +54,24 @@ func TestBuildSupplierSiteQuery(t *testing.T) {
 		t.Fatalf("expected plain query when domains empty, got %q", empty)
 	}
 }
+
+func TestInferCountryCodeFromSupplierDomain(t *testing.T) {
+	cases := map[string]string{
+		"abseed.com.bd": "BD",
+		"daraz.com.bd":  "BD",
+		"argos.co.uk":   "GB",
+		"currys.co.uk":  "GB",
+		"noon.ae":       "AE",
+		"jarir.sa":      "SA",
+		"jb.com.au":     "AU",
+		"bestbuy.ca":    "CA",
+		"temu.com":      "",
+		"example.net":   "",
+		"shop.org":      "",
+	}
+	for dom, want := range cases {
+		if got := InferCountryCodeFromSupplierDomain(dom); got != want {
+			t.Fatalf("InferCountryCodeFromSupplierDomain(%q) = %q, want %q", dom, got, want)
+		}
+	}
+}

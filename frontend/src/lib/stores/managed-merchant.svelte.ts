@@ -133,8 +133,8 @@ class ManagedMerchantStore {
 	}
 
 	async exitToAdmin(href = '/admin/stores') {
-		this.clear();
 		await goto(href);
+		this.clear();
 	}
 }
 

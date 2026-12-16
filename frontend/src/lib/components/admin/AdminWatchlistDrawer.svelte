@@ -120,6 +120,12 @@
 	}
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && open) open = false;
+	}}
+/>
+
 <button
 	type="button"
 	onclick={() => {

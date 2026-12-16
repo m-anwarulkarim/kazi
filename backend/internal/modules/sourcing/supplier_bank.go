@@ -136,6 +136,28 @@ func NormalizeAndValidateSupplierHost(raw string) (string, error) {
 	return host, nil
 }
 
+// InferCountryCodeFromSupplierDomain detects explicit ccTLDs (.bd -> BD, .uk -> GB, etc.)
+// and returns "" (Global) for generic TLDs (.com, .net, .org) so quick-add never mislabels domains.
+func InferCountryCodeFromSupplierDomain(domain string) string {
+	d := strings.ToLower(strings.TrimSpace(domain))
+	switch {
+	case strings.HasSuffix(d, ".bd"):
+		return "BD"
+	case strings.HasSuffix(d, ".uk"):
+		return "GB"
+	case strings.HasSuffix(d, ".ae"):
+		return "AE"
+	case strings.HasSuffix(d, ".sa"):
+		return "SA"
+	case strings.HasSuffix(d, ".au"):
+		return "AU"
+	case strings.HasSuffix(d, ".ca"):
+		return "CA"
+	default:
+		return ""
+	}
+}
+
 // LoadActiveSupplierDomains returns active + non-expired temporary_active supplier domains
 // scoped to countryCode (plus global domains where country_code = ''), ordered by priority DESC.
 func LoadActiveSupplierDomains(ctx context.Context, db *gorm.DB, countryCode string) []string {
