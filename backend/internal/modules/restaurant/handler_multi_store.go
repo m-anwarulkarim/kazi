@@ -25,8 +25,8 @@ type StoreListItem struct {
 func (h *RestaurantHandler) RegisterMultiStoreRoutes(r chi.Router, authMW func(http.Handler) http.Handler) {
 	r.Group(func(p chi.Router) {
 		p.Use(authMW)
-		p.Get("/restaurants/my/stores", h.ListMyStores)
-		p.Post("/restaurants/my/stores/switch/{id}", h.SwitchStore)
+		p.Get("/my/stores", h.ListMyStores)
+		p.Post("/my/stores/switch/{id}", h.SwitchStore)
 	})
 }
 
