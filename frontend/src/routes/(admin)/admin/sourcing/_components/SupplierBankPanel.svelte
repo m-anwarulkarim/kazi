@@ -293,6 +293,12 @@
 					</div>
 
 					<div class="flex items-center gap-1.5">
+						<a
+							href={`/admin/sourcing/browse/${s.id}`}
+							class="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 px-2.5 text-[11px] font-bold text-[#5B4DFF] hover:bg-indigo-100 dark:hover:bg-indigo-950 transition-colors"
+						>
+							<Globe2 class="h-3.5 w-3.5" /> Browse Products
+						</a>
 						{#if s.status === 'temporary_active'}
 							<Button size="sm" class="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold gap-1 cursor-pointer" onclick={() => act(s.id, 'confirm', `${s.domain} confirmed permanently`)}>
 								<CheckCircle2 class="h-3.5 w-3.5" /> Confirm Permanent

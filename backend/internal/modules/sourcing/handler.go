@@ -70,6 +70,8 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMiddleware func(http.Han
 		sub.Post("/sourcing/suppliers/{id}/reject", h.AdminRejectSupplier)
 		sub.Post("/sourcing/suppliers/{id}/reactivate", h.AdminReactivateSupplier)
 		sub.Delete("/sourcing/suppliers/{id}", h.AdminDeleteSupplier)
+		sub.Get("/sourcing/suppliers/{id}/products", h.AdminBrowseSupplierProducts)
+		sub.Post("/sourcing/suppliers/import-product", h.AdminImportSupplierProduct)
 		sub.Get("/sourcing/automation-settings", h.AdminGetAutomationSettings)
 		sub.Put("/sourcing/automation-settings", h.AdminUpdateAutomationSettings)
 	})
