@@ -12,6 +12,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/reelsync"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -739,6 +740,29 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		_ = s.syncAdminProductSKUVariants(ctx, item.ID, req.SKUVariants)
 		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
 		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
+		if req.VideoURL != nil || req.ReelID != nil {
+			var thumb string
+			if len(item.ImageURLs) > 0 {
+				thumb = item.ImageURLs[0]
+			}
+			vURL := ""
+			if req.VideoURL != nil {
+				vURL = *req.VideoURL
+			}
+			if res, sErr := reelsync.SyncProductReel(ctx, s.repo.GetDB(), reelsync.Params{
+				ProductID:    item.ID,
+				MerchantID:   item.MerchantID,
+				ProductName:  item.Name,
+				ThumbnailURL: thumb,
+				VideoURL:     vURL,
+				ReelID:       req.ReelID,
+				IsAdmin:      true,
+				ShouldSync:   true,
+			}); sErr == nil {
+				item.VideoURL = res.VideoURL
+				item.ReelID = res.ReelID
+			}
+		}
 		s.ensureMasterProductForAdminProduct(ctx, item, req)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 		if len(req.MerchantIDs) > 1 && item.MasterProductID != nil && *item.MasterProductID != uuid.Nil {
@@ -1223,6 +1247,29 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		}
 		if item.MasterProductID == nil || *item.MasterProductID == uuid.Nil {
 			s.ensureMasterProductForAdminProduct(ctx, item, req)
+		}
+		if req.VideoURL != nil || req.ReelID != nil {
+			var thumb string
+			if len(item.ImageURLs) > 0 {
+				thumb = item.ImageURLs[0]
+			}
+			vURL := ""
+			if req.VideoURL != nil {
+				vURL = *req.VideoURL
+			}
+			if res, sErr := reelsync.SyncProductReel(ctx, s.repo.GetDB(), reelsync.Params{
+				ProductID:    item.ID,
+				MerchantID:   item.MerchantID,
+				ProductName:  item.Name,
+				ThumbnailURL: thumb,
+				VideoURL:     vURL,
+				ReelID:       req.ReelID,
+				IsAdmin:      true,
+				ShouldSync:   true,
+			}); sErr == nil {
+				item.VideoURL = res.VideoURL
+				item.ReelID = res.ReelID
+			}
 		}
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 		if oldMerchantID != item.MerchantID {

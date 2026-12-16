@@ -65,6 +65,7 @@ func (h *Handler) RegisterPhase5ReelsLiveRoutes(api chi.Router, authMw, optMw fu
 	api.Route("/reels", func(r chi.Router) {
 		r.With(optMw).Get("/feed", h.GetReelsFeed)
 		r.Post("/{id}/view", h.IncrementReelView)
+		r.Post("/{id}/click", h.IncrementReelClick)
 		r.Post("/{id}/cart-add", h.IncrementReelCartAdd)
 
 		r.Group(func(p chi.Router) {
@@ -91,6 +92,8 @@ func (h *Handler) RegisterPhase5ReelsLiveRoutes(api chi.Router, authMw, optMw fu
 func (h *Handler) RegisterPhase5MerchantReelsRoutes(p chi.Router) {
 	p.Get("/my/reels", h.MerchantListReels)
 	p.Post("/my/reels", h.MerchantCreateReel)
+	p.Get("/my/reels/{id}", h.MerchantGetReel)
+	p.Put("/my/reels/{id}", h.MerchantUpdateReel)
 	p.Delete("/my/reels/{id}", h.MerchantDeleteReel)
 
 	p.Get("/my/live-streams", h.MerchantListLiveStreams)
@@ -101,40 +104,70 @@ func (h *Handler) RegisterPhase5MerchantReelsRoutes(p chi.Router) {
 func (h *Handler) RegisterPhase5AdminReelsRoutes(p chi.Router) {
 	p.Get("/ugc", h.AdminListUGCSubmissions)
 	p.Put("/ugc/{id}/review", h.AdminReviewUGCSubmission)
-	p.Get("/reels", h.AdminListReels)
+	p.Get("/reels", h.AdminListReelsV2)
+	p.Post("/reels", h.AdminCreateReel)
+	p.Get("/reels/settings", h.AdminGetReelsSettings)
+	p.Put("/reels/settings", h.AdminUpdateReelsSettings)
+	p.Get("/reels/{id}", h.AdminGetReel)
+	p.Put("/reels/{id}", h.AdminUpdateReel)
+	p.Delete("/reels/{id}", h.AdminDeleteReel)
 	p.Patch("/reels/{id}/status", h.AdminUpdateReelStatus)
+	p.Patch("/reels/{id}/moderation", h.AdminModerateReel)
 }
 
 // â”€â”€ Reels Feed & Interactions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func (h *Handler) GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
-	onlyStories := r.URL.Query().Get("stories") == "true"
+	q := r.URL.Query()
+	onlyStories := q.Get("stories") == "true"
 
-	type reelRow struct {
-		ID             uuid.UUID  `json:"id"`
-		AuthorID       uuid.UUID  `json:"author_id"`
-		AuthorName     string     `json:"author_name"`
-		MerchantID     *uuid.UUID `json:"merchant_id"`
-		MerchantName   string     `json:"merchant_name"`
-		CreatorID      *uuid.UUID `json:"creator_id"`
-		CreatorSlug    string     `json:"creator_slug"`
-		Title          string     `json:"title"`
-		TitleBn        string     `json:"title_bn"`
-		Caption        string     `json:"caption"`
-		VideoURL       string     `json:"video_url"`
-		ThumbnailURL   string     `json:"thumbnail_url"`
-		ProductIDsJSON string     `json:"-"`
-		TagsJSON       string     `json:"-"`
-		IsStory        bool       `json:"is_story"`
-		ViewCount      int        `json:"view_count"`
-		LikeCount      int        `json:"like_count"`
-		ShareCount     int        `json:"share_count"`
-		CartAddCount   int        `json:"cart_add_count"`
-		LikedByMe      bool       `json:"liked_by_me"`
-		CreatedAt      time.Time  `json:"created_at"`
+	var filterMerchantID, filterProductID, priorityReelID, filterCountryID uuid.UUID
+	if v, err := uuid.Parse(strings.TrimSpace(q.Get("merchant_id"))); err == nil {
+		filterMerchantID = v
+	}
+	if v, err := uuid.Parse(strings.TrimSpace(q.Get("product_id"))); err == nil {
+		filterProductID = v
+	}
+	if v, err := uuid.Parse(strings.TrimSpace(q.Get("id"))); err == nil {
+		priorityReelID = v
+	}
+	if v, err := uuid.Parse(strings.TrimSpace(q.Get("country_id"))); err == nil {
+		filterCountryID = v
+	} else if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		filterCountryID = gc.CountryID
 	}
 
+	type reelRow struct {
+		ID               uuid.UUID  `json:"id"`
+		AuthorID         uuid.UUID  `json:"author_id"`
+		AuthorName       string     `json:"author_name"`
+		MerchantID       *uuid.UUID `json:"merchant_id"`
+		MerchantName     string     `json:"merchant_name"`
+		CreatorID        *uuid.UUID `json:"creator_id"`
+		CreatorSlug      string     `json:"creator_slug"`
+		Title            string     `json:"title"`
+		TitleBn          string     `json:"title_bn"`
+		Caption          string     `json:"caption"`
+		VideoURL         string     `json:"video_url"`
+		ThumbnailURL     string     `json:"thumbnail_url"`
+		ProductIDsJSON   string     `json:"-"`
+		TagsJSON         string     `json:"-"`
+		IsStory          bool       `json:"is_story"`
+		Visibility       string     `json:"visibility"`
+		MainFeedApproved bool       `json:"main_feed_approved"`
+		IsPromoted       bool       `json:"is_promoted"`
+		PinOrder         int        `json:"pin_order"`
+		ViewCount        int        `json:"view_count"`
+		LikeCount        int        `json:"like_count"`
+		ShareCount       int        `json:"share_count"`
+		ClickCount       int        `json:"click_count"`
+		CartAddCount     int        `json:"cart_add_count"`
+		LikedByMe        bool       `json:"liked_by_me"`
+		CreatedAt        time.Time  `json:"created_at"`
+	}
+
+	args := []interface{}{uid, uid}
 	sql := `
 		SELECT r.id, r.author_id, COALESCE(u.full_name, 'Creator') AS author_name,
 		       r.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
@@ -144,7 +177,8 @@ func (h *Handler) GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(r.thumbnail_url, '') AS thumbnail_url,
 		       COALESCE(array_to_json(r.product_ids), '[]')::text AS product_ids_json,
 		       COALESCE(array_to_json(r.tags), '[]')::text AS tags_json,
-		       r.is_story, r.view_count, r.like_count, r.share_count, r.cart_add_count,
+		       r.is_story, r.visibility, r.main_feed_approved, r.is_promoted, r.pin_order,
+		       r.view_count, r.like_count, r.share_count, r.click_count, r.cart_add_count,
 		       CASE WHEN ? <> '00000000-0000-0000-0000-000000000000'::uuid
 		            THEN EXISTS(SELECT 1 FROM reel_likes rl WHERE rl.reel_id = r.id AND rl.user_id = ?)
 		            ELSE false END AS liked_by_me,
@@ -159,10 +193,54 @@ func (h *Handler) GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 	if onlyStories {
 		sql += ` AND r.is_story = true`
 	}
-	sql += ` ORDER BY r.created_at DESC LIMIT 40`
+
+	var orderBy string
+	if filterMerchantID != uuid.Nil {
+		// Store-scoped mode: strictly this store's published non-hidden reels (always visible on Storefront).
+		sql += ` AND r.merchant_id = ? AND r.visibility IN ('public_and_store', 'store_only')`
+		args = append(args, filterMerchantID)
+		if filterProductID != uuid.Nil {
+			sql += ` AND (r.primary_product_id = ? OR ? = ANY(COALESCE(r.product_ids, '{}'::uuid[])))`
+			args = append(args, filterProductID, filterProductID)
+		}
+		if priorityReelID != uuid.Nil {
+			orderBy = ` ORDER BY (r.id = ?) DESC, r.pin_order DESC, r.created_at DESC`
+			args = append(args, priorityReelID)
+		} else {
+			orderBy = ` ORDER BY r.pin_order DESC, r.created_at DESC`
+		}
+	} else if filterProductID != uuid.Nil {
+		// Direct product reel deep-link
+		sql += ` AND r.visibility IN ('public_and_store', 'store_only') AND (r.primary_product_id = ? OR ? = ANY(COALESCE(r.product_ids, '{}'::uuid[])))`
+		args = append(args, filterProductID, filterProductID)
+		orderBy = ` ORDER BY r.pin_order DESC, r.created_at DESC`
+	} else if priorityReelID != uuid.Nil {
+		// Deep-linked specific reel + public feed below it
+		policy := h.loadReelsPolicySettings(r.Context())
+		whereExtra, baseOrder := buildPublicFeedFilterSQL(policy.PublicFeedMode)
+		sql += ` AND (r.id = ? OR (1=1` + whereExtra + `))`
+		args = append(args, priorityReelID)
+		if filterCountryID != uuid.Nil {
+			sql += ` AND (r.id = ? OR r.country_id IS NULL OR r.country_id = ?)`
+			args = append(args, priorityReelID, filterCountryID)
+		}
+		orderBy = ` ORDER BY (r.id = ?) DESC, ` + strings.TrimPrefix(baseOrder, ` ORDER BY `)
+		args = append(args, priorityReelID)
+	} else {
+		// Main Public Website Feed: governed 100% by Admin policy + active country scope.
+		policy := h.loadReelsPolicySettings(r.Context())
+		whereExtra, baseOrder := buildPublicFeedFilterSQL(policy.PublicFeedMode)
+		sql += whereExtra
+		if filterCountryID != uuid.Nil {
+			sql += ` AND (r.country_id IS NULL OR r.country_id = ?)`
+			args = append(args, filterCountryID)
+		}
+		orderBy = baseOrder
+	}
+	sql += orderBy + ` LIMIT 40`
 
 	var rows []reelRow
-	if err := h.db.Raw(sql, uid, uid).Scan(&rows).Error; err != nil {
+	if err := h.db.Raw(sql, args...).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "failed to load reels feed")
 		return
 	}
@@ -547,43 +625,123 @@ func (h *Handler) PostLiveStreamComment(w http.ResponseWriter, r *http.Request) 
 
 func (h *Handler) MerchantListReels(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff) {
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleAdmin) {
 		return
 	}
 	var rows []struct {
-		ID           uuid.UUID `json:"id"`
-		Title        string    `json:"title"`
-		TitleBn      string    `json:"title_bn"`
-		VideoURL     string    `json:"video_url"`
-		ThumbnailURL string    `json:"thumbnail_url"`
-		IsStory      bool      `json:"is_story"`
-		ViewCount    int       `json:"view_count"`
-		LikeCount    int       `json:"like_count"`
-		CartAddCount int       `json:"cart_add_count"`
-		Status       string    `json:"status"`
-		CreatedAt    time.Time `json:"created_at"`
+		ID                 uuid.UUID `json:"id"`
+		Title              string    `json:"title"`
+		TitleBn            string    `json:"title_bn"`
+		Caption            string    `json:"caption"`
+		VideoURL           string    `json:"video_url"`
+		ThumbnailURL       string    `json:"thumbnail_url"`
+		ProductIDsJSON     string    `json:"-"`
+		TagsJSON           string    `json:"-"`
+		IsStory            bool      `json:"is_story"`
+		Visibility         string    `json:"visibility"`
+		MainFeedApproved   bool      `json:"main_feed_approved"`
+		PromotionRequested bool      `json:"promotion_requested"`
+		IsPromoted         bool      `json:"is_promoted"`
+		PinOrder           int       `json:"pin_order"`
+		ViewCount          int       `json:"view_count"`
+		LikeCount          int       `json:"like_count"`
+		ClickCount         int       `json:"click_count"`
+		CartAddCount       int       `json:"cart_add_count"`
+		Status             string    `json:"status"`
+		CreatedAt          time.Time `json:"created_at"`
+		ProductIDs         []string  `json:"product_ids" gorm:"-"`
+		Tags               []string  `json:"tags" gorm:"-"`
 	}
 	_ = h.db.Raw(`
-		SELECT id, title, title_bn, video_url, thumbnail_url, is_story, view_count, like_count, cart_add_count, status, created_at
-		FROM shoppable_reels WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 50
+		SELECT id, title, COALESCE(title_bn, '') AS title_bn, COALESCE(caption, '') AS caption,
+		       video_url, COALESCE(thumbnail_url, '') AS thumbnail_url,
+		       COALESCE(array_to_json(product_ids), '[]')::text AS product_ids_json,
+		       COALESCE(array_to_json(tags), '[]')::text AS tags_json,
+		       is_story, visibility, main_feed_approved, promotion_requested, is_promoted, pin_order,
+		       view_count, like_count, click_count, cart_add_count, status, created_at
+		FROM shoppable_reels WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 100
 	`, acc.MerchantID).Scan(&rows).Error
+	for i := range rows {
+		_ = json.Unmarshal([]byte(rows[i].ProductIDsJSON), &rows[i].ProductIDs)
+		if rows[i].ProductIDs == nil {
+			rows[i].ProductIDs = []string{}
+		}
+		_ = json.Unmarshal([]byte(rows[i].TagsJSON), &rows[i].Tags)
+		if rows[i].Tags == nil {
+			rows[i].Tags = []string{}
+		}
+	}
 	response.Success(w, http.StatusOK, "", map[string]interface{}{"reels": rows})
+}
+
+func (h *Handler) MerchantGetReel(w http.ResponseWriter, r *http.Request) {
+	acc := h.merchantFixAccessFor(r, "")
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleAdmin) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var row struct {
+		ID                 uuid.UUID `json:"id"`
+		Title              string    `json:"title"`
+		TitleBn            string    `json:"title_bn"`
+		Caption            string    `json:"caption"`
+		VideoURL           string    `json:"video_url"`
+		ThumbnailURL       string    `json:"thumbnail_url"`
+		ProductIDsJSON     string    `json:"-"`
+		TagsJSON           string    `json:"-"`
+		IsStory            bool      `json:"is_story"`
+		Visibility         string    `json:"visibility"`
+		MainFeedApproved   bool      `json:"main_feed_approved"`
+		PromotionRequested bool      `json:"promotion_requested"`
+		IsPromoted         bool      `json:"is_promoted"`
+		PinOrder           int       `json:"pin_order"`
+		Status             string    `json:"status"`
+		ProductIDs         []string  `json:"product_ids" gorm:"-"`
+		Tags               []string  `json:"tags" gorm:"-"`
+	}
+	if err := h.db.Raw(`
+		SELECT id, title, COALESCE(title_bn, '') AS title_bn, COALESCE(caption, '') AS caption,
+		       video_url, COALESCE(thumbnail_url, '') AS thumbnail_url,
+		       COALESCE(array_to_json(product_ids), '[]')::text AS product_ids_json,
+		       COALESCE(array_to_json(tags), '[]')::text AS tags_json,
+		       is_story, visibility, main_feed_approved, promotion_requested, is_promoted, pin_order, status
+		FROM shoppable_reels WHERE id = ? AND merchant_id = ? LIMIT 1
+	`, id, acc.MerchantID).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "reel not found")
+		return
+	}
+	_ = json.Unmarshal([]byte(row.ProductIDsJSON), &row.ProductIDs)
+	if row.ProductIDs == nil {
+		row.ProductIDs = []string{}
+	}
+	_ = json.Unmarshal([]byte(row.TagsJSON), &row.Tags)
+	if row.Tags == nil {
+		row.Tags = []string{}
+	}
+	response.Success(w, http.StatusOK, "", row)
 }
 
 func (h *Handler) MerchantCreateReel(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager) {
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleAdmin) {
 		return
 	}
 	var req struct {
-		Title        string   `json:"title"`
-		TitleBn      string   `json:"title_bn"`
-		Caption      string   `json:"caption"`
-		VideoURL     string   `json:"video_url"`
-		ThumbnailURL string   `json:"thumbnail_url"`
-		ProductIDs   []string `json:"product_ids"`
-		Tags         []string `json:"tags"`
-		IsStory      bool     `json:"is_story"`
+		Title              string   `json:"title"`
+		TitleBn            string   `json:"title_bn"`
+		Caption            string   `json:"caption"`
+		VideoURL           string   `json:"video_url"`
+		ThumbnailURL       string   `json:"thumbnail_url"`
+		ProductIDs         []string `json:"product_ids"`
+		Tags               []string `json:"tags"`
+		IsStory            bool     `json:"is_story"`
+		Visibility         string   `json:"visibility"`
+		PromotionRequested bool     `json:"promotion_requested"`
+		Status             string   `json:"status"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Title) == "" || strings.TrimSpace(req.VideoURL) == "" {
 		response.Error(w, http.StatusBadRequest, "title and video_url are required")
@@ -595,22 +753,121 @@ func (h *Handler) MerchantCreateReel(w http.ResponseWriter, r *http.Request) {
 		expiresAt = &t
 	}
 	pIDs := parseUUIDSlice(req.ProductIDs)
+	var primaryProdID *uuid.UUID
+	if len(pIDs) > 0 {
+		p := pIDs[0]
+		primaryProdID = &p
+	}
+	var countryID *uuid.UUID
+	_ = h.db.Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, acc.MerchantID).Scan(&countryID).Error
+
+	policy := h.loadReelsPolicySettings(r.Context())
+	vis := normalizeVisibility(req.Visibility, "store_only")
+	if req.PromotionRequested {
+		vis = "public_and_store"
+	}
+	mainApproved := !policy.RequireAdminApproval && vis == "public_and_store"
+	status := "published"
+	if strings.TrimSpace(req.Status) == "draft" {
+		status = "draft"
+	}
+
 	tagsCSV := strings.Join(req.Tags, ",")
 	id := uuid.New()
 	if err := h.db.Exec(`
-		INSERT INTO shoppable_reels (id, author_id, merchant_id, title, title_bn, caption, video_url, thumbnail_url, product_ids, tags, is_story, expires_at, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ',')::uuid[], '{}'::uuid[]), COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ','), '{}'::text[]), ?, ?, 'published')
-	`, id, middleware.GetUserID(r), acc.MerchantID, strings.TrimSpace(req.Title), strings.TrimSpace(req.TitleBn), strings.TrimSpace(req.Caption),
-		strings.TrimSpace(req.VideoURL), strings.TrimSpace(req.ThumbnailURL), uuidSliceCSV(pIDs), tagsCSV, req.IsStory, expiresAt).Error; err != nil {
+		INSERT INTO shoppable_reels (
+			id, author_id, merchant_id, country_id, primary_product_id,
+			title, title_bn, caption, video_url, thumbnail_url,
+			product_ids, tags, is_story, expires_at,
+			visibility, main_feed_approved, promotion_requested, store_fee_minor, status
+		)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+		        COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ',')::uuid[], '{}'::uuid[]),
+		        COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ','), '{}'::text[]),
+		        ?, ?, ?, ?, ?, ?, ?)
+	`, id, middleware.GetUserID(r), acc.MerchantID, countryID, primaryProdID,
+		strings.TrimSpace(req.Title), strings.TrimSpace(req.TitleBn), strings.TrimSpace(req.Caption),
+		strings.TrimSpace(req.VideoURL), strings.TrimSpace(req.ThumbnailURL),
+		uuidSliceCSV(pIDs), tagsCSV, req.IsStory, expiresAt,
+		vis, mainApproved, req.PromotionRequested, policy.StoreFeeMinor, status).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "failed to create reel: "+err.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, "", map[string]interface{}{"id": id, "status": "published"})
+	// Link primary tagged product if it has no reel yet
+	if primaryProdID != nil {
+		_ = h.db.Exec(`UPDATE products SET reel_id = COALESCE(reel_id, ?), video_url = CASE WHEN COALESCE(video_url, '') = '' THEN ? ELSE video_url END WHERE id = ? AND merchant_id = ?`,
+			id, strings.TrimSpace(req.VideoURL), *primaryProdID, acc.MerchantID).Error
+	}
+	response.Success(w, http.StatusCreated, "", map[string]interface{}{"id": id, "status": status})
+}
+
+func (h *Handler) MerchantUpdateReel(w http.ResponseWriter, r *http.Request) {
+	acc := h.merchantFixAccessFor(r, "")
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleAdmin) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req struct {
+		Title              string   `json:"title"`
+		TitleBn            string   `json:"title_bn"`
+		Caption            string   `json:"caption"`
+		VideoURL           string   `json:"video_url"`
+		ThumbnailURL       string   `json:"thumbnail_url"`
+		ProductIDs         []string `json:"product_ids"`
+		Tags               []string `json:"tags"`
+		IsStory            bool     `json:"is_story"`
+		Visibility         string   `json:"visibility"`
+		PromotionRequested bool     `json:"promotion_requested"`
+		Status             string   `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Title) == "" || strings.TrimSpace(req.VideoURL) == "" {
+		response.Error(w, http.StatusBadRequest, "title and video_url are required")
+		return
+	}
+	pIDs := parseUUIDSlice(req.ProductIDs)
+	var primaryProdID *uuid.UUID
+	if len(pIDs) > 0 {
+		p := pIDs[0]
+		primaryProdID = &p
+	}
+	vis := normalizeVisibility(req.Visibility, "store_only")
+	if req.PromotionRequested {
+		vis = "public_and_store"
+	}
+	status := "published"
+	if strings.TrimSpace(req.Status) == "draft" {
+		status = "draft"
+	}
+	res := h.db.Exec(`
+		UPDATE shoppable_reels
+		SET title = ?, title_bn = ?, caption = ?, video_url = ?, thumbnail_url = ?,
+		    primary_product_id = ?,
+		    product_ids = COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ',')::uuid[], '{}'::uuid[]),
+		    tags = COALESCE(string_to_array(NULLIF(CAST(? AS text), ''), ','), '{}'::text[]),
+		    is_story = ?, visibility = ?, promotion_requested = ?, status = ?, updated_at = now()
+		WHERE id = ? AND merchant_id = ?
+	`, strings.TrimSpace(req.Title), strings.TrimSpace(req.TitleBn), strings.TrimSpace(req.Caption),
+		strings.TrimSpace(req.VideoURL), strings.TrimSpace(req.ThumbnailURL), primaryProdID,
+		uuidSliceCSV(pIDs), strings.Join(req.Tags, ","),
+		req.IsStory, vis, req.PromotionRequested, status, id, acc.MerchantID)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "failed to update reel")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "reel not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Reel updated", map[string]interface{}{"id": id, "status": status})
 }
 
 func (h *Handler) MerchantDeleteReel(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager) {
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleAdmin) {
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))

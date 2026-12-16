@@ -15,6 +15,7 @@
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import ProductReelField from '$lib/components/shared/ProductReelField.svelte';
 	import type { ProductDiscountMode, ProductDiscountTierMajor } from '$lib/utils/product-tiers';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
@@ -1304,6 +1305,8 @@
 					class="w-full p-2.5 rounded-xl border border-emerald-200/80 bg-background text-xs focus:border-emerald-500 focus:outline-none"
 				></textarea>
 			</div>
+
+			<ProductReelField bind:videoUrl={form.video_url} bind:reelId={form.reel_id} mode="merchant" />
 		</section>
 
 		<section class="bg-background rounded-2xl border border-border/80 p-5 space-y-4 shadow-xs">

@@ -15,6 +15,7 @@
   import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
   import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
   import ProductImageGallery from "$lib/components/shared/ProductImageGallery.svelte";
+  import StoreReelsStrip from "$lib/components/shared/StoreReelsStrip.svelte";
   import SeoHead from "$lib/components/shared/SeoHead.svelte";
   import {
     formatTierCompactBadge,
@@ -904,6 +905,15 @@
     </div>
   {/if}
 
+  <!-- Storefront Per-Store Reels Strip -->
+  {#if restaurant?.id}
+    <StoreReelsStrip
+      merchantId={restaurant.id}
+      storeName={restaurant.business_name || "Store"}
+      fromPath={page.url.pathname}
+    />
+  {/if}
+
   <!-- Menu Categories & Food Items Section with Serial Order -->
   {#if loading}
     <div class="py-24 text-center space-y-3">
@@ -976,6 +986,16 @@
                             #{toBengaliNum(idx + 1)}
                           </div>
                         </div>
+                        {#if (item as any).reel_id || (item as any).video_url}
+                          <a
+                            href="/reels?merchant_id={encodeURIComponent(restaurant?.id || '')}&{(item as any).reel_id ? `id=${encodeURIComponent((item as any).reel_id)}` : `product_id=${encodeURIComponent(item.id)}`}&from={encodeURIComponent(page.url.pathname)}"
+                            onclick={(e) => e.stopPropagation()}
+                            title="Watch Product Reel"
+                            class="absolute top-1 right-1 z-10 inline-flex items-center gap-0.5 rounded-full bg-rose-600/95 hover:bg-rose-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-sm"
+                          >
+                            ▶ Reel
+                          </a>
+                        {/if}
                         {#if (item.image_urls?.length ?? 0) > 1}
                           <span class="absolute bottom-1 right-1 z-10 px-1.5 py-0.5 rounded-md bg-slate-950/80 text-white text-[9px] font-black backdrop-blur-xs">
                             +{item.image_urls!.length - 1}
@@ -1234,6 +1254,10 @@
               heightClass="h-48 sm:h-56"
               roundedClass="rounded-none"
               showThumbnails={(modalItem.image_urls?.length ?? 0) > 1}
+              reelId={(modalItem as any).reel_id ?? null}
+              videoUrl={(modalItem as any).video_url ?? ""}
+              merchantId={restaurant?.id ?? ""}
+              fromPath={page.url.pathname}
             />
           </div>
           <button

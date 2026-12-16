@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/reelsync"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/search"
@@ -1217,6 +1218,29 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		}
 	}
 
+	if req.VideoURL != nil || req.ReelID != nil {
+		var thumb string
+		if len(product.ImageURLs) > 0 {
+			thumb = product.ImageURLs[0]
+		}
+		vURL := ""
+		if req.VideoURL != nil {
+			vURL = *req.VideoURL
+		}
+		if res, sErr := reelsync.SyncProductReel(ctx, s.db, reelsync.Params{
+			ProductID:    product.ID,
+			MerchantID:   product.MerchantID,
+			ProductName:  product.Name,
+			ThumbnailURL: thumb,
+			VideoURL:     vURL,
+			ReelID:       req.ReelID,
+			ShouldSync:   true,
+		}); sErr == nil {
+			product.VideoURL = res.VideoURL
+			product.ReelID = res.ReelID
+		}
+	}
+
 	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
 	return product, nil
@@ -1554,6 +1578,29 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 		}
 	}
 
+	if req.VideoURL != nil || req.ReelID != nil {
+		var thumb string
+		if len(product.ImageURLs) > 0 {
+			thumb = product.ImageURLs[0]
+		}
+		vURL := ""
+		if req.VideoURL != nil {
+			vURL = *req.VideoURL
+		}
+		if res, sErr := reelsync.SyncProductReel(ctx, s.db, reelsync.Params{
+			ProductID:    product.ID,
+			MerchantID:   merchantID,
+			ProductName:  product.Name,
+			ThumbnailURL: thumb,
+			VideoURL:     vURL,
+			ReelID:       req.ReelID,
+			ShouldSync:   true,
+		}); sErr == nil {
+			product.VideoURL = res.VideoURL
+			product.ReelID = res.ReelID
+		}
+	}
+
 	s.invalidateMenuCache(ctx, merchantID)
 	go s.indexProduct(&product)
 	return &product, nil
@@ -1853,6 +1900,7 @@ func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, produ
 	if res.RowsAffected == 0 {
 		return restoFixUserErr("Product not found for this restaurant")
 	}
+
 	s.invalidateMenuCache(ctx, merchantID)
 	return nil
 }
@@ -1870,6 +1918,7 @@ func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchant
 	if res.RowsAffected == 0 {
 		return restoFixUserErr("Product not found for this restaurant")
 	}
+
 	s.invalidateMenuCache(ctx, merchantID)
 	go func() {
 		if s.searchClient == nil {

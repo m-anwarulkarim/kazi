@@ -21,6 +21,9 @@
 				thumbnail_url: payload.thumbnail_url,
 				product_ids: payload.product_ids,
 				is_story: payload.is_story,
+				visibility: payload.visibility,
+				promotion_requested: payload.promotion_requested,
+				status: payload.status,
 				tags: payload.tags
 			});
 			if (res.success) {

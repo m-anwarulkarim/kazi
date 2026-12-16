@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { parseVideoEmbed } from '$lib/utils/video-embed';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -25,7 +27,10 @@
 		Store,
 		Award,
 		X,
-		Radio
+		Radio,
+		ArrowLeft,
+		Pin,
+		Megaphone
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -46,6 +51,40 @@
 	let mySubmissions = $state<any[]>([]);
 
 	let feedContainer: HTMLElement | null = $state(null);
+	let scopedMerchantId = $derived(page.url.searchParams.get('merchant_id')?.trim() || '');
+	let scopedProductId = $derived(page.url.searchParams.get('product_id')?.trim() || '');
+	let priorityReelId = $derived(page.url.searchParams.get('id')?.trim() || '');
+	let fromPath = $derived.by(() => {
+		const raw = page.url.searchParams.get('from')?.trim() || '';
+		return raw.startsWith('/') && !raw.startsWith('//') ? raw : '';
+	});
+	let scopedStoreName = $derived(
+		scopedMerchantId ? reels.find((r) => r.merchant_name)?.merchant_name || 'Store' : ''
+	);
+
+	function exitReels() {
+		if (fromPath) {
+			void goto(fromPath);
+			return;
+		}
+		if (typeof window !== 'undefined' && window.history.length > 1) {
+			window.history.back();
+			return;
+		}
+		void goto('/');
+	}
+
+	function handleGlobalKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			if (activeStory) {
+				activeStory = null;
+			} else if (showUGCModal) {
+				showUGCModal = false;
+			} else {
+				exitReels();
+			}
+		}
+	}
 
 	onMount(async () => {
 		await loadFeed();
@@ -57,11 +96,16 @@
 	async function loadFeed() {
 		loading = true;
 		try {
-			const res = await api.get<{ reels: any[] }>('/reels/feed');
+			const params = new URLSearchParams();
+			if (scopedMerchantId) params.set('merchant_id', scopedMerchantId);
+			if (scopedProductId) params.set('product_id', scopedProductId);
+			if (priorityReelId) params.set('id', priorityReelId);
+			const qs = params.toString() ? `?${params.toString()}` : '';
+			const res = await api.get<{ reels: any[] }>(`/reels/feed${qs}`);
 			if (res.success && res.data?.reels) {
 				const all = res.data.reels;
-				stories = all.filter((r) => r.is_story);
-				reels = all.filter((r) => !r.is_story);
+				stories = scopedMerchantId ? [] : all.filter((r) => r.is_story);
+				reels = scopedMerchantId ? all : all.filter((r) => !r.is_story);
 				if (reels.length === 0 && stories.length > 0) {
 					reels = stories;
 				}
@@ -193,6 +237,8 @@
 	}
 </script>
 
+<svelte:window onkeydown={handleGlobalKeydown} />
+
 <svelte:head>
 	<title>{t('ui_shoppable_reels_stories_kazi')}</title>
 </svelte:head>
@@ -201,33 +247,61 @@
 	<!-- Top Bar -->
 	<div class="sticky top-0 z-30 border-b border-white/10 bg-slate-950/90 backdrop-blur-md">
 		<div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-			<div class="flex items-center gap-3">
-				<div class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 shadow-lg shadow-rose-500/20">
+			<div class="flex items-center gap-2.5 min-w-0">
+				<button
+					type="button"
+					onclick={exitReels}
+					aria-label="Back"
+					title="Exit Reels (Esc)"
+					class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 cursor-pointer shrink-0"
+				>
+					<ArrowLeft class="h-4 w-4" />
+					<span class="hidden sm:inline">Back</span>
+				</button>
+				<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 shadow-lg shadow-rose-500/20">
 					<Video class="h-5 w-5 text-white" />
 				</div>
-				<div>
-					<h1 class="text-base font-extrabold tracking-tight sm:text-lg">
-						{t('ui_shoppable_reels')}
-					</h1>
+				<div class="min-w-0">
+					<div class="flex items-center gap-2">
+						<h1 class="truncate text-base font-extrabold tracking-tight sm:text-lg">
+							{scopedMerchantId ? `${scopedStoreName} Reels` : t('ui_shoppable_reels')}
+						</h1>
+						{#if scopedMerchantId}
+							<span class="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+								<Store class="h-3 w-3" /> Store Feed
+							</span>
+						{/if}
+					</div>
 					<p class="hidden text-xs text-slate-400 sm:block">
 						{t('ui_watch_tap_product_cards_to_shop_instantly')}
 					</p>
 				</div>
 			</div>
 
-			<div class="flex items-center gap-2">
-				<a href="/live" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/25">
-					<Radio class="h-3.5 w-3.5 animate-pulse" />
-					{t('ui_live_shopping')}
-				</a>
-				<a href="/creator" class="hidden items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10 sm:inline-flex">
-					<Sparkles class="h-3.5 w-3.5 text-amber-400" />
-					{t('ui_creators')}
-				</a>
-				<Button size="sm" class="h-8 gap-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950 hover:bg-emerald-400" onclick={() => (showUGCModal = true)}>
-					<Plus class="h-3.5 w-3.5" />
-					{t('ui_post_earn')}
-				</Button>
+			<div class="flex items-center gap-2 shrink-0">
+				{#if !scopedMerchantId}
+					<a href="/live" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/25">
+						<Radio class="h-3.5 w-3.5 animate-pulse" />
+						<span class="hidden sm:inline">{t('ui_live_shopping')}</span>
+					</a>
+					<a href="/creator" class="hidden items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10 md:inline-flex">
+						<Sparkles class="h-3.5 w-3.5 text-amber-400" />
+						{t('ui_creators')}
+					</a>
+					<Button size="sm" class="h-8 gap-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950 hover:bg-emerald-400" onclick={() => (showUGCModal = true)}>
+						<Plus class="h-3.5 w-3.5" />
+						<span class="hidden sm:inline">{t('ui_post_earn')}</span>
+					</Button>
+				{/if}
+				<button
+					type="button"
+					onclick={exitReels}
+					aria-label="Close Reels"
+					title="Close Reels (Esc)"
+					class="grid h-9 w-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-rose-500 hover:border-rose-400 cursor-pointer"
+				>
+					<X class="h-4 w-4" />
+				</button>
 			</div>
 		</div>
 
@@ -317,11 +391,21 @@
 
 							<!-- Top Overlay Controls -->
 							<div class="relative z-10 flex items-center justify-between p-4">
-								<div class="flex items-center gap-2">
+								<div class="flex flex-wrap items-center gap-1.5">
 									{#if reel.merchant_name}
 										<Badge class="border-white/20 bg-black/50 text-white backdrop-blur-md">
 											<Store class="mr-1 h-3 w-3 text-emerald-400" />
 											{reel.merchant_name}
+										</Badge>
+									{/if}
+									{#if reel.is_promoted}
+										<Badge class="border-amber-400/40 bg-amber-500/90 text-[10px] font-black text-slate-950">
+											<Megaphone class="mr-1 h-2.5 w-2.5" /> Sponsored
+										</Badge>
+									{/if}
+									{#if reel.pin_order > 0}
+										<Badge class="border-indigo-400/40 bg-indigo-500/90 text-[10px] font-bold text-white">
+											<Pin class="mr-1 h-2.5 w-2.5" /> Pinned
 										</Badge>
 									{/if}
 									{#if reel.creator_slug}

@@ -25,6 +25,8 @@
 		thumbnail_url: string;
 		product_ids: string[];
 		is_story: boolean;
+		visibility: 'store_only' | 'public_and_store';
+		promotion_requested: boolean;
 		status: 'published' | 'draft';
 		tags: string[];
 	}
@@ -36,6 +38,8 @@
 		thumbnail_url?: string;
 		product_ids?: string[];
 		is_story?: boolean;
+		visibility?: 'store_only' | 'public_and_store' | 'hidden';
+		promotion_requested?: boolean;
 		status?: string;
 		tags?: string[];
 	}
@@ -59,6 +63,10 @@
 	let videoUrl = $state(initial.video_url ?? '');
 	let thumbnailUrl = $state(initial.thumbnail_url ?? '');
 	let isStory = $state(initial.is_story ?? false);
+	let visibility = $state<'store_only' | 'public_and_store'>(
+		initial.visibility === 'public_and_store' ? 'public_and_store' : 'store_only'
+	);
+	let promotionRequested = $state(Boolean(initial.promotion_requested));
 	let published = $state((initial.status ?? 'published') !== 'draft');
 	let selectedProducts = $state<string[]>(
 		Array.isArray(initial.product_ids) ? [...initial.product_ids] : []
@@ -139,7 +147,8 @@
 		try {
 			const fd = new FormData();
 			fd.append('file', file);
-			const res = await api.upload<{ url: string }>('/upload?folder=reels', fd);
+			const endpoint = kind === 'video' ? '/upload/video?folder=reels' : '/upload?folder=reels';
+			const res = await api.upload<{ url: string }>(endpoint, fd);
 			if (res.success && res.data?.url) {
 				if (kind === 'video') {
 					videoUrl = res.data.url;
@@ -173,6 +182,8 @@
 			thumbnail_url: thumbnailUrl.trim(),
 			product_ids: selectedProducts,
 			is_story: isStory,
+			visibility: promotionRequested ? 'public_and_store' : visibility,
+			promotion_requested: promotionRequested,
 			status: published ? 'published' : 'draft',
 			tags: parsedTags.length > 0 ? parsedTags : ['kazi', 'shoppable']
 		});
@@ -411,6 +422,20 @@
 				<input
 					type="checkbox"
 					bind:checked={published}
+					class="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+				/>
+			</label>
+
+			<label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 p-3.5">
+				<div>
+					<p class="text-xs font-bold text-foreground">Request Main Feed Ad Promotion</p>
+					<p class="text-[11px] text-muted-foreground">
+						Submit to KAZI Admin for featured placement on the public /reels feed. Your reel is always live on your Storefront immediately.
+					</p>
+				</div>
+				<input
+					type="checkbox"
+					bind:checked={promotionRequested}
 					class="h-4 w-4 rounded border-border text-primary focus:ring-primary"
 				/>
 			</label>

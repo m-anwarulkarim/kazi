@@ -24,10 +24,9 @@
 		loading = true;
 		notFound = false;
 		try {
-			const res = await api.get<{ reels: any[] }>('/merchants/my/reels');
-			const list = res.success && Array.isArray(res.data?.reels) ? res.data.reels : [];
-			const reel = list.find((r) => String(r.id) === String(reelId));
-			if (reel) {
+			const res = await api.get<any>(`/restaurants/my/reels/${reelId}`);
+			const reel = res.success ? res.data : null;
+			if (reel && reel.id) {
 				initial = {
 					title: reel.title ?? '',
 					caption: reel.caption ?? '',
@@ -36,7 +35,9 @@
 					product_ids: Array.isArray(reel.product_ids) ? reel.product_ids : [],
 					is_story: Boolean(reel.is_story),
 					status: reel.status ?? 'published',
-					tags: Array.isArray(reel.tags) ? reel.tags : []
+					tags: Array.isArray(reel.tags) ? reel.tags : [],
+					visibility: reel.visibility ?? 'store_only',
+					promotion_requested: Boolean(reel.promotion_requested)
 				};
 			} else {
 				notFound = true;
@@ -57,40 +58,22 @@
 		}
 		saving = true;
 		try {
-			const body = {
+			const putRes = await api.put(`/restaurants/my/reels/${reelId}`, {
 				title: payload.title,
 				caption: payload.caption,
 				video_url: payload.video_url,
 				thumbnail_url: payload.thumbnail_url,
 				product_ids: payload.product_ids,
 				is_story: payload.is_story,
+				visibility: payload.visibility,
+				promotion_requested: payload.promotion_requested,
 				status: payload.status,
 				tags: payload.tags
-			};
-
-			let updatedDirectly = false;
-			try {
-				const putRes = await api.put(`/merchants/my/reels/${reelId}`, body);
-				if (putRes.success) {
-					updatedDirectly = true;
-				}
-			} catch (err) {
-				if (!(err instanceof ApiError && (err.status === 404 || err.status === 405))) {
-					throw err;
-				}
+			});
+			if (!putRes.success) {
+				toast.error(putRes.error || putRes.message || 'Could not update reel.');
+				return;
 			}
-
-			if (!updatedDirectly) {
-				// Backend currently supports POST /merchants/my/reels + DELETE /merchants/my/reels/{id}.
-				// Create the updated reel first so data is never lost, then remove the replaced reel.
-				const createRes = await api.post('/merchants/my/reels', body);
-				if (!createRes.success) {
-					toast.error(createRes.error || createRes.message || 'Could not update reel.');
-					return;
-				}
-				await api.delete(`/merchants/my/reels/${reelId}`);
-			}
-
 			toast.success('Reel updated successfully.');
 			await goto('/merchant/reels');
 		} catch (err) {
@@ -105,7 +88,7 @@
 		if (!confirm('Are you sure you want to delete this reel?')) return;
 		deleting = true;
 		try {
-			const res = await api.delete(`/merchants/my/reels/${reelId}`);
+			const res = await api.delete(`/restaurants/my/reels/${reelId}`);
 			if (res.success) {
 				toast.success('Reel deleted.');
 				await goto('/merchant/reels');

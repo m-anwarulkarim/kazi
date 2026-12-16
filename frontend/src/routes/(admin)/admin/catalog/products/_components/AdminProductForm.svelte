@@ -16,6 +16,7 @@
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import ProductReelField from '$lib/components/shared/ProductReelField.svelte';
 	import {
 		dateTimeLocalToIso,
 		isoToDateTimeLocal,
@@ -173,6 +174,8 @@
 	let metaDescription = $state('');
 	let metaKeywords = $state<string[]>([]);
 	let imageUrls = $state<string[]>([]);
+	let videoUrl = $state('');
+	let reelId = $state<string | null>(null);
 	let newImageUrlInput = $state('');
 
 	// Pricing & Stock
@@ -653,6 +656,8 @@
 				description = p.description || '';
 				descriptionBn = p.description_bn || '';
 				imageUrls = Array.isArray(p.image_urls) ? [...p.image_urls] : [];
+				videoUrl = p.video_url || '';
+				reelId = p.reel_id || null;
 				basePrice = Number(((p.price || 0) / 100).toFixed(2));
 				compareAtPrice = p.compare_at_price ? Number((p.compare_at_price / 100).toFixed(2)) : 0;
 				discountMode = (p.discount_mode as ProductDiscountMode) || (compareAtPrice > basePrice ? 'single' : 'none');
@@ -969,6 +974,8 @@
 				description_bn: descriptionBn.trim(),
 				image_urls: imageUrls,
 				image_url: imageUrls[0] || '',
+				video_url: videoUrl.trim(),
+				reel_id: reelId || null,
 				currency: selectedStoreCurrency,
 				base_price: Math.max(0, Number(basePrice) || 0),
 				compare_at_price: Number(compareAtPrice) || 0,
@@ -1423,6 +1430,10 @@
 						{/if}
 					</CardContent>
 				</Card>
+
+				{#if !isMasterMode}
+					<ProductReelField bind:videoUrl bind:reelId {merchantId} mode="admin" />
+				{/if}
 
 				<!-- 2. Categories (Parent → Child → Sub-Child) -->
 				<Card class="border-slate-200/80 dark:border-slate-800">

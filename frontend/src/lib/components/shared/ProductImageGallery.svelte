@@ -1,21 +1,38 @@
 <script lang="ts">
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
-	import { ChevronLeft, ChevronRight, Images } from 'lucide-svelte';
+	import { ChevronLeft, ChevronRight, Images, Play } from 'lucide-svelte';
 
 	let {
 		images = [],
 		alt = 'Product',
 		heightClass = 'h-56 sm:h-64',
 		roundedClass = 'rounded-2xl',
-		showThumbnails = true
+		showThumbnails = true,
+		reelId = null,
+		videoUrl = '',
+		merchantId = '',
+		fromPath = '/'
 	}: {
 		images?: (string | null | undefined)[];
 		alt?: string;
 		heightClass?: string;
 		roundedClass?: string;
 		showThumbnails?: boolean;
+		reelId?: string | null;
+		videoUrl?: string | null;
+		merchantId?: string;
+		fromPath?: string;
 	} = $props();
+
+	const reelHref = $derived.by(() => {
+		if (!reelId && !videoUrl) return '';
+		const params = new URLSearchParams();
+		if (merchantId) params.set('merchant_id', merchantId);
+		if (reelId) params.set('id', reelId);
+		if (fromPath) params.set('from', fromPath);
+		return `/reels?${params.toString()}`;
+	});
 
 	let activeIndex = $state(0);
 	let touchStartX = $state<number | null>(null);
@@ -72,6 +89,17 @@
 			{alt}
 			class="w-full h-full object-cover transition-opacity duration-200"
 		/>
+
+		{#if reelHref}
+			<a
+				href={reelHref}
+				onclick={(e) => e.stopPropagation()}
+				class="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-rose-600/95 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-md backdrop-blur-sm transition"
+			>
+				<Play class="h-3 w-3 fill-current" />
+				<span>Reel</span>
+			</a>
+		{/if}
 
 		{#if normalizedImages.length > 1}
 			<button

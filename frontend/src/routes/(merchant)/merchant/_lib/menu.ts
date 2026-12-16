@@ -79,6 +79,8 @@ interface RawProduct {
 	discount_reason?: string;
 	image_url?: string;
 	image_urls?: string[];
+	video_url?: string;
+	reel_id?: string | null;
 	stock_quantity?: number | null;
 	prep_time_min?: number | null;
 	dietary_tags?: string[];
@@ -176,6 +178,8 @@ export interface MenuItem {
 	allergens?: string[];
 	image_url: string;
 	image_urls?: string[];
+	video_url?: string;
+	reel_id?: string | null;
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
 	cost_price?: number | null;
@@ -331,6 +335,8 @@ export interface ProductFormState {
 	category_id: string;
 	image_url: string;
 	image_urls?: string[];
+	video_url?: string;
+	reel_id?: string | null;
 	prep_time_min: number | '';
 	/** optional ISO country code of origin; empty = not set */
 	country_of_origin: string;
@@ -399,6 +405,8 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
 		image_url: '',
 		image_urls: [],
+		video_url: '',
+		reel_id: null,
 		prep_time_min: 20,
 		country_of_origin: '',
 		sku: '',
@@ -454,6 +462,8 @@ export function productToForm(item: MenuItem): ProductFormState {
 				: item.image_url
 					? [item.image_url]
 					: [],
+		video_url: item.video_url || '',
+		reel_id: item.reel_id ?? null,
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
 		country_of_origin: item.country_of_origin || '',
 		sku: item.sku || '',
@@ -546,7 +556,9 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 			);
 			return {
 				image_url: cleanImages[0] ?? '',
-				image_urls: cleanImages
+				image_urls: cleanImages,
+		video_url: (form.video_url || '').trim(),
+		reel_id: form.reel_id || null
 			};
 		})(),
 		dietary_tags: dietaryTypeToTags(form.dietary_type),
@@ -811,6 +823,8 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 								: p.image_url
 									? [p.image_url]
 									: [],
+						video_url: typeof p.video_url === 'string' ? p.video_url : '',
+						reel_id: p.reel_id ? String(p.reel_id) : null,
 						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
 						cost_price: costPriceBdt,

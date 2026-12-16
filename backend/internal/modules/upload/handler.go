@@ -87,6 +87,7 @@ func (h *UploadHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Ha
 		rl := middleware.RateLimitMiddleware(h.rdb, "upload", 40, 15*time.Minute)
 		protected.With(rl).Post("/", h.Upload)
 		protected.With(rl).Post("/image", h.Upload)
+		protected.With(rl).Post("/video", h.UploadVideo)
 	})
 }
 
@@ -97,10 +98,10 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize+512)
+	r.Body = http.MaxBytesReader(w, r.Body, maxVideoUploadSize+4096)
 
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		response.Error(w, http.StatusBadRequest, "File too large (max 15MB)")
+	if err := r.ParseMultipartForm(maxVideoUploadSize); err != nil {
+		response.Error(w, http.StatusBadRequest, "File too large (max 50MB for video, 15MB for images)")
 		return
 	}
 
@@ -110,11 +111,6 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-
-	if header.Size > maxUploadSize {
-		response.Error(w, http.StatusBadRequest, "File exceeds 15MB limit")
-		return
-	}
 
 	folder := r.URL.Query().Get("folder")
 	if folder == "" {
@@ -139,6 +135,41 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(file)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to read file")
+		return
+	}
+
+	// Auto-route valid video files uploaded to reels/products/ads straight to S3 without WebP conversion.
+	if videoAllowedFolders[folder] {
+		if mimeType, ext, isVid := DetectVideoMIME(raw); isVid {
+			if int64(len(raw)) > maxVideoUploadSize {
+				response.Error(w, http.StatusBadRequest, "Video exceeds 50MB limit")
+				return
+			}
+			if h.s3 == nil {
+				response.Error(w, http.StatusServiceUnavailable, "Storage service unavailable")
+				return
+			}
+			diskName := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), uuid.New().String()[:8], ext)
+			objectPath := storage.ObjectPath(folder, diskName)
+			fileURL, uErr := h.s3.Upload(r.Context(), objectPath, bytes.NewReader(raw), int64(len(raw)), mimeType)
+			if uErr != nil {
+				response.Error(w, http.StatusInternalServerError, "Failed to upload video to storage")
+				return
+			}
+			response.Success(w, http.StatusOK, "Video uploaded successfully", map[string]interface{}{
+				"url":          fileURL,
+				"path":         objectPath,
+				"folder":       folder,
+				"size":         len(raw),
+				"content_type": mimeType,
+				"kind":         "video",
+			})
+			return
+		}
+	}
+
+	if header.Size > maxUploadSize {
+		response.Error(w, http.StatusBadRequest, "File exceeds 15MB limit")
 		return
 	}
 

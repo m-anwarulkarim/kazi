@@ -18,6 +18,7 @@
 		Edit3
 	} from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 
 	let tab = $state<'reels' | 'live'>('reels');
 	let reels = $state<any[]>([]);
@@ -56,7 +57,17 @@
 	let lGoLiveNow = $state(true);
 	let creatingLive = $state(false);
 
+	let lastStoreVersion = -1;
+	$effect(() => {
+		const ver = merchantStore.storeVersion;
+		if (lastStoreVersion !== -1 && ver !== lastStoreVersion) {
+			lastStoreVersion = ver;
+			void Promise.all([loadReels(), loadStreams()]);
+		}
+	});
+
 	onMount(async () => {
+		lastStoreVersion = merchantStore.storeVersion;
 		loading = true;
 		try {
 			await Promise.all([loadReels(), loadStreams()]);

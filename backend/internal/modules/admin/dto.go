@@ -314,6 +314,8 @@ type ProductFormInput struct {
 	UnitID             *uuid.UUID           `json:"unit_id"`
 	ImageURL           string               `json:"image_url"`
 	ImageURLs          []string             `json:"image_urls"`
+	VideoURL           *string              `json:"video_url,omitempty"`
+	ReelID             *uuid.UUID           `json:"reel_id,omitempty"`
 	BasePrice          float64              `json:"base_price" validate:"gte=0"`
 	CompareAt          float64                      `json:"compare_at_price"`
 	DiscountReason     string                       `json:"discount_reason"`

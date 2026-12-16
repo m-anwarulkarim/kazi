@@ -239,6 +239,8 @@ type Product struct {
 	CostPrice        *int64     `json:"cost_price,omitempty"`
 	Currency        string     `gorm:"size:3;default:'BDT'" json:"currency"`
 	ImageURLs       StringArr  `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
+	VideoURL        string     `gorm:"type:text;not null;default:'';column:video_url" json:"video_url,omitempty"`
+	ReelID          *uuid.UUID `gorm:"type:uuid;column:reel_id" json:"reel_id,omitempty"`
 	Unit            *string    `gorm:"size:20" json:"unit,omitempty"`
 	UnitValue       *float64   `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
 	WeightKg        float64    `gorm:"type:numeric(6,2);column:weight_kg;default:0.50" json:"weight_kg"`

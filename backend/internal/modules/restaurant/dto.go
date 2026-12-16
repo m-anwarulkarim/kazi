@@ -207,6 +207,8 @@ type CreateProductRequest struct {
 	Allergens      []string   `json:"allergens,omitempty"`
 	ImageURL       string     `json:"image_url,omitempty"`
 	ImageURLs      []string   `json:"image_urls,omitempty"`
+	VideoURL       *string    `json:"video_url,omitempty"`
+	ReelID         *uuid.UUID `json:"reel_id,omitempty"`
 	Price          float64    `json:"price" validate:"gte=0"`
 	CompareAt        float64                      `json:"compare_at_price,omitempty"`
 	DiscountReason   string                       `json:"discount_reason,omitempty" validate:"max=120"`
@@ -257,6 +259,8 @@ type UpdateProductRequest struct {
 	Allergens      []string   `json:"allergens,omitempty"`
 	ImageURL       *string    `json:"image_url,omitempty"`
 	ImageURLs      *[]string  `json:"image_urls,omitempty"`
+	VideoURL       *string    `json:"video_url,omitempty"`
+	ReelID         *uuid.UUID `json:"reel_id,omitempty"`
 	Price          *float64   `json:"price,omitempty"`
 	CompareAt      *float64   `json:"compare_at_price,omitempty"`
 	CostPrice      *float64   `json:"cost_price,omitempty"`

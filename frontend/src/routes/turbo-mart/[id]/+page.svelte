@@ -30,6 +30,7 @@
 	import VoiceGuidePopover from '$lib/components/shared/voice-guide-popover.svelte';
 	import StoreVoucherNudge from '$lib/components/shared/StoreVoucherNudge.svelte';
 	import ProductImageGallery from '$lib/components/shared/ProductImageGallery.svelte';
+	import StoreReelsStrip from '$lib/components/shared/StoreReelsStrip.svelte';
 	import {
 		formatTierCompactBadge,
 		formatTierRewardLabel,
@@ -783,6 +784,15 @@
 			</div>
 		</div>
 
+		<!-- Storefront Per-Store Reels Strip -->
+		{#if store?.id}
+			<StoreReelsStrip
+				merchantId={store.id}
+				storeName={store.business_name || 'Store'}
+				fromPath={page.url.pathname}
+			/>
+		{/if}
+
 		<!-- Today's Super Savers Strip (Flash Deals) -->
 		{#if selectedCategory === 'all' && !searchQuery}
 			<div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-900/40 via-teal-900/30 to-slate-900/40 border border-emerald-500/30 space-y-3">
@@ -1249,6 +1259,10 @@
 						heightClass="h-56 sm:h-64"
 						roundedClass="rounded-none"
 						showThumbnails={(qv.images?.length ?? 0) > 1}
+						reelId={(qv as any).reel_id ?? null}
+						videoUrl={(qv as any).video_url ?? ''}
+						merchantId={store?.id ?? ''}
+						fromPath={page.url.pathname}
 					/>
 					<button
 						type="button"
