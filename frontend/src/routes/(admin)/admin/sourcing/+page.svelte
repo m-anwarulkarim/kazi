@@ -8,6 +8,8 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
 	import AdminSourcingXRayPanel from './_components/AdminSourcingXRayPanel.svelte';
+	import SupplierBankPanel from './_components/SupplierBankPanel.svelte';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -373,6 +375,31 @@
 	let saving = $state(false);
 	let checkingHealth = $state(false);
 	let activeTab = $state<ActiveTab>('toggles');
+	let pendingScrutinyCount = $state(0);
+	let headerQuickUrl = $state('');
+	let addingHeaderSupplier = $state(false);
+
+	async function quickAddSupplierFromHeader() {
+		if (!headerQuickUrl.trim()) return;
+		addingHeaderSupplier = true;
+		try {
+			const res = await api.post('/admin/sourcing/suppliers', {
+				url: headerQuickUrl.trim(),
+				country_code: country.code || ''
+			});
+			if (res.success) {
+				toast.success('Supplier website added (active immediately for scrutiny).');
+				headerQuickUrl = '';
+				pendingScrutinyCount += 1;
+			} else {
+				toast.error(res.error || res.message || 'Could not add supplier');
+			}
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not add supplier');
+		} finally {
+			addingHeaderSupplier = false;
+		}
+	}
 
 	let health = $state<HealthPayload | null>(null);
 	let allSettings = $state<SourcingSettingsItem[]>([]);
@@ -1420,11 +1447,23 @@
 		}
 	}
 
+	async function loadSupplierScrutinySummary() {
+		try {
+			const res = await api.get<{ pending_scrutiny_count?: number }>('/admin/sourcing/suppliers?status=temporary_active');
+			if (res.success && res.data) {
+				pendingScrutinyCount = Number(res.data.pending_scrutiny_count ?? 0);
+			}
+		} catch {
+			// non-blocking
+		}
+	}
+
 	onMount(() => {
 		void loadAll();
 		void loadHealth();
 		void loadImports('pending_review');
 		void loadConciergeOrders('all');
+		void loadSupplierScrutinySummary();
 	});
 
 	const tabs: Array<{ id: ActiveTab; label: string; icon: any }> = [
@@ -1515,6 +1554,58 @@
 			</div>
 		</div>
 
+		<!-- Quick-Add Supplier Website Bar & Manager Scrutiny Pill -->
+		<div class="flex flex-col gap-2 border-t border-slate-100 dark:border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					void quickAddSupplierFromHeader();
+				}}
+				class="flex flex-1 flex-wrap items-center gap-2 max-w-xl"
+			>
+				<Input
+					bind:value={headerQuickUrl}
+					placeholder="Quick-add supplier website (e.g. www.argos.co.uk, temu.com)..."
+					class="h-8 flex-1 min-w-[210px] rounded-xl text-xs"
+				/>
+				<Button
+					type="submit"
+					size="sm"
+					disabled={addingHeaderSupplier || !headerQuickUrl.trim()}
+					class="h-8 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold gap-1.5 cursor-pointer"
+				>
+					{#if addingHeaderSupplier}
+						<Loader2 class="h-3.5 w-3.5 animate-spin" />
+					{:else}
+						<Plus class="h-3.5 w-3.5" />
+					{/if}
+					<span>+ Quick-Add Supplier</span>
+				</Button>
+			</form>
+
+			<div class="flex flex-wrap items-center gap-2 shrink-0">
+				{#if pendingScrutinyCount > 0}
+					<button
+						type="button"
+						onclick={() => (activeTab = 'domains')}
+						class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950 transition-colors cursor-pointer"
+					>
+						<ShieldAlert class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+						<span>{pendingScrutinyCount} awaiting Manager confirmation</span>
+					</button>
+				{:else}
+					<button
+						type="button"
+						onclick={() => (activeTab = 'domains')}
+						class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+					>
+						<ShieldCheck class="h-3.5 w-3.5 text-emerald-600" />
+						<span>Supplier Bank</span>
+					</button>
+				{/if}
+			</div>
+		</div>
+
 		<!-- Scope Selector Strip -->
 		{#if activeTab !== 'partners'}
 			<div class="flex flex-col gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1535,16 +1626,21 @@
 					</div>
 
 					{#if scopeType !== 'global'}
-						<select
+						<Select.Root
+							type="single"
 							value={scopeId}
-							onchange={(e) => selectScope(scopeType, (e.currentTarget as HTMLSelectElement).value)}
-							class="h-8 max-w-full sm:max-w-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-[#5B4DFF]"
+							onValueChange={(v) => selectScope(scopeType, v)}
 						>
-							<option value="">Select {scopeType}...</option>
-							{#each scopeOptions as opt (opt.id)}
-								<option value={opt.id}>{opt.label}</option>
-							{/each}
-						</select>
+							<Select.Trigger class="h-8 min-w-[160px] max-w-full sm:max-w-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+								{scopeOptions.find((o) => o.id === scopeId)?.label || `Select ${scopeType}...`}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="" label={`Select ${scopeType}...`}>Select {scopeType}...</Select.Item>
+								{#each scopeOptions as opt (opt.id)}
+									<Select.Item value={opt.id} label={opt.label}>{opt.label}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					{/if}
 				</div>
 
@@ -1689,7 +1785,10 @@
 			</div>
 		</div>
 	{:else if activeTab === 'domains'}
-		<!-- TAB 2: Domain Whitelist & Blacklist -->
+		<!-- TAB 2: Supplier Websites Bank & Manager Scrutiny + Domain Rules -->
+		<div class="mb-5">
+			<SupplierBankPanel onSummaryChange={(n) => (pendingScrutinyCount = n)} />
+		</div>
 		<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
 			<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
 				<div class="flex items-center justify-between gap-2">
@@ -3179,14 +3278,20 @@
 									<div class="space-y-1.5">
 										<span class="block text-[10px] font-bold uppercase text-slate-400">Status & Notes</span>
 										<div class="flex gap-1.5">
-											<select
-												bind:value={statusDrafts[ord.id]}
-												class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+											<Select.Root
+												type="single"
+												value={statusDrafts[ord.id] || ''}
+												onValueChange={(v) => (statusDrafts[ord.id] = v)}
 											>
-												{#each CONCIERGE_STATUS_OPTIONS as st}
-													<option value={st}>{st.replace(/_/g, ' ')}</option>
-												{/each}
-											</select>
+												<Select.Trigger class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100 capitalize">
+													{(statusDrafts[ord.id] || 'Select status').replace(/_/g, ' ')}
+												</Select.Trigger>
+												<Select.Content>
+													{#each CONCIERGE_STATUS_OPTIONS as st}
+														<Select.Item value={st} label={st.replace(/_/g, ' ')}>{st.replace(/_/g, ' ')}</Select.Item>
+													{/each}
+												</Select.Content>
+											</Select.Root>
 											<Button
 												type="button"
 												size="sm"
@@ -3243,15 +3348,23 @@
 											<Bike class="h-3 w-3" /> Assign KAZI Rider (at Hub)
 										</span>
 										<div class="flex gap-1.5">
-											<select
-												bind:value={riderDrafts[ord.id]}
-												class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+											<Select.Root
+												type="single"
+												value={riderDrafts[ord.id] || ''}
+												onValueChange={(v) => (riderDrafts[ord.id] = v)}
 											>
-												<option value="">Select Rider...</option>
-												{#each riders as r (r.id)}
-													<option value={r.id}>{r.full_name} {r.phone ? `(${r.phone})` : ''}</option>
-												{/each}
-											</select>
+												<Select.Trigger class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+													{riders.find((r) => r.id === riderDrafts[ord.id])?.full_name || 'Select Rider...'}
+												</Select.Trigger>
+												<Select.Content>
+													<Select.Item value="" label="Select Rider...">Select Rider...</Select.Item>
+													{#each riders as r (r.id)}
+														<Select.Item value={r.id} label={`${r.full_name}${r.phone ? ` (${r.phone})` : ''}`}>
+															{r.full_name} {r.phone ? `(${r.phone})` : ''}
+														</Select.Item>
+													{/each}
+												</Select.Content>
+											</Select.Root>
 											<Button
 												type="button"
 												size="sm"
@@ -3406,25 +3519,30 @@
 							<Input id="p-name" bind:value={pName} placeholder="e.g. UK Wholesale Shopify Feed" required />
 						</div>
 						<div class="space-y-1">
-							<label for="p-adapter" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Adapter Type *</label>
-							<select
-								id="p-adapter"
-								bind:value={pAdapter}
-								onchange={() => {
-									if ((pAdapter === 'serpapi_shopping' || pAdapter === 'serpapi_amazon') && !pBaseURL.trim()) {
+							<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Adapter Type *</span>
+							<Select.Root
+								type="single"
+								value={pAdapter}
+								onValueChange={(v) => {
+									pAdapter = v as AdapterType;
+									if ((v === 'serpapi_shopping' || v === 'serpapi_amazon') && !pBaseURL.trim()) {
 										pBaseURL = 'https://serpapi.com/search.json';
 									}
 								}}
-								class="h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
 							>
-								<option value="serpapi_shopping">SerpApi (Google Shopping — UK/BD/US Retailers)</option>
-								<option value="serpapi_amazon">SerpApi (Amazon UK / US / Global)</option>
-								<option value="rest_json">REST JSON API</option>
-								<option value="shopify">Shopify Storefront / Admin</option>
-								<option value="woocommerce">WooCommerce REST</option>
-								<option value="affiliate_feed">Affiliate / Catalog Feed</option>
-								<option value="custom">Custom Adapter</option>
-							</select>
+								<Select.Trigger class="h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100">
+									{pAdapter || 'Select Adapter'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="serpapi_shopping" label="SerpApi (Google Shopping — UK/BD/US Retailers)">SerpApi (Google Shopping — UK/BD/US Retailers)</Select.Item>
+									<Select.Item value="serpapi_amazon" label="SerpApi (Amazon UK / US / Global)">SerpApi (Amazon UK / US / Global)</Select.Item>
+									<Select.Item value="rest_json" label="REST JSON API">REST JSON API</Select.Item>
+									<Select.Item value="shopify" label="Shopify Storefront / Admin">Shopify Storefront / Admin</Select.Item>
+									<Select.Item value="woocommerce" label="WooCommerce REST">WooCommerce REST</Select.Item>
+									<Select.Item value="affiliate_feed" label="Affiliate / Catalog Feed">Affiliate / Catalog Feed</Select.Item>
+									<Select.Item value="custom" label="Custom Adapter">Custom Adapter</Select.Item>
+								</Select.Content>
+							</Select.Root>
 							{#if pAdapter === 'serpapi_shopping' || pAdapter === 'serpapi_amazon'}
 								<p class="text-[11px] text-indigo-600 dark:text-indigo-400">
 									Paste your SerpApi key below to unlock real-time Amazon, Argos, Currys, John Lewis &amp; major retailer prices in 1–2s (encrypted at rest).

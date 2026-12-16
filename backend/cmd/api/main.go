@@ -314,6 +314,7 @@ func main() {
 	wireAIOrdering(aiService, orderService)
 	sourcingEngine := sourcing.NewEngine(db, rdb, searchClient, aiProvider, cfg)
 	sourcingHandler := sourcing.NewHandler(sourcingEngine)
+	sourcingHandler.SetNotifHub(notifHub)
 	adminHandler.SetSourcingEngine(sourcingEngine)
 	aiHandler := ai.NewAIHandler(aiService)
 	aiHandler.SetRedis(rdb)
@@ -337,6 +338,7 @@ func main() {
 	// Realtime frames published by the Kafka worker (order/ride/parcel alerts) reach connected sockets via Redis.
 	notifHub.StartRedisBridge(bgCtx)
 	notifHub.StartAdminBadgeBridge(bgCtx)
+	sourcingHandler.StartBackgroundWorkers(bgCtx)
 	platformHandler.StartFXSyncWorker(bgCtx)
 	platformHandler.StartDispatchWatcher(bgCtx)
 	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
@@ -581,6 +583,7 @@ func main() {
 			sourcingHandler.RegisterPublicRoutes(r, optionalAuthMiddleware)
 			sourcingHandler.RegisterCustomerRoutes(r, authMiddleware)
 		})
+		sourcingHandler.RegisterAdminRoutes(api, authMiddleware)
 
 		api.Route("/merchant", func(r chi.Router) {
 			importExportHandler.RegisterMerchantRoutes(r, authMiddleware)

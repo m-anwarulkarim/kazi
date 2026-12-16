@@ -600,38 +600,66 @@ func searchTier3Web(
 		qText += " UK"
 	}
 
-	searchURL := fmt.Sprintf("%s/search?q=%s&format=json&language=en", strings.TrimRight(searxBaseURL, "/"), url.QueryEscape(qText))
 	httpClient := &http.Client{Timeout: 8 * time.Second}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
-	if err != nil {
-		return []SourcingCandidate{}, []FilteredCandidate{{
-			Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", Reason: err.Error(),
-		}}
+	querySearX := func(qStr string) (searxSearchResponse, *FilteredCandidate) {
+		searchURL := fmt.Sprintf("%s/search?q=%s&format=json&language=en", strings.TrimRight(searxBaseURL, "/"), url.QueryEscape(qStr))
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
+		if err != nil {
+			return searxSearchResponse{}, &FilteredCandidate{
+				Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", Reason: err.Error(),
+			}
+		}
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-Forwarded-For", "127.0.0.1")
+		req.Header.Set("X-Real-IP", "127.0.0.1")
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			return searxSearchResponse{}, &FilteredCandidate{
+				Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", SourceURL: searchURL, Reason: "SearXNG unreachable: " + err.Error(),
+			}
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
+		resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			return searxSearchResponse{}, &FilteredCandidate{
+				Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", SourceURL: searchURL, Reason: fmt.Sprintf("SearXNG HTTP %d", resp.StatusCode),
+			}
+		}
+		var out searxSearchResponse
+		if err := json.Unmarshal(body, &out); err != nil {
+			return searxSearchResponse{}, &FilteredCandidate{
+				Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", Reason: "Invalid SearXNG JSON response",
+			}
+		}
+		return out, nil
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Forwarded-For", "127.0.0.1")
-	req.Header.Set("X-Real-IP", "127.0.0.1")
 
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return []SourcingCandidate{}, []FilteredCandidate{{
-			Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", SourceURL: searchURL, Reason: "SearXNG unreachable: " + err.Error(),
-		}}
-	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
-	resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return []SourcingCandidate{}, []FilteredCandidate{{
-			Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", SourceURL: searchURL, Reason: fmt.Sprintf("SearXNG HTTP %d", resp.StatusCode),
-		}}
-	}
-
+	// Stage 2: Priority Supplier Bank pass (active + temporary_active domains) BEFORE Open Web fallback.
 	var sx searxSearchResponse
-	if err := json.Unmarshal(body, &sx); err != nil {
-		return []SourcingCandidate{}, []FilteredCandidate{{
-			Tier: 3, Stage: "crawl_error", SourceDomain: "searxng", Reason: "Invalid SearXNG JSON response",
-		}}
+	seenURLs := make(map[string]struct{})
+	if bankDomains := LoadActiveSupplierDomains(ctx, db, targetCountry); len(bankDomains) > 0 {
+		bankQ := BuildSupplierSiteQuery(normQuery.NormalizedQuery, bankDomains)
+		if bankResp, bErr := querySearX(bankQ); bErr == nil {
+			for _, r := range bankResp.Results {
+				if _, dup := seenURLs[r.URL]; !dup {
+					seenURLs[r.URL] = struct{}{}
+					sx.Results = append(sx.Results, r)
+				}
+			}
+		}
+	}
+	// Stage 3: Open Google / Web SearXNG fallback when Supplier Bank yields fewer than 6 raw hits.
+	if len(sx.Results) < 6 {
+		openResp, oErr := querySearX(qText)
+		if oErr != nil && len(sx.Results) == 0 {
+			return []SourcingCandidate{}, []FilteredCandidate{*oErr}
+		}
+		for _, r := range openResp.Results {
+			if _, dup := seenURLs[r.URL]; !dup {
+				seenURLs[r.URL] = struct{}{}
+				sx.Results = append(sx.Results, r)
+			}
+		}
 	}
 
 	type crawlTarget struct {

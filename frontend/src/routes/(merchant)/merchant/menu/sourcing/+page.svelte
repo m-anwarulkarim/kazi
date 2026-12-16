@@ -8,7 +8,9 @@
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
 	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import MerchantSourcingDetailPanel from './_components/MerchantSourcingDetailPanel.svelte';
+	import MerchantSeekQueue from './_components/MerchantSeekQueue.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -182,7 +184,7 @@
 		return ((sellMinor - srcMinor) / srcMinor) * 100;
 	}
 
-	onMount(async () => {
+	async function loadStoreCategories() {
 		try {
 			const mid = await fetchMerchantId();
 			if (mid) {
@@ -191,6 +193,19 @@
 			}
 		} catch {
 			// non-blocking
+		}
+	}
+
+	onMount(() => {
+		void loadStoreCategories();
+	});
+
+	$effect(() => {
+		const _v = merchantStore.storeVersion;
+		if (_v > 0) {
+			candidates = [];
+			selectedCandidate = null;
+			void loadStoreCategories();
 		}
 	});
 
@@ -308,7 +323,7 @@
 </script>
 
 <svelte:head>
-	<title>Source External Products | KAZI Merchant</title>
+	<title>Seek Product (SEEK) | KAZI Merchant</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-5 pb-12 overflow-x-hidden">
@@ -324,10 +339,13 @@
 				<div class="min-w-0">
 					<h1 class="text-lg font-black text-foreground dark:text-white flex items-center gap-2">
 						<Globe2 class="h-5 w-5 text-primary shrink-0" />
-						<span class="truncate">Source External Products</span>
+						<span class="truncate">Seek Product</span>
+						<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 text-[10px] font-black tracking-wider">
+							SEEK
+						</Badge>
 					</h1>
 					<p class="text-xs text-muted-foreground">
-						Search verified external suppliers and add products directly to your store catalog.
+						Instant supplier lookup or queue multiple retail &amp; wholesale products for background seeking with bell notifications.
 					</p>
 				</div>
 			</div>
@@ -395,14 +413,17 @@
 			>
 				{#if searching}
 					<RefreshCw class="h-4 w-4 animate-spin" />
-					<span>Searching...</span>
+					<span>Seeking...</span>
 				{:else}
 					<Search class="h-4 w-4" />
-					<span>Search Catalog</span>
+					<span>Seek Now</span>
 				{/if}
 			</Button>
 		</form>
 	</div>
+
+	<!-- Background Multi-Item Seek Queue & Bulk Wholesale Watchdog -->
+	<MerchantSeekQueue onSelectCandidate={(c) => (selectedCandidate = c)} />
 
 	{#if disabledReason}
 		<div class="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">

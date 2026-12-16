@@ -330,7 +330,11 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 
 	if e.rdb != nil {
 		if b, err := json.Marshal(resp); err == nil {
-			_ = e.rdb.Set(ctx, cacheKey, b, searchCacheTTL).Err()
+			ttl := searchCacheTTL
+			if autoCfg := LoadAutomationSettings(ctx, e.db); autoCfg.SearchCacheTTLMinutes >= 5 {
+				ttl = time.Duration(autoCfg.SearchCacheTTLMinutes) * time.Minute
+			}
+			_ = e.rdb.Set(ctx, cacheKey, b, ttl).Err()
 		}
 	}
 

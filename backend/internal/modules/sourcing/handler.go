@@ -21,12 +21,22 @@ import (
 	"gorm.io/gorm"
 )
 
+type NotifPublisher interface {
+	SendToUser(userID uuid.UUID, data []byte)
+	SendToRole(target string, data []byte)
+}
+
 type Handler struct {
-	engine *Engine
+	engine   *Engine
+	notifHub NotifPublisher
 }
 
 func NewHandler(engine *Engine) *Handler {
 	return &Handler{engine: engine}
+}
+
+func (h *Handler) SetNotifHub(hub NotifPublisher) {
+	h.notifHub = hub
 }
 
 func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Handler) http.Handler) {
@@ -46,6 +56,22 @@ func (h *Handler) RegisterCustomerRoutes(r chi.Router, authMiddleware func(http.
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware)
 		r.Get("/orders/my", h.ListMyConciergeOrders)
+		r.Post("/suppliers/suggest", h.SuggestSupplier)
+	})
+}
+
+func (h *Handler) RegisterAdminRoutes(api chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	api.Route("/admin/sourcing", func(r chi.Router) {
+		r.Use(authMiddleware)
+		r.Use(middleware.RequireRole("admin", "super_admin"))
+		r.Get("/suppliers", h.AdminListSuppliers)
+		r.Post("/suppliers", h.AdminAddSupplier)
+		r.Post("/suppliers/{id}/confirm", h.AdminConfirmSupplier)
+		r.Post("/suppliers/{id}/reject", h.AdminRejectSupplier)
+		r.Post("/suppliers/{id}/reactivate", h.AdminReactivateSupplier)
+		r.Delete("/suppliers/{id}", h.AdminDeleteSupplier)
+		r.Get("/automation-settings", h.AdminGetAutomationSettings)
+		r.Put("/automation-settings", h.AdminUpdateAutomationSettings)
 	})
 }
 
@@ -58,6 +84,11 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMiddleware func(http.
 		r.Post("/sourcing/rehost-images", h.MerchantRehostImages)
 		r.Post("/sourcing/purchase-stock", h.MerchantPurchaseStock)
 		r.Post("/sourcing/bulk-quote", h.MerchantBulkQuote)
+		r.Post("/sourcing/seek", h.MerchantCreateSeekTasks)
+		r.Get("/sourcing/seek", h.MerchantListSeekTasks)
+		r.Post("/sourcing/seek/{id}/end", h.MerchantEndSeekTask)
+		r.Post("/sourcing/seek/{id}/retry", h.MerchantRetrySeekTask)
+		r.Post("/sourcing/seek/{id}/bulk-quote", h.MerchantRequestSeekBulkQuote)
 	})
 }
 
