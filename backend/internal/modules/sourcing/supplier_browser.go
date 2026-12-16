@@ -349,79 +349,87 @@ func (h *Handler) fetchSupplierCatalogPage(ctx context.Context, domain, countryC
 	// 3. Self-hosted SearXNG product-targeted discovery + concurrent Crawl4AI/HTML multi-image enrichment
 	if h.engine != nil && h.engine.cfg != nil && strings.TrimSpace(h.engine.cfg.SearXNGURL) != "" {
 		cleanQ := strings.TrimSpace(query)
-		var searchQ string
+		candidatesQ := []string{}
 		switch {
 		case strings.HasPrefix(domain, "amazon.") && cleanQ != "":
-			searchQ = fmt.Sprintf("site:%s/dp %s", domain, cleanQ)
+			candidatesQ = append(candidatesQ, fmt.Sprintf("site:%s/dp %s", domain, cleanQ), fmt.Sprintf("site:%s %s", domain, cleanQ))
 		case strings.HasPrefix(domain, "amazon."):
-			searchQ = fmt.Sprintf("site:%s/dp best seller", domain)
+			candidatesQ = append(candidatesQ, fmt.Sprintf("site:%s/dp best seller", domain), fmt.Sprintf("site:%s buy price", domain))
 		case cleanQ != "":
-			searchQ = fmt.Sprintf("site:%s %s", domain, cleanQ)
+			candidatesQ = append(candidatesQ, fmt.Sprintf("site:%s %s", domain, cleanQ), fmt.Sprintf("%s %s", domain, cleanQ))
 		default:
-			searchQ = fmt.Sprintf("site:%s (\"add to cart\" OR \"add to basket\" OR \"in stock\" OR \"/product\")", domain)
+			candidatesQ = append(candidatesQ, fmt.Sprintf("site:%s price", domain), fmt.Sprintf("site:%s", domain), fmt.Sprintf("%s products price", domain))
 		}
-		sxURL := fmt.Sprintf("%s/search?q=%s&format=json&pageno=%d",
-			strings.TrimRight(h.engine.cfg.SearXNGURL, "/"), url.QueryEscape(searchQ), page)
-		if body, code, err := fetchJSONBytes(ctx, sxURL); err == nil && code == http.StatusOK {
-			var sx struct {
-				Results []struct {
-					Title     string `json:"title"`
-					URL       string `json:"url"`
-					Content   string `json:"content"`
-					ImgSrc    string `json:"img_src"`
-					Thumbnail string `json:"thumbnail"`
-				} `json:"results"`
-			}
-			if json.Unmarshal(body, &sx) == nil && len(sx.Results) > 0 {
-				items := make([]BrowsedSupplierProduct, 0, limit)
-				seen := make(map[string]struct{})
-				for _, r := range sx.Results {
-					if len(items) >= limit {
-						break
-					}
-					u := strings.TrimSpace(r.URL)
-					title := strings.TrimSpace(r.Title)
-					if u == "" || title == "" || isCorporateOrNonProductURL(u) {
-						continue
-					}
-					if _, dup := seen[u]; dup {
-						continue
-					}
-					seen[u] = struct{}{}
-					img := strings.TrimSpace(r.ImgSrc)
-					if img == "" {
-						img = strings.TrimSpace(r.Thumbnail)
-					}
-					imgs := []string{}
-					if img != "" {
-						imgs = append(imgs, img)
-					}
-					items = append(items, BrowsedSupplierProduct{
-						Title:       title,
-						Description: cleanBrowserHTML(r.Content),
-						PriceMinor:  parsePriceToMinor(r.Title + " " + r.Content),
-						Currency:    cur,
-						ImageURL:    img,
-						ImageURLs:   imgs,
-						Specs:       []string{},
-						ProductURL:  u,
-						InStock:     true,
-					})
+		type sxRes struct {
+			Results []struct {
+				Title     string `json:"title"`
+				URL       string `json:"url"`
+				Content   string `json:"content"`
+				ImgSrc    string `json:"img_src"`
+				Thumbnail string `json:"thumbnail"`
+			} `json:"results"`
+		}
+		var sx sxRes
+		for _, sq := range candidatesQ {
+			sxURL := fmt.Sprintf("%s/search?q=%s&format=json&pageno=%d",
+				strings.TrimRight(h.engine.cfg.SearXNGURL, "/"), url.QueryEscape(sq), page)
+			if body, code, err := fetchJSONBytes(ctx, sxURL); err == nil && code == http.StatusOK {
+				var parsed sxRes
+				if json.Unmarshal(body, &parsed) == nil && len(parsed.Results) > 0 {
+					sx = parsed
+					break
 				}
-				var wg sync.WaitGroup
-				sem := make(chan struct{}, 4)
-				for i := range items {
-					wg.Add(1)
-					go func(idx int) {
-						defer wg.Done()
-						sem <- struct{}{}
-						defer func() { <-sem }()
-						h.enrichBrowsedItem(ctx, &items[idx])
-					}(i)
-				}
-				wg.Wait()
-				return items, "searxng_crawl4ai", len(sx.Results) >= limit
 			}
+		}
+		if len(sx.Results) > 0 {
+			items := make([]BrowsedSupplierProduct, 0, limit)
+			seen := make(map[string]struct{})
+			for _, r := range sx.Results {
+				if len(items) >= limit {
+					break
+				}
+				u := strings.TrimSpace(r.URL)
+				title := strings.TrimSpace(r.Title)
+				if u == "" || title == "" || isCorporateOrNonProductURL(u) || !strings.Contains(strings.ToLower(u), domain) {
+					continue
+				}
+				if _, dup := seen[u]; dup {
+					continue
+				}
+				seen[u] = struct{}{}
+				img := strings.TrimSpace(r.ImgSrc)
+				if img == "" {
+					img = strings.TrimSpace(r.Thumbnail)
+				}
+				imgs := []string{}
+				if img != "" {
+					imgs = append(imgs, img)
+				}
+				items = append(items, BrowsedSupplierProduct{
+					Title:       title,
+					Description: cleanBrowserHTML(r.Content),
+					PriceMinor:  parsePriceToMinor(r.Title + " " + r.Content),
+					Currency:    cur,
+					ImageURL:    img,
+					ImageURLs:   imgs,
+					Specs:       []string{},
+					ProductURL:  u,
+					InStock:     true,
+				})
+			}
+			var wg sync.WaitGroup
+			sem := make(chan struct{}, 4)
+			for i := range items {
+				wg.Add(1)
+				go func(idx int) {
+					defer wg.Done()
+					sem <- struct{}{}
+					defer func() { <-sem }()
+					h.enrichBrowsedItem(ctx, &items[idx])
+				}(i)
+			}
+			wg.Wait()
+			return items, "searxng_crawl4ai", len(sx.Results) >= limit
 		}
 	}
 
