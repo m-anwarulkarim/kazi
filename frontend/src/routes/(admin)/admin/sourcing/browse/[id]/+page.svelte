@@ -7,6 +7,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import SupplierProductDetailDrawer from './_components/SupplierProductDetailDrawer.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -20,7 +21,9 @@
 		RefreshCw,
 		Store,
 		Layers,
-		AlertTriangle
+		AlertTriangle,
+		Eye,
+		Images
 	} from 'lucide-svelte';
 
 	interface BrowsedItem {
@@ -29,6 +32,8 @@
 		price_minor: number;
 		currency: string;
 		image_url: string;
+		image_urls?: string[];
+		specs?: string[];
 		product_url: string;
 		sku: string;
 		brand: string;
@@ -69,8 +74,10 @@
 	// Per-card editable drafts & saved status
 	let priceDrafts = $state<Record<string, string>>({});
 	let titleDrafts = $state<Record<string, string>>({});
+	let descDrafts = $state<Record<string, string>>({});
 	let savingKey = $state<string | null>(null);
 	let savedMap = $state<Record<string, { destination: string; id: string }>>({});
+	let activeDetail = $state<{ item: BrowsedItem; idx: number; key: string } | null>(null);
 
 	function itemKey(it: BrowsedItem, idx: number): string {
 		return it.product_url || `${it.title}-${idx}`;
@@ -135,13 +142,16 @@
 
 				const nextPrices = { ...priceDrafts };
 				const nextTitles = { ...titleDrafts };
+				const nextDescs = { ...descDrafts };
 				nextList.forEach((it, idx) => {
 					const k = itemKey(it, idx);
 					if (!(k in nextPrices)) nextPrices[k] = it.price_minor > 0 ? (it.price_minor / 100).toFixed(2) : '';
 					if (!(k in nextTitles)) nextTitles[k] = it.title;
+					if (!(k in nextDescs)) nextDescs[k] = it.description || '';
 				});
 				priceDrafts = nextPrices;
 				titleDrafts = nextTitles;
+				descDrafts = nextDescs;
 			} else {
 				toast.error(res.message || 'Could not load products from supplier');
 			}
@@ -174,10 +184,11 @@
 				destination,
 				merchant_id: destination === 'store' ? selectedStoreId : '',
 				title: cleanTitle,
-				description: it.description,
+				description: descDrafts[k] ?? it.description,
 				price_minor: priceMinor,
 				currency: it.currency || 'GBP',
 				image_url: it.image_url,
+				image_urls: it.image_urls ?? (it.image_url ? [it.image_url] : []),
 				source_domain: supplier?.domain || '',
 				source_url: it.product_url,
 				sku: it.sku,
@@ -343,14 +354,26 @@
 				{@const saved = savedMap[k]}
 				<div class="flex flex-col rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
 					<div class="relative aspect-[4/3] bg-slate-100 dark:bg-slate-950 flex items-center justify-center overflow-hidden">
-						{#if it.image_url}
-							<img src={it.image_url} alt={it.title} class="h-full w-full object-contain p-2" loading="lazy" />
-						{:else}
-							<Package class="h-10 w-10 text-slate-300 dark:text-slate-700" />
-						{/if}
+						<button
+							type="button"
+							onclick={() => (activeDetail = { item: it, idx, key: k })}
+							class="h-full w-full flex items-center justify-center cursor-pointer"
+							title="View full product details & all images"
+						>
+							{#if it.image_url}
+								<img src={it.image_url} alt={it.title} class="h-full w-full object-contain p-2" loading="lazy" />
+							{:else}
+								<Package class="h-10 w-10 text-slate-300 dark:text-slate-700" />
+							{/if}
+						</button>
 						<Badge class="absolute top-2 left-2 text-[10px] {it.in_stock ? 'bg-emerald-600 text-white' : 'bg-slate-600 text-white'}">
 							{it.in_stock ? 'In Stock' : 'Out of Stock'}
 						</Badge>
+						{#if (it.image_urls?.length ?? 0) > 1}
+							<Badge class="absolute bottom-2 left-2 text-[10px] bg-slate-900/80 text-white gap-1">
+								<Images class="h-3 w-3" /> {it.image_urls?.length} photos
+							</Badge>
+						{/if}
 						{#if it.product_url}
 							<a
 								href={it.product_url}
@@ -387,6 +410,17 @@
 									class="h-8 text-xs font-bold"
 								/>
 							</div>
+
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								onclick={() => (activeDetail = { item: it, idx, key: k })}
+								title="View all photos & details"
+								class="h-8 px-2 rounded-xl text-xs font-bold gap-1 shrink-0 cursor-pointer"
+							>
+								<Eye class="h-3.5 w-3.5" />
+							</Button>
 
 							{#if saved}
 								<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 h-8 px-2.5 text-xs font-bold gap-1">
@@ -432,3 +466,28 @@
 		{/if}
 	{/if}
 </div>
+
+<SupplierProductDetailDrawer
+	item={activeDetail?.item ?? null}
+	titleValue={activeDetail ? (titleDrafts[activeDetail.key] ?? activeDetail.item.title) : ''}
+	priceValue={activeDetail ? (priceDrafts[activeDetail.key] ?? '') : ''}
+	descValue={activeDetail ? (descDrafts[activeDetail.key] ?? activeDetail.item.description ?? '') : ''}
+	saving={Boolean(activeDetail && savingKey === activeDetail.key)}
+	saved={Boolean(activeDetail && savedMap[activeDetail.key])}
+	destinationLabel={destination === 'master'
+		? 'Master Catalog'
+		: (stores.find((s) => s.id === selectedStoreId)?.business_name || 'Selected Store')}
+	onTitleChange={(v) => {
+		if (activeDetail) titleDrafts = { ...titleDrafts, [activeDetail.key]: v };
+	}}
+	onPriceChange={(v) => {
+		if (activeDetail) priceDrafts = { ...priceDrafts, [activeDetail.key]: v };
+	}}
+	onDescChange={(v) => {
+		if (activeDetail) descDrafts = { ...descDrafts, [activeDetail.key]: v };
+	}}
+	onSave={() => {
+		if (activeDetail) void saveProduct(activeDetail.item, activeDetail.idx);
+	}}
+	onClose={() => (activeDetail = null)}
+/>

@@ -65,10 +65,11 @@ func (h *Handler) AdminImportSupplierProduct(w http.ResponseWriter, r *http.Requ
 		Vertical     string `json:"vertical"`
 		Title        string `json:"title"`
 		Description  string `json:"description"`
-		PriceMinor   int64  `json:"price_minor"`
-		Currency     string `json:"currency"`
-		ImageURL     string `json:"image_url"`
-		SourceDomain string `json:"source_domain"`
+		PriceMinor   int64    `json:"price_minor"`
+		Currency     string   `json:"currency"`
+		ImageURL     string   `json:"image_url"`
+		ImageURLs    []string `json:"image_urls"`
+		SourceDomain string   `json:"source_domain"`
 		SourceURL    string `json:"source_url"`
 		SKU          string `json:"sku"`
 		Brand        string `json:"brand"`
@@ -99,14 +100,24 @@ func (h *Handler) AdminImportSupplierProduct(w http.ResponseWriter, r *http.Requ
 		priceMinor = 0
 	}
 
-	// Re-host external image into KAZI media storage (fallback to original URL if remote blocks download)
-	var imgs []string
+	// Re-host all external gallery images into KAZI media storage (fallback to original URLs if remote blocks download)
+	rawImgs := make([]string, 0, len(req.ImageURLs)+1)
 	if strings.TrimSpace(req.ImageURL) != "" {
-		rehosted := h.rehostCandidateImages(r.Context(), "", []string{strings.TrimSpace(req.ImageURL)})
+		rawImgs = append(rawImgs, strings.TrimSpace(req.ImageURL))
+	}
+	for _, u := range req.ImageURLs {
+		if s := strings.TrimSpace(u); s != "" {
+			rawImgs = append(rawImgs, s)
+		}
+	}
+	rawImgs = dedupeImageURLs(rawImgs, 8)
+	var imgs []string
+	if len(rawImgs) > 0 {
+		rehosted := h.rehostCandidateImages(r.Context(), "", rawImgs)
 		if len(rehosted) > 0 {
 			imgs = rehosted
 		} else {
-			imgs = []string{strings.TrimSpace(req.ImageURL)}
+			imgs = rawImgs
 		}
 	}
 	if imgs == nil {
