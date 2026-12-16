@@ -536,6 +536,7 @@ func main() {
 			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
 			logisticsHandler.RegisterKidsRideAdminRoutes(r, authMiddleware)
 			groupOrderHandler.RegisterAdminRoutes(r, authMiddleware)
+			sourcingHandler.RegisterAdminRoutes(r, authMiddleware)
 
 			r.Route("/rider-incentives", func(sub chi.Router) {
 				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
@@ -583,7 +584,6 @@ func main() {
 			sourcingHandler.RegisterPublicRoutes(r, optionalAuthMiddleware)
 			sourcingHandler.RegisterCustomerRoutes(r, authMiddleware)
 		})
-		sourcingHandler.RegisterAdminRoutes(api, authMiddleware)
 
 		api.Route("/merchant", func(r chi.Router) {
 			importExportHandler.RegisterMerchantRoutes(r, authMiddleware)

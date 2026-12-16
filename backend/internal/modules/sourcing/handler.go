@@ -60,18 +60,18 @@ func (h *Handler) RegisterCustomerRoutes(r chi.Router, authMiddleware func(http.
 	})
 }
 
-func (h *Handler) RegisterAdminRoutes(api chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	api.Route("/admin/sourcing", func(r chi.Router) {
-		r.Use(authMiddleware)
-		r.Use(middleware.RequireRole("admin", "super_admin"))
-		r.Get("/suppliers", h.AdminListSuppliers)
-		r.Post("/suppliers", h.AdminAddSupplier)
-		r.Post("/suppliers/{id}/confirm", h.AdminConfirmSupplier)
-		r.Post("/suppliers/{id}/reject", h.AdminRejectSupplier)
-		r.Post("/suppliers/{id}/reactivate", h.AdminReactivateSupplier)
-		r.Delete("/suppliers/{id}", h.AdminDeleteSupplier)
-		r.Get("/automation-settings", h.AdminGetAutomationSettings)
-		r.Put("/automation-settings", h.AdminUpdateAutomationSettings)
+func (h *Handler) RegisterAdminRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	r.Group(func(sub chi.Router) {
+		sub.Use(authMiddleware)
+		sub.Use(middleware.RequireRole("admin", "super_admin"))
+		sub.Get("/sourcing/suppliers", h.AdminListSuppliers)
+		sub.Post("/sourcing/suppliers", h.AdminAddSupplier)
+		sub.Post("/sourcing/suppliers/{id}/confirm", h.AdminConfirmSupplier)
+		sub.Post("/sourcing/suppliers/{id}/reject", h.AdminRejectSupplier)
+		sub.Post("/sourcing/suppliers/{id}/reactivate", h.AdminReactivateSupplier)
+		sub.Delete("/sourcing/suppliers/{id}", h.AdminDeleteSupplier)
+		sub.Get("/sourcing/automation-settings", h.AdminGetAutomationSettings)
+		sub.Put("/sourcing/automation-settings", h.AdminUpdateAutomationSettings)
 	})
 }
 
