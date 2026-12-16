@@ -60,7 +60,7 @@
 				<p class="mt-1 text-sm leading-relaxed text-slate-600">
 					{ready
 						? t('take_a_last_look_at_your_photos_when_everything_is')
-						: t('the_submit_for_review_button_turns_on_once_every_r')}
+						: 'You can submit now with partial or pending documents — our team will follow up with you to complete the remaining items.'}
 				</p>
 
 				<div class="mt-3">
@@ -83,7 +83,7 @@
 
 				<Button
 					onclick={() => (modalOpen = true)}
-					disabled={!ready || submitting}
+					disabled={submitting}
 					class="mt-4 h-11 w-full cursor-pointer rounded-xl bg-[#5B4DFF] px-6 text-sm font-bold text-white shadow-lg shadow-[#5B4DFF]/25 hover:bg-[#4838F5] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:w-auto"
 				>
 					{#if submitting}

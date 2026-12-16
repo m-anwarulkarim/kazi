@@ -831,9 +831,10 @@ type AdminStoreItem struct {
 	PickupEnabled     bool       `json:"pickup_enabled"`
 	BrandID           *uuid.UUID `json:"brand_id,omitempty"`
 	BrandName         *string    `json:"brand_name,omitempty"`
-	MetaTitle         *string  `json:"meta_title,omitempty"`
-	MetaDescription   *string  `json:"meta_description,omitempty"`
-	MetaKeywords      []string `json:"meta_keywords"`
+	MetaTitle           *string  `json:"meta_title,omitempty"`
+	MetaDescription     *string  `json:"meta_description,omitempty"`
+	MetaKeywords        []string `json:"meta_keywords"`
+	PendingDocsFollowup bool     `json:"pending_docs_followup"`
 }
 
 type AdminStoreFormInput struct {
@@ -890,6 +891,7 @@ type AdminStoreFormInput struct {
 	MetaTitle            string                 `json:"meta_title,omitempty"`
 	MetaDescription      string                 `json:"meta_description,omitempty"`
 	MetaKeywords         []string               `json:"meta_keywords,omitempty"`
+	PendingDocsFollowup  *bool                  `json:"pending_docs_followup,omitempty"`
 }
 
 type AdminStoreZoneInput struct {

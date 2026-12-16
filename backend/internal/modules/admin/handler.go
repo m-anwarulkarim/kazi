@@ -237,6 +237,14 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("marketing.create")).Post("/gallery/upload", h.UploadGalleryMedia)
 		r.With(h.requirePerm("marketing.edit")).Post("/gallery/sync", h.SyncExistingMedia)
 		r.With(h.requirePerm("marketing.delete")).Delete("/gallery/{id}", h.DeleteGalleryMedia)
+
+		// Watchlist (Pending Docs Follow-Up, Defaulters, Open Complaints) & Staff Promotion Credits
+		r.With(h.requirePerm("merchants.view")).Get("/watchlist", h.GetAdminWatchlist)
+		r.With(h.requirePerm("merchants.edit")).Post("/watchlist/pending-docs/{merchantId}/claim", h.ClaimPendingDocsStore)
+		r.With(h.requirePerm("merchants.edit")).Post("/watchlist/pending-docs/{merchantId}/log-call", h.LogPendingDocsCall)
+		r.With(h.requirePerm("merchants.edit")).Post("/watchlist/pending-docs/{merchantId}/resolve", h.ResolvePendingDocsStore)
+		r.With(h.requirePerm("merchants.view")).Get("/staff-credits", h.GetStaffCreditsLeaderboard)
+		r.With(h.requirePerm("merchants.edit")).Post("/staff-credits/award", h.AwardManualStaffCredit)
 	})
 }
 

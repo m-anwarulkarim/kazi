@@ -22,6 +22,7 @@
 	import InsightsPanel from '$lib/components/admin/dashboard/insights-panel.svelte';
 	import SystemHealth from '$lib/components/admin/dashboard/system-health.svelte';
 	import QuickActions from '$lib/components/admin/dashboard/quick-actions.svelte';
+	import AdminWatchlistPanel from '$lib/components/admin/dashboard/AdminWatchlistPanel.svelte';
 
 	const dash = new DashboardData();
 	const data = $derived(dash.overview);
@@ -271,6 +272,8 @@
 			{/each}
 		</div>
 	</GlassPanel>
+
+	<AdminWatchlistPanel />
 
 	<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
 		<div class="xl:col-span-2"><QuickActions /></div>

@@ -267,7 +267,8 @@
 			const res = await api.post(`/admin/merchant-applications/${app.id}/review`, {
 				action,
 				reason: reviewReason.trim() || undefined,
-				force
+				force,
+				...(action === 'approve' && force ? { publish_with_pending_docs: true } : {})
 			});
 			if (res.success) {
 				toast.success(
@@ -444,6 +445,17 @@
 						>
 							<CheckCircle2 class="w-3.5 h-3.5" />
 							Approve
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={reviewing}
+							onclick={() => handleReview('approve', true)}
+							class="h-9 px-3.5 rounded-xl border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200 text-xs font-bold gap-1.5 cursor-pointer"
+						>
+							<ShieldAlert class="w-3.5 h-3.5" />
+							Publish with Pending Docs
 						</Button>
 						<Button
 							type="button"

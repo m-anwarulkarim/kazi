@@ -446,9 +446,11 @@ type MerchantApplicationItem struct {
 }
 
 type ReviewMerchantApplicationRequest struct {
-	Action string `json:"action" validate:"required,oneof=approve reject under_review request_changes"`
-	Reason string `json:"reason,omitempty"`
-	Force  bool   `json:"force,omitempty"`
+	Action                 string `json:"action" validate:"required,oneof=approve reject under_review request_changes"`
+	Reason                 string `json:"reason,omitempty"`
+	Force                  bool   `json:"force,omitempty"`
+	PublishWithPendingDocs bool   `json:"publish_with_pending_docs,omitempty"`
+	PendingDocsFollowup    bool   `json:"pending_docs_followup,omitempty"`
 }
 
 // AdminUpdateMerchantAppRequest lets an admin edit every field of an application.

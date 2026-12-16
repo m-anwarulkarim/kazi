@@ -500,31 +500,17 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 		}
 
 		isForceAudit := false
+		pendingDocsFollowup := force || len(missing) > 0
 		if len(missing) > 0 {
-			var reviewer models.User
-			if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
-				tx.Rollback()
-				return newAdminUserErr(401, "unauthorized", "Reviewer user not found")
-			}
-
 			if !force {
 				tx.Rollback()
 				return newAdminUserErrData(409, "documents_missing", "Mandatory documents are missing", map[string]interface{}{
 					"missing": missing,
 				})
 			}
-
-			if reviewer.Role != "super_admin" {
-				tx.Rollback()
-				return newAdminUserErr(403, "super_admin_required", "Only super admin can force approve missing documents")
+			if strings.TrimSpace(reason) == "" {
+				reason = "Published with pending KYC documents follow-up"
 			}
-
-			cleanReason := strings.TrimSpace(reason)
-			if cleanReason == "" {
-				tx.Rollback()
-				return newAdminUserErr(400, "reason_required", "A reason is required to force approve with missing documents")
-			}
-
 			isForceAudit = true
 		}
 
@@ -563,11 +549,12 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 		}
 
 		if err := tx.Model(&app).Updates(map[string]interface{}{
-			"status":           models.MerchantOnboardingApproved,
-			"reviewer_id":      reviewerID,
-			"rejection_reason": nil,
-			"reviewed_at":      now,
-			"updated_at":       now,
+			"status":                models.MerchantOnboardingApproved,
+			"pending_docs_followup": pendingDocsFollowup,
+			"reviewer_id":           reviewerID,
+			"rejection_reason":      nil,
+			"reviewed_at":           now,
+			"updated_at":            now,
 		}).Error; err != nil {
 			tx.Rollback()
 			return err
@@ -680,6 +667,9 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			if err := tx.Create(&merchant).Error; err != nil {
 				tx.Rollback()
 				return err
+			}
+			if pendingDocsFollowup {
+				_ = tx.Exec(`UPDATE merchants SET pending_docs_followup = true WHERE id = ?`, merchant.ID).Error
 			}
 
 			if hasLocation {

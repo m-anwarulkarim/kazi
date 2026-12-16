@@ -26,6 +26,7 @@
   import PresenceAvatars from "$lib/components/shared/PresenceAvatars.svelte";
   import { presence } from "$lib/stores/presence.svelte";
   import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
+  import AdminWatchlistDrawer from "$lib/components/admin/AdminWatchlistDrawer.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { mediaUrl } from "$lib/utils/media-url";
@@ -148,6 +149,7 @@
   <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
     <div class="hidden sm:inline-flex items-center gap-1.5">
       <AdminNavbarCallBar {onOpenCallerLookup} />
+    <AdminWatchlistDrawer {onOpenCallerLookup} />
       <PortalThemeSwitcher variant="compact" />
       <AdminCountrySwitcher variant="compact" />
       <LanguageSwitcher variant="compact" />
@@ -235,6 +237,7 @@
     <PortalSwitcher currentPortal="admin" />
     <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
     <AdminNavbarCallBar {onOpenCallerLookup} />
+    <AdminWatchlistDrawer {onOpenCallerLookup} />
     <PortalThemeSwitcher variant="segmented" />
     <AdminCountrySwitcher variant="pill" />
     <LanguageSwitcher variant="pill" />

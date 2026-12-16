@@ -96,32 +96,19 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 	}
 
 	isForceAudit := false
+	pendingDocsFollowup := false
 	if len(missing) > 0 {
-		var reviewer models.User
-		if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
-			tx.Rollback()
-			return restoFixUserErrCode(401, "unauthorized", "Reviewer user not found")
-		}
-
 		if !force {
 			tx.Rollback()
 			return restoFixUserErrData(409, "documents_missing", "Mandatory documents are missing", map[string]interface{}{
 				"missing": missing,
 			})
 		}
-
-		if reviewer.Role != "super_admin" {
-			tx.Rollback()
-			return restoFixUserErrCode(403, "super_admin_required", "Only super admin can force approve missing documents")
-		}
-
-		cleanReason := strings.TrimSpace(reason)
-		if cleanReason == "" {
-			tx.Rollback()
-			return restoFixUserErrCode(400, "reason_required", "A reason is required to force approve with missing documents")
-		}
-
 		isForceAudit = true
+		pendingDocsFollowup = true
+		if strings.TrimSpace(reason) == "" {
+			reason = "Published with pending KYC documents follow-up"
+		}
 	}
 
 	// 6) Duplicate protection: reject an application whose NID number is already used by an APPROVED merchant/driver of another user (409 {"code":"nid_in_use"})
@@ -151,11 +138,12 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 
 	now := time.Now().UTC()
 	if err := tx.Model(&app).Updates(map[string]interface{}{
-		"status":           models.MerchantOnboardingApproved,
-		"reviewer_id":      reviewerID,
-		"rejection_reason": nil,
-		"reviewed_at":      now,
-		"updated_at":       now,
+		"status":                models.MerchantOnboardingApproved,
+		"pending_docs_followup": pendingDocsFollowup,
+		"reviewer_id":           reviewerID,
+		"rejection_reason":      nil,
+		"reviewed_at":           now,
+		"updated_at":            now,
 	}).Error; err != nil {
 		tx.Rollback()
 		return err

@@ -1400,7 +1400,8 @@ func (s *adminService) GetMerchantApplicationHistory(ctx context.Context, appID 
 }
 
 func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error {
-	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, req.Force); err != nil {
+	provisional := req.Force || req.PublishWithPendingDocs || req.PendingDocsFollowup
+	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, provisional); err != nil {
 		return err
 	}
 	if s.rdb != nil {

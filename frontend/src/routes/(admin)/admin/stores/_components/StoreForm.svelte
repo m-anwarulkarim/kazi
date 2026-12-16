@@ -205,6 +205,7 @@
   let coverImageUrl = $state(initialStore?.cover_image_url ?? "");
   let kycDocs = $state<Record<string, KycDocRecord>>({});
   let savingKycDocs = $state(false);
+  let pendingDocsFollowup = $state<boolean>(Boolean((initialStore as any)?.pending_docs_followup));
 
   onMount(async () => {
     if (mode === "edit" && initialStore?.id) {
@@ -494,9 +495,9 @@
       return;
     }
 
-    if (pharmacyField?.required && !drugLicenseNumber.trim()) {
-      toast.error(`${pharmacyField.labelEn} is required for pharmacy stores`);
-      return;
+    if (pharmacyField?.required && !drugLicenseNumber.trim() && !pendingDocsFollowup) {
+      pendingDocsFollowup = true;
+      toast.info(`${pharmacyField.labelEn} is still pending — flagged store for Pending Docs Follow-Up.`);
     }
 
     const commission = Number(commissionRate);
@@ -534,6 +535,7 @@
       pickup_enabled: pickupEnabled,
       dine_in_enabled: dineInEnabled,
       is_verified: isVerified,
+      pending_docs_followup: pendingDocsFollowup,
       is_featured: isFeatured,
       is_busy: isBusy,
       global_category_ids: globalCategoryIds,
@@ -803,7 +805,7 @@
             <input
               id="store-drug-license"
               type="text"
-              required={pharmacyField.required}
+              required={false}
               bind:value={drugLicenseNumber}
               placeholder="e.g. DL-2024-000123"
               class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
@@ -864,9 +866,21 @@
             </p>
           </div>
         </div>
-        <a href="/admin/kyc/templates" class="text-xs font-semibold text-[#5B4DFF] hover:underline">
-          Manage Templates →
-        </a>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors {pendingDocsFollowup
+            ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200'
+            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300'}">
+            <input
+              type="checkbox"
+              bind:checked={pendingDocsFollowup}
+              class="h-3.5 w-3.5 rounded accent-amber-600"
+            />
+            <span>Publish with Pending Docs Follow-Up</span>
+          </label>
+          <a href="/admin/kyc/templates" class="text-xs font-semibold text-[#5B4DFF] hover:underline">
+            Manage Templates →
+          </a>
+        </div>
       </div>
 
       <DynamicKycForm

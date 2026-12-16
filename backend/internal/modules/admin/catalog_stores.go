@@ -763,7 +763,8 @@ type adminStoreScanRow struct {
 	ExtraPerMileCharge   int64            `gorm:"column:extra_per_mile_charge"`
 	MaxDeliveryRadius    *float64         `gorm:"column:max_delivery_radius"`
 	BankAccount          models.JSON      `gorm:"column:bank_account"`
-	IsVerified        bool       `gorm:"column:is_verified"`
+	IsVerified          bool       `gorm:"column:is_verified"`
+	PendingDocsFollowup bool       `gorm:"column:pending_docs_followup"`
 	IsFeatured        bool       `gorm:"column:is_featured"`
 	IsBusy            bool       `gorm:"column:is_busy"`
 	Status            string     `gorm:"column:status"`
@@ -969,7 +970,8 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			ExtraPerMileCharge:   row.ExtraPerMileCharge,
 			MaxDeliveryRadius:    row.MaxDeliveryRadius,
 			BankAccount:          bankAccount,
-			IsVerified:        row.IsVerified,
+			IsVerified:          row.IsVerified,
+			PendingDocsFollowup: row.PendingDocsFollowup,
 			IsFeatured:        row.IsFeatured,
 			IsBusy:            row.IsBusy,
 			Status:            row.Status,
@@ -1148,6 +1150,7 @@ const adminStoreSelectSQL = `
 		m.max_delivery_radius,
 		m.bank_account,
 		COALESCE(m.is_verified, false) AS is_verified,
+		COALESCE(m.pending_docs_followup, false) AS pending_docs_followup,
 		COALESCE(m.is_featured, false) AS is_featured,
 		COALESCE(m.is_busy, false) AS is_busy,
 		COALESCE(m.status, 'pending') AS status,
@@ -1498,6 +1501,11 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		if err != nil {
 			return err
 		}
+		if req.PendingDocsFollowup != nil && *req.PendingDocsFollowup {
+			if err := tx.Exec(`UPDATE merchants SET pending_docs_followup = true WHERE id = ?`, newID).Error; err != nil {
+				return err
+			}
+		}
 
 		for _, catID := range req.GlobalCategoryIDs {
 			if catID == uuid.Nil {
@@ -1705,6 +1713,9 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 	}
 	if req.IsBusy != nil {
 		updates["is_busy"] = *req.IsBusy
+	}
+	if req.PendingDocsFollowup != nil {
+		updates["pending_docs_followup"] = *req.PendingDocsFollowup
 	}
 
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

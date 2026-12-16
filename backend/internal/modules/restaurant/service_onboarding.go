@@ -426,15 +426,12 @@ func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Contex
 	case models.MerchantOnboardingUnderReview:
 		return app, nil
 	}
-	if missing := computeDynamicMerchantMissingDocs(ctx, s.db, app); len(missing) > 0 {
-		return nil, restoFixUserErrData(http.StatusConflict, "documents_missing",
-			"Upload all required documents before submitting",
-			map[string]interface{}{"missing": missing})
-	}
+	missing := computeDynamicMerchantMissingDocs(ctx, s.db, app)
 	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, map[string]interface{}{
-		"status":          models.MerchantOnboardingUnderReview,
-		"correction_note": nil,
-		"updated_at":      time.Now().UTC(),
+		"status":                models.MerchantOnboardingUnderReview,
+		"pending_docs_followup": len(missing) > 0,
+		"correction_note":       nil,
+		"updated_at":            time.Now().UTC(),
 	}); err != nil {
 		log.Printf("[restaurant] SubmitMerchantOnboardingForReview %s: %v", app.ID, err)
 		return nil, restoFixUserErrCode(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again")
