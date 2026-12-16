@@ -502,6 +502,14 @@
 				try { localStorage.removeItem('kazi_uploaded_rx'); } catch {}
 				cart.clear();
 
+				// No session came back: the phone belongs to an existing account, and starting an
+				// online payment needs that account's owner to sign in.
+				if (!auth.isLoggedIn && (isOnlineGateway || paidOnline === 'paypal')) {
+					toast.info(t('co_login_to_pay'));
+					window.location.href = `/auth/login?redirect=${encodeURIComponent(trackUrl)}`;
+					return;
+				}
+
 				if (paidOnline === 'stripe' || paidOnline === 'apple_pay' || paidOnline === 'google_pay') {
 					window.location.href = `/pay/${res.data.id}`;
 					return;

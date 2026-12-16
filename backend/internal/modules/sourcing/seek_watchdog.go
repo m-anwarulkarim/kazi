@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -64,7 +65,12 @@ func (h *Handler) runSeekTaskPass(ctx context.Context, taskID uuid.UUID) {
 	}
 
 	var zoneID *uuid.UUID
-	_ = h.engine.db.WithContext(runCtx).Raw(`SELECT zone_id FROM merchants WHERE id = ? LIMIT 1`, task.MerchantID).Scan(&zoneID).Error
+	var zidStr string
+	if err := h.engine.db.WithContext(runCtx).Raw(`SELECT COALESCE(zone_id::text, '') FROM merchants WHERE id = ? LIMIT 1`, task.MerchantID).Scan(&zidStr).Error; err == nil {
+		if parsed, pErr := uuid.Parse(strings.TrimSpace(zidStr)); pErr == nil && parsed != uuid.Nil {
+			zoneID = &parsed
+		}
+	}
 	settings, _ := ResolveEffectiveSettings(runCtx, h.engine.db, &task.MerchantID, zoneID, task.CountryID)
 
 	resp, err := h.engine.Search(runCtx, SearchRequest{

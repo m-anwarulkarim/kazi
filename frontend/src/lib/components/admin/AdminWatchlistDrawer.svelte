@@ -127,14 +127,14 @@
 		if (open) void loadWatchlist();
 	}}
 	title="Operations Watchlist (Pending Docs, Defaulters, Complaints)"
-	class="relative inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 {counts.total > 0
+	aria-label="Operations Watchlist"
+	class="relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 {counts.total > 0
 		? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200'
 		: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}"
 >
 	<ClipboardList class="w-4 h-4 shrink-0" />
-	<span class="hidden 2xl:inline">Watchlist</span>
 	{#if counts.total > 0}
-		<span class="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">
+		<span class="absolute -top-1 -right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white shadow-xs">
 			{counts.total}
 		</span>
 	{/if}

@@ -172,6 +172,7 @@ const orders: Partial<Record<OrdersKeys, string>> = {
 	co_ordering_as: "الطلب باسم {name}",
 	co_out_of_range: "يوصل هذا المطعم ضمن نطاق {radius} كم فقط. عنوانك خارج منطقة التوصيل.",
 	co_out_of_range_generic: "عنوانك خارج منطقة التوصيل الخاصة بهذا المطعم.",
+	co_login_to_pay: "تم تقديم الطلب. يوجد حساب بهذا الرقم بالفعل: سجّل الدخول للدفع عبر الإنترنت.",
 	co_pay_start_failed: "تم تقديم طلبك، ولكن تعذر فتح صفحة الدفع. حاول مرة أخرى من صفحة الطلب.",
 	co_phone: "رقم الهاتف المحمول (لاتصالات السائق)",
 	co_phone_ph: "مثال: 017XXXXXXXX",

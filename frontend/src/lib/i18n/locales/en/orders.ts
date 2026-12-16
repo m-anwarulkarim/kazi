@@ -170,6 +170,7 @@ const orders = {
 	co_ordering_as: "Ordering as {name}",
 	co_out_of_range: "This restaurant delivers within {radius} km only. Your address is outside the delivery area.",
 	co_out_of_range_generic: "Your address is outside this restaurant's delivery area.",
+	co_login_to_pay: "Order placed. This number already has an account: sign in to pay online.",
 	co_pay_start_failed: "Your order was placed, but the payment page could not open. Try again from the order page.",
 	co_phone: "Mobile number (for rider calls)",
 	co_phone_ph: "e.g. 017XXXXXXXX",

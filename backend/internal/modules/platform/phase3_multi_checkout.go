@@ -170,8 +170,9 @@ func (h *Handler) MultiMerchantCheckout(w http.ResponseWriter, r *http.Request) 
 
 	var authResp *auth.AuthResponse
 	if uid == uuid.Nil {
-		if payMethod == "wallet" {
-			response.Error(w, http.StatusUnauthorized, "Authentication required for wallet payment")
+		// The phone number is unverified: a guest must never spend or borrow against its owner's account.
+		if payMethod == "wallet" || payMethod == "bnpl" {
+			response.Error(w, http.StatusUnauthorized, "Sign in to pay with wallet or pay later")
 			return
 		}
 		cleanPhone := strings.TrimSpace(req.CustomerPhone)

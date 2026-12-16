@@ -1129,7 +1129,11 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, rawPhone, name s
 		return nil, nil, err
 	}
 
-	if user == nil {
+	created := user == nil
+	if user != nil && user.Status != StatusActive {
+		return nil, nil, ErrAccountDisabled
+	}
+	if created {
 		countryCode, currency, timezone := resolveUserLocaleDefaults("", cleanPhone)
 		user = &models.User{
 			FullName:      cleanName,
@@ -1152,6 +1156,11 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, rawPhone, name s
 		s.invalidateProfile(ctx, user.ID)
 	}
 
+	// The phone number is unverified here, so only the account created by this very request gets a
+	// session. An existing account's owner signs in through OTP or password.
+	if !created {
+		return user, nil, nil
+	}
 	authResp, err := s.generateAuthResponse(ctx, user, userAgent, ip)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate session: %w", err)

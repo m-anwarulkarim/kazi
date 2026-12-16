@@ -167,6 +167,11 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 
 	// If unauthenticated guest checkout, create or link a guest customer account seamlessly
 	if userID == uuid.Nil {
+		// The phone number is unverified: a guest must never spend or borrow against its owner's account.
+		if m := normalizePayMethod(req.PaymentMethod); m == PaymentMethodWallet || m == "bnpl" {
+			response.Error(w, http.StatusUnauthorized, "Sign in to pay with wallet or pay later")
+			return
+		}
 		cleanPhone := strings.TrimSpace(req.CustomerPhone)
 		cleanName := strings.TrimSpace(req.CustomerName)
 		if cleanPhone == "" {

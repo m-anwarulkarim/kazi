@@ -124,7 +124,12 @@ func (h *Handler) insertSupplierWebsite(ctx context.Context, r *http.Request, ad
 
 	var countryID *uuid.UUID
 	if cc != "" {
-		_ = h.engine.db.WithContext(ctx).Raw(`SELECT id FROM countries WHERE UPPER(code) = ? LIMIT 1`, cc).Scan(&countryID).Error
+		var cidStr string
+		if err := h.engine.db.WithContext(ctx).Raw(`SELECT id::text FROM countries WHERE UPPER(code) = ? LIMIT 1`, cc).Scan(&cidStr).Error; err == nil {
+			if parsed, pErr := uuid.Parse(strings.TrimSpace(cidStr)); pErr == nil && parsed != uuid.Nil {
+				countryID = &parsed
+			}
+		}
 	}
 
 	id := uuid.New()

@@ -1579,7 +1579,7 @@
 					{:else}
 						<Plus class="h-3.5 w-3.5" />
 					{/if}
-					<span>+ Quick-Add Supplier</span>
+					<span>Quick-Add Supplier</span>
 				</Button>
 			</form>
 

@@ -172,6 +172,7 @@ const orders: Partial<Record<OrdersKeys, string>> = {
 	co_ordering_as: "当前下单身份：{name}",
 	co_out_of_range: "该餐厅仅在 {radius} 公里范围内配送，您的地址超出配送区域。",
 	co_out_of_range_generic: "您的地址超出该餐厅的配送范围。",
+	co_login_to_pay: "订单已提交。该号码已有账户，请登录后在线支付。",
 	co_pay_start_failed: "订单已提交，但无法打开支付页面，请前往订单页面重试。",
 	co_phone: "手机号码（供骑手联系）",
 	co_phone_ph: "例如：017XXXXXXXX",

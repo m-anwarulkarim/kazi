@@ -27,6 +27,11 @@ func (h *LogisticsHandler) RequestRide(w http.ResponseWriter, r *http.Request) {
 
 	// Seamless guest booking if unauthenticated
 	if userID == uuid.Nil {
+		// The phone number is unverified: a guest ride must never be charged to its owner's wallet.
+		if strings.EqualFold(strings.TrimSpace(req.PaymentMethod), "wallet") {
+			response.Error(w, http.StatusUnauthorized, "Sign in to pay with wallet")
+			return
+		}
 		cleanPhone := strings.TrimSpace(req.CustomerPhone)
 		cleanName := strings.TrimSpace(req.CustomerName)
 		if cleanPhone == "" {

@@ -185,9 +185,12 @@ func (h *Handler) AdminCreateReel(w http.ResponseWriter, r *http.Request) {
 	var merchID, countryID, adCampID, primaryProdID *uuid.UUID
 	if m, err := uuid.Parse(strings.TrimSpace(req.MerchantID)); err == nil && m != uuid.Nil {
 		merchID = &m
-		var mc *uuid.UUID
-		_ = h.db.Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, m).Scan(&mc).Error
-		countryID = mc
+		var mcStr string
+		if err := h.db.Raw(`SELECT COALESCE(country_id::text, '') FROM merchants WHERE id = ? LIMIT 1`, m).Scan(&mcStr).Error; err == nil {
+			if parsed, pErr := uuid.Parse(strings.TrimSpace(mcStr)); pErr == nil && parsed != uuid.Nil {
+				countryID = &parsed
+			}
+		}
 	}
 	if c, err := uuid.Parse(strings.TrimSpace(req.CountryID)); err == nil && c != uuid.Nil {
 		countryID = &c
@@ -248,9 +251,12 @@ func (h *Handler) AdminUpdateReel(w http.ResponseWriter, r *http.Request) {
 	var merchID, countryID, adCampID, primaryProdID *uuid.UUID
 	if m, err := uuid.Parse(strings.TrimSpace(req.MerchantID)); err == nil && m != uuid.Nil {
 		merchID = &m
-		var mc *uuid.UUID
-		_ = h.db.Raw(`SELECT country_id FROM merchants WHERE id = ? LIMIT 1`, m).Scan(&mc).Error
-		countryID = mc
+		var mcStr string
+		if err := h.db.Raw(`SELECT COALESCE(country_id::text, '') FROM merchants WHERE id = ? LIMIT 1`, m).Scan(&mcStr).Error; err == nil {
+			if parsed, pErr := uuid.Parse(strings.TrimSpace(mcStr)); pErr == nil && parsed != uuid.Nil {
+				countryID = &parsed
+			}
+		}
 	}
 	if c, err := uuid.Parse(strings.TrimSpace(req.CountryID)); err == nil && c != uuid.Nil {
 		countryID = &c
