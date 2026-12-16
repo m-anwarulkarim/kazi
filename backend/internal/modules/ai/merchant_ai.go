@@ -395,6 +395,11 @@ func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, u
 	isAdmin := roleLower == "admin" || roleLower == "super_admin"
 
 	var mid uuid.UUID
+	if strings.TrimSpace(merchantIDStr) == "" {
+		if managedID, ok := middleware.GetManagedMerchantID(ctx); ok {
+			merchantIDStr = managedID.String()
+		}
+	}
 	if parsed, err := uuid.Parse(strings.TrimSpace(merchantIDStr)); err == nil && parsed != uuid.Nil {
 		if isAdmin {
 			_ = s.db.WithContext(ctx).Table("merchants").

@@ -188,53 +188,103 @@
 			preferVpsVector: false
 		});
 		if (gen !== baseLayerGen || !map || !nextLayer) return;
-		if (baseLayer) {
-			try {
-				map.removeLayer(baseLayer);
-			} catch {
-				// ignore
-			}
-		}
-		if (labelsOverlay) {
-			try {
-				map.removeLayer(labelsOverlay);
-			} catch {
-				// ignore
-			}
-			labelsOverlay = null;
-		}
-		baseLayer = nextLayer;
-		let tileErrCount = 0;
-		let fellBack = false;
-		if (typeof baseLayer.on === 'function') {
-			baseLayer.on('tileerror', () => {
-				tileErrCount += 1;
-				if (fellBack || tileErrCount < 3 || gen !== baseLayerGen || !map || !L) return;
-				fellBack = true;
+
+		const clearBaseAndLabels = () => {
+			if (baseLayer && map) {
 				try {
 					map.removeLayer(baseLayer);
 				} catch {
 					// ignore
 				}
-				const fallbackUrl =
-					style === 'dark'
-						? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'
-						: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-				baseLayer = L.tileLayer(fallbackUrl, {
-					maxZoom: 20,
-					maxNativeZoom: 19,
-					attribution: '&copy; OpenStreetMap contributors'
-				});
-				baseLayer.addTo(map);
-				if (typeof baseLayer.bringToBack === 'function') {
-					baseLayer.bringToBack();
+				baseLayer = null;
+			}
+			if (labelsOverlay && map) {
+				try {
+					map.removeLayer(labelsOverlay);
+				} catch {
+					// ignore
 				}
-			});
+				labelsOverlay = null;
+			}
+		};
+
+		const attachWithFallback = (layer: any, fallbackChain: Array<() => { base: any; labels?: any }>) => {
+			if (gen !== baseLayerGen || !map || !L) return;
+			clearBaseAndLabels();
+			baseLayer = layer;
+			let errCount = 0;
+			let switched = false;
+			if (fallbackChain.length > 0 && typeof baseLayer.on === 'function') {
+				baseLayer.on('tileerror', () => {
+					errCount += 1;
+					if (switched || errCount < 2 || gen !== baseLayerGen || !map || !L) return;
+					switched = true;
+					const [nextFactory, ...rest] = fallbackChain;
+					const next = nextFactory();
+					if (next?.base) {
+						attachWithFallback(next.base, rest);
+						if (next.labels && gen === baseLayerGen && map) {
+							labelsOverlay = next.labels;
+							labelsOverlay.addTo(map);
+						}
+					}
+				});
+			}
+			baseLayer.addTo(map);
+			if (typeof baseLayer.bringToBack === 'function') {
+				baseLayer.bringToBack();
+			}
+			map.invalidateSize({ pan: false });
+		};
+
+		const fallbacks: Array<() => { base: any; labels?: any }> = [];
+		if (style === 'hybrid' || style === 'satellite') {
+			fallbacks.push(() => ({
+				base: L.tileLayer(
+					'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+					{
+						maxZoom: 20,
+						maxNativeZoom: 18,
+						attribution: '&copy; Esri World Imagery'
+					}
+				),
+				labels:
+					style === 'hybrid'
+						? L.tileLayer(
+								'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
+								{
+									maxZoom: 20,
+									maxNativeZoom: 20,
+									subdomains: 'abcd',
+									pane: 'tilePane',
+									zIndex: 5
+								}
+							)
+						: undefined
+			}));
 		}
-		baseLayer.addTo(map);
-		if (typeof baseLayer.bringToBack === 'function') {
-			baseLayer.bringToBack();
-		}
+		fallbacks.push(() => ({
+			base: L.tileLayer(
+				style === 'dark'
+					? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'
+					: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+				{
+					maxZoom: 20,
+					maxNativeZoom: 20,
+					subdomains: 'abcd',
+					attribution: '&copy; OpenStreetMap &copy; CARTO'
+				}
+			)
+		}));
+		fallbacks.push(() => ({
+			base: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+				maxZoom: 20,
+				maxNativeZoom: 19,
+				attribution: '&copy; OpenStreetMap contributors'
+			})
+		}));
+
+		attachWithFallback(nextLayer, fallbacks);
 	}
 
 	function handleExternalStyleChange(ev: Event) {
@@ -1106,7 +1156,10 @@
 				${ownerRow}
 				${phoneRow}
 				${callButtons}
-				<a href="/admin/stores/${encodeURIComponent(st.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Store Profile →</a>
+				<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+					<a href="/admin/stores/${encodeURIComponent(st.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Store Profile →</a>
+					<a href="/merchant?manage_merchant_id=${encodeURIComponent(st.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#059669;text-decoration:none;">Merchant Panel →</a>
+				</div>
 			</div>`);
 			marker.on('popupopen', (ev: any) => {
 				const popupEl = ev?.popup?.getElement?.() as HTMLElement | null;
@@ -1534,7 +1587,7 @@
 			}
 		});
 
-		applyTileLayer(store.mapStyle);
+		// Base tile layer is attached reactively once mapReady = true (avoids duplicate race with $effect)
 
 		// Handle Geoman shape creation (Circle, Rectangle, Polygon)
 		map.on('pm:create', (e: any) => {
@@ -1998,16 +2051,20 @@
 		}
 	});
 
-	// Resize Leaflet cleanly when inspector / riders drawer opens/closes or fullscreen toggles
+	// Resize Leaflet cleanly when inspector / riders drawer / chaining banner opens/closes or fullscreen toggles
 	$effect(() => {
 		const _open = store.inspectorOpen;
 		const _ridersOpen = store.ridersDrawerOpen;
+		const _inspectedRider = store.inspectedRiderId;
+		const _chaining = store.chainingRiderId;
 		const _fs = isFullscreen;
 		if (mapReady && map) {
 			void _open;
 			void _ridersOpen;
+			void _inspectedRider;
+			void _chaining;
 			void _fs;
-			setTimeout(() => map?.invalidateSize(), 260);
+			setTimeout(() => map?.invalidateSize({ pan: false }), 260);
 		}
 	});
 </script>

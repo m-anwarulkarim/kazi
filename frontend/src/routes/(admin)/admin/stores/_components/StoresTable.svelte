@@ -1,10 +1,12 @@
 <script lang="ts">
   import { formatNumber } from "$lib/i18n/index.svelte.js";
   import { mediaUrl } from "$lib/utils/media-url";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { managedMerchant } from "$lib/stores/managed-merchant.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
-  import { Store, MapPin, Star, Clock, RefreshCw, Plus, BadgeCheck, Phone, Mail, Layers, Package, ShoppingBag, Pencil, ExternalLink, Trash2, Power, RotateCcw, Flame } from "lucide-svelte";
+  import { Store, MapPin, Star, Clock, RefreshCw, Plus, BadgeCheck, Phone, Mail, Layers, Package, ShoppingBag, Pencil, ExternalLink, Trash2, Power, RotateCcw, Flame, ArrowUpRight } from "lucide-svelte";
   import { formatRating, getBusinessTypeMeta, getStatusMeta, getStoreZoneLabel } from "../_lib/helpers";
 
   let { loading, brokenLogos = $bindable(), togglingId, hasActiveFilters, paginatedStores, resetAllFilters, toggleStoreStatus, openDeleteModal }: { loading: any; brokenLogos: any; togglingId: any; hasActiveFilters: any; paginatedStores: any; resetAllFilters: any; toggleStoreStatus: any; openDeleteModal: any } = $props();
@@ -298,6 +300,27 @@
                 </Badge>
 
                 <div class="inline-flex flex-nowrap items-center justify-end gap-1">
+                  {#if auth.canManageMerchantPanel}
+                    <!-- 1-Click Open Merchant Panel -->
+                    <button
+                      type="button"
+                      onclick={() =>
+                        void managedMerchant.openInMerchantPanel({
+                          id: st.id,
+                          name: st.business_name,
+                          businessType: st.business_type,
+                          logoUrl: st.logo_url || undefined,
+                        })}
+                      title="Open Merchant Panel for {st.business_name}"
+                      aria-label={`Open Merchant Panel for ${st.business_name}`}
+                      class="inline-flex items-center justify-center h-7 px-2 rounded-lg text-[11px] font-bold cursor-pointer border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50/90 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
+                    >
+                      <Store class="w-3 h-3 mr-1 shrink-0" />
+                      <span>Panel</span>
+                      <ArrowUpRight class="w-3 h-3 ml-0.5 shrink-0" />
+                    </button>
+                  {/if}
+
                   <!-- Edit Link -->
                   <a
                     href="/admin/stores/{st.id}"

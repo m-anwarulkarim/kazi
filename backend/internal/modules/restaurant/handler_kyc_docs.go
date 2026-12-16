@@ -38,6 +38,15 @@ func computeDynamicMerchantMissingDocs(ctx context.Context, db *gorm.DB, app *mo
 func (h *RestaurantHandler) resolveUserMerchant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
 	db := h.service.GetDB()
 	var m models.Merchant
+	if mid, ok := middleware.GetManagedMerchantID(ctx); ok {
+		if err := db.WithContext(ctx).
+			Preload("ExtraServices.Service").
+			Where("id = ? AND deleted_at IS NULL", mid).
+			First(&m).Error; err != nil {
+			return nil, err
+		}
+		return &m, nil
+	}
 	if err := db.WithContext(ctx).
 		Preload("ExtraServices.Service").
 		Where("user_id = ? OR id IN (SELECT merchant_id FROM merchant_staff WHERE user_id = ? AND status = 'active')", userID, userID).

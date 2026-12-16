@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedMerchant } from '$lib/stores/managed-merchant.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Shield,
@@ -48,15 +49,23 @@
 				colorClass: 'text-[#5B4DFF] bg-violet-50 dark:bg-violet-500/15'
 			});
 		}
-		if (auth.isMerchant || auth.hasApprovedRole('merchant') || auth.isAdmin) {
+		if (auth.isMerchant || auth.hasApprovedRole('merchant') || auth.canManageMerchantPanel) {
+			const managedId = auth.canManageMerchantPanel ? managedMerchant.active?.id : undefined;
 			list.push({
 				key: 'merchant',
 				label: 'Merchant Portal',
-				subtitle: 'Orders, catalog & store KDS',
-				href: '/merchant',
+				subtitle: managedId && managedMerchant.active?.name
+					? `Managing: ${managedMerchant.active.name}`
+					: 'Orders, catalog & store KDS',
+				href: managedId
+					? `/merchant?manage_merchant_id=${encodeURIComponent(managedId)}`
+					: '/merchant',
 				icon: Store,
 				colorClass: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/15',
-				roleToSwitch: auth.hasApprovedRole('merchant') && !auth.isMerchant ? 'merchant' : undefined
+				roleToSwitch:
+					!auth.canManageMerchantPanel && auth.hasApprovedRole('merchant') && !auth.isMerchant
+						? 'merchant'
+						: undefined
 			});
 		}
 		if (auth.isRider || auth.hasApprovedRole('driver') || auth.isAdmin) {

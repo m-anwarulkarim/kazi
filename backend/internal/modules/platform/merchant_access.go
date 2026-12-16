@@ -53,6 +53,13 @@ func (h *Handler) merchantFixAccessFor(r *http.Request, bodyMerchantID string) m
 		return merchantFixAccess{}
 	}
 	ctx := r.Context()
+	if mid, ok := middleware.GetManagedMerchantID(ctx); ok {
+		return merchantFixAccess{
+			MerchantID: mid,
+			Role:       merchantFixRoleAdmin,
+			IsAdmin:    true,
+		}
+	}
 	acc := merchantFixAccess{IsAdmin: merchantFixIsAdminRole(middleware.GetUserRole(r))}
 
 	if acc.IsAdmin {

@@ -45,6 +45,16 @@ func (h *BadgeHandler) GetBadgeCounts(w http.ResponseWriter, r *http.Request) {
 	var counts BadgeCounts
 	var err error
 
+	if managedID, ok := middleware.GetManagedMerchantID(r.Context()); ok {
+		counts, err = h.svc.GetMerchantCounts(r.Context(), managedID)
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to compute badge counts")
+			return
+		}
+		response.Success(w, http.StatusOK, "Badge counts", counts)
+		return
+	}
+
 	switch role {
 	case "admin", "super_admin", "staff":
 		counts, err = h.svc.GetAdminCounts(r.Context())

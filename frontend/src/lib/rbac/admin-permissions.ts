@@ -57,7 +57,7 @@ export const ADMIN_PERMISSION_MODULES: AdminPermissionModule[] = [
 		key: 'merchants',
 		label: 'Merchants & Stores',
 		group: 'Catalog & Stores',
-		actions: ['view', 'create', 'edit', 'delete', 'approve'],
+		actions: ['view', 'create', 'edit', 'delete', 'approve', 'manage_panel'],
 		routePrefixes: [
 			'/admin/stores',
 			'/admin/merchant-applications',

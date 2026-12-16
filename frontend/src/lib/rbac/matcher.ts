@@ -1,8 +1,8 @@
 // Canonical wildcard RBAC permission matcher — mirrors backend/internal/middleware/rbac.go
 
-export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve';
+export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage_panel';
 
-export const ALL_ACTIONS: PermissionAction[] = ['view', 'create', 'edit', 'delete', 'approve'];
+export const ALL_ACTIONS: PermissionAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'manage_panel'];
 
 export function normalizePermission(p: string): string {
 	const clean = (p || '').trim().toLowerCase();

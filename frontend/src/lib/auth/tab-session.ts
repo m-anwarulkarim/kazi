@@ -46,7 +46,7 @@ export function roleFitsPortal(role: unknown, portal: Portal): boolean {
 		case 'admin':
 			return r === 'admin' || r === 'super_admin';
 		case 'merchant':
-			return r === 'merchant' || r === 'super_admin';
+			return r === 'merchant' || r === 'super_admin' || r === 'admin';
 		case 'rider':
 			return r === 'driver' || r === 'super_admin';
 		default:

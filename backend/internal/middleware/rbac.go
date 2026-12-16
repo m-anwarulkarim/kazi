@@ -38,11 +38,12 @@ type AdminAccess struct {
 
 // MerchantStaffAccess represents a resolved merchant owner or staff member's access to a store.
 type MerchantStaffAccess struct {
-	MerchantID  uuid.UUID `json:"merchant_id"`
-	Role        string    `json:"role"` // owner | manager | cashier | kitchen | pharmacist | dispense | packer | staff
-	IsOwner     bool      `json:"is_owner"`
-	Status      string    `json:"status"` // active | invited | suspended
-	Permissions []string  `json:"permissions"`
+	MerchantID     uuid.UUID `json:"merchant_id"`
+	Role           string    `json:"role"` // owner | manager | cashier | kitchen | pharmacist | dispense | packer | staff
+	IsOwner        bool      `json:"is_owner"`
+	Status         string    `json:"status"` // active | invited | suspended
+	Permissions    []string  `json:"permissions"`
+	ActedByAdminID uuid.UUID `json:"acted_by_admin_id,omitempty"`
 }
 
 // GetAdminAccess retrieves AdminAccess attached by RequireAdminPermission.
@@ -405,6 +406,11 @@ func RequireAdminPermission(db *gorm.DB, rdb *redis.Client, requiredPerm string)
 // ResolveMerchantAccess resolves a user's store access (owner first, then active merchant_staff).
 // If preferredMerchantID is non-nil, verifies ownership or active staff membership in that exact store.
 func ResolveMerchantAccess(ctx context.Context, db *gorm.DB, userID, preferredMerchantID uuid.UUID) (*MerchantStaffAccess, error) {
+	if managed := GetManagedMerchantAccess(ctx); managed != nil {
+		if preferredMerchantID == uuid.Nil || preferredMerchantID == managed.MerchantID {
+			return managed, nil
+		}
+	}
 	if userID == uuid.Nil {
 		return nil, nil
 	}
@@ -522,6 +528,12 @@ func RequireMerchantPermission(db *gorm.DB, requiredPerm string) func(http.Handl
 			userID := GetUserID(r)
 			if userID == uuid.Nil {
 				response.Error(w, http.StatusUnauthorized, "Authentication required")
+				return
+			}
+
+			if managed := GetManagedMerchantAccess(r.Context()); managed != nil {
+				ctx := context.WithValue(r.Context(), MerchantAccessKey, managed)
+				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 

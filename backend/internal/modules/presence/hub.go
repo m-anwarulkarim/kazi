@@ -385,6 +385,9 @@ func (h *Hub) resolveScope(ctx context.Context, uid uuid.UUID, role, requestedSc
 	if reqScope != "merchant" {
 		return "", "", errors.New("scope must be 'admin' or 'merchant'")
 	}
+	if managedID, ok := middleware.GetManagedMerchantID(ctx); ok {
+		return "merchant:" + managedID.String(), "admin", nil
+	}
 	if h.db == nil {
 		return "", "", errors.New("merchant membership check unavailable")
 	}

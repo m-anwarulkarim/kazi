@@ -11,6 +11,7 @@
 import { api } from '$lib/api';
 import { toNum } from './format';
 import { country } from '$lib/stores/country.svelte';
+import { managedMerchant } from '$lib/stores/managed-merchant.svelte';
 import { hasPermission as matchPermission } from '$lib/rbac/matcher';
 import {
 	FOOD_SERVICE_SLUGS,
@@ -202,6 +203,8 @@ class MerchantStore {
 	loading = $state(false);
 	loaded = $state(false);
 	error = $state('');
+	/** Incremented whenever the active store profile is loaded or switched so pages reactively refetch. */
+	storeVersion = $state(0);
 	private inflight: Promise<MerchantProfile | null> | null = null;
 
 	get role(): StaffRole {
@@ -350,6 +353,7 @@ class MerchantStore {
 
 	/** Fetch `/restaurants/my` (deduplicated). `force` re-fetches even if already loaded. */
 	load(force = false): Promise<MerchantProfile | null> {
+		if (force) this.inflight = null;
 		if (this.inflight) return this.inflight;
 		if (this.loaded && !force) return Promise.resolve(this.profile);
 		this.loading = true;
@@ -421,6 +425,14 @@ class MerchantStore {
 						// select() alone can silently no-op if the catalog has not loaded yet.
 						void country.init().then(() => country.select(code));
 					}
+					managedMerchant.updateProfileMeta({
+						id: this.profile.id,
+						name: this.profile.name,
+						businessType: this.profile.business_type,
+						countryCode: this.profile.country_code,
+						logoUrl: this.profile.logo_url
+					});
+					this.storeVersion += 1;
 				}
 				this.loaded = true;
 				return this.profile;

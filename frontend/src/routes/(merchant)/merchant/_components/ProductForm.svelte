@@ -224,35 +224,79 @@
 			}));
 	});
 
+	function autoSelectDefaultCategory(tree: CategoryTreeItem[]) {
+		if (initial.name || selectedCategoryIds.length > 0 || !tree.length) return;
+		const flat = flattenTreeOptions(tree);
+		if (flat.length === 0) return;
+		const urlCat =
+			typeof window !== 'undefined'
+				? new URLSearchParams(window.location.search).get('category')?.trim() || ''
+				: '';
+		if (urlCat && flat.some((c) => c.id === urlCat)) {
+			selectedCategoryIds = [urlCat];
+			primaryCategoryId = urlCat;
+			form.category_id = urlCat;
+			return;
+		}
+		if (flat.length === 1) {
+			selectedCategoryIds = [flat[0].id];
+			primaryCategoryId = flat[0].id;
+			form.category_id = flat[0].id;
+		}
+	}
+
+	async function loadStoreTaxonomy(svc: string) {
+		const [myRes, allRes, treeRes, polRes] = await Promise.all([
+			api.get<{ cuisines: CuisineTag[]; cuisine_ids: string[] }>('/restaurants/my/cuisines'),
+			api.get<CuisineTag[]>('/restaurants/cuisines'),
+			fetchCategoryTree(svc),
+			fetchCategoryPolicy()
+		]);
+		const myList = Array.isArray(myRes.data?.cuisines) ? myRes.data.cuisines : [];
+		const allList = Array.isArray(allRes.data) ? allRes.data : [];
+		availableCuisines = myList.length > 0 ? myList : allList;
+		if (selectedCuisineIds.length === 0 && myList.length === 1 && !initial.name) {
+			selectedCuisineIds = [myList[0].id];
+		}
+		if (treeRes) {
+			categoryTree = treeRes;
+			autoSelectDefaultCategory(treeRes);
+		}
+		categoryPolicy = polRes;
+	}
+
+	let lastStoreVersion = -1;
+	$effect(() => {
+		const ver = merchantStore.storeVersion;
+		if (lastStoreVersion !== -1 && ver !== lastStoreVersion) {
+			lastStoreVersion = ver;
+			selectedCategoryIds = [];
+			primaryCategoryId = '';
+			form.category_id = '';
+			void loadStoreTaxonomy(form.service_slug || '');
+		}
+	});
+
 	let lastFetchedServiceSlug = $state<string>('__init__');
 	$effect(() => {
 		const svc = form.service_slug || '';
 		if (lastFetchedServiceSlug !== '__init__' && svc !== lastFetchedServiceSlug) {
 			lastFetchedServiceSlug = svc;
 			void fetchCategoryTree(svc).then((t) => {
-				if (t) categoryTree = t;
+				if (t) {
+					categoryTree = t;
+					autoSelectDefaultCategory(t);
+				}
 			});
 		}
 	});
 
 	onMount(async () => {
 		try {
+			lastStoreVersion = merchantStore.storeVersion;
 			const initialSvc = form.service_slug || '';
 			lastFetchedServiceSlug = initialSvc;
-			const [myRes, allRes, treeRes, polRes] = await Promise.all([
-				api.get<{ cuisines: CuisineTag[]; cuisine_ids: string[] }>('/restaurants/my/cuisines'),
-				api.get<CuisineTag[]>('/restaurants/cuisines'),
-				fetchCategoryTree(initialSvc),
-				fetchCategoryPolicy()
-			]);
-			const myList = Array.isArray(myRes.data?.cuisines) ? myRes.data.cuisines : [];
-			const allList = Array.isArray(allRes.data) ? allRes.data : [];
-			availableCuisines = myList.length > 0 ? myList : allList;
-			if (selectedCuisineIds.length === 0 && myList.length === 1 && !initial.name) {
-				selectedCuisineIds = [myList[0].id];
-			}
-			if (treeRes) categoryTree = treeRes;
-			categoryPolicy = polRes;
+			await loadStoreTaxonomy(initialSvc);
 		} catch {
 			/* ignore */
 		} finally {

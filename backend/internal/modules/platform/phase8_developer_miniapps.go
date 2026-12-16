@@ -60,10 +60,18 @@ func randomAPIKey() (plaintext, prefix, hash string) {
 	return
 }
 
-func (h *Handler) ListMyAPIKeys(w http.ResponseWriter, r *http.Request) {
-	uid := middleware.GetUserID(r)
+func (h *Handler) resolveMiniAppMerchantID(r *http.Request, uid uuid.UUID) string {
+	if managedID, ok := middleware.GetManagedMerchantID(r.Context()); ok {
+		return managedID.String()
+	}
 	var midStr string
 	_ = h.db.Raw(`SELECT id::text FROM merchants WHERE user_id = ? LIMIT 1`, uid).Scan(&midStr).Error
+	return midStr
+}
+
+func (h *Handler) ListMyAPIKeys(w http.ResponseWriter, r *http.Request) {
+	uid := middleware.GetUserID(r)
+	midStr := h.resolveMiniAppMerchantID(r, uid)
 
 	var rows []struct {
 		ID              uuid.UUID  `json:"id"`
@@ -131,8 +139,7 @@ func (h *Handler) CreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var midPtr *uuid.UUID
-	var midStr string
-	_ = h.db.Raw(`SELECT id::text FROM merchants WHERE user_id = ? LIMIT 1`, uid).Scan(&midStr).Error
+	midStr := h.resolveMiniAppMerchantID(r, uid)
 	if mid, err := uuid.Parse(midStr); err == nil {
 		midPtr = &mid
 	}
@@ -200,8 +207,7 @@ func (h *Handler) POSPingWithAPIKey(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) ListMyWebhooks(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
-	var midStr string
-	_ = h.db.Raw(`SELECT id::text FROM merchants WHERE user_id = ? LIMIT 1`, uid).Scan(&midStr).Error
+	midStr := h.resolveMiniAppMerchantID(r, uid)
 	if midStr == "" {
 		response.Success(w, http.StatusOK, "", map[string]interface{}{"webhooks": []interface{}{}, "logs": []interface{}{}})
 		return
@@ -257,8 +263,7 @@ func (h *Handler) ListMyWebhooks(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CreateWebhook(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
-	var midStr string
-	_ = h.db.Raw(`SELECT id::text FROM merchants WHERE user_id = ? LIMIT 1`, uid).Scan(&midStr).Error
+	midStr := h.resolveMiniAppMerchantID(r, uid)
 	mid, err := uuid.Parse(midStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "merchant profile required for webhooks")

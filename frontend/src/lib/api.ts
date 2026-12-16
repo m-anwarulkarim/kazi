@@ -63,6 +63,7 @@ type GeoHeaderProvider = () => Record<string, string>;
 class ApiClient {
 	private refreshing: Promise<boolean> | null = null;
 	private geoHeaderProvider: GeoHeaderProvider | null = null;
+	private merchantHeaderProvider: GeoHeaderProvider | null = null;
 
 	constructor(_baseUrl?: string) {}
 
@@ -71,9 +72,22 @@ class ApiClient {
 		this.geoHeaderProvider = fn;
 	}
 
+	/** Registers the callback that supplies `X-Manage-Merchant-ID` when an Admin operates inside /merchant/*. */
+	setMerchantHeaderProvider(fn: GeoHeaderProvider): void {
+		this.merchantHeaderProvider = fn;
+	}
+
 	private geoHeaders(): Record<string, string> {
 		try {
 			return this.geoHeaderProvider ? this.geoHeaderProvider() : {};
+		} catch {
+			return {};
+		}
+	}
+
+	private merchantHeaders(): Record<string, string> {
+		try {
+			return this.merchantHeaderProvider ? this.merchantHeaderProvider() : {};
 		} catch {
 			return {};
 		}
@@ -138,6 +152,7 @@ class ApiClient {
 			// Geo headers come from the active country/location store; `custom` (an explicit
 			// per-request header, e.g. a Super Admin's 'X-Country-ID': 'all' global view) always wins.
 			...this.geoHeaders(),
+			...this.merchantHeaders(),
 			...custom
 		};
 		if (!skipAuth) {

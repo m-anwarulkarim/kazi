@@ -363,6 +363,18 @@ type merchantInfoRow struct {
 
 func (h *Handler) resolveMerchantForActor(ctx context.Context, userID uuid.UUID) (*merchantInfoRow, error) {
 	var row merchantInfoRow
+	if managedID, ok := middleware.GetManagedMerchantID(ctx); ok {
+		err := h.engine.db.WithContext(ctx).Raw(`
+			SELECT id, country_id, zone_id
+			FROM merchants
+			WHERE id = ? AND deleted_at IS NULL
+			LIMIT 1
+		`, managedID).Scan(&row).Error
+		if err != nil || row.ID == uuid.Nil {
+			return nil, fmt.Errorf("managed merchant store not found")
+		}
+		return &row, nil
+	}
 	err := h.engine.db.WithContext(ctx).Raw(`
 		SELECT id, country_id, zone_id
 		FROM merchants

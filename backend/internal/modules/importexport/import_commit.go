@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/search"
 )
 
@@ -307,6 +308,9 @@ var errNoMerchant = errors.New("no merchant for user")
 
 // MerchantForUser resolves the merchant row that belongs to a signed-in merchant owner or active staff member.
 func (s *Service) MerchantForUser(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	if managedID, ok := middleware.GetManagedMerchantID(ctx); ok {
+		return managedID, nil
+	}
 	var id uuid.UUID
 	err := s.db.WithContext(ctx).Raw(
 		`SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at LIMIT 1`, userID).Row().Scan(&id)

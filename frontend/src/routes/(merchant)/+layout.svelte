@@ -67,6 +67,8 @@
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
+  import { managedMerchant } from "$lib/stores/managed-merchant.svelte";
+  import AdminStoreSwitcherBar from "$lib/components/merchant/AdminStoreSwitcherBar.svelte";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import { isPortalPath } from "$lib/utils/portal-paths";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
@@ -203,6 +205,11 @@
   afterNavigate(({ to }) => {
     // The public sign-up pages follow the site theme; only real portal pages get the portal theme.
     if (isPortalPath(to?.url?.pathname ?? page.url.pathname)) portalTheme.apply();
+    if (to?.url?.search && auth.canManageMerchantPanel) {
+      if (managedMerchant.syncFromUrl(to.url.search)) {
+        void merchantStore.load(true);
+      }
+    }
     if (to?.url?.pathname) {
       checkMerchantAuth(to.url.pathname);
     }
@@ -436,6 +443,12 @@
 
   onMount(() => {
     if (isPortalPath(page.url.pathname)) portalTheme.apply();
+    if (auth.canManageMerchantPanel && typeof window !== "undefined") {
+      const changed = managedMerchant.syncFromUrl(window.location.search);
+      if (changed) {
+        merchantStore.reset();
+      }
+    }
     businessTypeRegistry.load();
     checkMerchantAuth();
     if (typeof localStorage !== "undefined") {
@@ -797,6 +810,8 @@
         ? 'lg:pl-72'
         : 'lg:pl-20'}"
     >
+      <AdminStoreSwitcherBar />
+
       <!-- Mobile Top Header -->
       <header
         class="lg:hidden h-14 bg-background border-b border-border/80 sticky top-0 z-20 flex items-center justify-between px-3 sm:px-4 shadow-2xs select-none gap-2"

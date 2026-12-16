@@ -193,7 +193,17 @@ func (h *Handler) ensureMerchantFXProtection(ctx context.Context, userID uuid.UU
 		ID       uuid.UUID `gorm:"column:id"`
 		Currency string    `gorm:"column:currency"`
 	}
-	if err := h.db.WithContext(ctx).Raw(`
+	if managedID, ok := middleware.GetManagedMerchantID(ctx); ok {
+		if err := h.db.WithContext(ctx).Raw(`
+			SELECT m.id, UPPER(COALESCE(NULLIF(TRIM(m.currency), ''), NULLIF(TRIM(c.currency_code), ''), 'BDT')) AS currency
+			FROM merchants m
+			LEFT JOIN countries c ON c.id = m.country_id
+			WHERE m.id = ? AND m.deleted_at IS NULL
+			LIMIT 1
+		`, managedID).Scan(&m).Error; err != nil || m.ID == uuid.Nil {
+			return nil, gorm.ErrRecordNotFound
+		}
+	} else if err := h.db.WithContext(ctx).Raw(`
 		SELECT m.id, UPPER(COALESCE(NULLIF(TRIM(m.currency), ''), NULLIF(TRIM(c.currency_code), ''), 'BDT')) AS currency
 		FROM merchants m
 		LEFT JOIN countries c ON c.id = m.country_id

@@ -23,7 +23,8 @@
 		create: 'Create',
 		edit: 'Edit',
 		delete: 'Delete',
-		approve: 'Approve'
+		approve: 'Approve',
+		manage_panel: 'Merchant Panel'
 	};
 
 	let visibleModules = $derived.by(() => {

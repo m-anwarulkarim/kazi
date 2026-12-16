@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
@@ -250,6 +251,9 @@ func (s *restaurantService) GetRestaurantBySlug(ctx context.Context, slug string
 }
 
 func (s *restaurantService) GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
+	if mid, ok := middleware.GetManagedMerchantID(ctx); ok {
+		return s.GetRestaurantByID(ctx, mid)
+	}
 	m, err := s.repo.FindByUserID(ctx, userID)
 	if err == nil && m != nil {
 		return m, nil

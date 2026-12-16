@@ -32,6 +32,8 @@ func CorsMiddleware(allowedOrigin string, appEnv ...string) func(http.Handler) h
 			"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With", "X-Call-Token",
 			// GeoContextMiddleware's inputs — see internal/middleware/geo_context.go.
 			"X-Country-ID", "X-Country-Code", "X-Zone-ID", "X-Lat", "X-Lng",
+			// Merchant multi-store & Admin managed-store context headers.
+			"X-Merchant-ID", "X-Manage-Merchant-ID",
 		},
 		ExposedHeaders: []string{
 			"Link", "Content-Length",

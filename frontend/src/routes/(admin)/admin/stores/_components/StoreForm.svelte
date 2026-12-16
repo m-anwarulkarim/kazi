@@ -7,6 +7,8 @@
   import FilterDropdown from "$lib/components/admin/FilterDropdown.svelte";
   import DynamicKycForm, { type KycDocRecord } from "$lib/components/shared/DynamicKycForm.svelte";
   import { api } from "$lib/api";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { managedMerchant } from "$lib/stores/managed-merchant.svelte";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
   import { getCountryPlaceholders } from "$lib/utils/country-placeholders";
@@ -30,6 +32,7 @@
     Globe,
     Truck,
     UtensilsCrossed,
+    ArrowUpRight,
   } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
   import type {
@@ -652,6 +655,25 @@
   formId="admin-store-form"
   onsubmit={handleSubmit}
 >
+  {#snippet headerActions()}
+    {#if mode === "edit" && initialStore?.id && auth.canManageMerchantPanel}
+      <button
+        type="button"
+        onclick={() =>
+          void managedMerchant.openInMerchantPanel({
+            id: initialStore.id,
+            name: businessName || initialStore.business_name,
+            businessType: businessType || initialStore.business_type,
+            logoUrl: initialStore.logo_url || undefined,
+          })}
+        class="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-xs font-bold transition-colors cursor-pointer"
+      >
+        <Store class="w-3.5 h-3.5" />
+        <span>Open Merchant Panel</span>
+        <ArrowUpRight class="w-3.5 h-3.5" />
+      </button>
+    {/if}
+  {/snippet}
   {#snippet main()}
     <!-- Store Identity & Services -->
     <section

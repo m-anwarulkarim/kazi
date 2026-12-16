@@ -238,8 +238,8 @@
 		{ min_major: '500', max_major: '', rate_type: 'percentage', rate_value: '12' }
 	]);
 
-	let isDetachingToMaster = $derived(mode === 'edit' && catalogKind === 'store' && !merchantId);
-	let isMasterMode = $derived(catalogKind === 'master' || !merchantId);
+	let isDetachingToMaster = $derived(false);
+	let isMasterMode = $derived(catalogKind === 'master');
 
 	let backHref = $derived(catalogKind === 'master' ? '/admin/catalog/products?tab=unassigned' : '/admin/catalog/products');
 
@@ -797,6 +797,9 @@
 		const errs: FieldErrors = {};
 		if (!name.trim()) {
 			errs.name = 'Product name is required.';
+		}
+		if (catalogKind === 'store' && !merchantId && selectedMerchantIds.length === 0) {
+			errs.merchant_id = 'Please select at least one Store before saving a store product.';
 		}
 		if (Number(basePrice) < 0 || pricingHasError) {
 			errs.base_price = pricingHasError ? 'Offer price cannot exceed Regular price.' : 'Price cannot be negative.';
@@ -1873,9 +1876,9 @@
 								{#if mode === 'create'}
 									<div class="mb-1.5 flex items-center justify-between gap-2">
 										<span class="block text-xs font-medium text-slate-700 dark:text-slate-300">
-											Stores / Merchants ({selectedMerchantIds.length === 0 ? 'Unassigned / Template' : `${selectedMerchantIds.length} selected`})
+											Stores / Merchants <span class="text-rose-500">*</span> ({selectedMerchantIds.length === 0 ? 'Select at least 1 store' : `${selectedMerchantIds.length} selected`})
 										</span>
-										{#if selectedMerchantIds.length > 0}
+										{#if selectedMerchantIds.length > 0 && catalogKind !== 'store'}
 											<button
 												type="button"
 												onclick={() => {
@@ -1891,16 +1894,16 @@
 												}}
 												class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
 											>
-												Clear (Template)
+												Clear
 											</button>
 										{/if}
 									</div>
 									<Input
 										bind:value={storeSearch}
-										placeholder="Search stores (select 0, 1, or many)..."
+										placeholder="Search stores (select 1 or more)..."
 										class="mb-2 h-8.5 text-xs"
 									/>
-									<div class="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2 dark:border-slate-700 dark:bg-slate-900/50">
+									<div class="max-h-40 space-y-1 overflow-y-auto rounded-xl border p-2 dark:bg-slate-900/50 {fieldErrors.merchant_id ? 'border-rose-400 bg-rose-50/40 dark:border-rose-500/70' : 'border-slate-200 bg-slate-50/70 dark:border-slate-700'}">
 										{#each stores.filter((s) => !storeSearch.trim() || s.business_name.toLowerCase().includes(storeSearch.trim().toLowerCase())) as store (store.id)}
 											{@const checked = selectedMerchantIds.includes(store.id)}
 											<label class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition hover:bg-white dark:hover:bg-slate-800 {checked ? 'bg-indigo-50/90 font-semibold text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200' : 'text-slate-700 dark:text-slate-300'}">
@@ -1942,16 +1945,21 @@
 											</label>
 										{/each}
 									</div>
+									{#if fieldErrors.merchant_id}
+										<p class="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+											{fieldErrors.merchant_id}
+										</p>
+									{/if}
 								{:else}
 									<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="restaurant-select">
-										Restaurant / Store (optional)
+										Restaurant / Store <span class="text-rose-500">*</span>
 									</label>
 									<StorePicker
 										id="restaurant-select"
 										{stores}
 										bind:value={merchantId}
 										invalid={Boolean(fieldErrors.merchant_id)}
-										emptyLabel="No Store — Move to Master Catalog (Assign Later)"
+										emptyLabel="Select a Store..."
 										onchange={() => {
 											fieldErrors = { ...fieldErrors, merchant_id: '' };
 											const nowMaster = !merchantId;
@@ -1971,6 +1979,11 @@
 											lastMerchantId = merchantId;
 										}}
 									/>
+									{#if fieldErrors.merchant_id}
+										<p class="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+											{fieldErrors.merchant_id}
+										</p>
+									{/if}
 									{#if !isMasterMode && productId}
 										<div class="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
 											<div class="flex items-center justify-between gap-2">

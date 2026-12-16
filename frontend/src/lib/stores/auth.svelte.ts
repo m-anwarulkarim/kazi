@@ -119,10 +119,20 @@ class AuthStore {
 		);
 	}
 
+	get canManageMerchantPanel(): boolean {
+		if (this.user?.role === 'super_admin') return true;
+		if (this.user?.role !== 'admin') return false;
+		if (matchPermission(this.deniedPermissions, 'merchants.manage_panel')) return false;
+		return (
+			this.hasPermission('merchants.manage_panel') ||
+			this.hasPermission('merchants.edit')
+		);
+	}
+
 	get isMerchant(): boolean {
 		return (
 			this.user?.role === 'merchant' ||
-			this.user?.role === 'super_admin' ||
+			this.canManageMerchantPanel ||
 			(Array.isArray(this.user?.merchant_memberships) &&
 				this.user.merchant_memberships.some((m) => m.status === 'active'))
 		);

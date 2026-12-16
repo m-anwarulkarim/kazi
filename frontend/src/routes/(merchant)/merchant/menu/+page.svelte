@@ -283,7 +283,22 @@
 		}
 	}
 
+	let lastStoreVersion = -1;
+	$effect(() => {
+		const ver = merchantStore.storeVersion;
+		const nextId = merchantStore.profile?.id ?? null;
+		if (ver > 0 && ver !== lastStoreVersion) {
+			lastStoreVersion = ver;
+			if (nextId && nextId !== merchantId) {
+				merchantId = nextId;
+				categoryFilter = '';
+				void loadMenu();
+			}
+		}
+	});
+
 	onMount(async () => {
+		lastStoreVersion = merchantStore.storeVersion;
 		merchantId = await fetchMerchantId();
 		await loadMenu();
 	});
