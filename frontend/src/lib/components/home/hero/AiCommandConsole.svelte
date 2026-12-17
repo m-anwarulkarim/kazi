@@ -148,35 +148,40 @@
 		onSubmitQuery(query, scope);
 	}
 
+	function extractClipboardImage(cd: DataTransfer | null): File | null {
+		if (!cd) return null;
+		const f = cd.files?.[0];
+		if (f?.type.startsWith('image/')) return f;
+		const item = Array.from(cd.items || []).find((it) => it.kind === 'file' && it.type.startsWith('image/'));
+		return item ? item.getAsFile() : null;
+	}
+	function handlePaste(e: ClipboardEvent) {
+		const img = extractClipboardImage(e.clipboardData);
+		if (!img) return;
+		e.preventDefault();
+		onScopeChange('global');
+		void analyzeAndSearchPhoto(img);
+	}
+	function handleWindowPaste(e: ClipboardEvent) {
+		const tag = (document.activeElement?.tagName || '').toLowerCase();
+		if (tag !== 'input' && tag !== 'textarea') handlePaste(e);
+	}
 	function handleDrop(e: DragEvent) {
 		e.preventDefault();
 		draggingFile = false;
 		const file = e.dataTransfer?.files?.[0];
-		if (file && file.type.startsWith('image/')) {
-			onScopeChange('global');
-			void analyzeAndSearchPhoto(file);
-		}
+		if (file?.type.startsWith('image/')) { onScopeChange('global'); void analyzeAndSearchPhoto(file); }
 	}
-
 	function handleWindowKeydown(e: KeyboardEvent) {
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 			const tag = (document.activeElement?.tagName || '').toLowerCase();
-			if (tag !== 'input' && tag !== 'textarea') {
-				e.preventDefault();
-				inputEl?.focus();
-			}
+			if (tag !== 'input' && tag !== 'textarea') { e.preventDefault(); inputEl?.focus(); }
 		}
 	}
-
-	onDestroy(() => {
-		clearPhoto();
-		try {
-			recognitionRef?.stop();
-		} catch {}
-	});
+	onDestroy(() => { clearPhoto(); try { recognitionRef?.stop(); } catch {} });
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} />
+<svelte:window onkeydown={handleWindowKeydown} onpaste={handleWindowPaste} />
 
 <form
 	onsubmit={handleSubmit}
@@ -242,6 +247,7 @@
 					type="text"
 					value={query}
 					oninput={(e) => onQueryChange((e.currentTarget as HTMLInputElement).value)}
+					onpaste={handlePaste}
 					disabled={analyzingPhoto}
 					placeholder={analyzingPhoto
 						? 'Analyzing photo with KAZI AI...'
@@ -250,8 +256,8 @@
 							: scope === 'local'
 								? 'Search nearby food, groceries & express local stores...'
 								: scope === 'global'
-									? 'Drop a product photo or type any item to source globally...'
-									: 'Ask anything, speak, or drop a product photo...'}
+									? 'Paste (Ctrl+V) or drop a product photo to source globally...'
+									: 'Ask anything, speak, paste or drop a product photo...'}
 					class="flex-1 min-w-0 bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm sm:text-[15px] font-medium outline-none"
 				/>
 
