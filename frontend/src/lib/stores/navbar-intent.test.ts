@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classifyHeroIntent, isAllServicesQuery } from './navbar-intent.svelte';
+import { classifyHeroIntent, isAllServicesQuery, mergeBehaviorSlots } from './navbar-intent.svelte';
 
 const UK_SLUGS = new Set([
 	'food',
@@ -71,5 +71,24 @@ describe('classifyHeroIntent', () => {
 		expect(isAllServicesQuery('Show all services in my area')).toBe(true);
 		expect(isAllServicesQuery('সব সার্ভিস দেখাও')).toBe(true);
 		expect(classifyHeroIntent('Show all services in my area', 'auto', false, UK_SLUGS)).toBeNull();
+	});
+
+	it('maintains up to 2 behavior-learned navbar slots without duplicating pinned food/rides', () => {
+		const food = classifyHeroIntent('biryani', 'auto', false, UK_SLUGS);
+		const pharmacy = classifyHeroIntent('paracetamol pharmacy', 'auto', false, UK_SLUGS);
+		const grocery = classifyHeroIntent('fresh milk', 'auto', false, UK_SLUGS);
+		const parcel = classifyHeroIntent('send parcel', 'auto', false, UK_SLUGS);
+
+		let slots = mergeBehaviorSlots([], food, 2);
+		expect(slots).toHaveLength(0); // food is already pinned
+
+		slots = mergeBehaviorSlots(slots, pharmacy, 2);
+		expect(slots.map((s) => s.slug)).toEqual(['pharmacy']);
+
+		slots = mergeBehaviorSlots(slots, grocery, 2);
+		expect(slots.map((s) => s.slug)).toEqual(['grocery', 'pharmacy']);
+
+		slots = mergeBehaviorSlots(slots, parcel, 2);
+		expect(slots.map((s) => s.slug)).toEqual(['parcel', 'grocery']); // capped at 2
 	});
 });

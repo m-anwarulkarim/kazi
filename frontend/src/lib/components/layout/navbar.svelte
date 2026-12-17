@@ -20,7 +20,44 @@
 	import { toast } from 'svelte-sonner';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import type { Locale } from '$lib/i18n/index.svelte.js';
-	import { Car, Check, LayoutGrid, PlayCircle, ShoppingBag, User, Users, UtensilsCrossed } from 'lucide-svelte';
+	import {
+		Briefcase,
+		Car,
+		Check,
+		Clock,
+		Gift,
+		Globe,
+		HeartPulse,
+		LayoutGrid,
+		Package,
+		PlayCircle,
+		ShoppingBag,
+		ShoppingBasket,
+		Sparkles,
+		User,
+		Users,
+		Utensils,
+		UtensilsCrossed,
+		Wallet,
+		X,
+		Zap
+	} from 'lucide-svelte';
+
+	const NAV_ICONS: Record<string, any> = {
+		UtensilsCrossed,
+		Zap,
+		ShoppingBasket,
+		HeartPulse,
+		Car,
+		Package,
+		Utensils,
+		Sparkles,
+		Clock,
+		Briefcase,
+		Gift,
+		Wallet,
+		Globe
+	};
 
 	let isServicesOpen = $state(false);
 	let isMobileMenuOpen = $state(false);
@@ -111,13 +148,9 @@
 			page.url.pathname.startsWith('/auth/')
 	);
 
-	// AI Dynamic mode keeps "/" ultra-clean (hiding static Food / Rides / All Services until unlocked),
-	// while Classic mode always shows all 3. On inner pages, All Services stays accessible for switching.
-	const isClassicMode = $derived(navbarIntent.navbarMode === 'classic');
-	const showClassicCategoryLinks = $derived(isClassicMode);
-	const showAllServicesTrigger = $derived(
-		isClassicMode || !isHomeActive || navbarIntent.allServicesUnlocked
-	);
+	// Food, Rides, and All Services are ALWAYS shown by default, plus up to 2 behavior-learned
+	// services based on what the customer searches or interacts with.
+	const behaviorSlots = $derived(navbarIntent.behaviorNavItems.slice(0, 2));
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -144,50 +177,71 @@
 				/>
 			{/if}
 
-			{#if showClassicCategoryLinks || showAllServicesTrigger}
-				<nav class="hidden lg:flex items-center gap-1 text-[13px] font-semibold" aria-label="Primary Navigation">
-					{#if showClassicCategoryLinks}
-						<a
-							href="/food"
-							onclick={closeAll}
-							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isFoodActive
-								? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
-								: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
-						>
-							<UtensilsCrossed class="w-3.5 h-3.5" />
-							<span>{t('food')}</span>
-						</a>
+			<nav class="hidden lg:flex items-center gap-1 text-[13px] font-semibold" aria-label="Primary Navigation">
+				<a
+					href="/food"
+					onclick={closeAll}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isFoodActive
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
+				>
+					<UtensilsCrossed class="w-3.5 h-3.5" />
+					<span>{t('food')}</span>
+				</a>
 
-						<a
-							href="/rides"
-							onclick={closeAll}
-							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isRidesActive
-								? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
-								: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
-						>
-							<Car class="w-3.5 h-3.5" />
-							<span>{t('rides')}</span>
-						</a>
-					{/if}
+				<a
+					href="/rides"
+					onclick={closeAll}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isRidesActive
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
+				>
+					<Car class="w-3.5 h-3.5" />
+					<span>{t('rides')}</span>
+				</a>
 
-					{#if showAllServicesTrigger}
+				<!-- Up to 2 behavior-learned service links based on customer searches -->
+				{#each behaviorSlots as item (item.slug)}
+					{@const Icon = NAV_ICONS[item.iconKey] || Sparkles}
+					{@const isActive = page.url.pathname.startsWith(item.href.split('?')[0])}
+					<div class="group inline-flex items-center rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 transition-colors whitespace-nowrap">
+						<a
+							href={item.href}
+							onclick={closeAll}
+							class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 text-[13px] {isActive
+								? 'text-emerald-800 dark:text-emerald-200 font-bold'
+								: 'text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white'}"
+						>
+							<Icon class="w-3.5 h-3.5 shrink-0" />
+							<span>{item.label}</span>
+						</a>
 						<button
 							type="button"
-							onclick={() => {
-								isUtilityMenuOpen = false;
-								isServicesOpen = !isServicesOpen;
-							}}
-							aria-expanded={isServicesOpen}
-							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap {isServicesOpen
-								? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
-								: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
+							onclick={() => navbarIntent.removeBehaviorItem(item.slug)}
+							aria-label={`Remove ${item.label}`}
+							title="Remove shortcut"
+							class="mr-1 w-4 h-4 rounded-full hover:bg-emerald-200/70 dark:hover:bg-emerald-500/30 text-emerald-600/70 hover:text-emerald-900 dark:text-emerald-300 inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
 						>
-							<LayoutGrid class="w-3.5 h-3.5" />
-							<span>{t('all_services')}</span>
+							<X class="w-2.5 h-2.5" />
 						</button>
-					{/if}
-				</nav>
-			{/if}
+					</div>
+				{/each}
+
+				<button
+					type="button"
+					onclick={() => {
+						isUtilityMenuOpen = false;
+						isServicesOpen = !isServicesOpen;
+					}}
+					aria-expanded={isServicesOpen}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap {isServicesOpen
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
+				>
+					<LayoutGrid class="w-3.5 h-3.5" />
+					<span>{t('all_services')}</span>
+				</button>
+			</nav>
 		</div>
 
 		<!-- Right: Dynamic Intent CTA + Group Order + Cart + Reels + Bell + Sign In + Preferences -->

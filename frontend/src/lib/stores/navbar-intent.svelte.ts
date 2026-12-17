@@ -271,16 +271,57 @@ export function classifyHeroIntent(
 	return null;
 }
 
+const BEHAVIOR_STORAGE_KEY = 'kazi_nav_behavior_slots_v1';
+const PINNED_DEFAULT_SLUGS = new Set(['food', 'rides']);
+
+export function mergeBehaviorSlots(
+	current: NavbarIntentCta[],
+	incoming: NavbarIntentCta | null,
+	maxSlots = 2
+): NavbarIntentCta[] {
+	if (!incoming || PINNED_DEFAULT_SLUGS.has(incoming.slug)) return current;
+	const withoutDup = current.filter((item) => item.slug !== incoming.slug);
+	return [incoming, ...withoutDup].slice(0, maxSlots);
+}
+
 class NavbarIntentStore {
 	services = $state<AreaServiceItem[]>([]);
 	servicesLoaded = $state(false);
 	serverUnreachable = $state(false);
 	activeCta = $state<NavbarIntentCta | null>(null);
+	behaviorNavItems = $state<NavbarIntentCta[]>([]);
 	allServicesUnlocked = $state(false);
 	navbarMode = $state<'ai_dynamic' | 'classic'>('ai_dynamic');
 
 	private lastRegionKey = '';
 	private inflightKey = '';
+
+	constructor() {
+		if (typeof localStorage !== 'undefined') {
+			try {
+				const raw = localStorage.getItem(BEHAVIOR_STORAGE_KEY);
+				if (raw) {
+					const parsed = JSON.parse(raw);
+					if (Array.isArray(parsed)) {
+						this.behaviorNavItems = parsed
+							.filter((x) => x && typeof x.slug === 'string' && typeof x.href === 'string' && !PINNED_DEFAULT_SLUGS.has(x.slug))
+							.slice(0, 2);
+					}
+				}
+			} catch {
+				// ignore malformed localStorage
+			}
+		}
+	}
+
+	private persistBehaviorSlots() {
+		if (typeof localStorage === 'undefined') return;
+		try {
+			localStorage.setItem(BEHAVIOR_STORAGE_KEY, JSON.stringify(this.behaviorNavItems.slice(0, 2)));
+		} catch {
+			// ignore storage quota errors
+		}
+	}
 
 	get activeSlugs(): Set<string> {
 		return new Set(this.services.filter((s) => s.is_active !== false).map((s) => s.slug));
@@ -320,9 +361,19 @@ class NavbarIntentStore {
 		const detected = classifyHeroIntent(query, scope, hasPhoto, this.activeSlugs);
 		if (detected) {
 			this.activeCta = detected;
+			const nextSlots = mergeBehaviorSlots(this.behaviorNavItems, detected, 2);
+			if (nextSlots !== this.behaviorNavItems) {
+				this.behaviorNavItems = nextSlots;
+				this.persistBehaviorSlots();
+			}
 		} else if (!query.trim() && scope === 'auto' && !hasPhoto) {
 			this.activeCta = null;
 		}
+	}
+
+	removeBehaviorItem(slug: string) {
+		this.behaviorNavItems = this.behaviorNavItems.filter((item) => item.slug !== slug);
+		this.persistBehaviorSlots();
 	}
 
 	setExplicitCta(cta: NavbarIntentCta | null) {
