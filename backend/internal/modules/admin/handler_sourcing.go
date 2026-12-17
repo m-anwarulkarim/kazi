@@ -1944,7 +1944,9 @@ func (h *AdminHandler) ListAdminConciergeOrders(w http.ResponseWriter, r *http.R
 		WHERE 1=1
 	`
 	args := []any{}
-	if statusFilter != "all" {
+	if statusFilter == "active" {
+		sql += ` AND o.status NOT IN ('delivered', 'cancelled', 'refunded') `
+	} else if statusFilter != "all" {
 		sql += ` AND o.status = ? `
 		args = append(args, statusFilter)
 	}
@@ -2414,6 +2416,10 @@ func (h *AdminHandler) AssignAdminConciergeOrderRider(w http.ResponseWriter, r *
 	var curStatus string
 	if err := h.db().WithContext(r.Context()).Raw(`SELECT status FROM external_sourcing_orders WHERE id = ? LIMIT 1`, id).Scan(&curStatus).Error; err != nil || curStatus == "" {
 		response.Error(w, http.StatusNotFound, "Concierge order not found")
+		return
+	}
+	if curStatus == "cancelled" || curStatus == "refunded" || curStatus == "delivered" {
+		response.Error(w, http.StatusBadRequest, "Cannot assign a rider to a "+curStatus+" order")
 		return
 	}
 	nextStatus := curStatus
