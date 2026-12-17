@@ -20,7 +20,8 @@
 	}: Props = $props();
 </script>
 
-<div class="w-full max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 mt-6 sm:mt-10 text-left">
+<!-- Desktop/Tablet 3-Card Capability Grid (Hidden on mobile so the mobile hero stays ultra-clean & uncluttered) -->
+<div class="hidden md:grid md:grid-cols-3 gap-4 w-full max-w-5xl mx-auto mt-10 text-left">
 	<!-- Card 1: Instant Local Dining & Grocery -->
 	<button
 		type="button"

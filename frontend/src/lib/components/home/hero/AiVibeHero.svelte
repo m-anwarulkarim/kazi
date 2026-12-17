@@ -93,7 +93,7 @@
 
 <section
 	aria-label="KAZI AI Concierge Hero"
-	class="relative w-full overflow-hidden bg-[#FAFBFE] dark:bg-[#060D14] border-b border-slate-200/70 dark:border-slate-800/80 py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8"
+	class="relative w-full overflow-hidden bg-[#FAFBFE] dark:bg-[#060D14] border-b border-slate-200/70 dark:border-slate-800/80 py-8 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8"
 >
 	<!-- Layer 1: Architectural Micro-Grid with intersection dots + radial fade -->
 	<div
@@ -123,7 +123,7 @@
 	<div class="relative z-10 max-w-6xl mx-auto flex flex-col items-center text-center">
 		<!-- Layer 2: Top AI Concierge Status Pill -->
 		<div
-			class="inline-flex items-center gap-2 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 shadow-[0_4px_18px_-6px_rgba(16,185,129,0.22)] mb-5 sm:mb-6 max-w-full"
+			class="inline-flex items-center gap-2 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 shadow-[0_4px_18px_-6px_rgba(16,185,129,0.22)] mb-4 sm:mb-6 max-w-full"
 		>
 			<span class="relative flex h-2 w-2 shrink-0">
 				<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -137,7 +137,7 @@
 		</div>
 
 		<!-- Layer 3: Editorial Hero Headline -->
-		<h1 class="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12] max-w-3xl mb-7 sm:mb-8">
+		<h1 class="text-[26px] sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.14] sm:leading-[1.12] max-w-3xl mb-5 sm:mb-8">
 			What can KAZI find or deliver
 			<br class="hidden sm:inline" />
 			for you today?
@@ -178,9 +178,9 @@
 			<button
 				type="button"
 				onclick={onRevealServices}
-				class="justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-indigo-300/80 bg-indigo-50/80 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200 sm:border-slate-200/90 sm:bg-white/92 sm:text-slate-700 sm:dark:border-slate-700/80 sm:dark:bg-slate-900/85 sm:dark:text-slate-200 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer"
 			>
-				<Compass class="w-3 sm:w-3.5 h-3 sm:h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+				<Compass class="w-3 sm:w-3.5 h-3 sm:h-3.5 text-indigo-600 dark:text-indigo-300 sm:text-slate-500 sm:dark:text-slate-400 shrink-0" />
 				<span class="sm:hidden">All Services</span>
 				<span class="hidden sm:inline">Show all services in my area</span>
 			</button>
