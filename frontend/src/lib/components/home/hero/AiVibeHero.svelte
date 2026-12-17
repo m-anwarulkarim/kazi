@@ -95,6 +95,29 @@
 	aria-label="KAZI AI Concierge Hero"
 	class="relative w-full overflow-hidden bg-[#FAFBFE] dark:bg-[#060D14] border-b border-slate-200/70 dark:border-slate-800/80 py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8"
 >
+	<!-- Layer 0: Subtle Holistic SuperApp Overhead Flat-Lay Backdrop -->
+	<div aria-hidden="true" class="pointer-events-none select-none absolute inset-0 overflow-hidden">
+		<img
+			src="/images/hero-superapp-bg.webp"
+			alt=""
+			decoding="async"
+			fetchpriority="high"
+			class="w-full h-full object-cover object-center opacity-[0.18] sm:opacity-[0.36] dark:opacity-[0.14] dark:mix-blend-luminosity"
+		/>
+		<!-- Light Mode Center Safe-Zone Radial Mask -->
+		<div
+			class="absolute inset-0 dark:hidden"
+			style="background: radial-gradient(ellipse 52% 68% at 50% 48%, rgba(248,250,252,0.96) 25%, rgba(248,250,252,0.55) 68%, rgba(248,250,252,0.18) 100%);"
+		></div>
+		<!-- Dark Mode Center Safe-Zone Radial Mask -->
+		<div
+			class="hidden dark:block absolute inset-0"
+			style="background: radial-gradient(ellipse 56% 72% at 50% 48%, rgba(6,13,20,0.95) 28%, rgba(6,13,20,0.72) 70%, rgba(6,13,20,0.45) 100%);"
+		></div>
+		<!-- Gentle Bottom Fade Into Page Background -->
+		<div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F8F9FD] dark:from-[#04110D] to-transparent"></div>
+	</div>
+
 	<!-- Layer 1: Architectural Micro-Grid with intersection dots + radial fade -->
 	<div
 		aria-hidden="true"
@@ -153,12 +176,12 @@
 			onSubmitQuery={handleSubmitQuery}
 		/>
 
-		<!-- Layer 5: Three Conversational Prompt Suggestion Pills -->
-		<div class="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+		<!-- Layer 5: Three Conversational Prompt Suggestion Pills (Single Line on Mobile & Desktop) -->
+		<div class="mt-4 sm:mt-5 w-full max-w-3xl mx-auto flex flex-nowrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			<button
 				type="button"
 				onclick={handlePromptBiryani}
-				class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-500/50 hover:-translate-y-0.5 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-emerald-300 dark:hover:border-emerald-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
 				<span aria-hidden="true">🍜</span>
 				<span>Craving hot biryani near me</span>
@@ -167,7 +190,7 @@
 			<button
 				type="button"
 				onclick={handlePromptPhotoSource}
-				class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
 				<ScanSearch class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
 				<span>Source this item by photo</span>
@@ -176,7 +199,7 @@
 			<button
 				type="button"
 				onclick={onRevealServices}
-				class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
 				<Compass class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
 				<span>Show all services in my area</span>

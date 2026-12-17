@@ -20,12 +20,12 @@
 	}: Props = $props();
 </script>
 
-<div class="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 sm:mt-10 text-left">
+<div class="w-full max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 mt-6 sm:mt-10 text-left">
 	<!-- Card 1: Instant Local Dining & Grocery -->
 	<button
 		type="button"
 		onclick={onSelectLocal}
-		class="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/85 p-4 sm:p-5 shadow-[0_8px_28px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_34px_-12px_rgba(16,185,129,0.22)] hover:border-emerald-300/80 dark:hover:border-emerald-500/40 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[126px]"
+		class="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/85 p-3 sm:p-5 text-left shadow-[0_8px_28px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_34px_-12px_rgba(16,185,129,0.22)] hover:border-emerald-300/80 dark:hover:border-emerald-500/40 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[112px] sm:min-h-[126px]"
 	>
 		<!-- Decorative corner street-map grid + glowing green pin SVG -->
 		<svg
@@ -43,37 +43,37 @@
 			<circle cx="68" cy="54" r="5.5" fill="#10B981" stroke="white" stroke-width="2" />
 		</svg>
 
-		<div class="relative z-10 flex items-start justify-between gap-2">
-			<div class="flex items-center gap-2 min-w-0">
-				<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-				<h3 class="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
+		<div class="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2 text-left">
+			<div class="flex items-start gap-1.5 sm:gap-2 min-w-0 text-left">
+				<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0 mt-1 sm:mt-1.5"></span>
+				<h3 class="text-left text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
 					Instant Local Dining &amp; Grocery
 				</h3>
 			</div>
-			<span class="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+			<span class="hidden sm:inline-flex shrink-0 whitespace-nowrap rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
 				~22 min ETA
 			</span>
 		</div>
 
-		<p class="relative z-10 text-xs text-slate-500 dark:text-slate-400 mt-1 pr-14">
+		<p class="relative z-10 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 sm:pr-14 line-clamp-2">
 			On-demand delivery across {areaLabel}
 		</p>
 
-		<div class="relative z-10 flex flex-wrap items-center gap-1.5 mt-4">
+		<div class="relative z-10 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-3 sm:mt-4">
 			<span class="inline-flex items-center gap-1 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
 				<Zap class="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Fast Delivery
 			</span>
-			<span class="inline-flex items-center gap-1 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+			<span class="hidden sm:inline-flex items-center gap-1 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
 				<MapPin class="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Local
 			</span>
 		</div>
 	</button>
 
-	<!-- Card 2: AI Visual Global Sourcing -->
+	<!-- Card 2: AI Visual Global Sourcing (Desktop/Tablet only; mobile keeps 2 side-by-side cards in 1 row) -->
 	<button
 		type="button"
 		onclick={onSelectGlobal}
-		class="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/85 p-4 sm:p-5 shadow-[0_8px_28px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_34px_-12px_rgba(59,130,246,0.22)] hover:border-sky-300/80 dark:hover:border-sky-500/40 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[126px]"
+		class="hidden md:flex group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/85 p-4 sm:p-5 text-left shadow-[0_8px_28px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_34px_-12px_rgba(59,130,246,0.22)] hover:border-sky-300/80 dark:hover:border-sky-500/40 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex-col justify-between min-h-[126px]"
 	>
 		<!-- Decorative pale-blue wireframe/shaded globe arc in bottom-right -->
 		<svg
@@ -89,10 +89,10 @@
 			<path d="M52 54C58 49 68 51 73 57C78 63 86 60 92 67C88 78 78 86 65 84C54 82 48 66 52 54Z" fill="#93C5FD" fill-opacity="0.55" class="dark:fill-sky-400/30" />
 		</svg>
 
-		<div class="relative z-10 flex items-start justify-between gap-2">
-			<div class="flex items-center gap-2 min-w-0">
-				<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
-				<h3 class="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
+		<div class="relative z-10 flex items-start justify-between gap-2 text-left">
+			<div class="flex items-start gap-2 min-w-0 text-left">
+				<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0 mt-1.5"></span>
+				<h3 class="text-left text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
 					AI Visual Global Sourcing
 				</h3>
 			</div>
@@ -117,31 +117,31 @@
 		type="button"
 		onclick={onToggleAllServices}
 		aria-expanded={showAllServices}
-		class="group relative overflow-hidden rounded-2xl border-2 border-indigo-400/75 dark:border-indigo-500/65 bg-white/95 dark:bg-slate-900/90 p-4 sm:p-5 shadow-[0_10px_30px_-10px_rgba(99,102,241,0.22)] hover:shadow-[0_16px_38px_-10px_rgba(99,102,241,0.34)] hover:ring-2 hover:ring-indigo-300/50 dark:hover:ring-indigo-500/35 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[126px]"
+		class="group relative overflow-hidden rounded-2xl border-2 border-indigo-400/75 dark:border-indigo-500/65 bg-white/95 dark:bg-slate-900/90 p-3 sm:p-5 text-left shadow-[0_10px_30px_-10px_rgba(99,102,241,0.22)] hover:shadow-[0_16px_38px_-10px_rgba(99,102,241,0.34)] hover:ring-2 hover:ring-indigo-300/50 dark:hover:ring-indigo-500/35 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[112px] sm:min-h-[126px]"
 	>
-		<div class="relative z-10 flex items-start justify-between gap-2">
-			<div class="flex items-center gap-2 min-w-0">
-				<span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-				<h3 class="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
+		<div class="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2 text-left">
+			<div class="flex items-start gap-1.5 sm:gap-2 min-w-0 text-left">
+				<span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0 mt-1 sm:mt-1.5"></span>
+				<h3 class="text-left text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
 					Explore All {serviceCount} Area Services →
 				</h3>
 			</div>
-			<span class="shrink-0 whitespace-nowrap rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200/80 dark:border-indigo-500/35 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+			<span class="hidden sm:inline-flex shrink-0 whitespace-nowrap rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200/80 dark:border-indigo-500/35 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
 				All Services
 			</span>
 		</div>
 
-		<p class="relative z-10 text-xs text-slate-500 dark:text-slate-400 mt-1">
+		<p class="relative z-10 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
 			Pharmacy, courier, personal concierge &amp; more
 		</p>
 
-		<div class="relative z-10 flex items-center justify-between gap-2 mt-4">
+		<div class="relative z-10 flex items-center justify-between gap-2 mt-3 sm:mt-4">
 			<span class="inline-flex items-center gap-1 rounded-full border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-				<LayoutGrid class="w-3 h-3" /> {serviceCount} Services Available
+				<LayoutGrid class="w-3 h-3" /> {serviceCount} Services
 			</span>
 
 			<!-- 4 mini line icons in soft-violet pill -->
-			<div class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/70 dark:border-indigo-500/30 px-2.5 py-1.5 text-indigo-600 dark:text-indigo-300">
+			<div class="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/70 dark:border-indigo-500/30 px-2.5 py-1.5 text-indigo-600 dark:text-indigo-300">
 				<Pill class="w-3.5 h-3.5" />
 				<ShoppingBag class="w-3.5 h-3.5" />
 				<Truck class="w-3.5 h-3.5" />
