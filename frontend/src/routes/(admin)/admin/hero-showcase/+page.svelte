@@ -94,22 +94,29 @@
 		searching = true;
 		try {
 			if (pickerTab === 'product') {
-				const q = encodeURIComponent(searchTerm.trim());
-				const res = await api.get<any>(`/admin/products?limit=8${q ? `&q=${q}` : ''}`);
+				const q = searchTerm.trim();
+				const qs = q ? `?search=${encodeURIComponent(q)}&limit=24` : '?limit=24';
+				const res = await api.get<any>(`/admin/catalog/products${qs}`);
 				const list = Array.isArray(res.data) ? res.data : res.data?.products || res.data?.items || [];
+				const qLower = q.toLowerCase();
 				productHits = list
 					.map((p: any) => ({ ...p, _thumb: (Array.isArray(p.image_urls) ? p.image_urls[0] : '') || p.image_url || '' }))
-					.filter((p: any) => Boolean(p._thumb));
+					.filter((p: any) => Boolean(p._thumb))
+					.filter((p: any) =>
+						!qLower ||
+						`${p.name || ''} ${p.merchant_name || ''} ${p.category_name || ''}`.toLowerCase().includes(qLower)
+					)
+					.slice(0, 12);
 			} else if (pickerTab === 'category') {
-				const res = await api.get<any[]>('/restaurants/product-categories?business_type=food&tree=1');
-				const all = Array.isArray(res.data) ? res.data : [];
+				const res = await api.get<any>('/admin/catalog/categories');
+				const all = Array.isArray(res.data) ? res.data : res.data?.categories || res.data?.items || [];
 				const q = searchTerm.trim().toLowerCase();
 				categoryHits = q
 					? all.filter((c: any) => `${c.name || ''} ${c.slug || ''}`.toLowerCase().includes(q)).slice(0, 12)
 					: all.slice(0, 12);
 			}
-		} catch {
-			toast.error('Could not search catalog');
+		} catch (e: any) {
+			toast.error(e?.message || 'Could not search catalog');
 		} finally {
 			searching = false;
 		}

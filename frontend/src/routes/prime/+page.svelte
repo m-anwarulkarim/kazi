@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { goto } from '$app/navigation';
+	import { api, ApiError } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -86,8 +88,12 @@
 			loading = true;
 			const [plansRes, statusRes, historyRes] = await Promise.all([
 				api.get<PlanInfo[]>('/payments/subscriptions/plans').catch(() => null),
-				api.get<VIPSubscription>('/payments/subscriptions/status').catch(() => null),
-				api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
+				auth.isLoggedIn
+					? api.get<VIPSubscription>('/payments/subscriptions/status').catch(() => null)
+					: Promise.resolve(null),
+				auth.isLoggedIn
+					? api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
+					: Promise.resolve(null)
 			]);
 
 			plans = plansRes?.success && Array.isArray(plansRes.data) ? plansRes.data : [];
@@ -191,6 +197,11 @@
 	}
 
 	async function subscribe(planId: string) {
+		if (!auth.isLoggedIn) {
+			toast.info(i18n.isBangla ? 'সাবস্ক্রাইব করতে আগে সাইন ইন করুন' : 'Please sign in to subscribe to KAZI Prime');
+			goto('/login?redirect=/prime');
+			return;
+		}
 		try {
 			subscribing = planId;
 			const res = await api.post<VIPSubscription>('/payments/subscriptions/subscribe', {
@@ -204,8 +215,13 @@
 			} else {
 				toast.error(res.message || 'Subscription failed');
 			}
-		} catch {
-			toast.error(t('p4_toast_d910c26b'));
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				toast.info(i18n.isBangla ? 'সাবস্ক্রাইব করতে আগে সাইন ইন করুন' : 'Please sign in to subscribe to KAZI Prime');
+				goto('/login?redirect=/prime');
+			} else {
+				toast.error(err instanceof ApiError ? err.message : t('p4_toast_d910c26b'));
+			}
 		} finally {
 			subscribing = null;
 		}
@@ -222,8 +238,12 @@
 			} else {
 				toast.error(res.message || 'Could not cancel');
 			}
-		} catch {
-			toast.error(t('p4_toast_d910c26b'));
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				goto('/login?redirect=/prime');
+			} else {
+				toast.error(err instanceof ApiError ? err.message : t('p4_toast_d910c26b'));
+			}
 		} finally {
 			cancelling = false;
 		}
