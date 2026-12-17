@@ -153,33 +153,36 @@
 			onSubmitQuery={handleSubmitQuery}
 		/>
 
-		<!-- Layer 5: Three Conversational Prompt Suggestion Pills (Single Line on Mobile & Desktop) -->
-		<div class="mt-4 sm:mt-5 w-full max-w-3xl mx-auto flex flex-nowrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+		<!-- Layer 5: Three Conversational Prompt Suggestion Pills (Zero scrollbar — 3-col compact on mobile, full text on desktop!) -->
+		<div class="mt-4 sm:mt-5 w-full max-w-3xl mx-auto grid grid-cols-3 sm:flex sm:flex-wrap items-center sm:justify-center gap-1.5 sm:gap-2.5">
 			<button
 				type="button"
 				onclick={handlePromptBiryani}
-				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-emerald-300 dark:hover:border-emerald-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-emerald-300 dark:hover:border-emerald-500/50 hover:-translate-y-0.5 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
 				<span aria-hidden="true">🍜</span>
-				<span>Craving hot biryani near me</span>
+				<span class="sm:hidden">Biryani</span>
+				<span class="hidden sm:inline">Craving hot biryani near me</span>
 			</button>
 
 			<button
 				type="button"
 				onclick={handlePromptPhotoSource}
-				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
-				<ScanSearch class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-				<span>Source this item by photo</span>
+				<ScanSearch class="w-3 sm:w-3.5 h-3 sm:h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+				<span class="sm:hidden">By Photo</span>
+				<span class="hidden sm:inline">Source this item by photo</span>
 			</button>
 
 			<button
 				type="button"
 				onclick={onRevealServices}
-				class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
+				class="justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/85 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:-translate-y-0.5 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer"
 			>
-				<Compass class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-				<span>Show all services in my area</span>
+				<Compass class="w-3 sm:w-3.5 h-3 sm:h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+				<span class="sm:hidden">All Services</span>
+				<span class="hidden sm:inline">Show all services in my area</span>
 			</button>
 		</div>
 
