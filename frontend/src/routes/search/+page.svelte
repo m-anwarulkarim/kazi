@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { untrack } from "svelte";
 	import { t } from '$lib/i18n/index.svelte.js';
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
-  import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { cart } from "$lib/stores/cart.svelte";
@@ -224,18 +224,11 @@
 
   function selectQuickSearch(text: string) {
     query = text;
+    lastUrlQuery = text;
     performSearch();
     const url = new URL(window.location.href);
     url.searchParams.set("q", query);
     window.history.replaceState({}, "", url.toString());
-  }
-
-  function initFromUrl() {
-    const q = page.url.searchParams.get("q");
-    if (q) {
-      query = q;
-      performSearch();
-    }
   }
 
   async function performSearch() {
@@ -326,9 +319,14 @@
 
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
+    lastUrlQuery = query;
     performSearch();
     const url = new URL(window.location.href);
-    url.searchParams.set("q", query);
+    if (query.trim()) {
+      url.searchParams.set("q", query);
+    } else {
+      url.searchParams.delete("q");
+    }
     window.history.replaceState({}, "", url.toString());
   }
 
@@ -489,6 +487,7 @@
       onFinal: (text) => {
         isListening = false;
         query = text;
+        lastUrlQuery = text;
         const url = new URL(window.location.href);
         url.searchParams.set("q", text);
         window.history.replaceState({}, "", url.toString());
@@ -506,14 +505,18 @@
     });
   }
 
-  onMount(initFromUrl);
+  let lastUrlQuery: string | null = null;
 
   $effect(() => {
-    const q = page.url.searchParams.get("q");
-    if (q && q !== query) {
-      query = q;
-      performSearch();
-    }
+    const q = page.url.searchParams.get("q") ?? "";
+    if (q === lastUrlQuery) return;
+    lastUrlQuery = q;
+    untrack(() => {
+      if (q) {
+        query = q;
+        void performSearch();
+      }
+    });
   });
 </script>
 
@@ -605,12 +608,16 @@
                 type="button"
                 onclick={() => {
                   query = "";
+                  submittedQuery = "";
                   merchants = [];
                   products = [];
                   detectedFoods = [];
                   searched = false;
                   aiExplanation = "";
                   aiIntent = null;
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete("q");
+                  window.history.replaceState({}, "", url.toString());
                 }}
                 aria-label="Clear search"
                 class="w-7 h-7 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center justify-center cursor-pointer"
