@@ -344,6 +344,12 @@
 						<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 text-[10px] font-black tracking-wider">
 							SEEK
 						</Badge>
+						<a
+							href="/merchant/quotations"
+							class="inline-flex items-center rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
+						>
+							My Quotations →
+						</a>
 					</h1>
 					<p class="text-xs text-muted-foreground">
 						Instant supplier lookup or queue multiple retail &amp; wholesale products for background seeking with bell notifications.

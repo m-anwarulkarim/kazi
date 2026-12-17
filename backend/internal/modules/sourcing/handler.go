@@ -54,6 +54,9 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Hand
 		r.Get("/item-details", h.GetCandidateItemDetails)
 		r.Post("/orders", h.CreateConciergeOrder)
 		r.Get("/orders/track", h.TrackConciergeOrder)
+		r.Get("/orders/{id}/negotiation", h.CustomerGetNegotiation)
+		r.Post("/orders/{id}/counter", h.CustomerCounterOffer)
+		r.Post("/orders/{id}/decision", h.CustomerDecision)
 	})
 }
 
@@ -61,6 +64,7 @@ func (h *Handler) RegisterCustomerRoutes(r chi.Router, authMiddleware func(http.
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware)
 		r.Get("/orders/my", h.ListMyConciergeOrders)
+		r.Get("/quotations", h.CustomerListQuotations)
 		r.Post("/suppliers/suggest", h.SuggestSupplier)
 	})
 }
@@ -79,6 +83,9 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMiddleware func(http.Han
 		sub.Post("/sourcing/suppliers/import-product", h.AdminImportSupplierProduct)
 		sub.Get("/sourcing/automation-settings", h.AdminGetAutomationSettings)
 		sub.Put("/sourcing/automation-settings", h.AdminUpdateAutomationSettings)
+		sub.Get("/sourcing/orders/{id}/negotiation", h.AdminGetNegotiation)
+		sub.Post("/sourcing/orders/{id}/counter", h.AdminCounterOffer)
+		sub.Post("/sourcing/orders/{id}/decision", h.AdminDecision)
 	})
 }
 
@@ -96,6 +103,10 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMiddleware func(http.
 		r.Post("/sourcing/seek/{id}/end", h.MerchantEndSeekTask)
 		r.Post("/sourcing/seek/{id}/retry", h.MerchantRetrySeekTask)
 		r.Post("/sourcing/seek/{id}/bulk-quote", h.MerchantRequestSeekBulkQuote)
+		r.Get("/sourcing/quotations", h.MerchantListQuotations)
+		r.Get("/sourcing/orders/{id}/negotiation", h.MerchantGetNegotiation)
+		r.Post("/sourcing/orders/{id}/counter", h.MerchantCounterOffer)
+		r.Post("/sourcing/orders/{id}/decision", h.MerchantDecision)
 	})
 }
 
@@ -1222,6 +1233,7 @@ func (h *Handler) MerchantPurchaseStock(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusInternalServerError, "Failed to submit stock purchase order")
 		return
 	}
+	h.persistOrderFxXRay(r.Context(), orderID, &cand, pricing, "", "")
 
 	response.Success(w, http.StatusCreated, "Stock purchase request submitted", map[string]any{
 		"id":                     orderID,
@@ -1398,6 +1410,7 @@ func (h *Handler) MerchantBulkQuote(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to submit bulk quote request")
 		return
 	}
+	h.persistOrderFxXRay(r.Context(), orderID, &cand, pricing, "", "")
 
 	response.Success(w, http.StatusCreated, "Bulk quote request submitted", map[string]any{
 		"id":                      orderID,
@@ -1737,6 +1750,7 @@ func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to create Concierge Sourcing order")
 		return
 	}
+	h.persistOrderFxXRay(r.Context(), orderID, &cand, pricing, "", "")
 
 	now := time.Now().UTC()
 	response.Success(w, http.StatusCreated, "Verified Sourcing order placed", CustomerConciergeOrderDTO{

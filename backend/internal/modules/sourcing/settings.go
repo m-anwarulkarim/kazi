@@ -329,6 +329,11 @@ func LoadFXRates(ctx context.Context, db *gorm.DB) FXRates {
 		"EUR": 0.0077,
 		"AED": 0.0308,
 		"SAR": 0.0315,
+		"CNY": 0.0608,
+		"INR": 0.7000,
+		"MYR": 0.0375,
+		"THB": 0.2920,
+		"TRY": 0.2850,
 	}
 	if db == nil {
 		return rates
@@ -399,6 +404,11 @@ func LoadFXConfig(ctx context.Context, db *gorm.DB) FXConfig {
 			"EUR": {RateFromBDT: 0.0077, MarkupMode: "percentage"},
 			"AED": {RateFromBDT: 0.0308, MarkupMode: "percentage"},
 			"SAR": {RateFromBDT: 0.0315, MarkupMode: "percentage"},
+			"CNY": {RateFromBDT: 0.0608, MarkupMode: "percentage"},
+			"INR": {RateFromBDT: 0.7000, MarkupMode: "percentage"},
+			"MYR": {RateFromBDT: 0.0375, MarkupMode: "percentage"},
+			"THB": {RateFromBDT: 0.2920, MarkupMode: "percentage"},
+			"TRY": {RateFromBDT: 0.2850, MarkupMode: "percentage"},
 		},
 		PairRates: map[string]float64{},
 	}

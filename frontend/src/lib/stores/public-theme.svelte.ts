@@ -11,8 +11,8 @@ import { portalTheme } from './portal-theme.svelte';
  * reuses the Light theme's brand remap and layers frosted glass on top (see portal-aurora.css).
  */
 export const PUBLIC_THEMES = [
-	{ id: 'dark', label: 'Dark', attr: 'obsidian', scheme: 'dark' },
 	{ id: 'light', label: 'Light', attr: 'light', scheme: 'light' },
+	{ id: 'dark', label: 'Dark', attr: 'obsidian', scheme: 'dark' },
 	{ id: 'glass', label: 'Glass', attr: 'glass', scheme: 'dark' },
 	{ id: 'aurora', label: 'Aurora', attr: 'aurora', scheme: 'light' }
 ] as const;
@@ -20,8 +20,8 @@ export const PUBLIC_THEMES = [
 export type PublicThemeMode = (typeof PUBLIC_THEMES)[number]['id'];
 export type PublicThemeDef = (typeof PUBLIC_THEMES)[number];
 
-const PUBLIC_THEME_KEY = 'kazi-public-theme-v1';
-const DEFAULT_PUBLIC_THEME: PublicThemeMode = 'dark';
+const PUBLIC_THEME_KEY = 'kazi-public-theme-v2';
+const DEFAULT_PUBLIC_THEME: PublicThemeMode = 'light';
 
 export function isPublicThemeId(value: unknown): value is PublicThemeMode {
 	return PUBLIC_THEMES.some((t) => t.id === value);

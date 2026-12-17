@@ -6,6 +6,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
+	import RiderCallActions from '$lib/components/shared/RiderCallActions.svelte';
 	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { pixel } from '$lib/utils/pixel';
 	import { normalizeStatus } from '$lib/utils';
@@ -1035,27 +1036,17 @@
 							</button>
 						{/if}
 
-						{#if order.rider && order.rider_id && callStore.policy.master_enabled && callStore.policy.allow_customer_rider_calls && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
-							<button
-								type="button"
-								onclick={() =>
-									callStore.startCall({
-										caller_name: auth.user?.full_name || 'Customer',
-										caller_phone: auth.user?.phone || '',
-										caller_role: 'customer',
-										target_type: 'rider',
-										target_driver_id: order!.rider_id,
-										target_name: order!.rider?.name || 'KAZI Rider',
-										order_id: order!.id,
-										order_ref: order!.order_number,
-										topic: `Order #${order!.order_number} · Customer Call`
-									})}
-								disabled={callStore.callState !== 'idle'}
-								class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
-							>
-								<Bike class="w-3.5 h-3.5" />
-								<span>{t('ui_free_call_rider')}</span>
-							</button>
+						{#if order.rider && order.rider_id}
+							<RiderCallActions
+								variant="topbar"
+								orderId={order.id}
+								orderNumber={order.order_number}
+								orderStatus={order.status}
+								riderId={order.rider_id}
+								riderName={order.rider.name}
+								riderPhone={order.rider.phone}
+								labelTopbar={t('ui_free_call_rider')}
+							/>
 						{/if}
 					</div>
 				</div>
@@ -1083,40 +1074,16 @@
 								</p>
 							</div>
 						</div>
-						<div class="flex items-center gap-2 shrink-0">
-							{#if order.rider_id && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
-								<button
-									type="button"
-									onclick={() =>
-										callStore.startCall({
-											caller_name: auth.user?.full_name || 'Customer',
-											caller_phone: auth.user?.phone || '',
-											caller_role: 'customer',
-											target_type: 'rider',
-											target_driver_id: order!.rider_id,
-											target_name: order!.rider?.name || 'KAZI Rider',
-											order_id: order!.id,
-											order_ref: order!.order_number,
-											topic: `Order #${order!.order_number} · Customer Call`
-										})}
-									disabled={callStore.callState !== 'idle'}
-									class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white shadow-sm hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-								>
-									<Phone class="h-4 w-4" aria-hidden="true" />
-									{t('ui_free_call_masked')}
-								</button>
-							{/if}
-							{#if order.rider.phone}
-								<a
-									href="tel:{order.rider.phone}"
-									class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-50"
-									aria-label={(t('call_your_rider')) + order.rider.name}
-								>
-									<Phone class="h-3.5 w-3.5" aria-hidden="true" />
-									SIM
-								</a>
-							{/if}
-						</div>
+						<RiderCallActions
+							variant="card"
+							orderId={order.id}
+							orderNumber={order.order_number}
+							orderStatus={order.status}
+							riderId={order.rider_id}
+							riderName={order.rider.name}
+							riderPhone={order.rider.phone}
+							labelVoip={t('ui_free_call_masked')}
+						/>
 					</div>
 				{:else if searchingRider}
 					<div class="flex items-start gap-3 border-b border-sky-200/80 bg-sky-50/70 p-5 sm:px-6" role="status" aria-live="polite" data-testid="searching-rider">

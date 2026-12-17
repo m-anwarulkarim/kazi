@@ -189,7 +189,7 @@ Your job is to inspect a candidate web page and determine if it is an EXACT SING
 STRICT RULES:
 1. Reject accessories, phone cases, covers, chargers, cables, replacement parts, empty boxes, or wrong models/editions (set is_exact_match=false with a clear rejection_reason).
 2. REJECT category pages, search-result pages, product comparison lists, or multi-product catalog/grid pages (e.g. pages showing multiple different models, "Price in Bangladesh 2026", "Buy ... Online at Best Price", "starts from X up to Y", or multiple Buy Now buttons). ONLY accept a single specific purchasable product with one clear model name and price.
-3. Extract the real selling price as a positive number (price_major) and 3-letter ISO currency (BDT, GBP, USD, EUR, AED, SAR). If no valid price is found, set is_exact_match=false.
+3. Extract the real selling price as a positive number (price_major) and 3-letter ISO currency (BDT, GBP, USD, EUR, AED, SAR, CNY, INR, MYR, THB, TRY). If no valid price is found, set is_exact_match=false.
 4. Return ONLY valid JSON with keys:
 {
   "is_exact_match": boolean,

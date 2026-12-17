@@ -309,9 +309,9 @@
           r.setAttribute("data-theme", t === "glass" ? "dark" : "light"); // aurora is a light-scheme theme
         } else {
           // Public site: mirrors publicTheme.applyToDocument (lib/stores/public-theme.svelte.ts).
-          var m = localStorage.getItem("kazi-public-theme-v1");
-          var map = { dark: ["obsidian", "dark"], light: ["light", "light"], glass: ["glass", "dark"], aurora: ["aurora", "light"] };
-          var d = map[m] || map.dark;
+          var m = localStorage.getItem("kazi-public-theme-v2");
+          var map = { light: ["light", "light"], dark: ["obsidian", "dark"], glass: ["glass", "dark"], aurora: ["aurora", "light"] };
+          var d = map[m] || map.light;
           var h = document.documentElement;
           h.setAttribute("data-public-theme", d[0]);
           h.setAttribute("data-theme", d[1]);

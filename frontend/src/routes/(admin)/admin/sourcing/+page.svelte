@@ -9,6 +9,7 @@
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
 	import AdminSourcingXRayPanel from './_components/AdminSourcingXRayPanel.svelte';
 	import SupplierBankPanel from './_components/SupplierBankPanel.svelte';
+	import QuotationNegotiationPanel from '$lib/components/sourcing/QuotationNegotiationPanel.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -3391,6 +3392,11 @@
 
 								{#if expandedOrderQuoteId === ord.id && orderQuoteDrafts[ord.id]}
 									{@const draft = orderQuoteDrafts[ord.id]}
+									<QuotationNegotiationPanel
+										role="admin"
+										orderId={ord.id}
+										onUpdated={() => loadConciergeOrders()}
+									/>
 									<div class="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
 										<div class="flex items-center justify-between">
 											<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">

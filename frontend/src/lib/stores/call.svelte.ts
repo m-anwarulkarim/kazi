@@ -3,6 +3,10 @@ import { api } from '$lib/api';
 import { getAccessToken } from '$lib/auth/tab-session';
 import { toast } from 'svelte-sonner';
 import { callRingtone } from '$lib/utils/ringtone';
+import {
+	fetchCallCenterPermissions,
+	DEFAULT_RIDER_BLOCKED_NOTICE
+} from '$lib/stores/call-center-policy';
 
 export interface OrderCallContext {
 	order_id?: string;
@@ -126,6 +130,8 @@ class CallStore {
 	remoteParticipants = $state<string[]>([]);
 	ratingPromptCall = $state<{ id: string; targetName: string } | null>(null);
 	policy = $state<CallPolicySettings>({ ...DEFAULT_CALL_POLICY });
+	riderToCustomerAllowed = $state<boolean>(true);
+	riderBlockedNotice = $state<string>(DEFAULT_RIDER_BLOCKED_NOTICE);
 	merchantPolicy = $state<{
 		merchant_can_call_customer: boolean;
 		merchant_can_call_rider: boolean;
@@ -216,10 +222,27 @@ class CallStore {
 						call_receive_mode: String(res.data.merchant_policy.call_receive_mode || 'inherit')
 					};
 				}
+				const remotePerms = await fetchCallCenterPermissions();
+				if (remotePerms) {
+					this.policy = {
+						...this.policy,
+						allow_customer_rider_calls: remotePerms.customerToRider
+					};
+					this.riderToCustomerAllowed = remotePerms.riderToCustomer;
+					this.riderBlockedNotice = remotePerms.riderBlockedNotice;
+				}
 				return { settings: this.policy, merchant_policy: res.data.merchant_policy };
 			}
 		} catch {
-			// fallback to default policy
+			const remotePerms = await fetchCallCenterPermissions();
+			if (remotePerms) {
+				this.policy = {
+					...this.policy,
+					allow_customer_rider_calls: remotePerms.customerToRider
+				};
+				this.riderToCustomerAllowed = remotePerms.riderToCustomer;
+				this.riderBlockedNotice = remotePerms.riderBlockedNotice;
+			}
 		}
 		return { settings: this.policy };
 	}
