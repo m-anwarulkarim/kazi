@@ -102,12 +102,12 @@
 			alt=""
 			decoding="async"
 			fetchpriority="high"
-			class="w-full h-full object-cover object-center opacity-[0.18] sm:opacity-[0.36] dark:opacity-[0.14] dark:mix-blend-luminosity"
+			class="w-full h-full object-cover object-center opacity-[0.08] sm:opacity-[0.15] lg:opacity-[0.17] blur-[1px] saturate-[0.72] dark:opacity-[0.07] dark:mix-blend-luminosity"
 		/>
-		<!-- Light Mode Center Safe-Zone Radial Mask -->
+		<!-- Light Mode Center Safe-Zone Radial Mask (Whisper-Soft Editorial Veil) -->
 		<div
 			class="absolute inset-0 dark:hidden"
-			style="background: radial-gradient(ellipse 52% 68% at 50% 48%, rgba(248,250,252,0.96) 25%, rgba(248,250,252,0.55) 68%, rgba(248,250,252,0.18) 100%);"
+			style="background: radial-gradient(ellipse 56% 72% at 50% 48%, rgba(248,250,252,0.98) 30%, rgba(248,250,252,0.74) 70%, rgba(248,250,252,0.46) 100%);"
 		></div>
 		<!-- Dark Mode Center Safe-Zone Radial Mask -->
 		<div
