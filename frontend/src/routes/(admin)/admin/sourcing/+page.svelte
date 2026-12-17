@@ -2596,6 +2596,11 @@
 													Origin: {item.origin_country}
 												</Badge>
 											{/if}
+											{#if (item as any).delivery_price_unconfirmed || (item.pricing as any)?.delivery_price_unconfirmed}
+												<Badge class="bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-700 text-[10px] font-black">
+													Delivery Price Unconfirmed
+												</Badge>
+											{/if}
 											{#if item.delivery_method}
 												<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
 													<Truck class="h-2.5 w-2.5" />

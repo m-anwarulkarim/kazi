@@ -26,7 +26,8 @@ type aiMatchGuardResult struct {
 	Brand             string  `json:"brand"`
 	PriceMajor        float64 `json:"price_major"`
 	Currency          string  `json:"currency"`
-	ShippingCostMajor float64 `json:"shipping_cost_major"`
+	ShippingCostMajor    float64 `json:"shipping_cost_major"`
+	ShippingExplicitFree bool    `json:"shipping_explicit_free"`
 	ImageURL          string  `json:"image_url"`
 	InStock           bool    `json:"in_stock"`
 	ConfidenceScore   int     `json:"confidence_score"`
@@ -198,6 +199,7 @@ STRICT RULES:
   "price_major": number,
   "currency": string,
   "shipping_cost_major": number,
+  "shipping_explicit_free": boolean,
   "image_url": string,
   "in_stock": boolean,
   "confidence_score": integer (0-100)

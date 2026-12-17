@@ -75,8 +75,9 @@ type PriceBreakdown struct {
 	AdvanceMode            string  `json:"advance_mode"`
 	RequiresAdminQuote     bool    `json:"requires_admin_quote,omitempty"`
 	AdvancePct             float64 `json:"advance_pct"`
-	AdvanceRequiredMinor   int64   `json:"advance_required_minor"`
-	BalanceOnDeliveryMinor int64   `json:"balance_on_delivery_minor"`
+	AdvanceRequiredMinor     int64 `json:"advance_required_minor"`
+	BalanceOnDeliveryMinor   int64 `json:"balance_on_delivery_minor"`
+	DeliveryPriceUnconfirmed bool  `json:"delivery_price_unconfirmed,omitempty"`
 }
 
 type SourcingCandidate struct {
@@ -103,8 +104,9 @@ type SourcingCandidate struct {
 	OriginCountry   string          `json:"origin_country,omitempty"`
 	DeliveryMethod  string          `json:"delivery_method,omitempty"`
 	ETALabel        string          `json:"eta_label,omitempty"`
-	Deliverable     bool            `json:"deliverable"`
-	Pricing         *PriceBreakdown `json:"pricing"`
+	Deliverable              bool            `json:"deliverable"`
+	DeliveryPriceUnconfirmed bool            `json:"delivery_price_unconfirmed,omitempty"`
+	Pricing                  *PriceBreakdown `json:"pricing"`
 }
 
 type FilteredCandidate struct {

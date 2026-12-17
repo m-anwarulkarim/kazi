@@ -218,13 +218,21 @@ func (e *Engine) Search(ctx context.Context, req SearchRequest) (*SearchResponse
 		go func() {
 			defer wg.Done()
 			t3Start := time.Now()
+			cachedHits := SearchLocalSupplierCache(ctx, e.db, norm.NormalizedQuery, targetCountry, targetCurrency, settings, rates, 6)
+			if len(cachedHits) >= 4 && !req.BypassCache {
+				tier3 = cachedHits
+				t3MS = time.Since(t3Start).Milliseconds()
+				return
+			}
 			searxURL, crawlURL, crawlToken := "", "", ""
 			if e.cfg != nil {
 				searxURL = e.cfg.SearXNGURL
 				crawlURL = e.cfg.Crawl4AIURL
 				crawlToken = e.cfg.Crawl4AIAPIToken
 			}
-			tier3, t3Filt = searchTier3Web(ctx, e.db, e.aiProvider, norm, targetCountry, targetCurrency, settings, rates, searxURL, crawlURL, crawlToken)
+			liveTier3, liveFilt := searchTier3Web(ctx, e.db, e.aiProvider, norm, targetCountry, targetCurrency, settings, rates, searxURL, crawlURL, crawlToken)
+			tier3 = append(cachedHits, liveTier3...)
+			t3Filt = liveFilt
 			t3MS = time.Since(t3Start).Milliseconds()
 		}()
 	} else if !settings.Tier3WebSearchEnabled && len(tier1) == 0 {

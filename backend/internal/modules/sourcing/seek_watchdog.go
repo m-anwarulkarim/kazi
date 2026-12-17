@@ -83,6 +83,7 @@ func (h *Handler) runSeekTaskPass(ctx context.Context, taskID uuid.UUID) {
 		MaxResults:   12,
 	})
 	attempt := task.AttemptCount + 1
+	isAffiliate := IsPlatformAffiliateMerchant(runCtx, h.engine.db, task.MerchantID)
 	candidates := make([]MerchantSourcingCandidate, 0)
 	if err == nil && resp != nil {
 		for _, c := range resp.Accepted {
@@ -90,17 +91,16 @@ func (h *Handler) runSeekTaskPass(ctx context.Context, taskID uuid.UUID) {
 				continue
 			}
 			candKey := CacheCandidate(runCtx, h.engine.rdb, &c)
-			srcCost := c.Pricing.SourceCostMinor
-			if srcCost <= 0 {
-				srcCost = c.Pricing.ItemPriceMinor
-			}
+			srcCost := ComputeMerchantVisibleSourcePriceMinor(c.Pricing, isAffiliate)
 			maxAllowed := int64(float64(srcCost) * (1.0 + settings.MerchantMaxMarkupPct/100.0))
 			candidates = append(candidates, MerchantSourcingCandidate{
 				CandidateKey: candKey, Tier: c.Tier, Title: c.Title, Brand: c.Brand,
 				ImageURL: c.ImageURL, ImageURLs: c.ImageURLs, Description: c.Description,
 				Specs: c.Specs, Rating: c.Rating, ReviewCount: c.ReviewCount, InStock: c.InStock,
 				ConfidenceScore: c.ConfidenceScore, SourceCostMinor: srcCost,
-				DeliveryChargeMinor: c.Pricing.DeliveryChargeMinor, OriginCountry: c.OriginCountry,
+				DeliveryChargeMinor: c.Pricing.DeliveryChargeMinor,
+				DeliveryPriceUnconfirmed: c.DeliveryPriceUnconfirmed || c.Pricing.DeliveryPriceUnconfirmed,
+				OriginCountry: c.OriginCountry,
 				DeliveryMethod: c.DeliveryMethod, ETALabel: c.ETALabel,
 				SuggestedPriceMinor: c.Pricing.TotalPriceMinor, MaxAllowedPriceMinor: maxAllowed,
 				Currency: resp.TargetCurrency,

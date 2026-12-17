@@ -15,6 +15,7 @@
   import VoiceGuidePopover from "$lib/components/shared/voice-guide-popover.svelte";
   import VerticalAdsSlot from "$lib/components/ads/VerticalAdsSlot.svelte";
   import CustomerSourcingCards from "$lib/components/sourcing/CustomerSourcingCards.svelte";
+  import CustomerBackgroundSeekBar from "$lib/components/sourcing/CustomerBackgroundSeekBar.svelte";
   import { toast } from "svelte-sonner";
   import {
     Search,
@@ -996,6 +997,11 @@
         {/if}
 
         {#if searchScope === "global" && shouldShowSourcing}
+          <CustomerBackgroundSeekBar
+            query={submittedQuery || query}
+            scope={searchScope}
+            onResultsReady={() => (sourcingRefreshKey += 1)}
+          />
           <CustomerSourcingCards
             query={submittedQuery}
             countryCode={country.code}

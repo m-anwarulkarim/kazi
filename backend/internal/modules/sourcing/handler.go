@@ -46,6 +46,11 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router, optionalAuth func(http.Hand
 			r.Use(optionalAuth)
 		}
 		r.Post("/search", h.CustomerSearch)
+		r.Post("/seek", h.CustomerCreateSeek)
+		r.Get("/seek", h.CustomerListSeek)
+		r.Get("/seek/{id}", h.CustomerGetSeek)
+		r.Post("/seek/{id}/end", h.CustomerEndSeek)
+		r.Get("/merchant-terms", h.GetMerchantSourcingTerms)
 		r.Get("/item-details", h.GetCandidateItemDetails)
 		r.Post("/orders", h.CreateConciergeOrder)
 		r.Get("/orders/track", h.TrackConciergeOrder)
@@ -118,9 +123,10 @@ type CustomerSourcingCard struct {
 	OriginCountry          string   `json:"origin_country,omitempty"`
 	DeliveryMethod         string   `json:"delivery_method,omitempty"`
 	ETALabel               string   `json:"eta_label"`
-	ItemPriceMinor         int64    `json:"item_price_minor"`
-	DeliveryChargeMinor    int64    `json:"delivery_charge_minor"`
-	TotalPriceMinor        int64    `json:"total_price_minor"`
+	ItemPriceMinor           int64  `json:"item_price_minor"`
+	DeliveryChargeMinor      int64  `json:"delivery_charge_minor"`
+	DeliveryPriceUnconfirmed bool   `json:"delivery_price_unconfirmed,omitempty"`
+	TotalPriceMinor          int64  `json:"total_price_minor"`
 	Currency               string   `json:"currency"`
 	AdvanceMode            string   `json:"advance_mode"`
 	RequiresAdminQuote     bool     `json:"requires_admin_quote,omitempty"`
@@ -255,9 +261,10 @@ func (h *Handler) CustomerSearch(w http.ResponseWriter, r *http.Request) {
 			OriginCountry:          item.OriginCountry,
 			DeliveryMethod:         item.DeliveryMethod,
 			ETALabel:               eta,
-			ItemPriceMinor:         item.Pricing.ItemPriceMinor,
-			DeliveryChargeMinor:    item.Pricing.DeliveryChargeMinor,
-			TotalPriceMinor:        item.Pricing.TotalPriceMinor,
+			ItemPriceMinor:           item.Pricing.ItemPriceMinor,
+			DeliveryChargeMinor:      item.Pricing.DeliveryChargeMinor,
+			DeliveryPriceUnconfirmed: item.DeliveryPriceUnconfirmed || item.Pricing.DeliveryPriceUnconfirmed,
+			TotalPriceMinor:          item.Pricing.TotalPriceMinor,
 			Currency:               item.Pricing.TargetCurrency,
 			AdvanceMode:            item.Pricing.AdvanceMode,
 			RequiresAdminQuote:     item.Pricing.RequiresAdminQuote,
@@ -439,9 +446,10 @@ type MerchantSourcingCandidate struct {
 	ReviewCount          int      `json:"review_count,omitempty"`
 	InStock              bool     `json:"in_stock"`
 	ConfidenceScore      int      `json:"confidence_score"`
-	SourceCostMinor      int64    `json:"source_cost_minor"`
-	DeliveryChargeMinor  int64    `json:"delivery_charge_minor"`
-	OriginCountry        string   `json:"origin_country,omitempty"`
+	SourceCostMinor          int64    `json:"source_cost_minor"`
+	DeliveryChargeMinor      int64    `json:"delivery_charge_minor"`
+	DeliveryPriceUnconfirmed bool     `json:"delivery_price_unconfirmed,omitempty"`
+	OriginCountry            string   `json:"origin_country,omitempty"`
 	DeliveryMethod       string   `json:"delivery_method,omitempty"`
 	ETALabel             string   `json:"eta_label,omitempty"`
 	SuggestedPriceMinor  int64    `json:"suggested_price_minor"`
@@ -499,6 +507,7 @@ func (h *Handler) MerchantSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	suggestedMarkup := math.Min(maxMarkup, 15.0)
 
+	isAffiliate := IsPlatformAffiliateMerchant(r.Context(), h.engine.db, merchant.ID)
 	items := make([]MerchantSourcingCandidate, 0, len(res.Accepted))
 	for _, c := range res.Accepted {
 		if c.Pricing == nil || c.Pricing.SourceCostMinor <= 0 {
@@ -514,30 +523,31 @@ func (h *Handler) MerchantSearch(w http.ResponseWriter, r *http.Request) {
 		if len(proxiedURLs) > 0 {
 			proxyImg = proxiedURLs[0]
 		}
-		srcCost := c.Pricing.SourceCostMinor
+		srcCost := ComputeMerchantVisibleSourcePriceMinor(c.Pricing, isAffiliate)
 		maxPrice := int64(math.Round(float64(srcCost) * (1.0 + maxMarkup/100.0)))
 		suggPrice := int64(math.Round(float64(srcCost) * (1.0 + suggestedMarkup/100.0)))
 		items = append(items, MerchantSourcingCandidate{
-			CandidateKey:         key,
-			Tier:                 c.Tier,
-			Title:                c.Title,
-			Brand:                c.Brand,
-			ImageURL:             proxyImg,
-			ImageURLs:            proxiedURLs,
-			Description:          SanitizeTextForBuyer(c.Description, c.SourceDomain),
-			Specs:                SanitizeSpecsForBuyer(c.Specs, c.SourceDomain),
-			Rating:               c.Rating,
-			ReviewCount:          c.ReviewCount,
-			InStock:              c.InStock,
-			ConfidenceScore:      c.ConfidenceScore,
-			SourceCostMinor:      srcCost,
-			DeliveryChargeMinor:  c.Pricing.DeliveryChargeMinor,
-			OriginCountry:        c.OriginCountry,
-			DeliveryMethod:       c.DeliveryMethod,
-			ETALabel:             c.ETALabel,
-			SuggestedPriceMinor:  suggPrice,
-			MaxAllowedPriceMinor: maxPrice,
-			Currency:             c.Pricing.TargetCurrency,
+			CandidateKey:             key,
+			Tier:                     c.Tier,
+			Title:                    c.Title,
+			Brand:                    c.Brand,
+			ImageURL:                 proxyImg,
+			ImageURLs:                proxiedURLs,
+			Description:              SanitizeTextForBuyer(c.Description, c.SourceDomain),
+			Specs:                    SanitizeSpecsForBuyer(c.Specs, c.SourceDomain),
+			Rating:                   c.Rating,
+			ReviewCount:              c.ReviewCount,
+			InStock:                  c.InStock,
+			ConfidenceScore:          c.ConfidenceScore,
+			SourceCostMinor:          srcCost,
+			DeliveryChargeMinor:      c.Pricing.DeliveryChargeMinor,
+			DeliveryPriceUnconfirmed: c.DeliveryPriceUnconfirmed || c.Pricing.DeliveryPriceUnconfirmed,
+			OriginCountry:            c.OriginCountry,
+			DeliveryMethod:           c.DeliveryMethod,
+			ETALabel:                 c.ETALabel,
+			SuggestedPriceMinor:      suggPrice,
+			MaxAllowedPriceMinor:     maxPrice,
+			Currency:                 c.Pricing.TargetCurrency,
 		})
 	}
 
@@ -637,7 +647,8 @@ func (h *Handler) MerchantImport(w http.ResponseWriter, r *http.Request) {
 					req.ImageURL = strings.TrimSpace(cached.ImageURL)
 				}
 				if cached.Pricing != nil && cached.Pricing.SourceCostMinor > 0 {
-					req.SourceCostMinor = cached.Pricing.SourceCostMinor
+					isAff := IsPlatformAffiliateMerchant(r.Context(), h.engine.db, merchant.ID)
+					req.SourceCostMinor = ComputeMerchantVisibleSourcePriceMinor(cached.Pricing, isAff)
 					if strings.TrimSpace(req.Currency) == "" {
 						req.Currency = cached.Pricing.TargetCurrency
 					}

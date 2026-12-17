@@ -9,6 +9,7 @@
 	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import MerchantSourcingDetailPanel from './_components/MerchantSourcingDetailPanel.svelte';
 	import MerchantSeekQueue from './_components/MerchantSeekQueue.svelte';
+	import SourcingMarkupTermsBanner from '$lib/components/sourcing/SourcingMarkupTermsBanner.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 	import { merchantStore } from '../../_lib/merchant.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -423,6 +424,9 @@
 	</div>
 
 	<!-- Background Multi-Item Seek Queue & Bulk Wholesale Watchdog -->
+	<!-- Admin-Configurable Fair Pricing & Sourcing T&Cs Banner -->
+	<SourcingMarkupTermsBanner />
+
 	<MerchantSeekQueue onSelectCandidate={(c) => (selectedCandidate = c)} />
 
 	{#if disabledReason}

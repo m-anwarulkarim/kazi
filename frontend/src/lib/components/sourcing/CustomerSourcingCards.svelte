@@ -17,6 +17,7 @@
 		eta_label: string;
 		item_price_minor?: number;
 		delivery_charge_minor?: number;
+		delivery_price_unconfirmed?: boolean;
 		origin_country?: string;
 		delivery_method?: string;
 		total_price_minor: number;
@@ -272,10 +273,13 @@
 								<span class="text-sm font-black text-slate-900 dark:text-white font-mono">
 									{fmtMoney(item.item_price_minor != null && item.item_price_minor > 0 ? item.item_price_minor : item.total_price_minor, item.currency)}
 								</span>
-								{#if item.delivery_charge_minor === 0}
+								{#if item.delivery_price_unconfirmed}
+									<span class="inline-flex items-center gap-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
+										<Truck class="h-2.5 w-2.5" /> Shipping confirmed on quote
+									</span>
+								{:else if item.delivery_charge_minor === 0}
 									<span class="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-300">
-										<Truck class="h-2.5 w-2.5" />
-										Free Delivery
+										<Truck class="h-2.5 w-2.5" /> Free Delivery
 									</span>
 								{:else if (item.delivery_charge_minor ?? 0) > 0}
 									<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 font-mono">

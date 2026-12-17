@@ -871,22 +871,28 @@ func searchTier3Web(
 				desc = tgt.Snippet
 			}
 
+			unconfirmedShip := IsDeliveryPriceUnconfirmed(rawShipMinor, guard.ShippingExplicitFree)
+			pb := CalculatePricing(3, rawPriceMinor, rawShipMinor, guard.Currency, targetCurrency, settings, rates)
+			if pb != nil {
+				pb.DeliveryPriceUnconfirmed = unconfirmedShip
+			}
 			cand := SourcingCandidate{
-				Tier:            3,
-				SourceName:      tgt.Domain,
-				SourceDomain:    tgt.Domain,
-				SourceURL:       tgt.URL,
-				Title:           guard.Title,
-				Brand:           guard.Brand,
-				ImageURL:        img,
-				ImageURLs:       gallery,
-				Description:     desc,
-				Specs:           specs,
-				Rating:          rating,
-				ReviewCount:     reviewCount,
-				InStock:         guard.InStock,
-				ConfidenceScore: guard.ConfidenceScore,
-				Pricing:         CalculatePricing(3, rawPriceMinor, rawShipMinor, guard.Currency, targetCurrency, settings, rates),
+				Tier:                     3,
+				SourceName:               tgt.Domain,
+				SourceDomain:             tgt.Domain,
+				SourceURL:                tgt.URL,
+				Title:                    guard.Title,
+				Brand:                    guard.Brand,
+				ImageURL:                 img,
+				ImageURLs:                gallery,
+				Description:              desc,
+				Specs:                    specs,
+				Rating:                   rating,
+				ReviewCount:              reviewCount,
+				InStock:                  guard.InStock,
+				ConfidenceScore:          guard.ConfidenceScore,
+				DeliveryPriceUnconfirmed: unconfirmedShip,
+				Pricing:                  pb,
 			}
 
 			upsertExternalProductCache(ctx, db, cand, rawPriceMinor, guard.Currency)
@@ -990,11 +996,11 @@ func upsertExternalProductCache(ctx context.Context, db *gorm.DB, c SourcingCand
 		INSERT INTO external_product_cache (
 			source_tier, partner_source_id, source_domain, source_url,
 			title, brand, images, raw_price_minor, currency, availability,
-			fetched_at, expires_at, created_at, updated_at
+			delivery_price_unconfirmed, fetched_at, expires_at, created_at, updated_at
 		) VALUES (
 			?, ?, ?, ?,
 			?, ?, ?::jsonb, ?, ?, ?,
-			now(), now() + interval '12 hours', now(), now()
+			?, now(), now() + interval '12 hours', now(), now()
 		)
 		ON CONFLICT (source_url) DO UPDATE SET
 			title = EXCLUDED.title,
@@ -1003,8 +1009,9 @@ func upsertExternalProductCache(ctx context.Context, db *gorm.DB, c SourcingCand
 			raw_price_minor = EXCLUDED.raw_price_minor,
 			currency = EXCLUDED.currency,
 			availability = EXCLUDED.availability,
+			delivery_price_unconfirmed = EXCLUDED.delivery_price_unconfirmed,
 			fetched_at = now(),
 			expires_at = now() + interval '12 hours',
 			updated_at = now()
-	`, c.Tier, c.PartnerSourceID, c.SourceDomain, c.SourceURL, c.Title, c.Brand, string(imgsJSON), rawPriceMinor, rawCurrency, avail).Error
+	`, c.Tier, c.PartnerSourceID, c.SourceDomain, c.SourceURL, c.Title, c.Brand, string(imgsJSON), rawPriceMinor, rawCurrency, avail, c.DeliveryPriceUnconfirmed).Error
 }

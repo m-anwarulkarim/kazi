@@ -3,6 +3,7 @@
 	import { api, formatApiError } from '$lib/api';
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../../_lib/merchant.svelte';
+	import SeekMultimodalBar from '$lib/components/sourcing/SeekMultimodalBar.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -212,6 +213,7 @@
 					onkeydown={(e) => e.key === 'Enter' && void submitSeekBatch()}
 					class="flex-1 min-w-[180px] h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
 				/>
+				<SeekMultimodalBar onDetectedQuery={(q) => (row.query = q)} />
 				<label class="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold cursor-pointer">
 					<Switch checked={row.is_bulk} onCheckedChange={(v) => (row.is_bulk = v)} />
 					<span class={row.is_bulk ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}>Bulk (Wholesale)</span>
