@@ -244,6 +244,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					badgeType: 'hub'
 				},
 				{
+					title: isBn ? 'হিরো ফ্লোটিং ও AI নাজ' : 'Hero Showcase & AI Nudges',
+					href: '/admin/hero-showcase',
+					icon: Sparkles,
+					badge: t('new'),
+					badgeType: 'hub'
+				},
+				{
 					title: t('ui_feature_management'),
 					href: '/admin/feature-management',
 					icon: Sliders

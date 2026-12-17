@@ -7,6 +7,7 @@
 	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { copilotStore, type CopilotPortal } from '$lib/stores/copilot.svelte';
 	import CopilotActionCard from './CopilotActionCard.svelte';
+	import AiProactiveNudge from './AiProactiveNudge.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Sparkles,
@@ -409,6 +410,16 @@
 
 <!-- Floating Launcher FAB (Draggable + Edge-Dockable) -->
 {#if !copilotStore.isOpen}
+	{#if portal === 'customer'}
+		<AiProactiveNudge
+			enabled={!copilotStore.isOpen}
+			{dockSide}
+			onSelectPrompt={(promptText) => {
+				copilotStore.open();
+				void handleSend(promptText);
+			}}
+		/>
+	{/if}
 	{#if edgeDocked}
 		<!-- Slim Edge-Docked Tab (28px x 44px, flush to nearest side edge) -->
 		<button

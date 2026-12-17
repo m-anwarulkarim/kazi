@@ -4,6 +4,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import AiCommandConsole, { type HeroScope } from './AiCommandConsole.svelte';
 	import HeroCapabilityCards from './HeroCapabilityCards.svelte';
+	import HeroFloatingWave from './HeroFloatingWave.svelte';
 	import { Compass, ScanSearch } from 'lucide-svelte';
 
 	interface Props {
@@ -119,6 +120,9 @@
 		aria-hidden="true"
 		class="pointer-events-none absolute top-16 left-1/2 translate-x-[12%] h-[340px] w-[420px] rounded-full bg-indigo-200/40 dark:bg-indigo-500/14 blur-[110px]"
 	></div>
+
+	<!-- Admin-Controlled Non-Intrusive Floating Wave Showcase (1 circular item at a time) -->
+	<HeroFloatingWave />
 
 	<div class="relative z-10 max-w-6xl mx-auto flex flex-col items-center text-center">
 		<!-- Layer 2: Top AI Concierge Status Pill -->

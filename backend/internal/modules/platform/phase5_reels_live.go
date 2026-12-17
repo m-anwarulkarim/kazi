@@ -62,6 +62,8 @@ func parseUUIDSlice(raw []string) []uuid.UUID {
 // â”€â”€ Public & Customer Reels / Live / UGC Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func (h *Handler) RegisterPhase5ReelsLiveRoutes(api chi.Router, authMw, optMw func(http.Handler) http.Handler) {
+	api.Get("/public/hero-showcase", h.GetPublicHeroShowcase)
+
 	api.Route("/reels", func(r chi.Router) {
 		r.With(optMw).Get("/feed", h.GetReelsFeed)
 		r.Post("/{id}/view", h.IncrementReelView)
@@ -108,6 +110,8 @@ func (h *Handler) RegisterPhase5AdminReelsRoutes(p chi.Router) {
 	p.Post("/reels", h.AdminCreateReel)
 	p.Get("/reels/settings", h.AdminGetReelsSettings)
 	p.Put("/reels/settings", h.AdminUpdateReelsSettings)
+	p.Get("/hero-showcase", h.AdminGetHeroShowcase)
+	p.Put("/hero-showcase", h.AdminUpdateHeroShowcase)
 	p.Get("/reels/{id}", h.AdminGetReel)
 	p.Put("/reels/{id}", h.AdminUpdateReel)
 	p.Delete("/reels/{id}", h.AdminDeleteReel)
