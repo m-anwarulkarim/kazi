@@ -25,12 +25,13 @@
 			label: string;
 			limit?: boolean;
 			scope?: boolean;
+			cards?: boolean;
 			category?: boolean;
 			ad?: boolean;
 			href?: boolean;
 		}
 	> = {
-		recommended: { label: 'Recommended for you', limit: true, scope: true },
+		recommended: { label: 'Recommended for you', limit: true, scope: true, cards: true },
 		services: { label: 'Services (local)' },
 		global_services: { label: 'Global services' },
 		ad_slot: { label: 'Ad slot', ad: true },
@@ -39,11 +40,13 @@
 			label: 'Stores of one category',
 			limit: true,
 			scope: true,
+			cards: true,
 			category: true,
 			href: true
 		},
-		trending: { label: 'Trending stores', limit: true, scope: true },
-		popular: { label: 'All-time popular', limit: true, scope: true },
+		trending: { label: 'Trending', limit: true, scope: true, cards: true },
+		popular: { label: 'All-time popular', limit: true, scope: true, cards: true },
+		reorder: { label: 'Order again (customer\'s past products)', limit: true },
 		trust: { label: 'Trust & partner portals' }
 	};
 
@@ -59,13 +62,20 @@
 		}
 	};
 
+	const CARD_KINDS = {
+		auto: { label: 'Automatic', hint: 'Stores in the Local part; products in Global and Collection' },
+		stores: { label: 'Stores', hint: 'Store cards: logo, rating, distance' },
+		products: { label: 'Products', hint: 'Product cards: photo, price and the store that sells it' }
+	} as const;
+
 	const CREATABLE: HomeSection['type'][] = [
 		'category_stores',
 		'trending',
 		'popular',
 		'ad_slot',
 		'collection_teaser',
-		'recommended'
+		'recommended',
+		'reorder'
 	];
 
 	let {
@@ -92,6 +102,8 @@
 	let is_active = $state(true);
 	let limit = $state(12);
 	let scope = $state<HomeScope>('local');
+	/** 'auto' keeps the default: stores for Local, products for Global and Collection */
+	let cards = $state<'auto' | 'stores' | 'products'>('auto');
 	let business_type = $state('');
 	let placement = $state<'banner' | 'featured'>('banner');
 	let href = $state('');
@@ -142,6 +154,7 @@
 			is_active = initial.is_active ?? true;
 			limit = c.limit ?? 12;
 			scope = c.scope ?? 'local';
+			cards = c.cards ?? 'auto';
 			business_type = c.business_type ?? '';
 			placement = c.placement ?? 'banner';
 			href = c.href ?? '';
@@ -152,7 +165,7 @@
 
 			const rest: Record<string, unknown> = {};
 			for (const [k, v] of Object.entries(c)) {
-				if (!['limit', 'scope', 'business_type', 'placement', 'href'].includes(k)) {
+				if (!['limit', 'scope', 'cards', 'business_type', 'placement', 'href'].includes(k)) {
 					rest[k] = v;
 				}
 			}
@@ -211,6 +224,7 @@
 		const config: Record<string, unknown> = { ...parsedExtra };
 		if (spec.limit || spec.ad) config.limit = Number(limit);
 		if (spec.scope) config.scope = scope;
+		if (spec.cards && cards !== 'auto') config.cards = cards;
 		if (spec.category) config.business_type = business_type;
 		if (spec.ad) config.placement = placement;
 		if (spec.href && href.trim()) config.href = href.trim();
@@ -353,6 +367,27 @@
 							</Select.Content>
 						</Select.Root>
 						<p class="text-[11px] text-slate-500">{SCOPES[scope].hint}</p>
+					</div>
+				{/if}
+
+				{#if spec.cards}
+					<div class="space-y-1.5">
+						<Label for="hs-cards" class="text-xs font-semibold text-slate-700">
+							Show
+						</Label>
+						<Select.Root type="single" bind:value={cards}>
+							<Select.Trigger id="hs-cards" class="w-full rounded-xl">
+								{CARD_KINDS[cards].label}
+							</Select.Trigger>
+							<Select.Content>
+								{#each Object.keys(CARD_KINDS) as k (k)}
+									<Select.Item value={k} label={CARD_KINDS[k as keyof typeof CARD_KINDS].label}>
+										{CARD_KINDS[k as keyof typeof CARD_KINDS].label}
+									</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
+						<p class="text-[11px] text-slate-500">{CARD_KINDS[cards].hint}</p>
 					</div>
 				{/if}
 

@@ -254,9 +254,9 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 	}
 	mode := strings.ToLower(strings.TrimSpace(q.Get("mode")))
 	switch mode {
-	case "recommended", "trending", "popular", "category":
+	case "recommended", "trending", "popular", "category", "reorder":
 	default:
-		response.Error(w, http.StatusBadRequest, "mode must be recommended, trending, popular or category")
+		response.Error(w, http.StatusBadRequest, "mode must be recommended, trending, popular, category or reorder")
 		return
 	}
 	businessType := strings.ToLower(strings.TrimSpace(q.Get("business_type")))
@@ -276,12 +276,16 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 	hasGeo := validGeo(lat, lng)
 
 	var userID *uuid.UUID
-	if uid := middleware.GetUserID(r); uid != uuid.Nil && mode == "recommended" {
+	if uid := middleware.GetUserID(r); uid != uuid.Nil && (mode == "recommended" || mode == "reorder") {
 		u := uid
 		userID = &u
 	}
 
 	ctx := r.Context()
+	if mode == "reorder" {
+		h.homeReorder(w, r, userID, limit)
+		return
+	}
 	// service=food|pharmacy: only stores that really serve it (see home_relevance.go)
 	service := strings.ToLower(strings.TrimSpace(q.Get("service")))
 	var rule *relevanceRule
@@ -376,4 +380,71 @@ func homeBusinessTypeCond(column, businessType string) (string, []interface{}) {
 	cond := `(` + column + ` = ? OR ` + column + ` IN (
 		SELECT slug FROM business_types WHERE base_type = ? OR parent_id IN (SELECT id FROM business_types WHERE slug = ?)))`
 	return cond, []interface{}{businessType, businessType, businessType}
+}
+
+// homeReorder answers "Order again": the products the signed-in customer already had delivered, most recent first.
+// It is personal, so it is never cached or shared, and a visitor who is not signed in simply gets an empty list.
+func (h *Handler) homeReorder(w http.ResponseWriter, r *http.Request, userID *uuid.UUID, limit int) {
+	out := []homeProduct{}
+	if userID != nil {
+		ctx := r.Context()
+		countryID, _ := h.resolveHomeCountry(r)
+		rows, err := h.homeReorderProducts(ctx, *userID, countryID, limit)
+		if err != nil {
+			log.Printf("[home] products reorder: %v", err)
+			response.Error(w, http.StatusInternalServerError, "Failed to load products")
+			return
+		}
+		out = rows
+	}
+	body, _ := json.Marshal(map[string]interface{}{"success": true, "message": "Products", "data": out})
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write(body)
+}
+
+// homeReorderHistoryPool is how many of the customer's most recently bought products are looked at before
+// products that are no longer on sale are dropped.
+const homeReorderHistoryPool = 60
+
+func (h *Handler) homeReorderProducts(ctx context.Context, userID uuid.UUID, countryID *uuid.UUID, limit int) ([]homeProduct, error) {
+	args := []interface{}{userID, homeReorderHistoryPool}
+	where := []string{
+		`p.is_available = true`, `p.status = 'active'`, `p.deleted_at IS NULL`, `p.archived_at IS NULL`,
+		`m.status = 'active'`, `m.deleted_at IS NULL`,
+	}
+	if countryID != nil {
+		where = append(where, `(m.country_id = ? OR `+homeGlobalCond+`)`)
+		args = append(args, *countryID)
+	}
+	args = append(args, limit)
+	sql := fmt.Sprintf(`
+		SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
+		       COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency, p.image_urls,
+		       m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug, m.logo_url AS merchant_logo,
+		       COALESCE(m.business_type, '') AS business_type,
+		       COALESCE(m.rating_avg, 0)::float8 AS rating_avg, COALESCE(m.rating_count, 0)::bigint AS rating_count,
+		       %s AS is_global, COALESCE(p.country_of_origin, '') AS country_of_origin, h.times_bought AS user_orders
+		FROM (
+			SELECT oi.product_id, MAX(o.created_at) AS last_at, COUNT(DISTINCT o.id)::bigint AS times_bought
+			FROM order_items oi JOIN orders o ON o.id = oi.order_id
+			WHERE o.user_id = ? AND o.status = 'delivered' AND oi.product_id IS NOT NULL
+			GROUP BY oi.product_id ORDER BY last_at DESC LIMIT ?
+		) h
+		JOIN products p ON p.id = h.product_id
+		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries mc ON mc.id = m.country_id
+		WHERE %s
+		ORDER BY h.last_at DESC LIMIT ?`, homeGlobalCond, strings.Join(where, " AND "))
+	var rows []homeProduct
+	if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Reason = "reorder"
+	}
+	if rows == nil {
+		rows = []homeProduct{}
+	}
+	return rows, nil
 }

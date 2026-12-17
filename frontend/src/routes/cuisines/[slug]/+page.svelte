@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageSearchBar from "$lib/components/shared/PageSearchBar.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
@@ -48,6 +49,8 @@
   fallbackKeywords={cuisine ? [cuisine.name, "food delivery", "restaurants", "KAZI"] : ["cuisines", "KAZI"]}
   image={cuisine?.cover_url || cuisine?.icon_url || dishes[0]?.image_url || ""}
 />
+
+<PageSearchBar />
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
   <a href="/food" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600">

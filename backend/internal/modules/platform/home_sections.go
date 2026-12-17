@@ -45,6 +45,7 @@ var homeSectionTypes = map[string]bool{
 	"category_stores":   true,
 	"trending":          true,
 	"popular":           true,
+	"reorder":           true,
 	"trust":             true,
 }
 
@@ -616,6 +617,21 @@ func validateHomeConfig(typ string, raw json.RawMessage) (json.RawMessage, strin
 			if sc != "local" && sc != "global" && sc != "collection" {
 				return nil, "scope must be local, global or collection"
 			}
+		}
+	}
+	switch typ {
+	case "recommended", "trending", "popular", "category_stores":
+		// the admin chooses whether the rail lists stores or the products inside them
+		if v, present := cfg["cards"]; present {
+			cd, _ := v.(string)
+			if cd != "stores" && cd != "products" {
+				return nil, "cards must be stores or products"
+			}
+		}
+	case "reorder":
+		// "Order again" lists what the signed-in customer bought before, so it has no scope, category or card type
+		if msg, ok := intIn("limit", 4, homeStoresMaxLimit); !ok {
+			return nil, msg
 		}
 	}
 	switch typ {

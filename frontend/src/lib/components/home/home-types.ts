@@ -8,6 +8,8 @@ export interface HomeSectionConfig {
 	href?: string;
 	business_type?: string;
 	placement?: 'banner' | 'featured';
+	/** what a rail lists: the stores themselves or the products inside them; missing = stores for local, products otherwise */
+	cards?: 'stores' | 'products';
 }
 
 export interface HomeSection {
@@ -22,6 +24,7 @@ export interface HomeSection {
 		| 'category_stores'
 		| 'trending'
 		| 'popular'
+		| 'reorder'
 		| 'trust';
 	title_en: string;
 	title_bn: string;
@@ -100,11 +103,14 @@ export interface HomeProduct {
 /** The layout used until the server answers (or if it cannot be reached). Mirrors the server default. */
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
 	// Local part: stores near the visitor
+	sec('reorder-products', 'reorder', 5, ['Order again', 'আবার অর্ডার করুন'], { limit: 12 }, ['Things you ordered before, ready to add in one tap', 'আগে যা অর্ডার করেছেন, এক ট্যাপে আবার নিন']),
 	sec('recommended', 'recommended', 10, ['Recommended for you', 'Recommended for you'], { limit: 12 }, ['Stores picked from what you like and what is near you', 'Stores picked from what you like and what is near you']),
+	sec('recommended-products', 'recommended', 15, ['Picked for you', 'আপনার জন্য বাছাই'], { scope: 'local', cards: 'products', limit: 12 }, ['Products from stores near you', 'আপনার কাছের দোকানের পণ্য']),
 	sec('services', 'services', 20),
 	sec('ad-home-1', 'ad_slot', 30, ['', ''], { placement: 'banner', limit: 3 }),
 	sec('food-near-you', 'category_stores', 40, ['Food near you', 'Food near you'], { business_type: 'restaurant', limit: 12, href: '/food' }),
 	sec('trending', 'trending', 50, ['Trending this week', 'Trending this week'], { limit: 12 }),
+	sec('trending-products', 'trending', 55, ['Trending now', 'এখন ট্রেন্ডিং'], { scope: 'local', cards: 'products', limit: 12 }, ['What people near you are ordering this week', 'এই সপ্তাহে আপনার এলাকায় যা বেশি অর্ডার হচ্ছে']),
 	sec('popular', 'popular', 60, ['All-time popular', 'All-time popular'], { limit: 12 }),
 	// Global part: worldwide products (stores already shown above are not repeated)
 	sec('global-services', 'global_services', 70),

@@ -29,3 +29,22 @@ describe('splitHome', () => {
 		expect(ids(out.before)).toEqual(['near', 'trust']);
 	});
 });
+
+describe('product rails on the home page', () => {
+	it('keeps Order again and the product rails in the Local part, above the chooser', async () => {
+		const { DEFAULT_HOME_SECTIONS } = await import('./home-types');
+		const { before } = splitHome(DEFAULT_HOME_SECTIONS);
+		const keys = before.map((s) => s.key);
+		expect(keys).toContain('reorder-products');
+		expect(keys).toContain('recommended-products');
+		expect(keys).toContain('trending-products');
+		expect(keys.indexOf('reorder-products')).toBeLessThan(keys.indexOf('recommended'));
+	});
+
+	it('lets a Local rail list products instead of stores', async () => {
+		const { DEFAULT_HOME_SECTIONS } = await import('./home-types');
+		const rail = DEFAULT_HOME_SECTIONS.find((s) => s.key === 'recommended-products');
+		expect(rail?.config.scope).toBe('local');
+		expect(rail?.config.cards).toBe('products');
+	});
+});

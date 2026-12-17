@@ -13,6 +13,9 @@
 	import SectionHeading from './section-heading.svelte';
 	import type { HomeProduct, HomeScope, HomeStore } from './home-types';
 	import { sectionSize } from '$lib/utils/section-size.svelte';
+	import { railKey, readRail, roundCoord, writeRail } from '$lib/utils/rail-cache';
+
+	const RELOAD_DELAY_MS = 120;
 
 	/**
 	 * A grid of stores or products (recommended / trending / popular / one category): 8 on phones,
@@ -33,7 +36,7 @@
 		service = '',
 		showOutOfZoneFallback = true
 	}: {
-		mode: 'recommended' | 'trending' | 'popular' | 'category';
+		mode: 'recommended' | 'trending' | 'popular' | 'category' | 'reorder';
 		businessType?: string;
 		/** kept for the admin's layout settings; the grid size follows the screen */
 		limit?: number;
@@ -58,7 +61,8 @@
 		showOutOfZoneFallback?: boolean;
 	} = $props();
 
-	const kind = $derived(cards ?? (scope === 'local' ? 'stores' : 'products'));
+	// "Order again" is always products: the things this customer bought before
+	const kind = $derived(mode === 'reorder' ? 'products' : (cards ?? (scope === 'local' ? 'stores' : 'products')));
 
 	let root = $state<HTMLElement | null>(null);
 	let pages = $state(1);
@@ -112,25 +116,51 @@
 		return stop;
 	});
 
+	/** Which list this is for: same key = same list, so the last answer can be shown while a fresh one loads. */
+	const cacheKey = () =>
+		railKey([kind, mode, businessType, service, scope, country.code, auth.user?.id, roundCoord(userLocation.lat), roundCoord(userLocation.lng)]);
+	let shownKey = '';
+
+	/** Shows the saved list for the current key right away, before any network call. */
+	function paintSaved() {
+		const key = cacheKey();
+		if (key === shownKey) return;
+		// A different list (area, country, visitor): the old cards would be wrong, the saved ones right.
+		shownKey = key;
+		const saved = readRail<HomeStore | HomeProduct>(key);
+		stores = saved ?? [];
+		pages = 1;
+		status = saved ? 'ready' : 'loading';
+	}
+	$effect(paintSaved);
+
 	async function load() {
 		const mine = ++seq;
-		status = 'loading';
+		const key = cacheKey();
+		paintSaved();
+		if (mode === 'reorder' && !auth.user) {
+			// Nothing to order again for a visitor who is not signed in: no request, no empty box.
+			stores = [];
+			status = 'ready';
+			return;
+		}
 		const params = new URLSearchParams({ mode, limit: String(MAX_ITEMS) });
 		if (service && kind === 'products') params.set('service', service);
 		else if (businessType) params.set('business_type', businessType);
 		if (Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng)) {
-			params.set('lat', String(userLocation.lat));
-			params.set('lng', String(userLocation.lng));
+			params.set('lat', roundCoord(userLocation.lat));
+			params.set('lng', roundCoord(userLocation.lng));
 		}
 		try {
 			if (kind === 'products') params.set('scope', scope);
 			const res = await api.get<(HomeStore | HomeProduct)[]>(`/home/${kind}?${params}`);
 			if (mine !== seq) return;
 			stores = Array.isArray(res.data) ? res.data : [];
-			pages = 1;
+			writeRail(key, stores);
 			status = 'ready';
 		} catch {
-			if (mine === seq) status = 'error';
+			// With cards already on screen a failed refresh is invisible; only an empty rail shows the error.
+			if (mine === seq && !stores.length) status = 'error';
 		}
 	}
 
@@ -152,7 +182,10 @@
 		void scope;
 		void kind;
 		void service;
-		void load();
+		// Location, country and sign-in settle one after another while the page starts; wait for the
+		// last of them instead of fetching after each.
+		const timer = setTimeout(() => void load(), RELOAD_DELAY_MS);
+		return () => clearTimeout(timer);
 	});
 
 	const shown = $derived(stores.slice(0, pages * sectionSize()));

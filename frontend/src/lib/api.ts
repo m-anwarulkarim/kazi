@@ -60,7 +60,15 @@ export class ApiError extends Error {
  */
 type GeoHeaderProvider = () => Record<string, string>;
 
+/** Public, read-only data behind the home page and storefront lists; never user-specific records. */
+const CACHEABLE_GET =
+	/^\/?(home\/|services\/items|offers\/strip|settings\/public|config\/(countries|country-detect)|localization\/currencies|geo\/resolve|restaurants\/(global-products|collection\/products|nearby|trending))/;
+const CACHE_TTL_MS = 30_000;
+const MAX_CACHED = 200;
+
 class ApiClient {
+	private cache = new Map<string, { at: number; value: ApiResponse<unknown> }>();
+	private inflight = new Map<string, Promise<ApiResponse<unknown>>>();
 	private refreshing: Promise<boolean> | null = null;
 	private geoHeaderProvider: GeoHeaderProvider | null = null;
 	private merchantHeaderProvider: GeoHeaderProvider | null = null;
@@ -248,6 +256,8 @@ class ApiClient {
 		headers: Record<string, string> = {},
 		retry = true
 	): Promise<ApiResponse<T>> {
+		// A write may change anything the lists show, so the next read must go to the server.
+		if (method !== 'GET') this.cache.clear();
 		const url = this.buildUrl(endpoint);
 		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 		const isLongRunningSourcing =
@@ -302,8 +312,36 @@ class ApiClient {
 		return this.handleResponse<T>(res);
 	}
 
-	get<T>(endpoint: string, headers: Record<string, string> = {}) {
-		return this.request<T>('GET', endpoint, undefined, headers);
+	/**
+	 * Identical GETs made at the same time share one network call (the home page asks for the same
+	 * lists from several components), and public read-only pages data is kept for a few seconds so
+	 * revisiting a view is instant. Every caller gets its own copy, so mutating a result is safe.
+	 * Browser only: on the server this module is shared between visitors.
+	 */
+	get<T>(endpoint: string, headers: Record<string, string> = {}): Promise<ApiResponse<T>> {
+		if (typeof window === 'undefined') return this.request<T>('GET', endpoint, undefined, headers);
+
+		// The key carries the auth and geo headers, so one user's or area's answer never serves another's.
+		const key = `${endpoint}\n${JSON.stringify(this.buildHeaders(headers))}`;
+		const cached = this.cache.get(key);
+		if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+			return Promise.resolve(structuredClone(cached.value) as ApiResponse<T>);
+		}
+
+		let pending = this.inflight.get(key);
+		if (!pending) {
+			pending = this.request<T>('GET', endpoint, undefined, headers)
+				.then((value) => {
+					if (CACHEABLE_GET.test(endpoint)) {
+						if (this.cache.size >= MAX_CACHED) this.cache.clear();
+						this.cache.set(key, { at: Date.now(), value });
+					}
+					return value;
+				})
+				.finally(() => this.inflight.delete(key));
+			this.inflight.set(key, pending);
+		}
+		return pending.then((value) => structuredClone(value) as ApiResponse<T>);
 	}
 
 	post<T>(endpoint: string, body?: unknown, headers: Record<string, string> = {}) {

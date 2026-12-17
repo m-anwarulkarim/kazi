@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSearchBar from '$lib/components/shared/PageSearchBar.svelte';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
@@ -243,6 +244,8 @@
 <svelte:head>
 	<title>{t('ui_offers')} — Kazi</title>
 </svelte:head>
+
+<PageSearchBar />
 
 <div class="max-w-6xl mx-auto px-3 sm:px-5 py-6 space-y-6">
 	<!-- Header -->

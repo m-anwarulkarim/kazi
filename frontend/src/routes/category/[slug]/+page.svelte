@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageSearchBar from "$lib/components/shared/PageSearchBar.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { api } from "$lib/api";
@@ -374,6 +375,8 @@
   fallbackKeywords={[labelOf(category) || slug, categoryVerticalSlug, "KAZI delivery"]}
   image={category?.cover_url || category?.icon_url || products[0]?.image_url || ""}
 />
+
+<PageSearchBar />
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#04110D] pb-28">
   <!-- 1. Hero-Free Compact Sticky Breadcrumb Trail Bar (Level 1 -> Level 2 -> Level 3) -->

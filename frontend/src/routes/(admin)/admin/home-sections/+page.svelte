@@ -11,6 +11,7 @@
 		Loader2,
 		Megaphone,
 		PackageCheck,
+		Repeat,
 		Pencil,
 		Plus,
 		ShieldCheck,
@@ -40,6 +41,7 @@
 			category_stores: { label: 'Stores of one category', icon: Store, scope: true },
 			trending: { label: 'Trending stores', icon: TrendingUp, scope: true },
 			popular: { label: 'All-time popular', icon: Trophy, scope: true },
+			reorder: { label: 'Order again (customer\'s past products)', icon: Repeat },
 			trust: { label: 'Trust & partner portals', icon: ShieldCheck }
 		};
 
@@ -47,6 +49,13 @@
 		local: { label: 'Local' },
 		global: { label: 'Global' },
 		collection: { label: 'Collection' }
+	};
+
+	/** products when the rail lists products (explicitly, or by default for Global / Collection and Order again) */
+	const cardsOf = (s: HomeSection): 'stores' | 'products' => {
+		const c = (s.config ?? {}) as HomeSectionConfig;
+		if (s.type === 'reorder') return 'products';
+		return c.cards ?? (scopeOf(s) === 'local' ? 'stores' : 'products');
 	};
 
 	const scopeOf = (s: HomeSection): HomeScope =>
@@ -324,6 +333,9 @@
 									<Badge variant="secondary" class="text-[10px]">{T.label}</Badge>
 									{#if T.scope}
 										<Badge class="text-[10px]">{SCOPES[scopeOf(s)].label}</Badge>
+									{/if}
+									{#if cardsOf(s) === 'products'}
+										<Badge variant="outline" class="text-[10px]">Products</Badge>
 									{/if}
 									{#if s.is_system}
 										<Badge variant="outline" class="text-[10px]">Built-in</Badge>

@@ -17,6 +17,7 @@
 	import { parseOpened, type Part } from '$lib/components/discovery/part-chain';
 	import { splitHome } from '$lib/components/home/home-parts';
 	import { syncUrl } from '$lib/utils/sync-url';
+	import { railKey, readRail, writeRail } from '$lib/utils/rail-cache';
 	import { page } from '$app/state';
 	import { DEFAULT_HOME_SECTIONS, type HomeSection } from '$lib/components/home/home-types';
 	import { Sparkles, ArrowRight, WifiOff, RefreshCw, X } from 'lucide-svelte';
@@ -67,12 +68,17 @@
 
 	async function loadHomeLayout(cc: string, city: string) {
 		const mine = ++layoutSeq;
+		// Show the layout seen last time at once so the rails do not jump when the fresh one lands.
+		const key = railKey(['home-layout', cc, city]);
+		const saved = readRail<HomeSection>(key);
+		if (saved) sections = saved;
 		try {
 			const params = new URLSearchParams({ country: cc });
 			if (city) params.set('city', city);
 			const res = await api.get<HomeSection[]>(`/home/sections?${params}`);
 			if (mine === layoutSeq && res.success && Array.isArray(res.data) && res.data.length > 0) {
 				sections = res.data;
+				writeRail(key, res.data);
 			}
 		} catch {
 			// keep built-in layout
@@ -271,11 +277,12 @@
 	{/each}
 </div>
 
-{#snippet railOf(sec: HomeSection, mode: 'recommended' | 'category' | 'trending' | 'popular', fallbackTitle: string, eager: boolean = false)}
+{#snippet railOf(sec: HomeSection, mode: 'recommended' | 'category' | 'trending' | 'popular' | 'reorder', fallbackTitle: string, eager: boolean = false)}
 	{@const scope = sec.config.scope ?? 'local'}
 	<HomeStoreRail
 		{mode}
 		{scope}
+		cards={sec.config.cards}
 		{eager}
 		showOutOfZoneFallback={false}
 		businessType={sec.config.business_type ?? ''}
@@ -325,6 +332,8 @@
 		{@render railOf(sec, 'trending', t('ui_trending'))}
 	{:else if sec.type === 'popular'}
 		{@render railOf(sec, 'popular', t('ui_popular'))}
+	{:else if sec.type === 'reorder'}
+		{@render railOf(sec, 'reorder', t('ui_order_again'))}
 	{:else if sec.type === 'trust'}
 		<HomeGlobalAndTrust mode="trust" />
 	{/if}

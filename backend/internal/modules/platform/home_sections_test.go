@@ -176,3 +176,31 @@ func TestHomeBusinessTypeCondBindsOnePlaceholderPerArg(t *testing.T) {
 		t.Error("a service page must also match its base type and child types")
 	}
 }
+
+func TestHomeConfigCardsAndReorder(t *testing.T) {
+	cases := []struct {
+		name, typ, cfg string
+		wantErr        bool
+	}{
+		{"products as cards", "recommended", `{"scope":"local","cards":"products","limit":12}`, false},
+		{"stores as cards", "trending", `{"cards":"stores"}`, false},
+		{"unknown card kind", "popular", `{"cards":"banners"}`, true},
+		{"card kind is not a string", "category_stores", `{"business_type":"restaurant","cards":3}`, true},
+		{"reorder with a limit", "reorder", `{"limit":12}`, false},
+		{"reorder with defaults", "reorder", `{}`, false},
+		{"reorder limit too low", "reorder", `{"limit":1}`, true},
+		{"reorder limit too high", "reorder", `{"limit":99}`, true},
+	}
+	for _, c := range cases {
+		_, msg := validateHomeConfig(c.typ, json.RawMessage(c.cfg))
+		if (msg != "") != c.wantErr {
+			t.Errorf("%s: error = %q, wantErr %v", c.name, msg, c.wantErr)
+		}
+	}
+}
+
+func TestHomeSectionTypesIncludeReorder(t *testing.T) {
+	if !homeSectionTypes["reorder"] {
+		t.Fatal("the admin must be able to create an Order again section")
+	}
+}

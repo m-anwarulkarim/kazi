@@ -6,6 +6,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { collageOf, summarizeGlobal, type GatewayProduct } from './gateway';
+	import { railKey, readRail, roundCoord, writeRail } from '$lib/utils/rail-cache';
 
 	/** The two doors beside the local list: Worldwide and Collection, shown with their real products. */
 	type Part = 'global' | 'collection';
@@ -18,22 +19,38 @@
 	let worldwide = $state<GatewayProduct[] | null>(null);
 	let collection = $state<{ items: GatewayProduct[]; total: number } | null>(null);
 
+	// The last answer is shown at once and replaced when the fresh one arrives; a failed refresh keeps it.
 	$effect(() => {
 		const code = country.code;
 		if (!pictures) return;
+		const key = railKey(['gateway-global', code]);
+		worldwide = readRail<GatewayProduct>(key) ?? worldwide;
 		api
 			.get<GatewayProduct[]>(`/restaurants/global-products?limit=24${code ? `&country=${code}` : ''}`)
-			.then((res) => (worldwide = res.success && Array.isArray(res.data) ? res.data : null))
-			.catch(() => (worldwide = null));
+			.then((res) => {
+				if (!(res.success && Array.isArray(res.data))) return;
+				worldwide = res.data;
+				writeRail(key, res.data);
+			})
+			.catch(() => {});
 	});
 
 	$effect(() => {
 		if (!pictures) return;
-		const params = new URLSearchParams({ lat: String(userLocation.lat), lng: String(userLocation.lng), limit: '12', offset: '0' });
+		const lat = roundCoord(userLocation.lat);
+		const lng = roundCoord(userLocation.lng);
+		const key = railKey(['gateway-collection', lat, lng]);
+		const saved = readRail<GatewayProduct>(key);
+		if (saved) collection = { items: saved, total: collection?.total ?? saved.length };
+		const params = new URLSearchParams({ lat, lng, limit: '12', offset: '0' });
 		api
 			.get<{ items: GatewayProduct[]; total: number }>(`/restaurants/collection/products?${params}`)
-			.then((res) => (collection = res.success && res.data ? res.data : null))
-			.catch(() => (collection = null));
+			.then((res) => {
+				if (!(res.success && res.data)) return;
+				collection = res.data;
+				writeRail(key, res.data.items);
+			})
+			.catch(() => {});
 	});
 
 	const summary = $derived(summarizeGlobal(worldwide ?? []));
