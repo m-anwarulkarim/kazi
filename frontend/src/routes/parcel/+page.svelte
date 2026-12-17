@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Package, MapPin, Send, Truck, ShieldAlert } from 'lucide-svelte';
+	import VerticalAiHero, { type VerticalPromptPill } from '$lib/components/shared/VerticalAiHero.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -39,6 +40,50 @@
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
 	let submitting = $state(false);
 	let parcels = $state<any[]>([]);
+	let parcelTrackCode = $state('');
+
+	function handleParcelHeroSubmit(q: string) {
+		const code = q.trim();
+		if (code) {
+			void goto(`/parcel/track/${encodeURIComponent(code)}`);
+			return;
+		}
+		const el = document.getElementById('parcel-booking-studio');
+		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	let parcelPrompts = $derived<VerticalPromptPill[]>([
+		{
+			emoji: '📄',
+			mobileLabel: isBn ? 'ডকুমেন্ট' : 'Document',
+			label: isBn ? 'জরুরি ডকুমেন্ট পাঠান' : 'Send urgent document',
+			onClick: () => {
+				form.parcel_category = 'document';
+				const el = document.getElementById('parcel-booking-studio');
+				if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		},
+		{
+			emoji: '📦',
+			mobileLabel: isBn ? 'ভঙ্গুর' : 'Fragile',
+			label: isBn ? 'সুরক্ষিত ভঙ্গুর পার্সেল' : 'Fragile & gift delivery',
+			onClick: () => {
+				form.is_fragile = true;
+				const el = document.getElementById('parcel-booking-studio');
+				if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		},
+		{
+			emoji: '⚡',
+			mobileLabel: isBn ? 'বুক করুন' : 'Book Pickup',
+			label: isBn ? 'ম্যাপে পিকআপ পিন করুন' : 'Pin pickup on live map',
+			highlight: true,
+			onClick: () => {
+				const el = document.getElementById('parcel-booking-studio');
+				if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		}
+	]);
 
 	let estimatedFee = $derived.by(() => {
 		const dLat = (form.dropoff_lat - form.pickup_lat) * 111;
@@ -105,18 +150,22 @@
 	<title>{t('kazi_parcel_courier_kazi_superapp')}</title>
 </svelte:head>
 
-<div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
-	<div class="rounded-3xl bg-gradient-to-r from-[#072B1F] via-[#0B3F2D] to-[#062218] border border-[#00EB79]/25 text-white p-6 sm:p-8 shadow-lg">
-		<Badge class="bg-white/20 text-white border-white/30 mb-2">
-			<Truck class="w-3.5 h-3.5 mr-1" /> {t('sameday_express_parcel')}
-		</Badge>
-		<h1 class="text-2xl sm:text-3xl font-black">
-			{t('kazi_parcel_safe_pickup_delivery')}
-		</h1>
-		<p class="text-xs sm:text-sm text-white/90 mt-1">
-			{t('send_documents_gadgets_gifts_or_urgent_packages_in')}
-		</p>
-	</div>
+<VerticalAiHero
+	badgeTitle={t('sameday_express_parcel')}
+	badgeDetail={userLocation.areaName || country.current?.name || 'Door-to-door courier'}
+	title={t('kazi_parcel_safe_pickup_delivery')}
+	subtitle={t('send_documents_gadgets_gifts_or_urgent_packages_in')}
+	accent="indigo"
+	compact
+	showAssistButtons={false}
+	bind:query={parcelTrackCode}
+	placeholder={isBn ? 'পার্সেল ট্র্যাকিং কোড লিখুন (যেমন KZ-1234)...' : 'Enter tracking code to track a parcel, or book below...'}
+	ctaLabel={isBn ? 'ট্র্যাক করুন' : 'Track'}
+	onSearchSubmit={handleParcelHeroSubmit}
+	prompts={parcelPrompts}
+/>
+
+<div id="parcel-booking-studio" class="max-w-7xl mx-auto px-4 py-8 space-y-8">
 
 	<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 		<div class="lg:col-span-7 space-y-4">

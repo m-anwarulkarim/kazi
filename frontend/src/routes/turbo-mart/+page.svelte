@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { Zap } from 'lucide-svelte';
+	import VerticalAiHero, { type VerticalPromptPill } from '$lib/components/shared/VerticalAiHero.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
@@ -43,6 +45,39 @@
 	let favoriteStoreIds = $state<Record<string, boolean>>({});
 	let activeCatalogFilters = $state<string[]>([]);
 	let activeCatalogFilterItems = $state<CatalogFilterItem[]>([]);
+	let martSearchQuery = $state('');
+
+	function handleMartSearch(q: string) {
+		const trimmed = q.trim();
+		if (trimmed) {
+			void goto(`/search?q=${encodeURIComponent(trimmed)}&scope=local`);
+			return;
+		}
+		const el = document.getElementById('turbo-mart-stores');
+		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	let martPrompts = $derived<VerticalPromptPill[]>([
+		{
+			emoji: '🥛',
+			mobileLabel: i18n.isBangla ? 'দুধ ও ডেইরি' : 'Fresh Milk',
+			label: i18n.isBangla ? 'তাজা দুধ ও ডেইরি' : 'Fresh milk & dairy',
+			onClick: () => handleMartSearch('milk')
+		},
+		{
+			emoji: '🥦',
+			mobileLabel: i18n.isBangla ? 'সবজি' : 'Vegetables',
+			label: i18n.isBangla ? 'তাজা শাকসবজি ও ফল' : 'Fresh vegetables & fruits',
+			onClick: () => handleMartSearch('vegetables')
+		},
+		{
+			emoji: '🛒',
+			mobileLabel: i18n.isBangla ? 'সব স্টোর' : 'All Marts',
+			label: i18n.isBangla ? 'কাছাকাছি সব সুপারশপ' : 'Browse nearby marts',
+			highlight: true,
+			onClick: () => handleMartSearch('')
+		}
+	]);
 
 	let currentLocationName = $derived(userLocation.areaName);
 
@@ -150,38 +185,26 @@
 />
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#07110C] text-slate-800 dark:text-slate-100 pb-16">
-	<!-- Top Sticky Header -->
-	<div class="sticky top-14 sm:top-16 z-20 bg-white/90 dark:bg-[#081811]/90 backdrop-blur-md border-b border-emerald-950/10 dark:border-emerald-500/15 shadow-sm">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
-			<div class="flex items-center gap-3">
-				<a href="/" class="text-xs text-slate-500 hover:text-emerald-500 flex items-center gap-1 font-medium">
-					← {t('home')}
-				</a>
-				<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
-				<div class="flex items-center gap-2">
-					<div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-black text-lg">
-						<Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
-					</div>
-					<h1 class="text-base sm:text-lg font-black tracking-tight leading-none">
-						<span class="bg-gradient-to-r from-emerald-500 via-teal-400 to-green-500 bg-clip-text text-transparent">
-							{t('kazi_turbo_mart')}
-						</span>
-					</h1>
-				</div>
-			</div>
+	<VerticalAiHero
+		badgeTitle={t('kazi_turbo_mart')}
+		badgeDetail={`${filteredStores.length} ${t('mart_and_grocery')} · ${currentLocationName || country.current?.name || 'Nearby'}`}
+		title={i18n.isBangla ? 'দৈনন্দিন বাজার পৌঁছে যাবে' : 'Groceries & essentials'}
+		titleAccent={i18n.isBangla ? '১৫ মিনিটে' : 'in minutes'}
+		subtitle={i18n.isBangla
+			? 'কাছাকাছি সুপারশপ ও গ্রোসারি স্টোর থেকে তাজা পণ্য অর্ডার করুন।'
+			: 'Order fresh produce, pantry staples, and daily essentials from nearby marts.'}
+		accent="emerald"
+		compact
+		bind:query={martSearchQuery}
+		placeholder={i18n.isBangla ? 'চাল, ডাল, দুধ বা গ্রোসারি খুঁজুন...' : 'Search milk, vegetables, snacks, or marts...'}
+		ctaLabel={i18n.isBangla ? 'খুঁজুন' : 'Search'}
+		locationLabel={currentLocationName || t('select_delivery_location')}
+		onLocationClick={() => (showLocationModal = true)}
+		onSearchSubmit={handleMartSearch}
+		prompts={martPrompts}
+	/>
 
-			<button
-				type="button"
-				onclick={() => (showLocationModal = true)}
-				class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-white hover:text-emerald-500 transition-colors"
-			>
-				<span class="truncate max-w-[160px]">{currentLocationName || t('select_delivery_location')}</span>
-				<span class="text-slate-400">▾</span>
-			</button>
-		</div>
-	</div>
-
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+	<main id="turbo-mart-stores" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<div>
 				<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">

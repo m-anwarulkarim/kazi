@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import VerticalAiHero, { type VerticalPromptPill } from '$lib/components/shared/VerticalAiHero.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -42,6 +44,7 @@
 	};
 
 	let isBn = $derived(i18n.isBangla);
+	let serviceQuery = $state('');
 	let summary = $state<Record<string, { active_offers?: number; min_price_bdt?: number; total_bookings?: number }>>({});
 	let dynamicHubItems = $state<Array<{ slug?: string; href: string; title: string; titleBn: string; desc: string; descBn: string; icon: any; tag: string; tagBn: string; imageUrl?: string }>>([]);
 	let lastServiceKey = '';
@@ -112,6 +115,37 @@
 		}
 	});
 
+	let filteredDisplayItems = $derived.by(() => {
+		const q = serviceQuery.trim().toLowerCase();
+		if (!q) return displayItems;
+		return displayItems.filter((item) => {
+			const hay = `${item.title} ${item.titleBn} ${item.desc} ${item.descBn} ${item.tag} ${item.slug}`.toLowerCase();
+			return hay.includes(q);
+		});
+	});
+
+	let servicePrompts = $derived<VerticalPromptPill[]>([
+		{
+			emoji: '🍔',
+			mobileLabel: isBn ? 'ফুড' : 'Food',
+			label: isBn ? 'ফুড ডেলিভারি' : 'Order Food Delivery',
+			onClick: () => void goto('/food')
+		},
+		{
+			emoji: '🚘',
+			mobileLabel: isBn ? 'রাইড' : 'Rides',
+			label: isBn ? 'রাইড বুক করুন' : 'Book Rides & Taxis',
+			onClick: () => void goto('/rides')
+		},
+		{
+			emoji: '💊',
+			mobileLabel: isBn ? 'ফার্মেসি' : 'Pharmacy',
+			label: isBn ? '২৪/৭ ফার্মেসি' : '24/7 Pharmacy',
+			highlight: true,
+			onClick: () => void goto('/pharmacy')
+		}
+	]);
+
 	onMount(async () => {
 		try {
 			const res = await api.get<Record<string, any>>('/verticals/summary');
@@ -126,17 +160,27 @@
 	<title>{t('kazi_superapp_service_hub_kazi')}</title>
 </svelte:head>
 
-<div class="max-w-7xl mx-auto px-4 py-8 space-y-6">
-	<div class="rounded-3xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] border border-[#00EB79]/20 text-white p-6 sm:p-8 shadow-lg">
-		<Badge class="bg-white/20 text-white border-white/30 mb-2"><Sparkles class="w-3.5 h-3.5 mr-1" /> ALL-IN-ONE SUPERAPP</Badge>
-		<h1 class="text-2xl sm:text-3xl font-black">{t('kazi_superapp_service_hub')}</h1>
-		<p class="text-xs sm:text-sm text-white/90 mt-1">
-			{t('food_mart_pharmacy_parcel_rides_home_services_fint')}
-		</p>
-	</div>
+<VerticalAiHero
+	badgeTitle="ALL-IN-ONE SUPERAPP"
+	badgeDetail={`${displayItems.length} ${isBn ? 'টি সার্ভিস' : 'services live'} · ${userLocation.areaName || country.current?.name || 'Your area'}`}
+	title={t('kazi_superapp_service_hub')}
+	subtitle={t('food_mart_pharmacy_parcel_rides_home_services_fint')}
+	accent="indigo"
+	compact
+	bind:query={serviceQuery}
+	placeholder={isBn ? 'যেকোনো সার্ভিস খুঁজুন (ফুড, রাইড, ফার্মেসি, পার্সেল)...' : 'Filter services (Food, Rides, Pharmacy, Parcel, Salon)...'}
+	ctaLabel={isBn ? 'খুঁজুন' : 'Filter'}
+	onSearchSubmit={() => {
+		const el = document.getElementById('services-hub-grid');
+		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}}
+	prompts={servicePrompts}
+/>
+
+<div id="services-hub-grid" class="max-w-7xl mx-auto px-4 py-8 space-y-6">
 
 	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-		{#each displayItems as item}
+		{#each filteredDisplayItems as item}
 			{@const live = item.slug ? summary[item.slug] : undefined}
 			{@const Icon = item.icon}
 			{@const cardImg = 'imageUrl' in item && item.imageUrl ? item.imageUrl : resolveServiceImage(item.slug)}

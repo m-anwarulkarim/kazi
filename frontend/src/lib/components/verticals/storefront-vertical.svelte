@@ -37,6 +37,7 @@
 		X
 	} from 'lucide-svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
+	import VerticalAiHero, { type VerticalPromptPill } from '$lib/components/shared/VerticalAiHero.svelte';
 	import DynamicCatalogFilterButton, {
 		type CatalogFilterItem
 	} from '$lib/components/shared/DynamicCatalogFilterButton.svelte';
@@ -532,48 +533,82 @@
 		}
 		await loadStores();
 	});
+	let heroAccent = $derived<'teal' | 'emerald' | 'indigo'>(
+		vertical === 'pharmacy' ? 'teal' : vertical === 'retail' ? 'indigo' : 'emerald'
+	);
+
+	let heroPrompts = $derived.by<VerticalPromptPill[]>(() => {
+		const cats = displayCats.slice(0, 2);
+		const pills: VerticalPromptPill[] = cats.map((c, idx) => ({
+			emoji: vertical === 'pharmacy' ? (idx === 0 ? '💊' : '🩺') : idx === 0 ? '🛒' : '⚡',
+			mobileLabel: (isBn ? c.bn : c.en).split(' ')[0],
+			label: isBn ? c.bn : c.en,
+			onClick: () => {
+				selectedCat = c.key;
+				const el = document.getElementById('vertical-storefront-content');
+				if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		}));
+		pills.push({
+			emoji: '🏪',
+			mobileLabel: isBn ? 'সব স্টোর' : 'All Stores',
+			label: isBn ? 'সব স্টোর দেখুন' : 'Browse all nearby stores',
+			highlight: true,
+			onClick: () => {
+				selectedCat = 'all';
+				query = '';
+				const el = document.getElementById('vertical-storefront-content');
+				if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		});
+		return pills;
+	});
 </script>
 
-<div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
-	<!-- Hero Banner -->
-	<div class="relative overflow-hidden rounded-3xl bg-gradient-to-r {accent} text-white p-7 sm:p-12 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-8">
-		{#if vertical === 'pharmacy'}
-			<div
-				class="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none"
-				style="background-image: url('https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=1600&q=80');"
-			></div>
-			<div class="absolute inset-0 bg-gradient-to-r from-[#041813]/82 via-[#072B22]/50 to-transparent pointer-events-none"></div>
-		{/if}
-		<div class="relative z-10 space-y-4 max-w-2xl">
-			<Badge class="bg-[#00EB79]/20 text-[#00EB79] border-[#00EB79]/30 text-xs font-bold px-3 py-1">
-				<Zap class="w-3.5 h-3.5 mr-1.5" /> {displayBadge}
-			</Badge>
-			<h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight">{displayTitle}</h1>
-			<p class="text-sm sm:text-base text-white/85 leading-relaxed">{displaySubtitle}</p>
-			{#if vertical === 'pharmacy'}
-				<div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-bold text-emerald-100">
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Zap class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_lbl_24_7_express_delivery')}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Lock class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_encrypted_prescription_privacy')}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_verified_pharmacies')}</span>
-				</div>
-			{/if}
-		</div>
+<VerticalAiHero
+	badgeTitle={displayBadge}
+	badgeDetail={userLocation.areaName || country.current?.name || 'Your area'}
+	title={displayTitle}
+	subtitle={displaySubtitle}
+	accent={heroAccent}
+	compact
+	bind:query={query}
+	placeholder={vertical === 'pharmacy'
+		? (isBn ? 'ওষুধ, ফার্মেসি বা হেলথ প্রোডাক্ট খুঁজুন...' : 'Search medicines, pharmacies, or health essentials...')
+		: (isBn ? 'স্টোর বা প্রোডাক্ট খুঁজুন...' : 'Search stores or products...')}
+	ctaLabel={isBn ? 'খুঁজুন' : 'Search'}
+	onSearchSubmit={() => {
+		const el = document.getElementById('vertical-storefront-content');
+		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}}
+	prompts={heroPrompts}
+>
+	{#snippet extraActions()}
 		{#if allowPrescription}
-			<div class="relative z-10 flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
-				<label class="px-6 py-4 rounded-2xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#00EB79]/20 cursor-pointer transition-all">
-					<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
-					<Upload class="w-4 h-4" />
-					<span>
-						{uploadingRx
-							? t('uploading')
-							: rxUrl
-								? t('prescription_uploaded')
-								: t('upload_prescription')}
-					</span>
-				</label>
-			</div>
+			<label class="px-4 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-600/25 cursor-pointer transition-all">
+				<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
+				<Upload class="w-3.5 h-3.5" />
+				<span>
+					{uploadingRx
+						? t('uploading')
+						: rxUrl
+							? t('prescription_uploaded')
+							: t('upload_prescription')}
+				</span>
+			</label>
 		{/if}
-	</div>
+		{#if vertical === 'pharmacy'}
+			<span class="px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/85 border border-slate-200/90 dark:border-slate-700/80 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+				<Lock class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" /> {t('ui_encrypted_prescription_privacy')}
+			</span>
+			<span class="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/85 border border-slate-200/90 dark:border-slate-700/80 text-xs font-semibold text-slate-700 dark:text-slate-200 items-center gap-1.5">
+				<ShieldCheck class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" /> {t('ui_verified_pharmacies')}
+			</span>
+		{/if}
+	{/snippet}
+</VerticalAiHero>
+
+<div id="vertical-storefront-content" class="max-w-7xl mx-auto px-4 py-7 space-y-8">
 
 	{#if userLocation.isServiceable !== false}
 		<PromoClaimStrip verticalSlug={vertical} />
