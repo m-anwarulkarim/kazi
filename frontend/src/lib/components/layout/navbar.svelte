@@ -247,14 +247,21 @@
 				</a>
 			{/if}
 
-			<!-- Order Food Soft Emerald Pill -->
+			<!-- Cart / Shopping Bag (Always visible on Mobile & Desktop — replaces duplicate Order Food button on PC and sits left of Profile on Mobile) -->
 			<a
-				href="/food"
+				href="/cart"
 				onclick={closeAll}
-				class="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 px-3.5 py-1.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-[0_2px_10px_-4px_rgba(16,185,129,0.28)] transition-all whitespace-nowrap shrink-0"
+				title={t('cart')}
+				aria-label={t('cart')}
+				class="relative inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:px-3.5 md:py-1.5 rounded-full border border-emerald-200/90 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[13px] font-semibold shadow-[0_2px_10px_-4px_rgba(16,185,129,0.28)] transition-all whitespace-nowrap shrink-0"
 			>
-				<UtensilsCrossed class="w-3.5 h-3.5" />
-				<span>{t('order_food') || 'Order Food'}</span>
+				<ShoppingBag class="w-4 h-4 md:w-3.5 md:h-3.5" />
+				<span class="hidden md:inline">{t('cart') || 'Cart'}</span>
+				{#if cart.totalCount > 0}
+					<span class="absolute -top-1 -right-1 md:static md:ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center leading-none">
+						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
+					</span>
+				{/if}
 			</a>
 
 			<!-- Reels Crisp White Pill -->
@@ -266,22 +273,6 @@
 				<PlayCircle class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
 				<span>Reels</span>
 			</a>
-
-			<!-- Cart Badge (shown cleanly when items exist in cart) -->
-			{#if cart.totalCount > 0}
-				<a
-					href="/cart"
-					onclick={closeAll}
-					title={t('cart')}
-					aria-label={t('cart')}
-					class="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
-				>
-					<ShoppingBag class="w-4 h-4" />
-					<span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">
-						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
-					</span>
-				</a>
-			{/if}
 
 			<!-- Notifications Bell (when logged in) -->
 			{#if auth.isLoggedIn}
@@ -313,7 +304,7 @@
 				</a>
 			{/if}
 
-			<!-- Circular Account / Preferences (Theme, Country, Language, Cart) Button -->
+			<!-- Circular Account / Preferences Button (Far-right on both Mobile & Desktop; top hamburger menu removed since bottom nav handles mobile menu) -->
 			<div class="relative shrink-0">
 				<button
 					type="button"
@@ -375,23 +366,6 @@
 					</div>
 				{/if}
 			</div>
-
-			<!-- Mobile Hamburger Trigger (< lg) -->
-			<button
-				type="button"
-				onclick={() => {
-					isUtilityMenuOpen = false;
-					isMobileMenuOpen = !isMobileMenuOpen;
-				}}
-				class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200/90 dark:border-slate-700 text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-				aria-label="Toggle navigation menu"
-			>
-				{#if isMobileMenuOpen}
-					<X class="w-4 h-4" />
-				{:else}
-					<Menu class="w-4 h-4" />
-				{/if}
-			</button>
 		</div>
 	</div>
 
