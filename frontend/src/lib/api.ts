@@ -72,6 +72,7 @@ class ApiClient {
 	private refreshing: Promise<boolean> | null = null;
 	private geoHeaderProvider: GeoHeaderProvider | null = null;
 	private merchantHeaderProvider: GeoHeaderProvider | null = null;
+	private riderHeaderProvider: GeoHeaderProvider | null = null;
 
 	constructor(_baseUrl?: string) {}
 
@@ -85,6 +86,11 @@ class ApiClient {
 		this.merchantHeaderProvider = fn;
 	}
 
+	/** Registers the callback that supplies `X-Manage-Rider-ID` when an Admin operates inside /rider/*. */
+	setRiderHeaderProvider(fn: GeoHeaderProvider): void {
+		this.riderHeaderProvider = fn;
+	}
+
 	private geoHeaders(): Record<string, string> {
 		try {
 			return this.geoHeaderProvider ? this.geoHeaderProvider() : {};
@@ -96,6 +102,14 @@ class ApiClient {
 	private merchantHeaders(): Record<string, string> {
 		try {
 			return this.merchantHeaderProvider ? this.merchantHeaderProvider() : {};
+		} catch {
+			return {};
+		}
+	}
+
+	private riderHeaders(): Record<string, string> {
+		try {
+			return this.riderHeaderProvider ? this.riderHeaderProvider() : {};
 		} catch {
 			return {};
 		}
@@ -161,6 +175,7 @@ class ApiClient {
 			// per-request header, e.g. a Super Admin's 'X-Country-ID': 'all' global view) always wins.
 			...this.geoHeaders(),
 			...this.merchantHeaders(),
+			...this.riderHeaders(),
 			...custom
 		};
 		if (!skipAuth) {

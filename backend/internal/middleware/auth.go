@@ -148,6 +148,18 @@ func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 				return
 			}
 
+			// Authorized admin operating inside Rider Panel via validated X-Manage-Rider-ID
+			if userRole == "admin" {
+				if _, ok := GetManagedRiderID(r.Context()); ok {
+					for _, role := range allowedRoles {
+						if role == "driver" || role == "rider" {
+							next.ServeHTTP(w, r)
+							return
+						}
+					}
+				}
+			}
+
 			// Legacy compatibility: RequireRole() with no arguments permits admin & super_admin.
 			if len(allowedRoles) == 0 && userRole == "admin" {
 				next.ServeHTTP(w, r)

@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { rankPrefixFirst } from '$lib/utils/search-rank';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedRider } from '$lib/stores/managed-rider.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -12,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import DeleteRiderModal from '../fleet/live-map/_components/DeleteRiderModal.svelte';
 	import {
+		Bike,
 		Users,
 		RefreshCw,
 		Radio,
@@ -557,6 +559,25 @@
 								<Table.TableCell class="text-right">
 									{@const isActive = d.status === 'online' || d.status === 'busy'}
 									<div class="flex items-center justify-end gap-1 flex-wrap">
+										{#if auth.canManageRiderPanel}
+											<Button
+												variant="outline"
+												size="sm"
+												class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 cursor-pointer shadow-2xs"
+												onclick={() =>
+													managedRider.openInRiderPanel({
+														id: d.id,
+														name: d.user?.full_name || 'KAZI Rider',
+														phone: d.user?.phone,
+														vehicleType: d.vehicle_type,
+														status: d.status
+													})}
+												title="Open this rider's Rider Panel in 1 click"
+											>
+												<Bike class="w-3.5 h-3.5 mr-1" />
+												Open Panel
+											</Button>
+										{/if}
 										<a href="/admin/riders/{d.id}">
 											<Button
 												variant="outline"

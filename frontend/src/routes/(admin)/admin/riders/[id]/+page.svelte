@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedRider } from '$lib/stores/managed-rider.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -16,6 +17,7 @@
 	import DeleteRiderModal from '../../fleet/live-map/_components/DeleteRiderModal.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
+		Bike,
 		ArrowLeft,
 		RefreshCw,
 		Radio,
@@ -553,6 +555,24 @@
 
 		{#if driver}
 			<div class="flex items-center gap-2 flex-wrap">
+				{#if auth.canManageRiderPanel}
+					<Button
+						variant="default"
+						size="sm"
+						onclick={() =>
+							managedRider.openInRiderPanel({
+								id: driver!.id,
+								name: driver!.user?.full_name || 'KAZI Rider',
+								phone: driver!.user?.phone,
+								vehicleType: driver!.vehicle_type,
+								status: driver!.status
+							})}
+						class="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
+					>
+						<Bike class="w-3.5 h-3.5" />
+						Open Rider Panel
+					</Button>
+				{/if}
 				{#if canEdit}
 					<Button
 						variant={editMode ? 'default' : 'outline'}

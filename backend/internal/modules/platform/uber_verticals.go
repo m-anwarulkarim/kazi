@@ -262,7 +262,11 @@ func (h *Handler) RiderAcceptShopForMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var driverID uuid.UUID
-	_ = h.db.WithContext(r.Context()).Raw("SELECT id FROM drivers WHERE user_id = ? LIMIT 1", userID).Scan(&driverID).Error
+	if managedID, ok := middleware.GetManagedRiderID(r.Context()); ok {
+		driverID = managedID
+	} else {
+		_ = h.db.WithContext(r.Context()).Raw("SELECT id FROM drivers WHERE user_id = ? LIMIT 1", userID).Scan(&driverID).Error
+	}
 	if driverID == uuid.Nil {
 		response.Error(w, http.StatusForbidden, "Driver profile required")
 		return

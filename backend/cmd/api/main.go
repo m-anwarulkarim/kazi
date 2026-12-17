@@ -399,8 +399,9 @@ func main() {
 		// Resolves a typed GeoContext (country, zone, lat/lng) for every
 		// request under /api/v1 — see internal/middleware/geo_context.go.
 		api.Use(middleware.GeoContextMiddleware(db, rdb))
-		// Resolves X-Manage-Merchant-ID for authorized platform admins managing a store's Merchant Panel.
+		// Resolves X-Manage-Merchant-ID & X-Manage-Rider-ID for authorized platform admins managing Merchant/Rider Panels.
 		api.Use(middleware.ResolveManagedMerchant(db, rdb))
+		api.Use(middleware.ResolveManagedRider(db, rdb))
 
 		metricsToken := strings.TrimSpace(os.Getenv("METRICS_TOKEN"))
 		api.Handle("/metrics", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

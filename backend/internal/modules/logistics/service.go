@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/events/handlers"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
@@ -293,6 +294,9 @@ func (s *logisticsService) SetSSLClient(cli sslcommerz.Client) {
 }
 
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
+	if managedDriverID, ok := middleware.GetManagedRiderID(ctx); ok {
+		return s.repo.FindDriverByID(ctx, managedDriverID)
+	}
 	return s.repo.FindDriverByUserID(ctx, userID)
 }
 

@@ -32,6 +32,7 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Use(authMiddleware)
 
 		protected.Get("/drivers/profile", h.GetDriverProfile)
+		protected.Get("/drivers/manageable", h.ListManageableRiders)
 		protected.Post("/drivers/location", h.UpdateLocation)
 		protected.Post("/drivers/duty", h.ToggleDuty)
 		protected.Get("/drivers/reviews", h.GetDriverReviews)

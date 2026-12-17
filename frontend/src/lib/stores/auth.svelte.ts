@@ -129,6 +129,17 @@ class AuthStore {
 		);
 	}
 
+	get canManageRiderPanel(): boolean {
+		if (this.user?.role === 'super_admin') return true;
+		if (this.user?.role !== 'admin') return false;
+		if (matchPermission(this.deniedPermissions, 'riders.manage_panel')) return false;
+		return (
+			this.hasPermission('riders.manage_panel') ||
+			this.hasPermission('riders.edit') ||
+			this.hasPermission('drivers.edit')
+		);
+	}
+
 	get isMerchant(): boolean {
 		return (
 			this.user?.role === 'merchant' ||
@@ -190,7 +201,7 @@ class AuthStore {
 	}
 
 	get isRider(): boolean {
-		return this.isDriver;
+		return this.isDriver || this.canManageRiderPanel;
 	}
 
 	get availableRoles(): string[] {

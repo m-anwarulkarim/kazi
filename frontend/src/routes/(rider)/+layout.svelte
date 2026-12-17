@@ -52,11 +52,13 @@
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
+  import { managedRider } from "$lib/stores/managed-rider.svelte";
   import { riderDuty } from "$lib/stores/rider-duty.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { api } from "$lib/api";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
+  import AdminRiderSwitcherBar from "$lib/components/rider/AdminRiderSwitcherBar.svelte";
   import RideRingOverlay from "$lib/components/rider/ride-ring-overlay.svelte";
   import RiderNavbarCallBar from "$lib/components/rider/RiderNavbarCallBar.svelte";
   import { callStore } from "$lib/stores/call.svelte";
@@ -419,6 +421,9 @@
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
       if (saved === "false") sidebarOpen = false;
     }
+    if (typeof window !== "undefined") {
+      managedRider.syncFromUrl(window.location.search);
+    }
     if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
       loadRiderProfile();
       checkPendingRides();
@@ -452,7 +457,10 @@
       roleRefreshTried = false;
       autoSwitchAttempted = false;
       checkRiderAuth(page.url.pathname);
-      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
+      if (typeof window !== "undefined") {
+      managedRider.syncFromUrl(window.location.search);
+    }
+    if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
         loadRiderProfile();
         checkPendingRides();
         ensurePendingRidesTimer();
@@ -460,7 +468,10 @@
     };
 
     const handleRoleSwitched = () => {
-      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
+      if (typeof window !== "undefined") {
+      managedRider.syncFromUrl(window.location.search);
+    }
+    if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
         loadRiderProfile();
         checkPendingRides();
         ensurePendingRidesTimer();
@@ -853,6 +864,13 @@
         ? 'lg:pl-72'
         : 'lg:pl-20'}"
     >
+      <AdminRiderSwitcherBar
+        onSwitched={async () => {
+          riderDuty.reset();
+          await loadRiderProfile();
+          checkPendingRides();
+        }}
+      />
       <!-- Mobile Top Header -->
       <header
         class="lg:hidden h-14 bg-background border-b border-border sticky top-0 z-20 flex items-center justify-between px-3 sm:px-4 shadow-2xs select-none gap-2"
@@ -1177,7 +1195,9 @@
           </div>
         {/if}
 
-        {@render children()}
+        {#key managedRider.active?.id || 'own-rider'}
+          {@render children()}
+        {/key}
       </main>
 
       <!-- Push notification soft-prompt -->
