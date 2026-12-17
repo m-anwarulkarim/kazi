@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+	import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -35,6 +36,10 @@
     UserPlus,
     Sparkles
   } from "lucide-svelte";
+
+  // Glass is the dark portal theme; Light and Aurora get the light login.
+
+  const dark = $derived(portalTheme.isGlass);
 
   let fullName = $state("");
   let phone = $state("");
@@ -298,7 +303,9 @@
 </svelte:head>
 
 <div
-  class="min-h-screen bg-[#07130f] text-white flex flex-col justify-between relative overflow-hidden select-none"
+  data-keep-dark={dark ? '' : undefined}
+  class:dark={dark}
+  class="min-h-screen bg-[#F4F6FB] dark:bg-[#07130f] text-slate-900 dark:text-white flex flex-col justify-between relative overflow-hidden select-none"
 >
   <!-- Background Glows -->
   <div
@@ -327,10 +334,10 @@
         <Bike class="w-5 h-5" />
       </div>
       <div>
-        <div class="font-black text-base text-white tracking-tight flex items-center gap-1.5">
+        <div class="font-black text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
           <span>KAZI SUPERAPP</span>
           <span
-            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-black"
+            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-black"
             >RIDER</span
           >
         </div>
@@ -343,14 +350,14 @@
     <div class="flex items-center gap-2.5">
       <LanguageSwitcher
         variant="compact"
-        class="!h-8.5 !px-2.5 !rounded-full !bg-background/[0.08] !border-white/15 !text-white hover:!bg-background/[0.15] hover:!text-emerald-300 shadow-sm"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-background/[0.08] !border-slate-300 dark:!border-white/15 !text-slate-800 dark:!text-white hover:!bg-background/[0.15] hover:!text-emerald-700 dark:hover:!text-emerald-300 shadow-sm"
       />
       <a
         href="/rider/login"
-        class="px-3.5 py-1.5 rounded-full bg-background/[0.06] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-semibold transition-all flex items-center gap-1.5"
+        class="px-3.5 py-1.5 rounded-full bg-background/[0.06] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground/70 font-semibold transition-all flex items-center gap-1.5"
       >
         <span>{t('already_have_an_account_sign_in')}</span>
-        <ArrowRight class="w-3.5 h-3.5 text-emerald-400" />
+        <ArrowRight class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
       </a>
     </div>
   </header>
@@ -358,7 +365,7 @@
   <!-- Main Card Container -->
   <main class="relative z-10 w-full max-w-xl mx-auto px-4 py-8">
     <div
-      class="rounded-3xl bg-background/[0.04] backdrop-blur-2xl border border-white/10 shadow-2xl shadow-black/60 p-6 sm:p-8 relative overflow-hidden"
+      class="rounded-3xl bg-background/[0.04] backdrop-blur-2xl border border-slate-200 dark:border-white/10 shadow-2xl shadow-black/60 p-6 sm:p-8 relative overflow-hidden"
     >
       <!-- Top Colored Accent -->
       <div
@@ -368,12 +375,12 @@
       <!-- Header -->
       <div class="text-center mb-6">
         <div
-          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold mb-3"
         >
-          <Bike class="w-4 h-4 text-emerald-400" />
+          <Bike class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>{t('new_rider_sign_up')}</span>
         </div>
-        <h1 class="text-2xl font-black text-white tracking-tight">
+        <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
           {t('join_kazi_rider_fleet')}
         </h1>
         <p class="text-xs text-muted-foreground mt-1.5 leading-relaxed">
@@ -389,8 +396,8 @@
           <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-3 text-xs">
             <div class="flex items-start justify-between gap-3">
               <div class="space-y-1">
-                <div class="font-bold text-emerald-300 flex items-center gap-1.5">
-                  <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
+                <div class="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{`Logged in as ${auth.user?.full_name || 'User'} (${auth.user?.phone || ''})`}</span>
                 </div>
                 <p class="text-muted-foreground/70 text-[11px] leading-relaxed">
@@ -416,9 +423,7 @@
                   email = auth.user?.email || email;
                   clearErrors();
                 }}
-                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {!useSeparateAccount
-                  ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-xs'
-                  : 'bg-background/[0.04] border-white/10 text-muted-foreground/70 hover:bg-background/[0.08]'}"
+                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {!useSeparateAccount ? 'bg-emerald-500/25 border-emerald-400 text-slate-900 dark:text-white shadow-xs' : 'bg-background/[0.04] border-slate-200 dark:border-white/10 text-muted-foreground/70 hover:bg-background/[0.08]'}"
               >
                 <CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
                 <span>{t('ui_use_current_account')}</span>
@@ -430,9 +435,7 @@
                   if (phone === auth.user?.phone) phone = "";
                   clearErrors();
                 }}
-                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {useSeparateAccount
-                  ? 'bg-cyan-500/25 border-cyan-400 text-white shadow-xs'
-                  : 'bg-background/[0.04] border-white/10 text-muted-foreground/70 hover:bg-background/[0.08]'}"
+                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {useSeparateAccount ? 'bg-cyan-500/25 border-cyan-400 text-slate-900 dark:text-white shadow-xs' : 'bg-background/[0.04] border-slate-200 dark:border-white/10 text-muted-foreground/70 hover:bg-background/[0.08]'}"
               >
                 <UserPlus class="w-3.5 h-3.5 shrink-0" />
                 <span>{t('ui_apply_with_another_number')}</span>
@@ -440,8 +443,8 @@
             </div>
 
             {#if isDifferentPhone}
-              <div class="px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold flex items-center gap-2">
-                <Sparkles class="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <div class="px-3 py-2 rounded-xl bg-cyan-100 dark:bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold flex items-center gap-2">
+                <Sparkles class="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-300 shrink-0" />
                 <span>
                   {t('ui_different_phone_number_detected_a_separate')}
                 </span>
@@ -454,7 +457,7 @@
         <div class="space-y-1.5">
           <label for="reg-name" class="text-xs font-bold text-muted-foreground/70 flex items-center justify-between">
             <span>{t('full_name_as_on_nid')}</span>
-            <span class="text-rose-400 text-xs">*</span>
+            <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
             <User class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -464,11 +467,11 @@
               oninput={clearErrors}
               type="text"
               placeholder={t('eg_md_karim_rahman')}
-              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.fullName ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.fullName ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
             />
           </div>
           {#if errors.fullName}
-            <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.fullName}</p>
+            <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.fullName}</p>
           {/if}
         </div>
 
@@ -479,12 +482,12 @@
             <div class="flex items-center justify-between gap-2">
               <label for="reg-phone" class="text-xs font-bold text-muted-foreground/70 flex items-center gap-1">
                 <span>{t('mobile_phone')}</span>
-                <span class="text-rose-400 text-xs">*</span>
+                <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
               </label>
               <CountrySwitcher class="scale-90" />
             </div>
             <div class="relative flex items-center">
-              <span class="absolute left-3 text-xs font-bold text-emerald-400 select-none pointer-events-none">
+              <span class="absolute left-3 text-xs font-bold text-emerald-600 dark:text-emerald-400 select-none pointer-events-none">
                 {country.current.config.phone_prefix ?? '+880'}
               </span>
               <input
@@ -493,11 +496,11 @@
                 oninput={clearErrors}
                 type="tel"
                 placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
-                class="w-full pl-14 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                class="w-full pl-14 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>
             {#if errors.phone}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.phone}</p>
+              <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.phone}</p>
             {/if}
           </div>
 
@@ -515,11 +518,11 @@
                 oninput={clearErrors}
                 type="email"
                 placeholder="rider@example.com"
-                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.email ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.email ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>
             {#if errors.email}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.email}</p>
+              <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.email}</p>
             {/if}
           </div>
         </div>
@@ -528,7 +531,7 @@
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-muted-foreground/70 flex items-center justify-between">
             <span>{t('select_your_vehicle_type')}</span>
-            <span class="text-rose-400 text-xs">*</span>
+            <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
           </label>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {#each VEHICLES as v}
@@ -537,12 +540,12 @@
               <button
                 type="button"
                 onclick={() => (vehicleType = v.id)}
-                class="p-2.5 rounded-2xl border text-left transition-all flex flex-col justify-between {selected ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-md shadow-emerald-500/10' : 'bg-background/[0.03] border-white/10 text-muted-foreground/70 hover:bg-background/[0.06]'}"
+                class="p-2.5 rounded-2xl border text-left transition-all flex flex-col justify-between {selected ? 'bg-emerald-500/20 border-emerald-400 text-slate-900 dark:text-white shadow-md shadow-emerald-500/10' : 'bg-background/[0.03] border-slate-200 dark:border-white/10 text-muted-foreground/70 hover:bg-background/[0.06]'}"
               >
                 <div class="flex items-center justify-between">
                   <Icon class="w-4 h-4 {selected ? 'text-emerald-400' : 'text-muted-foreground'}" />
                   {#if selected}
-                    <CheckCircle2 class="w-3.5 h-3.5 text-emerald-400" />
+                    <CheckCircle2 class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   {/if}
                 </div>
                 <div class="mt-2">
@@ -558,7 +561,7 @@
         <div class="space-y-1.5">
           <label for="reg-city" class="text-xs font-bold text-muted-foreground/70 flex items-center justify-between">
             <span>{t('operating_city_hub')}</span>
-            <span class="text-rose-400 text-xs">*</span>
+            <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
             <MapPin class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -569,7 +572,7 @@
               list="rider-city-options"
               type="text"
               placeholder={t('eg_nilphamari_domar_rangpur_london')}
-              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.city ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.city ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
             />
             <datalist id="rider-city-options">
               {#each availableCities as c}
@@ -578,7 +581,7 @@
             </datalist>
           </div>
           {#if errors.city}
-            <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.city}</p>
+            <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.city}</p>
           {/if}
         </div>
 
@@ -595,7 +598,7 @@
                 bind:value={accountLabel}
                 type="text"
                 placeholder={t('ui_e_g_work_rider_business')}
-                class="w-full px-4 py-2.5 rounded-2xl bg-background/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                class="w-full px-4 py-2.5 rounded-2xl bg-background/[0.05] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>
           {/if}
@@ -606,7 +609,7 @@
             <div class="space-y-1.5">
               <label for="reg-pass" class="text-xs font-bold text-muted-foreground/70 flex items-center justify-between">
                 <span>{t('password')}</span>
-                <span class="text-rose-400 text-xs">*</span>
+                <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
                 <Lock class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -616,12 +619,12 @@
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
                   placeholder={t('min_6_characters')}
-                  class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-background/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                  class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-background/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                 />
                 <button
                   type="button"
                   onclick={() => (showPassword = !showPassword)}
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-slate-900 dark:hover:text-white transition"
                 >
                   {#if showPassword}
                     <EyeOff class="w-3.5 h-3.5" />
@@ -631,7 +634,7 @@
                 </button>
               </div>
               {#if errors.password}
-                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.password}</p>
+                <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.password}</p>
               {/if}
             </div>
 
@@ -639,7 +642,7 @@
             <div class="space-y-1.5">
               <label for="reg-pass-conf" class="text-xs font-bold text-muted-foreground/70 flex items-center justify-between">
                 <span>{t('confirm_password')}</span>
-                <span class="text-rose-400 text-xs">*</span>
+                <span class="text-rose-600 dark:text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
                 <Lock class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -649,11 +652,11 @@
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
                   placeholder={t('reenter_password')}
-                  class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                  class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-background/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-slate-900 dark:text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                 />
               </div>
               {#if errors.confirmPassword}
-                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
+                <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
               {/if}
             </div>
           </div>
@@ -670,8 +673,8 @@
             </div>
           {/if}
         {:else}
-          <div class="p-3 rounded-xl bg-background/[0.04] border border-white/10 text-xs text-muted-foreground flex items-center gap-2">
-            <Lock class="w-4 h-4 text-emerald-400 shrink-0" />
+          <div class="p-3 rounded-xl bg-background/[0.04] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground flex items-center gap-2">
+            <Lock class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{t('your_current_logged_in_account_credentials_will_be')}</span>
           </div>
         {/if}
@@ -689,7 +692,7 @@
             </span>
           </label>
           {#if errors.terms}
-            <p class="text-[11px] text-rose-400 font-medium pl-1 mt-1">{errors.terms}</p>
+            <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium pl-1 mt-1">{errors.terms}</p>
           {/if}
         </div>
 
@@ -715,7 +718,7 @@
           </span>
           <a
             href="/rider/login"
-            class="text-xs text-emerald-400 hover:text-emerald-300 font-bold hover:underline ml-1.5 transition-colors"
+            class="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-bold hover:underline ml-1.5 transition-colors"
           >
             {t('sign_in_here')}
           </a>
@@ -723,17 +726,17 @@
       </form>
 
       <!-- Perks Strip -->
-      <div class="mt-6 pt-5 border-t border-white/[0.08] grid grid-cols-3 gap-2 text-center text-[10px] text-muted-foreground">
+      <div class="mt-6 pt-5 border-t border-slate-200 dark:border-white/[0.08] grid grid-cols-3 gap-2 text-center text-[10px] text-muted-foreground">
         <div class="p-2 rounded-xl bg-background/[0.02] border border-white/[0.04]">
-          <DollarSign class="w-3.5 h-3.5 text-emerald-400 mx-auto mb-1" />
+          <DollarSign class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mx-auto mb-1" />
           <span>{t('daily_earnings_bonus')}</span>
         </div>
         <div class="p-2 rounded-xl bg-background/[0.02] border border-white/[0.04]">
-          <Zap class="w-3.5 h-3.5 text-cyan-400 mx-auto mb-1" />
+          <Zap class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 mx-auto mb-1" />
           <span>{t('flexible_shift_hours')}</span>
         </div>
         <div class="p-2 rounded-xl bg-background/[0.02] border border-white/[0.04]">
-          <Shield class="w-3.5 h-3.5 text-teal-400 mx-auto mb-1" />
+          <Shield class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 mx-auto mb-1" />
           <span>{t('onroad_insurance')}</span>
         </div>
       </div>
@@ -745,16 +748,16 @@
       <div class="flex items-center justify-center gap-2 flex-wrap">
         <a
           href="/auth/login"
-          class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
+          class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
         >
-          <User class="w-3.5 h-3.5 text-cyan-400" />
+          <User class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
           <span>{t('customer_login')}</span>
         </a>
         <a
           href="/merchant/register"
-          class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
+          class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground/70 font-medium transition-all flex items-center gap-1.5"
         >
-          <Store class="w-3.5 h-3.5 text-amber-400" />
+          <Store class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span>{t('merchant_sign_up')}</span>
         </a>
       </div>

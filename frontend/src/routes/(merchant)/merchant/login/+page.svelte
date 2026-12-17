@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { portalTheme } from "$lib/stores/portal-theme.svelte";
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -35,6 +36,9 @@
 		CheckCircle2,
 		ArrowRight
 	} from 'lucide-svelte';
+
+	// Glass is the dark portal theme; Light and Aurora get the light login.
+	const dark = $derived(portalTheme.isGlass);
 
 	let loginInput = $state('');
 	let loginPassword = $state('');
@@ -108,7 +112,8 @@
 	<title>{t('kazi_merchant_partner_restaurant_kitchen_login')}</title>
 </svelte:head>
 
-<div data-keep-dark class="min-h-screen bg-[#0d0914] text-white flex flex-col justify-between relative overflow-hidden select-none">
+<div data-keep-dark={dark ? '' : undefined}
+  class:dark={dark} class="min-h-screen bg-[#F4F6FB] dark:bg-[#0d0914] text-slate-900 dark:text-white flex flex-col justify-between relative overflow-hidden select-none">
 	<!-- Holographic Warm Glow Background -->
 	<div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-amber-500/15 blur-[130px] pointer-events-none"></div>
 	<div class="absolute top-1/3 -right-40 w-96 h-96 rounded-full bg-violet-600/20 blur-[140px] pointer-events-none"></div>
@@ -124,9 +129,9 @@
 				<Store class="w-4 h-4 sm:w-5 sm:h-5" />
 			</div>
 			<div class="min-w-0">
-				<div class="font-black text-sm sm:text-base text-white tracking-tight flex items-center gap-1.5 min-w-0">
+				<div class="font-black text-sm sm:text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 min-w-0">
 					<span class="whitespace-nowrap">KAZI<span class="hidden sm:inline"> SUPERAPP</span></span>
-					<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-orange-500/20 text-orange-300 border border-orange-500/30 font-black shrink-0">MERCHANT</span>
+					<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/30 font-black shrink-0">MERCHANT</span>
 				</div>
 				<div class="hidden sm:block text-[11px] text-muted-foreground truncate">
 					{t('restaurant_live_kitchen_partner')}
@@ -137,13 +142,13 @@
 		<div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
 			<LanguageSwitcher
 				variant="compact"
-				class="!h-8.5 !px-2.5 !rounded-full !bg-background/[0.08] !border-white/15 !text-white hover:!bg-background/[0.15] hover:!text-amber-300 shadow-sm shrink-0"
+				class="!h-8.5 !px-2.5 !rounded-full !bg-background/[0.08] !border-slate-300 dark:!border-white/15 !text-slate-800 dark:!text-white hover:!bg-background/[0.15] hover:!text-amber-700 dark:hover:!text-amber-300 shadow-sm shrink-0"
 			/>
 			<a
 				href="/"
-				class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-background/[0.06] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+				class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-background/[0.06] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
 			>
-				<User class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+				<User class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
 				<span class="sm:hidden">Site</span>
 				<span class="hidden sm:inline">{t('back_to_main_site')}</span>
 			</a>
@@ -155,13 +160,13 @@
 		<div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
 			<!-- Left Showcase Panel -->
 			<section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
-				<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold">
-					<Sparkles class="w-3.5 h-3.5 text-amber-400" />
+				<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-100 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-orange-700 dark:text-orange-300 text-xs font-bold">
+					<Sparkles class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
 					<span>{t('ui_partner_command_center')}</span>
 				</div>
 
 				<div class="space-y-3">
-					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
+					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
 						{t('ui_run_live_orders_store_payouts_from_one_hub')}
 					</h2>
 					<p class="text-sm sm:text-base text-muted-foreground/90 leading-relaxed max-w-xl">
@@ -170,23 +175,23 @@
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-					<div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
-						<Clock class="w-5 h-5 text-amber-400" />
-						<div class="text-xs font-bold text-white">{t('realtime_kitchen_kds')}</div>
+					<div class="p-4 rounded-2xl bg-background/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+						<Clock class="w-5 h-5 text-amber-600 dark:text-amber-400" />
+						<div class="text-xs font-bold text-slate-900 dark:text-white">{t('realtime_kitchen_kds')}</div>
 						<p class="text-[11px] text-muted-foreground leading-snug">
 							{t('ui_instant_order_alerts_prep_time_tracking')}
 						</p>
 					</div>
-					<div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
-						<CheckCircle2 class="w-5 h-5 text-emerald-400" />
-						<div class="text-xs font-bold text-white">{t('daily_auto_payout')}</div>
+					<div class="p-4 rounded-2xl bg-background/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+						<CheckCircle2 class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+						<div class="text-xs font-bold text-slate-900 dark:text-white">{t('daily_auto_payout')}</div>
 						<p class="text-[11px] text-muted-foreground leading-snug">
 							{t('ui_transparent_ledger_fast_settlements')}
 						</p>
 					</div>
-					<div class="p-4 rounded-2xl bg-background/[0.04] border border-white/10 space-y-1.5">
-						<Flame class="w-5 h-5 text-rose-400" />
-						<div class="text-xs font-bold text-white">{t('ui_smart_growth_ads')}</div>
+					<div class="p-4 rounded-2xl bg-background/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+						<Flame class="w-5 h-5 text-rose-600 dark:text-rose-400" />
+						<div class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_smart_growth_ads')}</div>
 						<p class="text-[11px] text-muted-foreground leading-snug">
 							{t('ui_boost_orders_with_promos_featured_spots')}
 						</p>
@@ -194,14 +199,14 @@
 				</div>
 
 				<!-- New Merchant Registration Callout -->
-				<div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-transparent border border-amber-500/30">
+				<div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-transparent border border-amber-200 dark:border-amber-500/30">
 					<div class="flex items-center justify-between gap-4">
 						<div class="flex items-center gap-3 min-w-0">
-							<div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+							<div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
 								<Store class="w-5 h-5" />
 							</div>
 							<div class="min-w-0">
-								<div class="text-sm font-bold text-white tracking-tight">
+								<div class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
 									{t('want_to_become_a_partner_merchant')}
 								</div>
 								<div class="text-xs text-muted-foreground/80">
@@ -222,15 +227,15 @@
 
 			<!-- Right Login Card -->
 			<section class="lg:col-span-6 order-1 lg:order-2 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
-				<div class="bg-background/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden">
+				<div class="bg-background/[0.04] backdrop-blur-2xl border border-slate-200 dark:border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden">
 					<div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"></div>
 
 					<div class="mb-6">
-						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold mb-3">
-							<Store class="w-3.5 h-3.5 text-orange-400" />
+						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-orange-700 dark:text-orange-300 text-xs font-bold mb-3">
+							<Store class="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
 							<span>{t('restaurant_partner_portal')}</span>
 						</div>
-						<h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+						<h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
 							{t('merchant_login')}
 						</h1>
 						<p class="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
@@ -254,7 +259,7 @@
 									autocomplete="username"
 									type="text"
 									placeholder={`merchant@kazi.com / ${getCountryPlaceholders(country.code, country.current).phone}`}
-									class="h-12 pl-10 pr-4 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-white/15 text-white caret-orange-400 placeholder:text-muted-foreground text-sm focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25"
+									class="h-12 pl-10 pr-4 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-slate-300 dark:border-white/15 text-slate-900 dark:text-white caret-orange-400 placeholder:text-muted-foreground text-sm focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25"
 								/>
 							</div>
 						</div>
@@ -271,12 +276,12 @@
 									autocomplete="current-password"
 									type={showPassword ? 'text' : 'password'}
 									placeholder={t('enter_merchant_password')}
-									class="h-12 pl-10 pr-11 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-white/15 text-white caret-orange-400 placeholder:text-muted-foreground text-sm focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25"
+									class="h-12 pl-10 pr-11 rounded-xl bg-background/[0.05] hover:bg-background/[0.09] focus:bg-background/[0.09] border-slate-300 dark:border-white/15 text-slate-900 dark:text-white caret-orange-400 placeholder:text-muted-foreground text-sm focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25"
 								/>
 								<button
 									type="button"
 									onclick={() => (showPassword = !showPassword)}
-									class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors cursor-pointer"
+									class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
 								>
 									{#if showPassword}
 										<EyeOff class="w-4 h-4" />
@@ -304,7 +309,7 @@
 						<div class="text-center pt-1">
 							<a
 								href="/merchant/register"
-								class="text-xs text-amber-400 hover:text-amber-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors"
+								class="text-xs text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors"
 							>
 								<span>{t('new_here_register_your_store')}</span>
 								<ArrowRight class="w-3.5 h-3.5" />
@@ -313,30 +318,30 @@
 					</form>
 
 					<!-- Cross Role Login Switcher -->
-					<div class="mt-6 pt-5 border-t border-white/[0.08] space-y-2.5 text-center">
+					<div class="mt-6 pt-5 border-t border-slate-200 dark:border-white/[0.08] space-y-2.5 text-center">
 						<p class="text-[11px] text-muted-foreground font-semibold">
 							{t('want_to_visit_other_portals')}
 						</p>
 						<div class="flex items-center justify-center gap-2 flex-wrap">
 							<a
 								href="/auth/login"
-								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
+								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
 							>
-								<User class="w-3.5 h-3.5 text-cyan-400" />
+								<User class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
 								<span>{t('customer_login')}</span>
 							</a>
 							<a
 								href="/rider/login"
-								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
+								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
 							>
-								<Bike class="w-3.5 h-3.5 text-emerald-400" />
+								<Bike class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
 								<span>{t('rider_portal')}</span>
 							</a>
 							<a
 								href="/admin/login"
-								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
+								class="px-3 py-1.5 rounded-xl bg-background/[0.05] hover:bg-background/[0.1] border border-slate-200 dark:border-white/10 text-xs text-muted-foreground font-medium transition-all flex items-center gap-1.5"
 							>
-								<Shield class="w-3.5 h-3.5 text-violet-400" />
+								<Shield class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
 								<span>{t('admin_console')}</span>
 							</a>
 						</div>

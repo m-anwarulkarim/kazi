@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -32,6 +33,9 @@
     KeyRound,
     Sparkles,
   } from "lucide-svelte";
+
+  // Glass is the dark portal theme; Light and Aurora get the light login.
+  const dark = $derived(portalTheme.isGlass);
 
   let loginInput = $state("");
   let loginPassword = $state("");
@@ -90,8 +94,9 @@
 </svelte:head>
 
 <div
-  data-keep-dark
-  class="min-h-screen bg-[#070913] text-white flex flex-col justify-between relative overflow-hidden select-none"
+  data-keep-dark={dark ? '' : undefined}
+  class:dark={dark}
+  class="min-h-screen bg-[#F4F6FB] dark:bg-[#070913] text-slate-900 dark:text-white flex flex-col justify-between relative overflow-hidden select-none"
 >
   <!-- Holographic Glow Background -->
   <div
@@ -121,15 +126,15 @@
       </div>
       <div class="min-w-0">
         <div
-          class="font-black text-sm sm:text-base text-white tracking-tight flex items-center gap-1.5 min-w-0"
+          class="font-black text-sm sm:text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 min-w-0"
         >
           <span class="whitespace-nowrap">KAZI<span class="hidden sm:inline"> SUPERAPP</span></span>
           <span
-            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-500/20 text-violet-300 border border-violet-500/30 font-black shrink-0"
+            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 font-black shrink-0"
             >ADMIN</span
           >
         </div>
-        <div class="hidden sm:block text-[11px] text-slate-400 truncate">
+        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#94a3b8] truncate">
           {t('ui_admin_management_console')}
         </div>
       </div>
@@ -138,13 +143,13 @@
     <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
       <LanguageSwitcher
         variant="compact"
-        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-violet-300 shadow-sm shrink-0"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-slate-50 dark:!bg-white/[0.08] !border-slate-300 dark:!border-white/15 !text-slate-800 dark:!text-white hover:!bg-slate-100 dark:hover:!bg-white/[0.15] hover:!text-violet-700 dark:hover:!text-violet-300 shadow-sm shrink-0"
       />
       <a
         href="/"
-        class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-slate-50 dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#cbd5e1] font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
       >
-        <User class="w-3.5 h-3.5 text-violet-400 shrink-0" />
+        <User class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
         <span class="sm:hidden">Site</span>
         <span class="hidden sm:inline">{t('ui_back_to_site')}</span>
       </a>
@@ -156,53 +161,53 @@
     <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
       <!-- Left Showcase Panel -->
       <section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-bold">
-          <Crown class="w-3.5 h-3.5 text-violet-400" />
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-100 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 text-xs font-bold">
+          <Crown class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
           <span>{t('ui_enterprise_command_console')}</span>
         </div>
 
         <div class="space-y-3">
-          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
             {t('ui_orchestrate_platform_operations_fleet_merc')}
           </h2>
-          <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
+          <p class="text-sm sm:text-base text-slate-600 dark:text-[#cbd5e1]/90 leading-relaxed max-w-xl">
             {t('ui_monitor_live_orders_approve_merchant_onboa')}
           </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
-            <Sparkles class="w-5 h-5 text-violet-400" />
-            <div class="text-xs font-bold text-white">{t('ui_live_telemetry')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+          <div class="p-4 rounded-2xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+            <Sparkles class="w-5 h-5 text-violet-600 dark:text-violet-400" />
+            <div class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_live_telemetry')}</div>
+            <p class="text-[11px] text-slate-500 dark:text-[#94a3b8] leading-snug">
               {t('ui_real_time_orders_fleet_revenue_metrics')}
             </p>
           </div>
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
-            <ShieldCheck class="w-5 h-5 text-indigo-400" />
-            <div class="text-xs font-bold text-white">{t('ui_role_based_access')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+          <div class="p-4 rounded-2xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+            <ShieldCheck class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <div class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_role_based_access')}</div>
+            <p class="text-[11px] text-slate-500 dark:text-[#94a3b8] leading-snug">
               {t('ui_granular_permissions_full_audit_logs')}
             </p>
           </div>
-          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
-            <CheckCircle2 class="w-5 h-5 text-cyan-400" />
-            <div class="text-xs font-bold text-white">{t('ui_merchant_kyb')}</div>
-            <p class="text-[11px] text-slate-400 leading-snug">
+          <div class="p-4 rounded-2xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+            <CheckCircle2 class="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+            <div class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_merchant_kyb')}</div>
+            <p class="text-[11px] text-slate-500 dark:text-[#94a3b8] leading-snug">
               {t('ui_instant_store_review_compliance_tools')}
             </p>
           </div>
         </div>
 
-        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+        <div class="p-4 rounded-2xl bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Lock class="w-5 h-5" />
           </div>
           <div class="min-w-0">
-            <div class="text-xs font-bold text-white">
+            <div class="text-xs font-bold text-slate-900 dark:text-white">
               {t('ui_end_to_end_encrypted_session')}
             </div>
-            <div class="text-[11px] text-slate-400">
+            <div class="text-[11px] text-slate-500 dark:text-[#94a3b8]">
               {t('ui_protected_with_strict_audit_logging_and_ro')}
             </div>
           </div>
@@ -212,7 +217,7 @@
       <!-- Right Login Card -->
       <section class="lg:col-span-6 order-1 lg:order-2 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
         <div
-          class="bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden"
+          class="bg-white dark:bg-white/[0.04] backdrop-blur-2xl border border-slate-200 dark:border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden"
         >
           <div
             class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500"
@@ -220,15 +225,15 @@
 
           <div class="mb-6">
             <div
-              class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-bold mb-3"
+              class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 text-xs font-bold mb-3"
             >
-              <ShieldCheck class="w-3.5 h-3.5 text-violet-400" />
+              <ShieldCheck class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
               <span>{t('ui_secure_admin_control')}</span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
               {t('ui_administrator_login')}
             </h1>
-            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-[#94a3b8] mt-1.5 leading-relaxed">
               {t('ui_sign_in_with_your_administrator_credential')}
             </p>
           </div>
@@ -242,42 +247,42 @@
           >
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <Label for="admin-login-id" class="text-xs font-bold text-slate-300">
+                <Label for="admin-login-id" class="text-xs font-bold text-slate-700 dark:text-[#cbd5e1]">
                   {t('ui_admin_email_or_phone')}
                 </Label>
-                <span class="text-[10px] text-violet-400 font-medium">Super Admin / Staff</span>
+                <span class="text-[10px] text-violet-600 dark:text-violet-400 font-medium">Super Admin / Staff</span>
               </div>
               <div class="relative">
-                <KeyRound class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <KeyRound class="w-4 h-4 text-slate-500 dark:text-[#94a3b8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   id="admin-login-id"
                   bind:value={loginInput}
                   autocomplete="username"
                   type="text"
                   placeholder={t('ui_admin_kazi_com_or_01xxxxxxxxx')}
-                  class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
+                  class="h-12 pl-10 pr-4 rounded-xl bg-slate-50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.09] focus:bg-slate-100 dark:focus:bg-white/[0.09] border-slate-300 dark:border-white/15 text-slate-900 dark:text-white caret-slate-900 dark:caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
                 />
               </div>
             </div>
 
             <div class="space-y-1.5">
-              <Label for="admin-login-pass" class="text-xs font-bold text-slate-300">
+              <Label for="admin-login-pass" class="text-xs font-bold text-slate-700 dark:text-[#cbd5e1]">
                 {t('ui_password')}
               </Label>
               <div class="relative">
-                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock class="w-4 h-4 text-slate-500 dark:text-[#94a3b8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   id="admin-login-pass"
                   bind:value={loginPassword}
                   autocomplete="current-password"
                   type={showPassword ? "text" : "password"}
                   placeholder={t('ui_enter_admin_password')}
-                  class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
+                  class="h-12 pl-10 pr-11 rounded-xl bg-slate-50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.09] focus:bg-slate-100 dark:focus:bg-white/[0.09] border-slate-300 dark:border-white/15 text-slate-900 dark:text-white caret-slate-900 dark:caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
                 />
                 <button
                   type="button"
                   onclick={() => (showPassword = !showPassword)}
-                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
                   {#if showPassword}
                     <EyeOff class="w-4 h-4" />
@@ -304,30 +309,30 @@
           </form>
 
           <!-- Cross Role Login Switcher -->
-          <div class="mt-6 pt-5 border-t border-white/[0.08] space-y-2.5 text-center">
-            <p class="text-[11px] text-slate-400 font-semibold">
+          <div class="mt-6 pt-5 border-t border-slate-200 dark:border-white/[0.08] space-y-2.5 text-center">
+            <p class="text-[11px] text-slate-500 dark:text-[#94a3b8] font-semibold">
               {t('ui_switch_to_another_portal')}
             </p>
             <div class="flex items-center justify-center gap-2 flex-wrap">
               <a
                 href="/auth/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#cbd5e1] font-medium transition-all flex items-center gap-1.5"
               >
-                <User class="w-3.5 h-3.5 text-cyan-400" />
+                <User class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
                 <span>{t("customer_login")}</span>
               </a>
               <a
                 href="/merchant/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#cbd5e1] font-medium transition-all flex items-center gap-1.5"
               >
-                <Store class="w-3.5 h-3.5 text-amber-400" />
+                <Store class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>{t("merchant_kds")}</span>
               </a>
               <a
                 href="/rider/login"
-                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+                class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#cbd5e1] font-medium transition-all flex items-center gap-1.5"
               >
-                <Bike class="w-3.5 h-3.5 text-emerald-400" />
+                <Bike class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>{t("rider_express")}</span>
               </a>
             </div>

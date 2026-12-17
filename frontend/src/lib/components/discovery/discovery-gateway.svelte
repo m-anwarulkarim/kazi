@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { ArrowRight, Globe, PackageCheck } from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -19,16 +20,21 @@
 	let worldwide = $state<GatewayProduct[] | null>(null);
 	let collection = $state<{ items: GatewayProduct[]; total: number } | null>(null);
 
+	let globalSeq = 0;
+	let collectionSeq = 0;
+
 	// The last answer is shown at once and replaced when the fresh one arrives; a failed refresh keeps it.
 	$effect(() => {
 		const code = country.code;
 		if (!pictures) return;
+		const mine = ++globalSeq;
 		const key = railKey(['gateway-global', code]);
-		worldwide = readRail<GatewayProduct>(key) ?? worldwide;
+		const saved = readRail<GatewayProduct>(key);
+		if (saved) worldwide = saved;
 		api
 			.get<GatewayProduct[]>(`/restaurants/global-products?limit=24${code ? `&country=${code}` : ''}`)
 			.then((res) => {
-				if (!(res.success && Array.isArray(res.data))) return;
+				if (mine !== globalSeq || !(res.success && Array.isArray(res.data))) return;
 				worldwide = res.data;
 				writeRail(key, res.data);
 			})
@@ -37,16 +43,20 @@
 
 	$effect(() => {
 		if (!pictures) return;
+		const mine = ++collectionSeq;
 		const lat = roundCoord(userLocation.lat);
 		const lng = roundCoord(userLocation.lng);
 		const key = railKey(['gateway-collection', lat, lng]);
 		const saved = readRail<GatewayProduct>(key);
-		if (saved) collection = { items: saved, total: collection?.total ?? saved.length };
+		if (saved) {
+			const prevTotal = untrack(() => collection?.total);
+			collection = { items: saved, total: prevTotal ?? saved.length };
+		}
 		const params = new URLSearchParams({ lat, lng, limit: '12', offset: '0' });
 		api
 			.get<{ items: GatewayProduct[]; total: number }>(`/restaurants/collection/products?${params}`)
 			.then((res) => {
-				if (!(res.success && res.data)) return;
+				if (mine !== collectionSeq || !(res.success && res.data)) return;
 				collection = res.data;
 				writeRail(key, res.data.items);
 			})
