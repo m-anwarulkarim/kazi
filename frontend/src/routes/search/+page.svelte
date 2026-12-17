@@ -117,8 +117,20 @@
     return products.filter((p) => classifyClientMatchQuality(q, p) === "partial");
   });
 
+  const searchScope = $derived<'auto' | 'local' | 'global'>(
+    page.url.searchParams.get("scope") === "local"
+      ? "local"
+      : page.url.searchParams.get("scope") === "global"
+        ? "global"
+        : "auto"
+  );
+
   const shouldShowSourcing = $derived(
-    searched && submittedQuery.length >= 2 && strongProducts.length < 2
+    searchScope === "local"
+      ? false
+      : searchScope === "global"
+        ? searched && submittedQuery.length >= 2
+        : searched && submittedQuery.length >= 2 && strongProducts.length < 2
   );
   let sourcingLoading = $state(false);
   let sourcingCount = $state(0);
@@ -966,8 +978,35 @@
         </div>
       {/snippet}
 
-      <!-- Products Results (Priority: 1. Strong/Exact Local -> 2. KAZI Verified Sourcing -> 3. Related Local) -->
+      <!-- Products Results (Honors ?scope=local | ?scope=global | auto) -->
       {#if activeTab === "products"}
+        {#if searchScope !== "auto"}
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs font-semibold {searchScope === 'global'
+            ? 'border-indigo-200 bg-indigo-50/70 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-200'
+            : 'border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200'}">
+            <span>
+              {searchScope === "global"
+                ? "Global Photo Sourcing Mode — Showing verified global supplier matches first"
+                : "Local Express Mode — Showing only local instant-delivery stores & products"}
+            </span>
+            <a href={`/search?q=${encodeURIComponent(submittedQuery || query)}`} class="underline font-bold hover:opacity-80">
+              Switch to Auto Concierge
+            </a>
+          </div>
+        {/if}
+
+        {#if searchScope === "global" && shouldShowSourcing}
+          <CustomerSourcingCards
+            query={submittedQuery}
+            countryCode={country.code}
+            refreshKey={sourcingRefreshKey}
+            onStateChange={(st) => {
+              sourcingLoading = st.loading;
+              sourcingCount = st.count;
+            }}
+          />
+        {/if}
+
         {#if strongProducts.length > 0}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {#each strongProducts as p (p.id)}
@@ -976,7 +1015,7 @@
           </div>
         {/if}
 
-        {#if shouldShowSourcing}
+        {#if searchScope !== "global" && shouldShowSourcing}
           <CustomerSourcingCards
             query={submittedQuery}
             countryCode={country.code}

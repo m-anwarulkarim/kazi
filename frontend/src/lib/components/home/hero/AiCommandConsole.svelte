@@ -244,7 +244,11 @@
 						? 'Analyzing photo with KAZI AI...'
 						: draggingFile
 							? 'Drop product photo to source globally...'
-							: 'Ask anything, speak, or drop a product photo...'}
+							: scope === 'local'
+								? 'Search nearby food, groceries & express local stores...'
+								: scope === 'global'
+									? 'Drop a product photo or type any item to source globally...'
+									: 'Ask anything, speak, or drop a product photo...'}
 					class="flex-1 min-w-0 bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm sm:text-[15px] font-medium outline-none"
 				/>
 
