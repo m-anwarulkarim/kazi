@@ -10,6 +10,7 @@
 	import AdminSourcingXRayPanel from './_components/AdminSourcingXRayPanel.svelte';
 	import SupplierBankPanel from './_components/SupplierBankPanel.svelte';
 	import QuotationNegotiationPanel from '$lib/components/sourcing/QuotationNegotiationPanel.svelte';
+	import AdminImportCardSourceBar from '$lib/components/sourcing/AdminImportCardSourceBar.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -593,7 +594,7 @@
 	let importQuoteDrafts = $state<Record<string, ImportQuoteDraft>>({});
 
 	// Concierge & B2B Order Desk state
-	let conciergeFilter = $state<string>('all');
+	let conciergeFilter = $state<string>('active');
 	let orderKindFilter = $state<OrderKindFilter>('all');
 	let conciergeOrders = $state<AdminConciergeOrder[]>([]);
 	let activeConciergeCount = $state<number>(0);
@@ -1463,7 +1464,7 @@
 		void loadAll();
 		void loadHealth();
 		void loadImports('pending_review');
-		void loadConciergeOrders('all');
+		void loadConciergeOrders('active');
 		void loadSupplierScrutinySummary();
 	});
 
@@ -2913,6 +2914,18 @@
 												<span>Delivery: <strong class="font-mono text-slate-800 dark:text-slate-100">{fmtMinor(imp.delivery_charge_minor, imp.currency)}</strong></span>
 											{/if}
 										</div>
+										<AdminImportCardSourceBar
+											variant="header"
+											importId={imp.id}
+											title={imp.name}
+											merchantId={imp.merchant_id}
+											merchantName={imp.merchant_name}
+											merchantPhone={(imp as any).merchant_phone || ''}
+											sourceDomain={imp.source_domain}
+											sourceUrl={imp.source_url}
+											deliveryPriceUnconfirmed={Boolean((imp as any).delivery_price_unconfirmed)}
+											linkedOrderId={(imp as any).linked_order_id || ''}
+										/>
 										<div class="flex flex-wrap items-center gap-2 pt-0.5">
 											{#if imp.source_url}
 												<a href={imp.source_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:underline">
@@ -3010,6 +3023,22 @@
 
 							{#if canEdit && expandedImportQuoteId === imp.id && importQuoteDrafts[imp.id]}
 								{@const draft = importQuoteDrafts[imp.id]}
+								<AdminImportCardSourceBar
+									variant="quote_xray"
+									importId={imp.id}
+									title={imp.name}
+									imageUrl={thumbSrc}
+									currency={imp.currency}
+									merchantId={imp.merchant_id}
+									merchantName={imp.merchant_name}
+									merchantPhone={(imp as any).merchant_phone || ''}
+									sourceDomain={imp.source_domain}
+									sourceUrl={imp.source_url}
+									deliveryPriceUnconfirmed={Boolean((imp as any).delivery_price_unconfirmed)}
+									supplierXRay={(imp as any).supplier_xray || null}
+									linkedOrderId={(imp as any).linked_order_id || ''}
+									onUpdated={() => loadImports()}
+								/>
 								<div class="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
 									<div class="flex items-center justify-between">
 										<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -3116,7 +3145,7 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-1.5">
-				{#each (['all', 'quoted', 'advance_paid', 'purchasing', 'inbound_transit', 'arrived_hub', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'] as const) as st}
+				{#each (['active', 'all', 'quoted', 'advance_paid', 'purchasing', 'inbound_transit', 'arrived_hub', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'] as const) as st}
 					<button
 						type="button"
 						onclick={() => {
@@ -3145,7 +3174,8 @@
 			{:else}
 				<div class="space-y-3.5">
 					{#each conciergeOrders as ord (ord.id)}
-						<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4 shadow-2xs">
+						{@const isClosedOrder = ord.status === 'cancelled' || ord.status === 'refunded'}
+						<div class="rounded-2xl border p-4 sm:p-5 space-y-4 shadow-2xs {isClosedOrder ? 'border-rose-200/70 dark:border-rose-900/40 bg-slate-50/80 dark:bg-slate-900/60 opacity-85' : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'}">
 							<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 								<div class="flex gap-3 min-w-0">
 									{#if ord.image_url}
@@ -3196,6 +3226,19 @@
 											{/if}
 										</div>
 										<p class="text-sm font-black text-slate-900 dark:text-white">{ord.title} × {ord.quantity}</p>
+										<AdminImportCardSourceBar
+											variant="header"
+											importId={ord.id}
+											orderCode={ord.order_code}
+											title={ord.title}
+											merchantId={ord.merchant_id || ''}
+											merchantName={ord.merchant_name || ''}
+											merchantPhone={(ord as any).vendor_phone || ''}
+											sourceDomain={ord.source_domain}
+											sourceUrl={ord.source_url}
+											deliveryPriceUnconfirmed={Boolean((ord as any).delivery_price_unconfirmed)}
+											linkedOrderId={ord.id}
+										/>
 										{#if ord.merchant_name}
 											<p class="text-xs text-slate-600 dark:text-slate-300">
 												Merchant: <strong class="text-slate-900 dark:text-white">{ord.merchant_name}</strong>
@@ -3274,7 +3317,7 @@
 										total_price_minor: ord.total_price_minor,
 										notes: ord.notes || ord.delivery_notes
 									}}
-									onEditQuote={canEdit ? () => toggleOrderQuoteEditor(ord) : undefined}
+									onEditQuote={canEdit && !isClosedOrder ? () => toggleOrderQuoteEditor(ord) : undefined}
 								/>
 							{/if}
 
@@ -3314,38 +3357,44 @@
 									<!-- Quote Editor Toggle + Quick Advance Action -->
 									<div class="space-y-1.5">
 										<span class="block text-[10px] font-bold uppercase text-slate-400">Quotation &amp; Pricing</span>
-										<div class="flex flex-wrap gap-1.5">
-											<Button
-												type="button"
-												size="sm"
-												variant="outline"
-												onclick={() => toggleOrderQuoteEditor(ord)}
-												class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold gap-1 cursor-pointer"
-											>
-												<SlidersHorizontal class="h-3.5 w-3.5" />
-												<span>Edit Quote</span>
-												{#if expandedOrderQuoteId === ord.id}
-													<ChevronUp class="h-3.5 w-3.5" />
-												{:else}
-													<ChevronDown class="h-3.5 w-3.5" />
-												{/if}
-											</Button>
-											{#if ord.advance_paid_minor < ord.advance_required_minor}
+										{#if isClosedOrder}
+											<p class="text-xs font-semibold text-rose-600 dark:text-rose-400 py-1">
+												Order is {ord.status.replace(/_/g, ' ')} — quoting &amp; payment actions locked.
+											</p>
+										{:else}
+											<div class="flex flex-wrap gap-1.5">
 												<Button
 													type="button"
 													size="sm"
 													variant="outline"
-													disabled={actingOrderId === ord.id}
-													onclick={() => {
-														statusDrafts[ord.id] = 'advance_paid';
-														void saveConciergeOrderStatus(ord, true);
-													}}
-													class="h-8 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold cursor-pointer"
+													onclick={() => toggleOrderQuoteEditor(ord)}
+													class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold gap-1 cursor-pointer"
 												>
-													Mark Advance Paid
+													<SlidersHorizontal class="h-3.5 w-3.5" />
+													<span>Edit Quote</span>
+													{#if expandedOrderQuoteId === ord.id}
+														<ChevronUp class="h-3.5 w-3.5" />
+													{:else}
+														<ChevronDown class="h-3.5 w-3.5" />
+													{/if}
 												</Button>
-											{/if}
-										</div>
+												{#if ord.status !== 'delivered' && ord.advance_paid_minor < ord.advance_required_minor}
+													<Button
+														type="button"
+														size="sm"
+														variant="outline"
+														disabled={actingOrderId === ord.id}
+														onclick={() => {
+															statusDrafts[ord.id] = 'advance_paid';
+															void saveConciergeOrderStatus(ord, true);
+														}}
+														class="h-8 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold cursor-pointer"
+													>
+														Mark Advance Paid
+													</Button>
+												{/if}
+											</div>
+										{/if}
 									</div>
 
 									<!-- Assign KAZI Rider -->
@@ -3353,35 +3402,41 @@
 										<span class="block text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
 											<Bike class="h-3 w-3" /> Assign KAZI Rider (at Hub)
 										</span>
-										<div class="flex gap-1.5">
-											<Select.Root
-												type="single"
-												value={riderDrafts[ord.id] || ''}
-												onValueChange={(v) => (riderDrafts[ord.id] = v)}
-											>
-												<Select.Trigger class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
-													{riders.find((r) => r.id === riderDrafts[ord.id])?.full_name || 'Select Rider...'}
-												</Select.Trigger>
-												<Select.Content>
-													<Select.Item value="" label="Select Rider...">Select Rider...</Select.Item>
-													{#each riders as r (r.id)}
-														<Select.Item value={r.id} label={`${r.full_name}${r.phone ? ` (${r.phone})` : ''}`}>
-															{r.full_name} {r.phone ? `(${r.phone})` : ''}
-														</Select.Item>
-													{/each}
-												</Select.Content>
-											</Select.Root>
-											<Button
-												type="button"
-												size="sm"
-												variant="outline"
-												disabled={actingOrderId === ord.id}
-												onclick={() => assignConciergeRider(ord)}
-												class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold shrink-0 cursor-pointer"
-											>
-												Assign
-											</Button>
-										</div>
+										{#if isClosedOrder || ord.status === 'delivered'}
+											<p class="text-xs font-medium text-slate-400 py-1">
+												Rider assignment disabled ({ord.status.replace(/_/g, ' ')}).
+											</p>
+										{:else}
+											<div class="flex gap-1.5">
+												<Select.Root
+													type="single"
+													value={riderDrafts[ord.id] || ''}
+													onValueChange={(v) => (riderDrafts[ord.id] = v)}
+												>
+													<Select.Trigger class="h-8 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+														{riders.find((r) => r.id === riderDrafts[ord.id])?.full_name || 'Select Rider...'}
+													</Select.Trigger>
+													<Select.Content>
+														<Select.Item value="" label="Select Rider...">Select Rider...</Select.Item>
+														{#each riders as r (r.id)}
+															<Select.Item value={r.id} label={`${r.full_name}${r.phone ? ` (${r.phone})` : ''}`}>
+																{r.full_name} {r.phone ? `(${r.phone})` : ''}
+															</Select.Item>
+														{/each}
+													</Select.Content>
+												</Select.Root>
+												<Button
+													type="button"
+													size="sm"
+													variant="outline"
+													disabled={actingOrderId === ord.id}
+													onclick={() => assignConciergeRider(ord)}
+													class="h-8 rounded-lg border-indigo-200 text-[#5B4DFF] hover:bg-indigo-50 text-xs font-bold shrink-0 cursor-pointer"
+												>
+													Assign
+												</Button>
+											</div>
+										{/if}
 										{#if ord.rider_name}
 											<p class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
 												Assigned: {ord.rider_name} {ord.rider_phone ? `(${ord.rider_phone})` : ''}
@@ -3390,7 +3445,7 @@
 									</div>
 								</div>
 
-								{#if expandedOrderQuoteId === ord.id && orderQuoteDrafts[ord.id]}
+								{#if !isClosedOrder && expandedOrderQuoteId === ord.id && orderQuoteDrafts[ord.id]}
 									{@const draft = orderQuoteDrafts[ord.id]}
 									<QuotationNegotiationPanel
 										role="admin"
