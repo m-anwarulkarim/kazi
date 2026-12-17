@@ -41,6 +41,9 @@
 		HeartPulse,
 		Briefcase,
 		Bike,
+		UtensilsCrossed,
+		LayoutGrid,
+		PlayCircle,
 	} from 'lucide-svelte';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import type { Locale } from '$lib/i18n/index.svelte.js';
@@ -48,11 +51,22 @@
 	let showLocationModal = $state(false);
 	let isMobileMenuOpen = $state(false);
 	let isServicesOpen = $state(false);
+	let isUtilityMenuOpen = $state(false);
 
 	function closeAll() {
 		isMobileMenuOpen = false;
 		isServicesOpen = false;
+		isUtilityMenuOpen = false;
 	}
+
+	const locationPillLabel = $derived.by(() => {
+		const area = (userLocation.areaName || '').trim();
+		const cc = (country.code || '').toUpperCase();
+		if (area && cc) return `${area}, ${cc === 'GB' ? 'UK' : cc}`;
+		if (area) return area;
+		if (country.current?.name) return `${country.current.name}`;
+		return t('select_delivery_location') || 'Select Location';
+	});
 
 	const LANGUAGES: { code: Locale; label: string; short: string }[] = [
 		{ code: 'en', label: 'English', short: 'EN' },
@@ -100,6 +114,7 @@
 			if (isServicesOpen) isServicesOpen = false;
 			if (isMobileMenuOpen) isMobileMenuOpen = false;
 			if (isLangOpen) isLangOpen = false;
+			if (isUtilityMenuOpen) isUtilityMenuOpen = false;
 		}
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -139,149 +154,151 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<!-- 1. Top Navbar Header (Dual Mode: Crisp Classic Light | Obsidian-Emerald Dark) -->
-<header class="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white transition-colors print:hidden">
+<!-- 1. Top Navbar Header (Pixel-Faithful AI Vibe Minimalist Nav — Light + Dark Parity) -->
+<header class="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#060D14]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 text-slate-900 dark:text-white transition-colors print:hidden">
 	<div class="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
-		<!-- Left: KAZI Brand Logo + Horizontal Primary Nav Links -->
-		<div class="flex items-center gap-4 lg:gap-8 shrink-0">
-			<!-- KAZI Brand Logo -->
-			<a href="/" onclick={closeAll} class="flex items-center gap-2 group shrink-0">
-				<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 dark:from-[#00EB79] dark:to-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center shadow-sm shadow-[#5B4DFF]/25 dark:shadow-[#00EB79]/25 group-hover:scale-105 transition-transform">
-					<Flame class="w-4.5 h-4.5 stroke-[2.5]" />
-				</div>
-				<span class="text-xl font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79] leading-none shrink-0">
+		<!-- Left: KAZI AI Brand + Location Pill + 3 Primary Links (Food, Rides, All Services) -->
+		<div class="flex items-center gap-2.5 sm:gap-4 lg:gap-5 min-w-0">
+			<!-- KAZI AI Brand Lockup -->
+			<a href="/" onclick={closeAll} class="flex items-center gap-1.5 group shrink-0">
+				<span class="text-xl font-black tracking-tight text-slate-900 dark:text-white leading-none">
 					KAZI
+				</span>
+				<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 text-white text-[11px] font-extrabold tracking-wide shadow-[0_2px_10px_rgba(99,102,241,0.32)] group-hover:scale-105 transition-transform">
+					AI
 				</span>
 			</a>
 
-			<!-- Primary Desktop Links -->
-			<nav class="hidden lg:flex items-center gap-1 text-[14px] font-semibold" aria-label="Primary Navigation">
-				<a
-					href="/rides"
-					onclick={() => (isServicesOpen = false)}
-					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isRidesActive
-						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
-						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+			<!-- Location Selector Pill with Live Emerald Dot -->
+			{#if !page.url.pathname.startsWith('/merchant/register') && !page.url.pathname.startsWith('/merchant/login') && !page.url.pathname.startsWith('/auth/')}
+				<button
+					type="button"
+					onclick={() => {
+						isServicesOpen = false;
+						isUtilityMenuOpen = false;
+						showLocationModal = true;
+					}}
+					title={locationPillLabel}
+					class="relative inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all cursor-pointer shrink-0 max-w-[155px] sm:max-w-[200px]"
 				>
-					{t('rides')}
-				</a>
+					<MapPin class="w-3.5 h-3.5 text-slate-500 dark:text-emerald-400 shrink-0" />
+					<span class="truncate">{locationPillLabel}</span>
+					<ChevronDown class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+					<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#060D14]"></span>
+				</button>
+			{/if}
 
+			<!-- Primary Desktop Links: Food, Rides, All Services -->
+			<nav class="hidden lg:flex items-center gap-1 text-[13px] font-semibold" aria-label="Primary Navigation">
 				<a
 					href="/food"
-					onclick={() => (isServicesOpen = false)}
-					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isFoodActive
-						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
-						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+					onclick={closeAll}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isFoodActive
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
 				>
-					{t('food')}
+					<UtensilsCrossed class="w-3.5 h-3.5" />
+					<span>{t('food')}</span>
 				</a>
 
 				<a
-					href="/turbo-mart"
-					onclick={() => (isServicesOpen = false)}
-					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isMartActive
-						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
-						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+					href="/rides"
+					onclick={closeAll}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap {isRidesActive
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
 				>
-					{t('turbo_mart')}
+					<Car class="w-3.5 h-3.5" />
+					<span>{t('rides')}</span>
 				</a>
 
 				<!-- All Services Mega-Menu Trigger -->
 				<button
 					type="button"
-					onclick={() => (isServicesOpen = !isServicesOpen)}
+					onclick={() => {
+						isUtilityMenuOpen = false;
+						isServicesOpen = !isServicesOpen;
+					}}
 					aria-expanded={isServicesOpen}
-					class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap {isServicesOpen
-						? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-[#0C3D2E] dark:text-white'
-						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-white/5'}"
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap {isServicesOpen
+						? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70'}"
 				>
-					<Layers class="w-4 h-4 {isServicesOpen ? 'text-[#5B4DFF] dark:text-[#00EB79]' : 'text-slate-500 dark:text-white/80'}" />
+					<LayoutGrid class="w-3.5 h-3.5" />
 					<span>{t('all_services')}</span>
-					{#if isServicesOpen}
-						<ChevronUp class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-white/90" />
-					{:else}
-						<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
-					{/if}
 				</button>
 			</nav>
 		</div>
 
-		<!-- Right: Utility Icons + Get App / AI Pill + Sign In Button + Location + Theme + Language -->
-		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-			<!-- Search Trigger (Ctrl K - Desktop/Tablet) -->
-			<button
-				type="button"
-				onclick={() => {
-					isServicesOpen = false;
-					searchModal.open();
-				}}
-				title="{t('search')} (Ctrl+K)"
-				aria-label={t('search')}
-				class="hidden sm:inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-			>
-				<Search class="w-4 h-4" />
-			</button>
-
-			<!-- Active Group Order Live Pill -->
+		<!-- Right: Order Food Pill + Reels Pill + Sign In + Circular Account/Preferences Button -->
+		<div class="flex items-center gap-2 shrink-0">
+			<!-- Active Group Order Live Pill (only when active) -->
 			{#if groupOrder.savedSession}
 				<a
 					href="/group-orders/{groupOrder.savedSession.groupId}"
-					onclick={() => (isServicesOpen = false)}
+					onclick={closeAll}
 					title={t('ui_active_group_order')}
-					class="inline-flex relative items-center gap-1.5 px-2.5 h-9 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-[#00EB79] text-xs font-black transition-all shrink-0"
+					class="inline-flex relative items-center gap-1.5 px-2.5 h-9 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shrink-0"
 				>
-					<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping absolute top-1.5 left-1.5 opacity-75"></span>
-					<Users class="w-3.5 h-3.5 relative z-10" />
-					<span class="hidden sm:inline">{t('ui_group')}</span>
-					<span class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black leading-none">
+					<Users class="w-3.5 h-3.5" />
+					<span class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black leading-none">
 						{formatNumber(groupOrder.savedSession.itemCount ?? 0)}
 					</span>
 				</a>
 			{/if}
 
-			<!-- Cart Trigger (Desktop) -->
+			<!-- Order Food Soft Emerald Pill -->
 			<a
-				href="/cart"
-				onclick={() => (isServicesOpen = false)}
-				title={t('cart')}
-				aria-label={t('cart')}
-				class="hidden sm:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors shrink-0"
+				href="/food"
+				onclick={closeAll}
+				class="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 px-3.5 py-1.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-[0_2px_10px_-4px_rgba(16,185,129,0.28)] transition-all whitespace-nowrap shrink-0"
 			>
-				<ShoppingBag class="w-4 h-4" />
-				{#if cart.totalCount > 0}
-					<span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] text-[10px] font-black flex items-center justify-center shadow-xs">
-						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
-					</span>
-				{/if}
+				<UtensilsCrossed class="w-3.5 h-3.5" />
+				<span>{t('order_food') || 'Order Food'}</span>
 			</a>
 
-			<!-- Notifications Bell (Desktop, when logged in) -->
+			<!-- Reels Crisp White Pill -->
+			<a
+				href="/reels"
+				onclick={closeAll}
+				class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all whitespace-nowrap shrink-0"
+			>
+				<PlayCircle class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+				<span>Reels</span>
+			</a>
+
+			<!-- Cart Badge (shown cleanly when items exist in cart) -->
+			{#if cart.totalCount > 0}
+				<a
+					href="/cart"
+					onclick={closeAll}
+					title={t('cart')}
+					aria-label={t('cart')}
+					class="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
+				>
+					<ShoppingBag class="w-4 h-4" />
+					<span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">
+						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
+					</span>
+				</a>
+			{/if}
+
+			<!-- Notifications Bell (when logged in) -->
 			{#if auth.isLoggedIn}
 				<div class="hidden md:inline-flex">
 					<NotificationBell
-						buttonClass="text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10"
+						buttonClass="text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800"
 					/>
 				</div>
 			{/if}
 
-			<!-- Accent Pill CTA -->
-			<a
-				href="/ai/assistant"
-				onclick={() => (isServicesOpen = false)}
-				class="hidden xl:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF]/10 hover:bg-[#5B4DFF]/15 text-[#5B4DFF] dark:bg-[#0B3828] dark:hover:bg-[#104C37] dark:text-[#00EB79] text-[13px] font-bold transition-colors whitespace-nowrap shrink-0"
-			>
-				<Sparkles class="w-3.5 h-3.5" />
-				<span>AI</span>
-			</a>
-
-			<!-- Primary Pill CTA: Sign In / Account -->
+			<!-- Primary Dark Sign In / Profile Button -->
 			{#if auth.isLoggedIn}
 				<a
 					href="/profile"
-					onclick={() => (isServicesOpen = false)}
-					class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
+					onclick={closeAll}
+					class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
 				>
-					<User class="w-3.5 h-3.5 text-white dark:text-[#071913]" />
 					<span class="max-w-[90px] truncate">
 						{auth.user?.full_name?.split(' ')[0] || t('profile')}
 					</span>
@@ -289,105 +306,90 @@
 			{:else}
 				<a
 					href="/auth/login"
-					onclick={() => (isServicesOpen = false)}
-					class="hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
+					onclick={closeAll}
+					class="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
 				>
 					{t('sign_in')}
 				</a>
 			{/if}
 
-			<!-- Delivery Location Selector (hidden on merchant/auth signup routes where CountrySwitcher already handles market selection) -->
-			{#if !page.url.pathname.startsWith('/merchant/register') && !page.url.pathname.startsWith('/merchant/login') && !page.url.pathname.startsWith('/auth/')}
+			<!-- Circular Account / Preferences (Theme, Country, Language, Cart) Button -->
+			<div class="relative shrink-0">
 				<button
 					type="button"
 					onclick={() => {
 						isServicesOpen = false;
-						showLocationModal = true;
+						isUtilityMenuOpen = !isUtilityMenuOpen;
 					}}
-					title={userLocation.areaName || (t('select_delivery_location'))}
-					class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+					aria-expanded={isUtilityMenuOpen}
+					aria-label="Account, Theme & Preferences"
+					title="Account, Theme, Country & Language"
+					class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 shadow-2xs transition-colors cursor-pointer"
 				>
-					<MapPin class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-					<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[100px] truncate">
-						{userLocation.areaName || (t('select_delivery_location'))}
-					</span>
-					<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
+					<User class="w-4 h-4" />
 				</button>
-			{/if}
 
-			<!-- Theme switcher: one button, all themes in a hover/click popover -->
-			<PublicThemeSwitcher class="hidden lg:block" />
-
-			<!-- Active Market / Country Switcher (BD / GB / US) -->
-			<div class="hidden md:inline-flex items-center">
-				<CountrySwitcher />
-			</div>
-
-			<!-- Global Currency & Accessibility Center -->
-			<a
-				href="/global"
-				title="Currency, RTL, Offline PWA & Accessibility"
-				aria-label="Global Currency & Accessibility Settings"
-				class="hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/15 text-[11px] font-extrabold text-slate-700 dark:text-white/90 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0"
-			>
-				<span>{i18n.currency}</span>
-			</a>
-
-			<!-- Language picker: hover (or click/tap) to open, pick a language -->
-			<div
-				class="relative shrink-0"
-				role="presentation"
-				onmouseenter={openLangMenu}
-				onmouseleave={closeLangMenuSoon}
-				onfocusin={openLangMenu}
-				onfocusout={closeLangMenuSoon}
-			>
-				<button
-					type="button"
-					onclick={() => (isLangOpen = !isLangOpen)}
-					aria-haspopup="listbox"
-					aria-expanded={isLangOpen}
-					aria-label="Select language"
-					class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer"
-				>
-					<Globe class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-white/85" />
-					<span class="font-bold tracking-wide">{LANGUAGES.find((l) => l.code === i18n.locale)?.short ?? 'EN'}</span>
-				</button>
-				{#if isLangOpen}
-					<ul
-						role="listbox"
-						aria-label="Language"
-						class="absolute end-0 top-full mt-1 z-50 min-w-36 py-1 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-white/15 dark:bg-[#0b1f1a]"
-					>
-						{#each LANGUAGES as lang (lang.code)}
-							<li role="option" aria-selected={i18n.locale === lang.code}>
-								<button
-									type="button"
-									onclick={() => selectLanguage(lang.code)}
-									class="w-full flex items-center justify-between gap-3 px-3 py-2 text-[13px] font-semibold text-start cursor-pointer transition-colors {i18n.locale === lang.code
-										? 'text-[#5B4DFF] bg-slate-100 dark:text-[#00EB79] dark:bg-white/10'
-										: 'text-slate-700 hover:bg-slate-100 dark:text-white/90 dark:hover:bg-white/10'}"
-								>
-									<span>{lang.label}</span>
-									{#if i18n.locale === lang.code}<Check class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{/if}
-								</button>
-							</li>
-						{/each}
-					</ul>
+				{#if isUtilityMenuOpen}
+					<button
+						type="button"
+						aria-label="Close preferences menu"
+						onclick={() => (isUtilityMenuOpen = false)}
+						class="fixed inset-0 z-40 cursor-default"
+					></button>
+					<div class="absolute right-0 top-full mt-2 z-50 w-64 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xl space-y-3">
+						<div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+							<span class="text-xs font-bold text-slate-500 dark:text-slate-400">Appearance</span>
+							<PublicThemeSwitcher />
+						</div>
+						<div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+							<span class="text-xs font-bold text-slate-500 dark:text-slate-400">Market</span>
+							<CountrySwitcher />
+						</div>
+						<div class="space-y-1.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+							<span class="text-xs font-bold text-slate-500 dark:text-slate-400">Language</span>
+							<div class="grid grid-cols-2 gap-1">
+								{#each LANGUAGES as lang (lang.code)}
+									<button
+										type="button"
+										onclick={() => selectLanguage(lang.code)}
+										class="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer {i18n.locale === lang.code
+											? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+											: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+									>
+										<span>{lang.label}</span>
+										{#if i18n.locale === lang.code}<Check class="w-3 h-3" />{/if}
+									</button>
+								{/each}
+							</div>
+						</div>
+						<div class="flex flex-col gap-1">
+							<a href="/cart" onclick={closeAll} class="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+								<span class="inline-flex items-center gap-2"><ShoppingBag class="w-3.5 h-3.5" /> {t('cart')}</span>
+								{#if cart.totalCount > 0}<span class="font-bold text-emerald-600">{formatNumber(cart.totalCount)}</span>{/if}
+							</a>
+							<a href={auth.isLoggedIn ? '/profile' : '/auth/login'} onclick={closeAll} class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+								<User class="w-3.5 h-3.5" />
+								<span>{auth.isLoggedIn ? t('profile') : t('sign_in')}</span>
+							</a>
+						</div>
+					</div>
 				{/if}
 			</div>
 
 			<!-- Mobile Hamburger Trigger (< lg) -->
 			<button
 				type="button"
-				onclick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
-				class="lg:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+				onclick={() => {
+					isUtilityMenuOpen = false;
+					isMobileMenuOpen = !isMobileMenuOpen;
+				}}
+				class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200/90 dark:border-slate-700 text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
 				aria-label="Toggle navigation menu"
 			>
 				{#if isMobileMenuOpen}
-					<X class="w-5 h-5" />
+					<X class="w-4 h-4" />
 				{:else}
-					<Menu class="w-5 h-5" />
+					<Menu class="w-4 h-4" />
 				{/if}
 			</button>
 		</div>
