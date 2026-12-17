@@ -222,29 +222,31 @@ func (h *Handler) loadFallbackShowcaseItems(countryCode string) []HeroShowcaseIt
 	cc := strings.ToUpper(strings.TrimSpace(countryCode))
 	if cc != "" && cc != "ALL" {
 		_ = h.db.Raw(`
-			SELECT p.id::text, p.name, COALESCE(NULLIF(p.image_url, ''), '') AS image_url,
+			SELECT p.id::text, p.name, COALESCE(p.image_urls[1], '') AS image_url,
 				   m.id::text AS merchant_id, COALESCE(m.slug, '') AS merchant_slug, COALESCE(m.business_name, '') AS merchant_name
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
 			LEFT JOIN countries c ON c.id = m.country_id
 			WHERE p.deleted_at IS NULL AND p.is_available = true
 			  AND m.deleted_at IS NULL AND m.status = 'active'
-			  AND COALESCE(p.image_url, '') <> ''
+			  AND array_length(p.image_urls, 1) >= 1
+			  AND COALESCE(p.image_urls[1], '') <> ''
 			  AND (UPPER(COALESCE(c.code, '')) = ? OR m.country_id IS NULL)
-			ORDER BY p.is_popular DESC, p.created_at DESC
+			ORDER BY p.is_featured DESC, p.created_at DESC
 			LIMIT 6
 		`, cc).Scan(&rows).Error
 	}
 	if len(rows) == 0 {
 		_ = h.db.Raw(`
-			SELECT p.id::text, p.name, COALESCE(NULLIF(p.image_url, ''), '') AS image_url,
+			SELECT p.id::text, p.name, COALESCE(p.image_urls[1], '') AS image_url,
 				   m.id::text AS merchant_id, COALESCE(m.slug, '') AS merchant_slug, COALESCE(m.business_name, '') AS merchant_name
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
 			WHERE p.deleted_at IS NULL AND p.is_available = true
 			  AND m.deleted_at IS NULL AND m.status = 'active'
-			  AND COALESCE(p.image_url, '') <> ''
-			ORDER BY p.is_popular DESC, p.created_at DESC
+			  AND array_length(p.image_urls, 1) >= 1
+			  AND COALESCE(p.image_urls[1], '') <> ''
+			ORDER BY p.is_featured DESC, p.created_at DESC
 			LIMIT 6
 		`).Scan(&rows).Error
 	}

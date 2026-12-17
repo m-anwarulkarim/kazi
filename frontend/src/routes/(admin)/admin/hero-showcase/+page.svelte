@@ -96,7 +96,9 @@
 				const q = encodeURIComponent(searchTerm.trim());
 				const res = await api.get<any>(`/admin/products?limit=8${q ? `&q=${q}` : ''}`);
 				const list = Array.isArray(res.data) ? res.data : res.data?.products || res.data?.items || [];
-				productHits = list.filter((p: any) => p.image_url);
+				productHits = list
+					.map((p: any) => ({ ...p, _thumb: (Array.isArray(p.image_urls) ? p.image_urls[0] : '') || p.image_url || '' }))
+					.filter((p: any) => Boolean(p._thumb));
 			} else if (pickerTab === 'category') {
 				const res = await api.get<any[]>('/restaurants/product-categories?business_type=food&tree=1');
 				const all = Array.isArray(res.data) ? res.data : [];
@@ -119,7 +121,7 @@
 			kind: 'product',
 			title: p.name || 'Featured Item',
 			subtitle: p.merchant_name || '',
-			image_url: p.image_url,
+			image_url: p._thumb || (Array.isArray(p.image_urls) ? p.image_urls[0] : '') || p.image_url || '',
 			href: slugOrId ? `/restaurants/${slugOrId}` : `/search?q=${encodeURIComponent(p.name || '')}`,
 			country_code: customCountry,
 			active: true
@@ -336,7 +338,7 @@
 						{#if pickerTab === 'product'}
 							{#each productHits as p}
 								<div class="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-									<img src={mediaUrl(p.image_url)} alt={p.name} class="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" />
+									<img src={mediaUrl(p._thumb)} alt={p.name} class="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" />
 									<div class="min-w-0 flex-1">
 										<div class="text-xs font-bold truncate text-slate-800 dark:text-white">{p.name}</div>
 										<div class="text-[10px] text-slate-400 truncate">{p.merchant_name || 'Store'}</div>
