@@ -95,29 +95,6 @@
 	aria-label="KAZI AI Concierge Hero"
 	class="relative w-full overflow-hidden bg-[#FAFBFE] dark:bg-[#060D14] border-b border-slate-200/70 dark:border-slate-800/80 py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8"
 >
-	<!-- Layer 0: Subtle Holistic SuperApp Overhead Flat-Lay Backdrop -->
-	<div aria-hidden="true" class="pointer-events-none select-none absolute inset-0 overflow-hidden">
-		<img
-			src="/images/hero-superapp-bg.webp"
-			alt=""
-			decoding="async"
-			fetchpriority="high"
-			class="w-full h-full object-cover object-center opacity-[0.08] sm:opacity-[0.15] lg:opacity-[0.17] blur-[1px] saturate-[0.72] dark:opacity-[0.07] dark:mix-blend-luminosity"
-		/>
-		<!-- Light Mode Center Safe-Zone Radial Mask (Whisper-Soft Editorial Veil) -->
-		<div
-			class="absolute inset-0 dark:hidden"
-			style="background: radial-gradient(ellipse 56% 72% at 50% 48%, rgba(248,250,252,0.98) 30%, rgba(248,250,252,0.74) 70%, rgba(248,250,252,0.46) 100%);"
-		></div>
-		<!-- Dark Mode Center Safe-Zone Radial Mask -->
-		<div
-			class="hidden dark:block absolute inset-0"
-			style="background: radial-gradient(ellipse 56% 72% at 50% 48%, rgba(6,13,20,0.95) 28%, rgba(6,13,20,0.72) 70%, rgba(6,13,20,0.45) 100%);"
-		></div>
-		<!-- Gentle Bottom Fade Into Page Background -->
-		<div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F8F9FD] dark:from-[#04110D] to-transparent"></div>
-	</div>
-
 	<!-- Layer 1: Architectural Micro-Grid with intersection dots + radial fade -->
 	<div
 		aria-hidden="true"
