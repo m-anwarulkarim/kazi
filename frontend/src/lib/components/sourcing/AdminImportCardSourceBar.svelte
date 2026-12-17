@@ -101,7 +101,7 @@
 			<QuoteVendorCallButton
 				mode="admin_to_vendor"
 				orderId={activeOrderId || importId}
-				orderCode={orderCode || title.slice(0, 18)}
+				orderCode={orderCode || (title || '').slice(0, 18)}
 				merchantId={merchantId}
 				vendorName={merchantName}
 				vendorPhone={merchantPhone}
@@ -137,7 +137,7 @@
 				<QuoteVendorCallButton
 					mode="admin_to_vendor"
 					orderId={activeOrderId || importId}
-					orderCode={orderCode || title.slice(0, 18)}
+					orderCode={orderCode || (title || '').slice(0, 18)}
 					merchantId={merchantId}
 					vendorName={merchantName}
 					vendorPhone={merchantPhone}

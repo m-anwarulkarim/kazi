@@ -2548,17 +2548,17 @@
 					<div class="flex items-center justify-between">
 						<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
 							<CheckCircle2 class="h-4 w-4 text-emerald-600" />
-							<span>Accepted Matches ({testResult.accepted.length})</span>
+							<span>Accepted Matches ({(testResult.accepted ?? []).length})</span>
 						</h3>
 						<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-							<Badge variant="outline">T1: {testResult.tier1_results.length}</Badge>
-							<Badge variant="outline">T2: {testResult.tier2_results.length}</Badge>
-							<Badge variant="outline">T3: {testResult.tier3_results.length}</Badge>
+							<Badge variant="outline">T1: {(testResult.tier1_results ?? []).length}</Badge>
+							<Badge variant="outline">T2: {(testResult.tier2_results ?? []).length}</Badge>
+							<Badge variant="outline">T3: {(testResult.tier3_results ?? []).length}</Badge>
 						</div>
 					</div>
 
 					<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-						{#each testResult.accepted as item, idx (idx + (item.source_url || item.title))}
+						{#each (testResult.accepted ?? []) as item, idx (idx + (item.source_url || item.title))}
 							{@const delMinor = item.pricing?.delivery_charge_minor ?? item.delivery_charge_minor}
 							{@const itemPriceMinor = item.pricing?.item_price_minor ?? item.item_price_minor}
 							{@const advMode = item.pricing?.advance_mode ?? item.advance_mode}
@@ -2773,11 +2773,11 @@
 				<section class="space-y-2.5">
 					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<XCircle class="h-4 w-4 text-rose-500" />
-						<span>Filtered & Rejected Log ({testResult.filtered.length})</span>
+						<span>Filtered & Rejected Log ({(testResult.filtered ?? []).length})</span>
 					</h3>
-					{#if testResult.filtered.length > 0}
+					{#if (testResult.filtered ?? []).length > 0}
 						<div class="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-							{#each testResult.filtered as f, idx (idx + f.source_domain + f.stage)}
+							{#each (testResult.filtered ?? []) as f, idx (idx + (f.source_domain || '') + (f.stage || ''))}
 								<div class="flex flex-col gap-2 p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs">
 									<div class="space-y-0.5 min-w-0">
 										<div class="flex flex-wrap items-center gap-1.5">
@@ -3702,7 +3702,7 @@
 								<span>Priority: {src.priority}</span>
 								<span>·</span>
 								<span>{src.rate_limit_rpm} req/min</span>
-								{#if src.country_codes.length > 0}
+								{#if Array.isArray(src.country_codes) && src.country_codes.length > 0}
 									<span>·</span>
 									<span>Markets: {src.country_codes.join(', ')}</span>
 								{/if}

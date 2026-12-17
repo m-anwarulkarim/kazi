@@ -236,12 +236,12 @@
 
 		<!-- Round History Timeline -->
 		<div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-			{#if data.rounds.length === 0}
+			{#if !data.rounds || data.rounds.length === 0}
 				<div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-4 text-center text-xs text-slate-500">
 					No counter-offer rounds yet. Send Round 1 below to start negotiation.
 				</div>
 			{:else}
-				{#each data.rounds as rd (rd.id)}
+				{#each (data.rounds ?? []) as rd (rd.id)}
 					{@const isAdmin = rd.actor_role === 'admin'}
 					<div class="flex {isAdmin ? 'justify-start' : 'justify-end'}">
 						<div class="max-w-[88%] rounded-2xl border px-3.5 py-2.5 text-xs space-y-1 {isAdmin
