@@ -24,46 +24,19 @@ export interface AreaServiceItem {
 }
 
 export type NavbarIntentIcon =
-	| 'UtensilsCrossed'
-	| 'Zap'
-	| 'ShoppingBasket'
-	| 'HeartPulse'
-	| 'Car'
-	| 'Package'
-	| 'Utensils'
-	| 'Sparkles'
-	| 'Clock'
-	| 'Briefcase'
-	| 'Gift'
-	| 'Wallet'
-	| 'Globe';
+	| 'UtensilsCrossed' | 'Zap' | 'ShoppingBasket' | 'HeartPulse' | 'Car' | 'Package'
+	| 'Utensils' | 'Sparkles' | 'Clock' | 'Briefcase' | 'Gift' | 'Wallet' | 'Globe';
 
 export type NavbarIntentAccent = 'emerald' | 'indigo' | 'teal' | 'sky' | 'amber';
-
-export interface NavbarIntentCta {
-	slug: string;
-	label: string;
-	href: string;
-	iconKey: NavbarIntentIcon;
-	accent: NavbarIntentAccent;
-}
-
+export interface NavbarIntentCta { slug: string; label: string; href: string; iconKey: NavbarIntentIcon; accent: NavbarIntentAccent; }
 export type IntentScope = 'auto' | 'local' | 'global';
 
 const ALL_SERVICES_RE = /\b(all services|services in my area|show.*services|explore.*services)\b|সব\s*সার্ভিস/i;
-
-export function isAllServicesQuery(query: string): boolean {
-	return ALL_SERVICES_RE.test((query || '').trim());
-}
+export const isAllServicesQuery = (query: string): boolean => ALL_SERVICES_RE.test((query || '').trim());
 
 interface IntentRule {
-	slugs: string[];
-	label: string;
-	href: string;
-	fallbackHref?: string;
-	iconKey: NavbarIntentIcon;
-	accent: NavbarIntentAccent;
-	keywords: RegExp;
+	slugs: string[]; label: string; href: string; fallbackHref?: string;
+	iconKey: NavbarIntentIcon; accent: NavbarIntentAccent; keywords: RegExp;
 }
 
 const INTENT_RULES: IntentRule[] = [

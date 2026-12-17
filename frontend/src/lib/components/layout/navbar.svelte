@@ -21,42 +21,13 @@
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import type { Locale } from '$lib/i18n/index.svelte.js';
 	import {
-		Briefcase,
-		Car,
-		Check,
-		Clock,
-		Gift,
-		Globe,
-		HeartPulse,
-		LayoutGrid,
-		Package,
-		PlayCircle,
-		ShoppingBag,
-		ShoppingBasket,
-		Sparkles,
-		User,
-		Users,
-		Utensils,
-		UtensilsCrossed,
-		Wallet,
-		X,
-		Zap
+		Briefcase, Car, Check, Clock, Gift, Globe, HeartPulse, LayoutGrid, Package, PlayCircle,
+		ShoppingBag, ShoppingBasket, Sparkles, User, Users, Utensils, UtensilsCrossed, Wallet, X, Zap
 	} from 'lucide-svelte';
 
 	const NAV_ICONS: Record<string, any> = {
-		UtensilsCrossed,
-		Zap,
-		ShoppingBasket,
-		HeartPulse,
-		Car,
-		Package,
-		Utensils,
-		Sparkles,
-		Clock,
-		Briefcase,
-		Gift,
-		Wallet,
-		Globe
+		UtensilsCrossed, Zap, ShoppingBasket, HeartPulse, Car, Package,
+		Utensils, Sparkles, Clock, Briefcase, Gift, Wallet, Globe
 	};
 
 	let isServicesOpen = $state(false);
@@ -72,32 +43,12 @@
 		{ code: 'zh', label: '中文', short: '中文' }
 	];
 
-	function closeAll() {
-		isServicesOpen = false;
-		isMobileMenuOpen = false;
-		isUtilityMenuOpen = false;
-		isCountryOpen = false;
-	}
-
-	function selectLanguage(code: Locale) {
-		if (code === i18n.locale) return;
-		i18n.setLocale(code);
-		announceLanguage(code);
-	}
-
-	function handleLanguageToggle() {
-		announceLanguage(i18n.toggleLocale());
-	}
-
+	function closeAll() { isServicesOpen = false; isMobileMenuOpen = false; isUtilityMenuOpen = false; isCountryOpen = false; }
+	function selectLanguage(code: Locale) { if (code !== i18n.locale) { i18n.setLocale(code); announceLanguage(code); } }
+	function handleLanguageToggle() { announceLanguage(i18n.toggleLocale()); }
 	function announceLanguage(next: Locale) {
-		const msg =
-			next === 'en'
-				? 'Language switched to English'
-				: next === 'bn'
-					? 'Language changed to Bangla'
-					: next === 'ar'
-						? 'تم التبديل إلى العربية (RTL)'
-						: '语言已切换为简体中文';
+		const msg = next === 'en' ? 'Language switched to English' : next === 'bn' ? 'Language changed to Bangla'
+			: next === 'ar' ? 'تم التبديل إلى العربية (RTL)' : '语言已切换为简体中文';
 		toast.success(msg, { duration: 1500 });
 	}
 

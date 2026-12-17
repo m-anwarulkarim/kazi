@@ -16,7 +16,14 @@ let inflight: Promise<CallCenterRiderPermissions | null> | null = null;
 
 function parsePermissionsPayload(raw: any): CallCenterRiderPermissions | null {
 	if (!raw || typeof raw !== 'object') return null;
-	const root = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+	const root =
+		raw.permissions && typeof raw.permissions === 'object'
+			? raw.permissions
+			: raw.data && typeof raw.data === 'object'
+				? raw.data.permissions && typeof raw.data.permissions === 'object'
+					? raw.data.permissions
+					: raw.data
+				: raw;
 	const dr = root.delivery_rider || root.deliveryRider || root.rider || root;
 	if (!dr || typeof dr !== 'object') return null;
 
