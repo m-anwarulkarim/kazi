@@ -434,6 +434,13 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *Handler) RegisterPublicSettingsRoutes(r chi.Router) {
+	if h != nil && h.db != nil {
+		_ = h.db.Exec(`
+			INSERT INTO system_settings (id, key, value, setting_group, description, created_at, updated_at)
+			VALUES (gen_random_uuid(), 'ui.navbar_mode', '"ai_dynamic"', 'ui', 'Public header navigation mode (ai_dynamic or classic)', now(), now())
+			ON CONFLICT (key) DO NOTHING
+		`).Error
+	}
 	r.Get("/settings/public", h.GetPublicSettings)
 	r.Post("/tracking/event", h.TrackServerEvent)
 	r.Get("/catalog/facebook-feed.xml", h.GetFacebookCatalogFeed)
@@ -484,6 +491,12 @@ func (h *Handler) GetPublicSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if pm, ok := grouped[paymentSettingsGroup]; ok {
 		pm["online_gateways_live"] = computeLiveFlags(paymentCfg, time.Now().UTC())
+	}
+	if grouped["ui"] == nil {
+		grouped["ui"] = map[string]interface{}{}
+	}
+	if _, exists := grouped["ui"]["navbar_mode"]; !exists {
+		grouped["ui"]["navbar_mode"] = "ai_dynamic"
 	}
 	response.Success(w, http.StatusOK, "Public platform settings", grouped)
 }

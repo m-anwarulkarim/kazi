@@ -16,10 +16,11 @@
 		query: string;
 		onScopeChange: (next: HeroScope) => void;
 		onQueryChange: (next: string) => void;
+		onPhotoStateChange?: (hasPhoto: boolean) => void;
 		onSubmitQuery: (q: string, scope: HeroScope) => void;
 	}
 
-	let { scope, query, onScopeChange, onQueryChange, onSubmitQuery }: Props = $props();
+	let { scope, query, onScopeChange, onQueryChange, onPhotoStateChange, onSubmitQuery }: Props = $props();
 
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let cameraOpen = $state(false);
@@ -44,6 +45,7 @@
 		}
 		attachedPhotoUrl = null;
 		attachedPhotoFile = null;
+		onPhotoStateChange?.(false);
 	}
 
 	async function analyzeAndSearchPhoto(file: File) {
@@ -54,6 +56,7 @@
 		clearPhoto();
 		attachedPhotoFile = file;
 		attachedPhotoUrl = URL.createObjectURL(file);
+		onPhotoStateChange?.(true);
 		analyzingPhoto = true;
 		try {
 			const resized = await resizeImageFile(file);

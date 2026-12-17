@@ -10,12 +10,16 @@ export type PublicSettings = Record<string, Record<string, unknown>>;
 
 let cached: Promise<PublicSettings | null> | null = null;
 
-export function getPublicSettings(): Promise<PublicSettings | null> {
-	if (!cached) {
+export function getPublicSettings(force = false): Promise<PublicSettings | null> {
+	if (force || !cached) {
 		cached = api
 			.get<PublicSettings>('/settings/public')
 			.then((res) => (res.success && res.data ? res.data : null))
 			.catch(() => null);
 	}
 	return cached;
+}
+
+export function invalidatePublicSettingsCache() {
+	cached = null;
 }

@@ -3,6 +3,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
+	import { navbarIntent } from '$lib/stores/navbar-intent.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { resolveServiceImage } from '$lib/data/service-images';
 	import AiVibeHero from '$lib/components/home/hero/AiVibeHero.svelte';
@@ -49,11 +50,11 @@
 	// "Show all services in my area" or Card 3 ("Explore All N Area Services ->").
 	let showAllServices = $state(false);
 
-	// Dynamic services from API
-	let allServices = $state<ServiceItem[]>([]);
-	let servicesLoaded = $state(false);
+	// Shared country/city active services (deduplicated via navbarIntent store)
+	let allServices = $derived(navbarIntent.services);
+	let servicesLoaded = $derived(navbarIntent.servicesLoaded);
+	let serverUnreachable = $derived(navbarIntent.serverUnreachable);
 	let lastServicesRegionKey = '';
-	let serverUnreachable = $state(false);
 
 	// Homepage layout (admin-managed).
 	let sections = $state<HomeSection[]>(DEFAULT_HOME_SECTIONS);
@@ -80,23 +81,9 @@
 
 	const loc = (en: string, bn: string, fallback = '') => (isBn ? bn || en : en) || fallback;
 
-	async function loadRegionServices(cc: string, city: string) {
+	async function loadRegionServices(cc: string, city: string, force = false) {
 		void loadHomeLayout(cc, city);
-		try {
-			const params = new URLSearchParams();
-			if (cc) params.set('country', cc);
-			if (city) params.set('city', city);
-			const res = await api.get<ServiceItem[]>(`/services/items?${params.toString()}`);
-			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-				allServices = res.data;
-				servicesLoaded = true;
-				serverUnreachable = false;
-			} else {
-				serverUnreachable = true;
-			}
-		} catch {
-			serverUnreachable = true;
-		}
+		await navbarIntent.loadRegionServices(cc, city, force);
 	}
 
 	$effect(() => {
@@ -149,6 +136,7 @@
 
 	async function revealAndScrollServices() {
 		showAllServices = true;
+		navbarIntent.unlockAllServices();
 		await tick();
 		const el = document.getElementById('kazi-services');
 		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -157,6 +145,7 @@
 	async function toggleAndScrollServices() {
 		showAllServices = !showAllServices;
 		if (showAllServices) {
+			navbarIntent.unlockAllServices();
 			await tick();
 			const el = document.getElementById('kazi-services');
 			if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -249,10 +238,9 @@
 				</div>
 				<button
 					onclick={() => {
-						serverUnreachable = false;
 						const cc = (country.code || 'BD').toUpperCase();
 						const city = userLocation.areaName || '';
-						void loadRegionServices(cc, city);
+						void loadRegionServices(cc, city, true);
 					}}
 					class="flex items-center gap-1.5 rounded-full border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-300 hover:bg-amber-500/10 transition"
 				>

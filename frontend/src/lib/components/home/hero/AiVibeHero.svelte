@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { navbarIntent, isAllServicesQuery } from '$lib/stores/navbar-intent.svelte';
 	import AiCommandConsole, { type HeroScope } from './AiCommandConsole.svelte';
 	import HeroCapabilityCards from './HeroCapabilityCards.svelte';
 	import HeroFloatingWave from './HeroFloatingWave.svelte';
@@ -25,7 +26,15 @@
 
 	let scope = $state<HeroScope>('auto');
 	let query = $state('');
+	let hasPhoto = $state(false);
 	let consoleRef = $state<AiCommandConsole | null>(null);
+
+	function syncIntent(nextQuery = query, nextScope = scope, nextPhoto = hasPhoto) {
+		navbarIntent.evaluateIntent(nextQuery, nextScope, nextPhoto);
+		if (isAllServicesQuery(nextQuery)) {
+			onRevealServices();
+		}
+	}
 
 	const areaLabel = $derived.by(() => {
 		const city = (userLocation.areaName || '').trim();
@@ -46,10 +55,12 @@
 
 	function handleSubmitQuery(rawQuery: string, activeScope: HeroScope) {
 		const q = rawQuery.trim();
-		if (/\b(all services|services in my area|show.*services)\b/i.test(q)) {
+		if (isAllServicesQuery(q)) {
+			navbarIntent.unlockAllServices();
 			onRevealServices();
 			return;
 		}
+		navbarIntent.evaluateIntent(q, activeScope, hasPhoto);
 		if (!q) {
 			if (activeScope === 'local') {
 				void goto('/food');
@@ -69,16 +80,19 @@
 	function handlePromptBiryani() {
 		scope = 'local';
 		query = 'Hot biryani near me';
+		navbarIntent.evaluateIntent(query, 'local', false);
 		handleSubmitQuery('biryani', 'local');
 	}
 
 	function handlePromptPhotoSource() {
 		scope = 'global';
+		navbarIntent.evaluateIntent(query, 'global', true);
 		consoleRef?.openPhotoPicker();
 	}
 
 	function handleCardLocal() {
 		scope = 'local';
+		navbarIntent.evaluateIntent(query || 'food', 'local', false);
 		if (query.trim()) {
 			handleSubmitQuery(query, 'local');
 		} else {
@@ -88,6 +102,7 @@
 
 	function handleCardGlobal() {
 		scope = 'global';
+		navbarIntent.evaluateIntent(query, 'global', hasPhoto);
 		consoleRef?.focusInput();
 	}
 </script>
@@ -152,8 +167,18 @@
 			bind:this={consoleRef}
 			{scope}
 			{query}
-			onScopeChange={(next) => (scope = next)}
-			onQueryChange={(next) => (query = next)}
+			onScopeChange={(next) => {
+				scope = next;
+				syncIntent(query, next, hasPhoto);
+			}}
+			onQueryChange={(next) => {
+				query = next;
+				syncIntent(next, scope, hasPhoto);
+			}}
+			onPhotoStateChange={(attached) => {
+				hasPhoto = attached;
+				syncIntent(query, scope, attached);
+			}}
 			onSubmitQuery={handleSubmitQuery}
 		/>
 

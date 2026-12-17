@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { country } from '$lib/stores/country.svelte';
+	import NavbarModeCard from '$lib/components/admin/NavbarModeCard.svelte';
 	import type {
 		HeroShowcaseConfig,
 		HeroShowcaseItem,
@@ -243,6 +244,9 @@
 			<Loader2 class="w-4 h-4 animate-spin" /> Loading settings...
 		</div>
 	{:else}
+		<!-- 0. Public Navbar Mode Toggle (AI Dynamic vs Classic) -->
+		<NavbarModeCard />
+
 		<!-- 1. Hero Floating Wave Section -->
 		<section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
 			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
