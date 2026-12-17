@@ -132,7 +132,7 @@
 	}
 </script>
 
-<nav class="flex-1 {collapsed ? 'px-2.5 py-3' : 'px-4 py-4'} space-y-1.5 overflow-y-auto custom-scrollbar">
+<nav class="flex-1 {collapsed ? 'px-2.5 py-3' : 'px-3 py-3.5'} space-y-1.5 overflow-y-auto custom-scrollbar">
 	{#each filteredMainItems as item, i (item.href)}
 		{#if item.sectionLabel && !collapsed && i > 0}
 			<div class="!mt-4 pt-3 border-t border-slate-100 px-1 pb-1">
@@ -158,18 +158,18 @@
 					title={item.title}
 					aria-expanded={expanded}
 					class="{collapsed
-						? 'w-11 h-11 mx-auto justify-center px-0'
-						: 'w-full justify-between px-3.5 py-2.5'} flex items-center rounded-xl text-sm transition-all group cursor-pointer {groupActive
-						? 'bg-[#F5F3FF] text-[#312E81] border border-[#DDD6FE]/80 font-extrabold'
+						? 'w-12 h-12 mx-auto justify-center px-0'
+						: 'w-full justify-between px-4 py-3'} flex items-center rounded-2xl text-[14.5px] transition-all group cursor-pointer {groupActive
+						? 'bg-[#5845eb]/10 dark:bg-[#5845eb]/20 text-[#5845eb] dark:text-indigo-200 border border-[#5845eb]/20 font-bold'
 						: expanded
-							? 'bg-slate-50 text-slate-900 font-bold'
-							: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
+							? 'bg-slate-100/80 dark:bg-slate-800/80 text-slate-900 dark:text-white font-bold'
+							: 'text-slate-800 dark:text-slate-200 hover:text-black dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/70 font-semibold'}"
 				>
-					<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3 min-w-0'}">
+					<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3.5 min-w-0'}">
 						<item.icon
-							class="w-[18px] h-[18px] stroke-[2] shrink-0 {groupActive
-								? 'text-[#5B4DFF]'
-								: 'text-slate-500 group-hover:text-slate-800'}"
+							class="w-5 h-5 stroke-[2] shrink-0 {groupActive
+								? 'text-[#5845eb] dark:text-indigo-300'
+								: 'text-slate-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'}"
 						/>
 						{#if !collapsed}
 							<span class="truncate tracking-tight">{item.title}</span>
@@ -208,17 +208,17 @@
 								data-sveltekit-preload-data="hover"
 								onclick={() => handleSubitemClick(item.href)}
 								title={sub.title}
-								class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all group/sub {subActive
-									? 'bg-[#5B4DFF] text-white font-bold shadow-xs shadow-[#5B4DFF]/25'
-									: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
+								class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13px] transition-all group/sub {subActive
+									? 'bg-[#5845eb] text-white font-bold shadow-[0_8px_18px_-4px_rgba(88,69,235,0.38)]'
+									: 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70 font-semibold'}"
 							>
 								<div class="flex items-center gap-2.5 min-w-0">
 									{#if sub.icon}
 										{@const SubIcon = sub.icon}
 										<SubIcon
-											class="w-3.5 h-3.5 stroke-[2] shrink-0 {subActive
+											class="w-4 h-4 stroke-[2] shrink-0 {subActive
 												? 'text-white'
-												: 'text-slate-400 group-hover/sub:text-slate-700'}"
+												: 'text-slate-500 dark:text-slate-400 group-hover/sub:text-black dark:group-hover/sub:text-white'}"
 										/>
 									{/if}
 									<span class="truncate">{sub.title}</span>
@@ -261,16 +261,16 @@
 				onclick={handleRootLinkClick}
 				title={item.title}
 				class="{collapsed
-					? 'w-11 h-11 mx-auto justify-center px-0'
-					: 'w-full justify-between px-3.5 py-2.5'} flex items-center rounded-xl text-sm transition-all group {active
-					? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
-					: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
+					? 'w-12 h-12 mx-auto justify-center px-0'
+					: 'w-full justify-between px-4 py-3'} flex items-center rounded-2xl text-[14.5px] transition-all group {active
+					? 'bg-[#5845eb] text-white shadow-[0_10px_22px_-4px_rgba(88,69,235,0.38)] font-bold'
+					: 'text-slate-800 dark:text-slate-200 hover:text-black dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/70 font-semibold'}"
 			>
-				<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3 min-w-0'}">
+				<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3.5 min-w-0'}">
 					<item.icon
-						class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
+						class="w-5 h-5 stroke-[2] shrink-0 {active
 							? 'text-white'
-							: 'text-slate-500 group-hover:text-slate-800'}"
+							: 'text-slate-700 dark:text-slate-300 group-hover:text-black dark:group-hover:text-white'}"
 					/>
 					{#if !collapsed}
 						<span class="truncate tracking-tight">{item.title}</span>
