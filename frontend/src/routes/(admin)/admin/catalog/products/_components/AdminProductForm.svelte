@@ -13,6 +13,7 @@
 	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import UniversalSpellingGuard from '$lib/components/catalog/UniversalSpellingGuard.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
@@ -1332,6 +1333,20 @@
 								class={fieldErrorClass(Boolean(fieldErrors.name))}
 								oninput={() => (fieldErrors = { ...fieldErrors, name: '' })}
 								required
+							/>
+							<UniversalSpellingGuard
+								{name}
+								vertical={stores.find((s) => s.id === merchantId)?.business_type || ''}
+								isStoreForm={!isMasterMode}
+								onApplyCanonical={(p) => {
+									name = p.name;
+									if (p.nameBn && !nameBn.trim()) nameBn = p.nameBn;
+									if (p.shortName && !shortName.trim()) shortName = p.shortName;
+									if (p.description && !description.trim()) description = p.description;
+								}}
+								onKeepStoreNameLinkMaster={(p) => {
+									if (p.shortName && !shortName.trim()) shortName = p.shortName;
+								}}
 							/>
 							{#if fieldErrors.name}
 								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>

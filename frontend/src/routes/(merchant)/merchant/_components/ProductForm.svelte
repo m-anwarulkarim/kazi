@@ -13,6 +13,7 @@
 	import UnitPicker from '$lib/components/shared/UnitPicker.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import UniversalSpellingGuard from '$lib/components/catalog/UniversalSpellingGuard.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import ProductReelField from '$lib/components/shared/ProductReelField.svelte';
@@ -77,6 +78,9 @@
 		onsubmit,
 		oncancel
 	}: Props = $props();
+
+	let linkedMasterProductId = $state<string | null>(null);
+	let canonicalMasterName = $state('');
 
 	let form = $state<ProductFormState>(
 		untrack(() => ({
@@ -861,7 +865,12 @@
 			toast.error(result.error);
 			return;
 		}
-		onsubmit(result.payload, {
+		const payloadWithMaster = {
+			...result.payload,
+			...(linkedMasterProductId ? { master_product_id: linkedMasterProductId } : {}),
+			...(canonicalMasterName ? { canonical_master_name: canonicalMasterName } : {})
+		};
+		onsubmit(payloadWithMaster, {
 			cuisineIds: selectedCuisineIds,
 			categoryIds: selectedCategoryIds.length > 0 ? selectedCategoryIds : (form.category_id ? [form.category_id] : []),
 			primaryCategoryId: primaryCategoryId || selectedCategoryIds[0] || form.category_id || ''
@@ -1111,6 +1120,23 @@
 						/>
 					</div>
 					<input id="pf-name" bind:value={form.name} placeholder={`e.g. ${verticalTerms.itemSingular} name`} class={inputCls} />
+					<UniversalSpellingGuard
+						name={form.name}
+						vertical={effectiveServiceSlugs[0] || ''}
+						isStoreForm={true}
+						onApplyCanonical={(p) => {
+							form.name = p.name;
+							if (p.shortName && !(form.short_name || '').trim()) form.short_name = p.shortName;
+							if (p.description && !(form.description || '').trim()) form.description = p.description;
+							if (p.masterProductId) linkedMasterProductId = p.masterProductId;
+							canonicalMasterName = p.canonicalMasterName;
+						}}
+						onKeepStoreNameLinkMaster={(p) => {
+							if (p.shortName && !(form.short_name || '').trim()) form.short_name = p.shortName;
+							if (p.masterProductId) linkedMasterProductId = p.masterProductId;
+							canonicalMasterName = p.canonicalMasterName;
+						}}
+					/>
 				</div>
 				<div>
 					<span class={labelCls}>{t('p4_category')}</span>

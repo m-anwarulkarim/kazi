@@ -321,6 +321,7 @@ type MasterProduct struct {
 	ServiceSlug      *string    `gorm:"size:64;column:service_slug" json:"service_slug,omitempty"`
 	Name             string     `gorm:"size:200;not null" json:"name"`
 	NameBn           *string    `gorm:"size:200;column:name_bn" json:"name_bn,omitempty"`
+	ShortName        *string    `gorm:"size:60;column:short_name" json:"short_name,omitempty"`
 	BrandID          *uuid.UUID `gorm:"type:uuid;column:brand_id" json:"brand_id,omitempty"`
 	Brand            *string    `gorm:"size:120" json:"brand,omitempty"`
 	SKU              *string    `gorm:"size:100;column:sku" json:"sku,omitempty"`

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/catalogspell"
 	"github.com/kazi/delivery-platform/internal/shared/reelsync"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
@@ -1067,6 +1068,21 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	}
 	if sn := strings.TrimSpace(req.ShortName); sn != "" {
 		product.ShortName = &sn
+	} else if gen := catalogspell.GenerateShortCode(name); gen != "" {
+		product.ShortName = &gen
+	}
+	if req.MasterProductID != nil && *req.MasterProductID != uuid.Nil {
+		product.MasterProductID = req.MasterProductID
+	} else if canon, ok := catalogspell.ResolveMasterAntiPollution(name, req.CanonicalMasterName, false); ok {
+		shortCode := ""
+		if product.ShortName != nil {
+			shortCode = *product.ShortName
+		}
+		btype := ""
+		if merchant.BusinessType != nil {
+			btype = *merchant.BusinessType
+		}
+		product.MasterProductID = catalogspell.EnsureCanonicalMasterProduct(ctx, s.db, canon, btype, pricePaisa, currency, shortCode)
 	}
 	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
 		product.AIDescription = &ad
@@ -1473,6 +1489,17 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			product.ShortName = &sn
 		} else {
 			product.ShortName = nil
+		}
+	}
+	if req.MasterProductID != nil && *req.MasterProductID != uuid.Nil {
+		product.MasterProductID = req.MasterProductID
+	} else if req.CanonicalMasterName != nil {
+		if canon, ok := catalogspell.ResolveMasterAntiPollution(product.Name, *req.CanonicalMasterName, false); ok {
+			shortCode := ""
+			if product.ShortName != nil {
+				shortCode = *product.ShortName
+			}
+			product.MasterProductID = catalogspell.EnsureCanonicalMasterProduct(ctx, s.db, canon, "", product.Price, product.Currency, shortCode)
 		}
 	}
 	if req.AIDescription != nil {

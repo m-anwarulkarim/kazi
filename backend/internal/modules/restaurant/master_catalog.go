@@ -145,6 +145,8 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 		StockQuantity   *int       `json:"stock_quantity"`
 		IsAvailable     *bool      `json:"is_available"`
 		CategoryID      *uuid.UUID `json:"category_id"`
+		ShortName       *string    `json:"short_name"`
+		CustomStoreName *string    `json:"custom_store_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MasterProductID == uuid.Nil {
 		response.Error(w, http.StatusBadRequest, "master_product_id is required")
@@ -245,13 +247,23 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			metaKW = models.StringArr{}
 		}
 		stockCopy := stock
+		storeName := mp.Name
+		if req.CustomStoreName != nil && strings.TrimSpace(*req.CustomStoreName) != "" {
+			storeName = strings.TrimSpace(*req.CustomStoreName)
+		}
+		shortName := mp.ShortName
+		if req.ShortName != nil && strings.TrimSpace(*req.ShortName) != "" {
+			sn := strings.TrimSpace(*req.ShortName)
+			shortName = &sn
+		}
 		created = models.Product{
 			ID:              uuid.New(),
 			MerchantID:      mid,
 			CategoryID:      catID,
 			MasterProductID: &mp.ID,
-			Name:            mp.Name,
+			Name:            storeName,
 			NameBn:          mp.NameBn,
+			ShortName:       shortName,
 			Brand:           mp.Brand,
 			BrandID:         mp.BrandID,
 			SKU:             mp.SKU,

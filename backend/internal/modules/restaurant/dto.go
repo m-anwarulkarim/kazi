@@ -193,9 +193,11 @@ type CreateProductRequest struct {
 	// product belongs to. Empty means "inherit the store's primary service" (resolved in the
 	// service layer), so single-service stores never need to send this.
 	ServiceSlug    string     `json:"service_slug,omitempty"`
-	Name           string          `json:"name" validate:"required,min=1,max=200"`
-	NameBn         string          `json:"name_bn,omitempty"`
-	ShortName      string          `json:"short_name,omitempty" validate:"max=60"`
+	Name                string          `json:"name" validate:"required,min=1,max=200"`
+	NameBn              string          `json:"name_bn,omitempty"`
+	ShortName           string          `json:"short_name,omitempty" validate:"max=60"`
+	MasterProductID     *uuid.UUID      `json:"master_product_id,omitempty"`
+	CanonicalMasterName string          `json:"canonical_master_name,omitempty" validate:"max=200"`
 	Description    string          `json:"description,omitempty"`
 	DescriptionBn  string          `json:"description_bn,omitempty"`
 	Translations   json.RawMessage `json:"translations,omitempty"`
@@ -245,9 +247,11 @@ type UpdateItemAvailabilityRequest struct {
 type UpdateProductRequest struct {
 	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
 	ServiceSlug    *string    `json:"service_slug,omitempty"`
-	Name           *string    `json:"name,omitempty"`
-	NameBn         *string    `json:"name_bn,omitempty"`
-	ShortName      *string    `json:"short_name,omitempty"`
+	Name                *string    `json:"name,omitempty"`
+	NameBn              *string    `json:"name_bn,omitempty"`
+	ShortName           *string    `json:"short_name,omitempty"`
+	MasterProductID     *uuid.UUID `json:"master_product_id,omitempty"`
+	CanonicalMasterName *string    `json:"canonical_master_name,omitempty"`
 	Description    *string         `json:"description,omitempty"`
 	DescriptionBn  *string         `json:"description_bn,omitempty"`
 	Translations   json.RawMessage `json:"translations,omitempty"`

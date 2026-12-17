@@ -24,6 +24,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/ai"
+	"github.com/kazi/delivery-platform/internal/modules/catalogspell"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/blog"
 	"github.com/kazi/delivery-platform/internal/modules/calling"
@@ -318,6 +319,7 @@ func main() {
 	adminHandler.SetSourcingEngine(sourcingEngine)
 	aiHandler := ai.NewAIHandler(aiService)
 	aiHandler.SetRedis(rdb)
+	catalogSpellHandler := catalogspell.NewHandler(catalogspell.NewService(db, aiProvider))
 	platformHandler := platform.NewHandler(db, rdb, aiService)
 	platformHandler.SetNotifHub(notifHub)
 	platformHandler.SetOrderService(orderService)
@@ -462,6 +464,7 @@ func main() {
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
 		platformHandler.RegisterServiceRoutes(api, authMiddleware)
+		catalogSpellHandler.RegisterRoutes(api, authMiddleware)
 		platformHandler.RegisterScheduledAndGroupRoutes(api, authMiddleware)
 		platformHandler.RegisterCatalogFiltersAndUnitsRoutes(api, authMiddleware, middleware.RequireRole("admin", "super_admin"))
 		platformHandler.RegisterZoneRoadsAndControlTowerRoutes(api, authMiddleware, middleware.RequireRole("admin", "super_admin"))
