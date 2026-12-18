@@ -1321,12 +1321,12 @@
           {#each suggestedDishes as dish}
             {@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
             <div class="rounded-2xl bg-white dark:bg-white/[0.04] border border-emerald-100 dark:border-white/[0.08] p-3 flex items-center gap-3 shadow-xs">
-              <a href="/restaurants/{dish.restaurantId}" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block">
+              <a href="/products/{dish.id}" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block">
                 <img src={dish.imageUrl || PLACEHOLDER_IMG} alt={dish.name} class="w-full h-full object-cover" />
               </a>
               <div class="flex-1 min-w-0">
                 <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">{dish.restaurantName}</p>
-                <a href="/restaurants/{dish.restaurantId}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
+                <a href="/products/{dish.id}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
                 <div class="flex items-center gap-1.5 mt-1">
                   <span class="text-xs font-black text-emerald-700 dark:text-emerald-400">{i18n.formatPrice(finalPrice, dish.currency)}</span>
                   {#if dish.discountPrice > 0}

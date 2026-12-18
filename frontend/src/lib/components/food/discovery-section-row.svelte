@@ -113,7 +113,7 @@
         {@const soldCount = useRecentCounts ? (item.sold_recent || 0) : (item.sold_total || 0)}
         {@const viewCount = useRecentCounts ? (item.views_recent || 0) : (item.views_total || 0)}
         <a
-          href="/restaurants/{item.merchant_slug || item.slug || item.merchant_id}"
+          href={item.item_type === "product" ? `/products/${item.item_id}` : `/restaurants/${item.merchant_slug || item.slug || item.merchant_id}`}
           onclick={() => trackClick(item)}
           class="group w-full sm:w-[280px] flex-shrink-0 snap-center rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all"
         >

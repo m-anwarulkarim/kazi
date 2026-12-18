@@ -476,7 +476,7 @@
 						class="group w-[250px] sm:w-[270px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col"
 					>
 						<a
-							href="/restaurants/{dish.restaurant_slug || dish.merchant_id}"
+							href="/products/{dish.id}"
 							onclick={() =>
 								trackBehavior({
 									event_type: 'view_item',
@@ -503,7 +503,7 @@
 									{isBn ? (dish.match_reason_bn || dish.match_reason) : (dish.match_reason_en || dish.match_reason)}
 								</p>
 								<a
-									href="/restaurants/{dish.restaurant_slug || dish.merchant_id}"
+									href="/products/{dish.id}"
 									class="block text-sm font-extrabold text-slate-900 dark:text-white truncate hover:text-[#00EB79]"
 								>
 									{isBn && dish.name_bn ? dish.name_bn : dish.name}
