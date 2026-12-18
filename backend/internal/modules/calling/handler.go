@@ -329,6 +329,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler)
 			pub.Use(optMw)
 		}
 		pub.Get("/calls/public-policy", h.GetPublicCallPolicy)
+		pub.Post("/calls/bridge/ring", h.BridgeRingByPhone)
 		pub.With(middleware.RateLimitMiddleware(h.rdb, "calls_start", 15, 10*time.Minute)).Post("/calls/start", h.StartCall)
 		pub.Get("/calls/{id}/status", h.GetCallStatus)
 		pub.Post("/calls/{id}/end", h.EndCall)
