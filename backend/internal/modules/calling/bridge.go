@@ -18,6 +18,7 @@ type bridgeRingRequest struct {
 	CallerName  string `json:"caller_name"`
 	StoreName   string `json:"store_name"`
 	Topic       string `json:"topic"`
+	CallType    string `json:"call_type"`
 }
 
 type bridgeMatchedUser struct {
@@ -69,12 +70,20 @@ func (h *Handler) BridgeRingByPhone(w http.ResponseWriter, r *http.Request) {
 	if callerName == "" {
 		callerName = "Kazi Call Center"
 	}
+	callType := "audio"
+	if strings.EqualFold(strings.TrimSpace(req.CallType), "video") {
+		callType = "video"
+	}
 	topic := strings.TrimSpace(req.Topic)
 	if topic == "" {
+		prefix := "Call"
+		if callType == "video" {
+			prefix = "Video Call"
+		}
 		if strings.TrimSpace(req.StoreName) != "" {
-			topic = "Call from " + strings.TrimSpace(req.StoreName)
+			topic = prefix + " from " + strings.TrimSpace(req.StoreName)
 		} else {
-			topic = "Kazi Support Call"
+			topic = "Kazi Support " + prefix
 		}
 	}
 
@@ -205,6 +214,7 @@ func (h *Handler) BridgeRingByPhone(w http.ResponseWriter, r *http.Request) {
 		"found":        true,
 		"call_id":      call.ID,
 		"room_name":    call.RoomName,
+		"call_type":    callType,
 		"matched_user": matched,
 	})
 }
