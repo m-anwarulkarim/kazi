@@ -166,7 +166,7 @@ func queryInt(r *http.Request, key string, def int) int {
 // ── Onboarding ──────────────────────────────────────────────────────
 
 func (h *RestaurantHandler) CheckAvailability(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	phone := r.URL.Query().Get("phone")
 	tradeLicense := r.URL.Query().Get("trade_license")
 	nid := r.URL.Query().Get("nid")
@@ -180,7 +180,7 @@ func (h *RestaurantHandler) CheckAvailability(w http.ResponseWriter, r *http.Req
 }
 
 func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
