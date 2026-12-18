@@ -180,6 +180,9 @@ func merchantFixGate(w http.ResponseWriter, acc merchantFixAccess, allowed ...st
 		merchantFixDeny(w, acc.IsAdmin)
 		return false
 	}
+	if acc.Role == merchantFixRoleAdmin {
+		return true
+	}
 	for _, a := range allowed {
 		if a == acc.Role {
 			return true
