@@ -201,8 +201,29 @@ func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Requ
 	response.Success(w, http.StatusCreated, "Application submitted", app)
 }
 
+// effectiveOnboardingUserID resolves the target merchant owner's user_id when an Admin is
+// acting in Managed Merchant Mode (X-Manage-Merchant-ID), falling back to the caller's userID.
+func (h *RestaurantHandler) effectiveOnboardingUserID(r *http.Request) uuid.UUID {
+	callerID := middleware.GetUserID(r)
+	if callerID == uuid.Nil {
+		return uuid.Nil
+	}
+	if mid, ok := middleware.GetManagedMerchantID(r.Context()); ok && mid != uuid.Nil {
+		if db := h.service.GetDB(); db != nil {
+			var ownerID uuid.UUID
+			if err := db.WithContext(r.Context()).Raw(
+				`SELECT user_id FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+				mid,
+			).Scan(&ownerID).Error; err == nil && ownerID != uuid.Nil {
+				return ownerID
+			}
+		}
+	}
+	return callerID
+}
+
 func (h *RestaurantHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -227,7 +248,7 @@ func (h *RestaurantHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *RestaurantHandler) GetMyOnboardingHistory(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -241,7 +262,7 @@ func (h *RestaurantHandler) GetMyOnboardingHistory(w http.ResponseWriter, r *htt
 }
 
 func (h *RestaurantHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -260,7 +281,7 @@ func (h *RestaurantHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.R
 
 // SubmitOnboardingForReview is the applicant's explicit "Submit for review" action.
 func (h *RestaurantHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -295,7 +316,7 @@ func computeMerchantMissingDocs(status string, documents models.JSON) []string {
 }
 
 func (h *RestaurantHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
