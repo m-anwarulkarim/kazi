@@ -13,6 +13,7 @@ describe('Food vs Non-Food Cart & Checkout Isolation', () => {
 	it('classifies food restaurant verticals accurately', () => {
 		expect(isFoodVertical('restaurant')).toBe(true);
 		expect(isFoodVertical('food')).toBe(true);
+		expect(isFoodVertical('food_delivery')).toBe(true);
 		expect(isFoodVertical('dine-in')).toBe(true);
 		expect(isFoodVertical('bakery-cafe')).toBe(true);
 		expect(isFoodVertical('pharmacy')).toBe(false);

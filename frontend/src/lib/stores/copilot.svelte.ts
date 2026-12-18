@@ -1,6 +1,7 @@
 import { api, ApiError } from '$lib/api';
 import { auth } from '$lib/stores/auth.svelte';
 import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
+import { isFoodVertical } from '$lib/utils/food-vertical';
 import { country } from '$lib/stores/country.svelte';
 import { SESSION_RESET_EVENT } from '$lib/utils/session-events';
 import {
@@ -292,7 +293,11 @@ class KaziCopilotStore {
 			if (restId && prodId) {
 				const modifiers = Array.isArray(d.modifiers) ? (d.modifiers as CartItemModifier[]) : [];
 				const addons = Array.isArray(d.addons) ? (d.addons as CartAddon[]) : [];
-				cart.addItem(
+				const isFoodItem =
+					typeof d.is_food === 'boolean'
+						? d.is_food
+						: isFoodVertical(String(d.business_type || d.vertical || ''), String(d.service_slug || ''));
+				const added = cart.addItem(
 					restId,
 					restName,
 					{ id: prodId, name: prodName, price: priceMajor, image: img, currency: cur },
@@ -301,8 +306,10 @@ class KaziCopilotStore {
 					modifiers,
 					country.current.id,
 					country.current.code,
-					null
+					null,
+					isFoodItem
 				);
+				if (!added) return;
 				this.updateCard(portal, card.action_id, {
 					status: 'confirmed',
 					result_message: `Added ${qty} × ${prodName} to your cart.`,

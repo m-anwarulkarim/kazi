@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -145,7 +146,12 @@
 				it.merchant_name || 'KAZI Partner',
 				{ id: it.product_id, name: it.name, price: it.price_bdt },
 				it.quantity || 1,
-				[]
+				[],
+				[],
+				undefined,
+				undefined,
+				undefined,
+				isFoodVertical((it as any).business_type, (it as any).vertical)
 			);
 		}
 		toast.success(t('p4_all_items_from_p0_added_to', { p0: b.title }));

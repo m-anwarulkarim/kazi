@@ -272,7 +272,12 @@
 			d.restaurant_name,
 			{ id: d.id, name: d.name, price: d.price, image: d.image_url, currency: d.currency },
 			1,
-			[]
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			true
 		);
 		if (added) {
 			trackBehavior({

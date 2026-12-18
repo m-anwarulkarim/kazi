@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -141,14 +142,19 @@
 			);
 			return;
 		}
-		cart.addItem(
+		const ok = cart.addItem(
 			m.merchant_id,
 			m.merchant_name,
 			{ id: m.product_id, name: isBn && m.name_bn ? m.name_bn : m.name, price: m.price_bdt },
 			1,
-			[]
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical((m as any).business_type || (m as any).vertical || 'restaurant')
 		);
-		toast.success(t('p4_p0_added_to_cart', { p0: m.name }));
+		if (ok) toast.success(t('p4_p0_added_to_cart', { p0: m.name }));
 	}
 </script>
 

@@ -161,6 +161,17 @@ func (h *Handler) MultiMerchantCheckout(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, "At least one merchant basket is required")
 		return
 	}
+	// Server-side hard guard: restaurant food orders can never be combined with another restaurant or non-food store.
+	if len(req.Merchants) > 1 {
+		mids := make([]string, 0, len(req.Merchants))
+		for _, m := range req.Merchants {
+			mids = append(mids, m.MerchantID)
+		}
+		if blockMsg := CheckMultiCheckoutFoodIsolation(r.Context(), h.db, mids); blockMsg != "" {
+			response.Error(w, http.StatusBadRequest, blockMsg)
+			return
+		}
+	}
 	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
 	switch payMethod {
 	case "wallet", "bkash", "nagad", "card", "bnpl", "stripe", "apple_pay", "google_pay":

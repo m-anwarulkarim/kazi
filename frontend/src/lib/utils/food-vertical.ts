@@ -1,5 +1,6 @@
 const FOOD_VERTICALS = new Set([
 	'food',
+	'food_delivery',
 	'restaurant',
 	'restaurants',
 	'dine-in',

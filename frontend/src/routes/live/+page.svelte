@@ -4,6 +4,7 @@
 	import { parseVideoEmbed } from '$lib/utils/video-embed';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -93,7 +94,7 @@
 	}
 
 	function addProduct(prod: any) {
-		cart.addItem(
+		const ok = cart.addItem(
 			prod.merchant_id,
 			prod.merchant_name || 'KAZI Live',
 			{
@@ -101,9 +102,15 @@
 				name: isBn && prod.name_bn ? prod.name_bn : prod.name,
 				price: Math.round((prod.price || 0) / 100)
 			},
-			1
+			1,
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical(prod.business_type || prod.vertical)
 		);
-		toast.success(`Added ${prod.name} to cart`);
+		if (ok) toast.success(`Added ${prod.name} to cart`);
 	}
 </script>
 

@@ -5,6 +5,7 @@
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { cart } from "$lib/stores/cart.svelte";
+  import { isFoodVertical } from "$lib/utils/food-vertical";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
@@ -340,6 +341,11 @@
       { id: product.id, name: product.name, price, currency: (product as any).currency },
       1,
       [],
+      [],
+      undefined,
+      undefined,
+      undefined,
+      isFoodVertical((product as any).business_type || (product as any).vertical, (product as any).service_slug),
     );
     if (added) {
       toast.success(

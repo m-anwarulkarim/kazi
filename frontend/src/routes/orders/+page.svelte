@@ -5,6 +5,7 @@
 	import { normalizeStatus } from '$lib/utils';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { country } from '$lib/stores/country.svelte';
 	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -218,7 +219,11 @@
 						{ id: itm.product_id || itm.id, name: itm.item_name, price: itm.unit_price },
 						itm.quantity,
 						normalizedAddons,
-						normalizedModifiers
+						normalizedModifiers,
+						undefined,
+						undefined,
+						undefined,
+						isFoodVertical((ord as any).business_type || (ord as any).merchant_business_type || (ord as any).vertical)
 					);
 				}
 				toast.success(t('all_items_from_your_previous_order_added_to_cart'));

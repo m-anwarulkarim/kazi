@@ -31,7 +31,7 @@ func TestComputeDiscountPct(t *testing.T) {
 }
 
 func TestIsFoodRestaurantVertical(t *testing.T) {
-	foodCases := []string{"food", "restaurant", "restaurants", "dine-in", "bakery-cafe", "cloud_kitchen", "RESTAURANT"}
+	foodCases := []string{"food", "food_delivery", "restaurant", "restaurants", "dine-in", "bakery-cafe", "cloud_kitchen", "RESTAURANT"}
 	for _, tc := range foodCases {
 		if !IsFoodRestaurantVertical(tc, "") {
 			t.Fatalf("expected %q to be classified as food restaurant vertical", tc)
@@ -42,6 +42,26 @@ func TestIsFoodRestaurantVertical(t *testing.T) {
 		if IsFoodRestaurantVertical(tc, "") {
 			t.Fatalf("expected %q to be non-food vertical", tc)
 		}
+	}
+}
+
+func TestHasBlockedFoodMultiCheckout(t *testing.T) {
+	restA := MerchantVerticalTuple{ID: uuid.New(), BusinessType: "restaurant", VerticalSlug: "food_delivery"}
+	restB := MerchantVerticalTuple{ID: uuid.New(), BusinessType: "cloud_kitchen"}
+	pharm := MerchantVerticalTuple{ID: uuid.New(), BusinessType: "pharmacy", VerticalSlug: "pharmacy_health"}
+	groc := MerchantVerticalTuple{ID: uuid.New(), BusinessType: "grocery_mart", ServiceSlug: "grocery"}
+
+	if !HasBlockedFoodMultiCheckout([]MerchantVerticalTuple{restA, restB}) {
+		t.Fatal("expected Restaurant+Restaurant multi-checkout to be blocked")
+	}
+	if !HasBlockedFoodMultiCheckout([]MerchantVerticalTuple{restA, pharm}) {
+		t.Fatal("expected Restaurant+Pharmacy multi-checkout to be blocked")
+	}
+	if HasBlockedFoodMultiCheckout([]MerchantVerticalTuple{pharm, groc}) {
+		t.Fatal("expected Pharmacy+Grocery multi-checkout to be allowed")
+	}
+	if HasBlockedFoodMultiCheckout([]MerchantVerticalTuple{restA}) {
+		t.Fatal("expected single restaurant checkout to be allowed")
 	}
 }
 

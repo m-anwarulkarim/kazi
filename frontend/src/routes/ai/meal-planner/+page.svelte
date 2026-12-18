@@ -33,8 +33,19 @@
 	}
 
 	function addSuggested(p: any) {
-		cart.addItem(p.merchant_id, p.merchant_name || 'Kazi Kitchen', { id: p.id, name: p.name, price: p.price_bdt }, 1, []);
-		toast.success(t('ui_added_to_cart_2', { p0: p.name }));
+		const ok = cart.addItem(
+			p.merchant_id,
+			p.merchant_name || 'Kazi Kitchen',
+			{ id: p.id, name: p.name, price: p.price_bdt },
+			1,
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			true
+		);
+		if (ok) toast.success(t('ui_added_to_cart_2', { p0: p.name }));
 	}
 </script>
 

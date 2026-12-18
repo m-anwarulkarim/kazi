@@ -9,6 +9,7 @@
 	import { auth } from "$lib/stores/auth.svelte";
 	import { i18n } from "$lib/i18n/index.svelte.js";
 	import { cart } from "$lib/stores/cart.svelte";
+	import { isFoodVertical } from "$lib/utils/food-vertical";
 	import { walletStore } from "$lib/stores/wallet.svelte";
 	import { removeCurrentPushToken } from "$lib/utils/push-notifications";
 	import { Wallet, Package, MapPin, Tag, User, Gift, Users, HelpCircle, Settings, Car } from "lucide-svelte";
@@ -424,7 +425,12 @@
 					price: itm.unit_price
 				},
 				itm.quantity || 1,
-				[]
+				[],
+				[],
+				undefined,
+				undefined,
+				undefined,
+				isFoodVertical((order as any).business_type || (order as any).merchant_business_type || (order as any).vertical)
 			);
 			if (ok) added++;
 		});

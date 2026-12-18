@@ -91,7 +91,7 @@
     let added = 0;
     for (const row of matchedOnly) {
       if (row.matched.merchant_id !== primaryMerchantId) continue;
-      cart.addItem(
+      const ok = cart.addItem(
         row.matched.merchant_id,
         row.matched.merchant_name,
         {
@@ -102,8 +102,14 @@
           currency: row.matched.currency || "BDT",
         },
         row.quantity,
+        [],
+        [],
+        undefined,
+        undefined,
+        undefined,
+        true,
       );
-      added++;
+      if (ok) added++;
     }
     toast.success(
       `Added ${added} matched items to your cart!`,

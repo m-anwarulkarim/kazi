@@ -6,6 +6,7 @@
 	import { parseVideoEmbed } from '$lib/utils/video-embed';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -168,7 +169,7 @@
 	}
 
 	function addProductToCart(reel: any, prod: any) {
-		cart.addItem(
+		const ok = cart.addItem(
 			prod.merchant_id,
 			prod.merchant_name || 'KAZI Store',
 			{
@@ -176,8 +177,15 @@
 				name: isBn && prod.name_bn ? prod.name_bn : prod.name,
 				price: Math.round((prod.price || 0) / 100)
 			},
-			1
+			1,
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical(prod.business_type || reel.business_type || prod.vertical)
 		);
+		if (!ok) return;
 		reel.cart_add_count = (reel.cart_add_count || 0) + 1;
 		void api.post(`/reels/${reel.id}/cart-add`, {});
 		if (reel.creator_slug) {

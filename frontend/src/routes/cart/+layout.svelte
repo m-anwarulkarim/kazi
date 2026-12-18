@@ -64,6 +64,7 @@
 		if (m === 'food' || m === 'shopping') {
 			cart.setCheckoutMode(m);
 		}
+		void cart.hydrateLegacyFoodFlags();
 	});
 
 	const activeRestId = $derived(cart.activeRestaurantId);
@@ -673,12 +674,12 @@
 				</h1>
 				{#if cart.totalCount > 0}
 					<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-						{#if cart.items.length === 0 && cart.sourcingItems.length > 0}
+						{#if cart.activeItems.length === 0 && cart.sourcingItems.length > 0}
 							Verified Sourcing
-						{:else if cart.isMultiMerchant}
-							{t('multi_merchant_cart', { count: cart.basketsList.length })}
+						{:else if cart.isActiveMultiMerchant}
+							{t('multi_merchant_cart', { count: cart.activeBaskets.length })}
 						{:else}
-							{t('single_merchant_cart', { name: cart.restaurantName || t('restaurant') })}
+							{t('single_merchant_cart', { name: cart.activeBaskets[0]?.restaurantName || cart.restaurantName || t('restaurant') })}
 						{/if}
 					</p>
 				{/if}

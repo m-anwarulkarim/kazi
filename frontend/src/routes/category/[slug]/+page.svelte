@@ -4,6 +4,7 @@
   import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import { cart } from "$lib/stores/cart.svelte";
+  import { isFoodVertical } from "$lib/utils/food-vertical";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { mediaUrl } from "$lib/utils/media-url";
@@ -346,7 +347,7 @@
   });
 
   function addToCart(p: CategoryProduct) {
-    cart.addItem(
+    const ok = cart.addItem(
       p.merchant_id,
       p.merchant_name,
       {
@@ -357,10 +358,18 @@
         currency: p.currency || "BDT",
       },
       1,
+      [],
+      [],
+      undefined,
+      undefined,
+      undefined,
+      isFoodVertical((p as any).business_type || (p as any).vertical),
     );
-    toast.success(
-      `${labelOf(p)} added to cart`,
-    );
+    if (ok) {
+      toast.success(
+        `${labelOf(p)} added to cart`,
+      );
+    }
   }
 </script>
 

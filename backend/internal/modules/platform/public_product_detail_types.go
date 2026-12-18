@@ -11,13 +11,13 @@ import (
 )
 
 // sqlNotFoodRestaurantMerchant excludes cooked-food restaurant verticals from general non-food product rails.
-const sqlNotFoodRestaurantMerchant = `LOWER(COALESCE(m.business_type, '')) NOT IN ('food', 'restaurant', 'restaurants', 'dine-in', 'dine_in', 'bakery-cafe', 'bakery_cafe', 'cloud_kitchen', 'cafe', 'bakery')`
+const sqlNotFoodRestaurantMerchant = `LOWER(COALESCE(m.business_type, '')) NOT IN ('food', 'food_delivery', 'restaurant', 'restaurants', 'dine-in', 'dine_in', 'bakery-cafe', 'bakery_cafe', 'cloud_kitchen', 'cafe', 'bakery')`
 
 // IsFoodRestaurantVertical returns true when a merchant vertical or service slug represents a cooked-food restaurant.
 func IsFoodRestaurantVertical(vertical, serviceSlug string) bool {
 	check := func(v string) bool {
 		switch strings.ToLower(strings.TrimSpace(v)) {
-		case "food", "restaurant", "restaurants", "dine-in", "dine_in", "bakery-cafe", "bakery_cafe", "cloud_kitchen", "cafe", "bakery":
+		case "food", "food_delivery", "restaurant", "restaurants", "dine-in", "dine_in", "bakery-cafe", "bakery_cafe", "cloud_kitchen", "cafe", "bakery":
 			return true
 		default:
 			return false

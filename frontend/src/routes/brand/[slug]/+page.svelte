@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -237,7 +238,12 @@
 			dish.restaurantName,
 			{ id: dish.id, name: dish.name, price, image: dish.imageUrl, currency: dish.currency },
 			1,
-			[]
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical((dish as any).businessType || (dish as any).business_type)
 		);
 
 		if (added) {

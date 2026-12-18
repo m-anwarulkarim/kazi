@@ -4,6 +4,7 @@
 	import { Search, Sparkles } from "lucide-svelte";
 	import { goto } from "$app/navigation";
 	import { cart } from "$lib/stores/cart.svelte";
+	import { isFoodVertical } from "$lib/utils/food-vertical";
 	import { toast } from "svelte-sonner";
 	import { voiceAI } from "$lib/stores/voice-ai.svelte";
 	import CameraOrFilePicker from "$lib/components/shared/CameraOrFilePicker.svelte";
@@ -609,7 +610,12 @@
 			dish.restaurantName,
 			{ id: dish.id, name: dish.name, price, image: dish.imageUrl },
 			1,
-			[]
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical((dish as any).businessType || (dish as any).business_type || 'restaurant')
 		);
 		if (added) toast.success(t('ui_added_to_cart', { p0: dish.name }));
 	}
@@ -646,7 +652,12 @@
 				item.restaurantName,
 				{ id: item.id, name: item.name, price, image: item.imageUrl },
 				1,
-				[]
+				[],
+				[],
+				undefined,
+				undefined,
+				undefined,
+				isFoodVertical((item as any).businessType || (item as any).business_type || 'restaurant')
 			);
 			if (added) addedCount++;
 		}

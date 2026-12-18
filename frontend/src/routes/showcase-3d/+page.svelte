@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -28,13 +29,19 @@
 	});
 
 	function addToCart(p: any) {
-		cart.addItem(
+		const ok = cart.addItem(
 			p.merchant_id,
 			p.merchant_name || 'KAZI 3D Store',
 			{ id: p.id, name: isBn && p.name_bn ? p.name_bn : p.name, price: Math.round((p.price || 0) / 100) },
-			1
+			1,
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical(p.business_type || p.vertical)
 		);
-		toast.success(t('ui_added_to_cart_4', { p0: p.name }));
+		if (ok) toast.success(t('ui_added_to_cart_4', { p0: p.name }));
 	}
 </script>
 

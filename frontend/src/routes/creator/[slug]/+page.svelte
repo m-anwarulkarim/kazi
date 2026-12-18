@@ -4,6 +4,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -53,7 +54,7 @@
 	}
 
 	function addToCart(prod: any) {
-		cart.addItem(
+		const ok = cart.addItem(
 			prod.merchant_id,
 			prod.merchant_name || 'KAZI Store',
 			{
@@ -61,8 +62,15 @@
 				name: isBn && prod.name_bn ? prod.name_bn : prod.name,
 				price: Math.round((prod.price || 0) / 100)
 			},
-			1
+			1,
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical(prod.business_type || prod.vertical)
 		);
+		if (!ok) return;
 		void api.post(`/creators/${slug}/track`, {
 			product_id: prod.product_id,
 			event_type: 'add_to_cart'

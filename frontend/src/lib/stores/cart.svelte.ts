@@ -1,5 +1,6 @@
 import { pixel } from '$lib/utils/pixel';
 import { api, ApiError } from '$lib/api';
+import { isFoodVertical } from '$lib/utils/food-vertical';
 import { toast } from 'svelte-sonner';
 import {
 	evaluateProductTierDiscount,
@@ -258,6 +259,50 @@ export class CartStore {
 
 	get isActiveMultiMerchant(): boolean {
 		return this.effectiveCheckoutMode !== 'food' && this.activeBaskets.length > 1;
+	}
+
+	private hydratingLegacy = false;
+
+	/**
+	 * Resolves `isFood` for any pre-000239 cached localStorage basket where `b.isFood === undefined`.
+	 * Prevents legacy restaurant baskets from slipping into `shoppingBaskets` and mixing with non-food stores.
+	 */
+	async hydrateLegacyFoodFlags(): Promise<void> {
+		if (typeof window === 'undefined' || this.hydratingLegacy) return;
+		const unknown = this.basketsList.filter((b) => typeof b.isFood !== 'boolean' && b.restaurantId);
+		if (unknown.length === 0) return;
+		this.hydratingLegacy = true;
+		try {
+			await Promise.all(
+				unknown.map(async (b) => {
+					try {
+						const res = await api.get<{ business_type?: string; vertical_slug?: string; service_slug?: string }>(
+							`/restaurants/${encodeURIComponent(b.restaurantId)}`
+						);
+						const m = res.data;
+						if (m && this.baskets[b.restaurantId]) {
+							this.baskets[b.restaurantId].isFood = isFoodVertical(
+								m.business_type || m.vertical_slug,
+								m.service_slug
+							);
+						}
+					} catch {
+						// Leave untouched if offline; backend MultiMerchantCheckout still enforces hard guard.
+					}
+				})
+			);
+			// If legacy hydration revealed >1 food restaurant in cache, keep only the first to uphold 1-restaurant max.
+			const foodBaskets = this.basketsList.filter((b) => b.isFood === true && b.items.length > 0);
+			if (foodBaskets.length > 1) {
+				for (const extra of foodBaskets.slice(1)) {
+					delete this.baskets[extra.restaurantId];
+				}
+				this.syncLegacyFromBaskets();
+			}
+			this.persist();
+		} finally {
+			this.hydratingLegacy = false;
+		}
 	}
 
 	setCheckoutMode(mode: CheckoutMode) {

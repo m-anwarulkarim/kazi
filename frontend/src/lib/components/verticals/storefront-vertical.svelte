@@ -4,6 +4,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
@@ -356,7 +357,12 @@
 			p.storeName,
 			{ id: p.id, name: p.name, price: p.price, image: p.imageUrl },
 			1,
-			[]
+			[],
+			[],
+			undefined,
+			undefined,
+			undefined,
+			isFoodVertical((p as any).businessType || (p as any).vertical || (typeof vertical === 'string' ? vertical : ''))
 		);
 		if (ok) {
 			toast.success(t('ui_added_to_cart_2', { p0: p.name }));

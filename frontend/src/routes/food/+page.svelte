@@ -731,6 +731,11 @@
       },
       1,
       [],
+      [],
+      undefined,
+      undefined,
+      undefined,
+      true,
     );
 
     if (added) {
