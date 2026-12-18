@@ -151,11 +151,11 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 			m.id AS merchant_id, COALESCE(m.business_name, 'Store') AS merchant_name,
 			COALESCE(m.slug, m.id::text) AS merchant_slug, COALESCE(m.logo_url, '') AS merchant_logo,
 			COALESCE(m.cover_image_url, '') AS merchant_banner, COALESCE(m.business_type, 'restaurant') AS merchant_vertical,
-			COALESCE(m.average_rating, 4.7) AS merchant_rating, COALESCE(m.total_reviews, 0) AS merchant_reviews,
-			COALESCE(m.address_line1, '') AS merchant_address, COALESCE(m.city_name, '') AS merchant_city,
-			COALESCE(m.latitude, 0) AS merchant_lat, COALESCE(m.longitude, 0) AS merchant_lng,
-			COALESCE(m.is_open, true) AS merchant_is_open,
-			COALESCE(NULLIF(UPPER(c.currency_code), ''), 'GBP') AS merchant_currency,
+			COALESCE(m.rating_avg, 4.7) AS merchant_rating, COALESCE(m.rating_count, 0) AS merchant_reviews,
+			COALESCE(m.full_address, '') AS merchant_address, COALESCE(m.city_name, '') AS merchant_city,
+			COALESCE(m.lat, 0) AS merchant_lat, COALESCE(m.lng, 0) AS merchant_lng,
+			(NOT COALESCE(m.is_busy, false) AND (m.paused_until IS NULL OR m.paused_until < NOW())) AS merchant_is_open,
+			COALESCE(NULLIF(UPPER(m.currency), ''), NULLIF(UPPER(c.currency_code), ''), 'GBP') AS merchant_currency,
 			m.country_id, COALESCE(UPPER(c.code), '') AS country_code, m.zone_id
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
@@ -319,14 +319,14 @@ func (h *Handler) queryRelatedHomeProducts(ctx context.Context, whereSQL string,
 		       COALESCE(p.image_urls, '{}') AS image_urls,
 		       m.id AS merchant_id, COALESCE(m.business_name,'Store') AS merchant_name,
 		       COALESCE(m.slug, m.id::text) AS merchant_slug, COALESCE(m.business_type,'restaurant') AS business_type,
-		       COALESCE(m.average_rating, 4.7) AS rating_avg, COALESCE(m.total_reviews, 0) AS rating_count,
+		       COALESCE(m.rating_avg, 4.7) AS rating_avg, COALESCE(m.rating_count, 0) AS rating_count,
 		       COALESCE(p.is_global_shippable, false) AS is_global, true AS is_local,
 		       COALESCE(p.country_of_origin, '') AS country_of_origin
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
 		LEFT JOIN countries c ON c.id = m.country_id
 		WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.is_available = true AND ` + whereSQL + `
-		ORDER BY p.is_featured DESC, p.sort_order ASC, m.average_rating DESC, p.created_at DESC
+		ORDER BY p.is_featured DESC, p.sort_order ASC, m.rating_avg DESC, p.created_at DESC
 		LIMIT ?
 	`
 	args = append(args, limit)
