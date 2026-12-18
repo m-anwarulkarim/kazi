@@ -61,7 +61,7 @@
 			<div
 				aria-disabled="true"
 				aria-hidden={real ? undefined : 'true'}
-				class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-sm opacity-75 grayscale-[35%] cursor-not-allowed select-none flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
+				class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-slate-900/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 shadow-sm backdrop-blur-sm opacity-75 grayscale-[35%] cursor-not-allowed select-none flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
 			>
 				{#if cardImg}
 					<img src={cardImg} alt={isBn ? (svc.title_bn || svc.title) : svc.title} loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover" />
@@ -89,7 +89,7 @@
 				href={svc.href_global || svc.href}
 				tabindex={real ? undefined : -1}
 				aria-hidden={real ? undefined : 'true'}
-				class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
+				class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-slate-900/90 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-slate-200/80 hover:border-sky-400/70 dark:border-white/10 dark:hover:border-cyan-400/40 shadow-sm hover:shadow-lg backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
 			>
 				{#if cardImg}
 					<img src={cardImg} alt={isBn ? (svc.title_bn || svc.title) : svc.title} loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
@@ -125,27 +125,27 @@
 		{/if}
 	{/snippet}
 
-	<section class="relative overflow-hidden">
-		<div class="absolute inset-0 bg-gradient-to-br from-indigo-950 via-[#0B1A3E] to-slate-950 dark:from-[#030D08] dark:via-[#051812] dark:to-[#071E14]"></div>
-		<div class="absolute inset-0 bg-[url('/images/grid-pattern.svg')] opacity-[0.04]"></div>
+	<section class="relative overflow-hidden border-y border-slate-200/80 dark:border-white/10">
+		<div class="absolute inset-0 bg-gradient-to-br from-slate-50 via-[#F4F7FF] to-sky-50/70 dark:from-[#030D08] dark:via-[#051812] dark:to-[#071E14]"></div>
+		<div class="absolute inset-0 bg-[url('/images/grid-pattern.svg')] opacity-[0.03] dark:opacity-[0.04]"></div>
 
-		<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24">
-			<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+		<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
+			<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
 				<div>
 					<div class="flex items-center gap-2 mb-2">
-						<Globe class="w-5 h-5 text-cyan-400" />
-						<p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-400">{t('ui_global_services')}</p>
+						<Globe class="w-5 h-5 text-sky-600 dark:text-cyan-400" />
+						<p class="text-xs font-bold uppercase tracking-[0.22em] text-sky-600 dark:text-cyan-400">{t('ui_global_services')}</p>
 					</div>
-					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">{title}</h2>
-					<p class="text-sm text-white/60 mt-2 max-w-lg">{subtitle}</p>
+					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">{title}</h2>
+					<p class="text-sm text-slate-600 dark:text-white/60 mt-2 max-w-lg">{subtitle}</p>
 				</div>
-				<a href="/services?mode=global" class="inline-flex items-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors self-start sm:self-auto">
+				<a href="/services?mode=global" class="inline-flex items-center gap-2 text-xs font-bold text-sky-600 hover:text-sky-700 dark:text-cyan-400 dark:hover:text-cyan-300 transition-colors self-start sm:self-auto">
 					<span>{t('ui_view_all_global_services')}</span>
 					<ArrowRight class="w-3.5 h-3.5" />
 				</a>
 			</div>
 		</div>
-		<div class="relative pb-20 sm:pb-24">
+		<div class="relative pb-16 sm:pb-20">
 			<ServicesMarquee services={globalServices} label={t('ui_global_services')} pauseLabel={t('ui_pause_2')} playLabel={t('ui_play_2')} card={globalCard} />
 		</div>
 	</section>
