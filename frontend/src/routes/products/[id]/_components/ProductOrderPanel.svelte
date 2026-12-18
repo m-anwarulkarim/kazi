@@ -163,7 +163,7 @@
 		);
 
 		if (goCheckout) {
-			void goto('/checkout');
+			void goto('/cart');
 		} else {
 			toast.success(`Added ${qty} × "${itemTitle}" to cart`);
 		}
