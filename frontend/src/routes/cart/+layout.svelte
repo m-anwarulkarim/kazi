@@ -13,6 +13,7 @@
 	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert, Plus, Minus, Package } from 'lucide-svelte';
 	import StepBar from '$lib/components/checkout/StepBar.svelte';
 	import OrderSummary from '$lib/components/checkout/OrderSummary.svelte';
+	import CheckoutModeTabs from '$lib/components/checkout/CheckoutModeTabs.svelte';
 	import { getAdClickIdForMerchant } from '$lib/components/ads/ad-attribution';
 	import { emptyPaymentConfig, parsePaymentConfig } from '$lib/components/checkout/payment-config';
 	import {
@@ -58,8 +59,20 @@
 		pathname.startsWith('/cart/payment') ? 3 : pathname.startsWith('/cart/delivery') ? 2 : 1
 	);
 
+	$effect(() => {
+		const m = page.url.searchParams.get('mode');
+		if (m === 'food' || m === 'shopping') {
+			cart.setCheckoutMode(m);
+		}
+	});
+
+	const activeRestId = $derived(cart.activeRestaurantId);
 	const merchantId = $derived(
-		merchant?.id || (cart.restaurantId && UUID_RE.test(cart.restaurantId) ? cart.restaurantId : null)
+		merchant?.id && (!activeRestId || merchant.id === activeRestId)
+			? merchant.id
+			: activeRestId && UUID_RE.test(activeRestId)
+				? activeRestId
+				: null
 	);
 
 	function mapCartModifiers(item: (typeof cart.items)[number]) {
@@ -72,11 +85,11 @@
 	}
 
 	const quoteBody = $derived.by(() => {
-		if (cart.isMultiMerchant || cart.items.length === 0 || !merchantId) return null;
+		if (cart.isActiveMultiMerchant || cart.activeItems.length === 0 || !merchantId) return null;
 		return {
 			merchant_id: merchantId,
 			order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
-			items: cart.items.map((i) => {
+			items: cart.activeItems.map((i) => {
 				const mods = mapCartModifiers(i);
 				return {
 					product_id: i.menuItemId,
@@ -95,9 +108,9 @@
 	});
 
 	const effectiveQuote = $derived.by(() => {
-		if (!cart.isMultiMerchant) return co.quote;
-		const sub = Math.round(cart.itemsTotal * 100);
-		const del = cart.orderMode === 'delivery' ? Math.round(cart.deliveryFee * cart.basketsList.length * 100) : 0;
+		if (!cart.isActiveMultiMerchant) return co.quote;
+		const sub = Math.round(cart.activeItemsTotal * 100);
+		const del = cart.orderMode === 'delivery' ? Math.round(cart.deliveryFee * cart.activeBaskets.length * 100) : 0;
 		const disc = Math.round(cart.discountAmount * 100);
 		const tip = Math.round((co.tip || 0) * 100);
 		return {
@@ -113,7 +126,7 @@
 		};
 	});
 
-	const effectiveQuoteStatus = $derived(cart.isMultiMerchant ? ('ok' as const) : co.quoteStatus);
+	const effectiveQuoteStatus = $derived(cart.isActiveMultiMerchant ? ('ok' as const) : co.quoteStatus);
 
 	$effect(() => {
 		const body = quoteBody;
@@ -313,7 +326,7 @@
 		placingOrder = true;
 		placing = true;
 		try {
-			if (cart.isMultiMerchant) {
+			if (cart.isActiveMultiMerchant) {
 				const combinedMultiNotes = [
 					co.restaurantNote.trim() && `Store note: ${co.restaurantNote.trim()}`,
 					co.noCutlery && 'No cutlery',
@@ -322,11 +335,11 @@
 					.filter(Boolean)
 					.join(' | ');
 				const multiPayload: Record<string, unknown> = {
-					merchants: cart.basketsList.map((b) => ({
+					merchants: cart.activeBaskets.map((b) => ({
 						merchant_id: b.restaurantId,
 						order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
 						delivery_fee_bdt: cart.orderMode === 'delivery' ? cart.deliveryFee : 0,
-						tip_bdt: co.tip > 0 ? Number((co.tip / cart.basketsList.length).toFixed(2)) : 0,
+						tip_bdt: co.tip > 0 ? Number((co.tip / cart.activeBaskets.length).toFixed(2)) : 0,
 						delivery_note: combinedMultiNotes,
 						special_instructions: combinedMultiNotes,
 						no_cutlery: co.noCutlery,
@@ -376,11 +389,11 @@
 					}
 					isNavigatingToOrder = true;
 					toast.success(
-						`Orders placed successfully across ${multiRes.data.orders?.length || cart.basketsList.length} stores!`
+						`Orders placed successfully across ${multiRes.data.orders?.length || cart.activeBaskets.length} stores!`
 					);
 					co.resetIdempotency();
 					co.clearPersisted();
-					cart.clear();
+					cart.clearActiveMode();
 					await goto('/orders');
 				} else {
 					toast.error(multiRes.error ? pickLocale(multiRes.error) : t('co_err_generic'));
@@ -390,7 +403,7 @@
 
 			let targetMerchant = merchantId;
 			if (!targetMerchant) {
-				const r = await api.get<{ id: string }>(`/restaurants/${encodeURIComponent(cart.restaurantId || '')}`);
+				const r = await api.get<{ id: string }>(`/restaurants/${encodeURIComponent(cart.activeRestaurantId || cart.restaurantId || '')}`);
 				targetMerchant = r.data?.id ?? null;
 			}
 			if (!targetMerchant) return void fail(t('co_err_generic'));
@@ -408,7 +421,7 @@
 				order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
 				table_number: cart.tableNumber || undefined,
 				curbside_vehicle: cart.curbsideVehicle || undefined,
-				items: cart.items.map((i) => {
+				items: cart.activeItems.map((i) => {
 					const mods = mapCartModifiers(i);
 					return {
 						product_id: i.menuItemId,
@@ -500,7 +513,7 @@
 				co.resetIdempotency();
 				co.clearPersisted();
 				try { localStorage.removeItem('kazi_uploaded_rx'); } catch {}
-				cart.clear();
+				cart.clearActiveMode();
 
 				// No session came back: the phone belongs to an existing account, and starting an
 				// online payment needs that account's owner to sign in.
@@ -641,6 +654,7 @@
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-48 lg:pb-20">
+	<CheckoutModeTabs />
 	<div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
 		<div class="flex items-center gap-3 min-w-0">
 			<Button

@@ -284,10 +284,21 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 		})
 	}
 
-	moreFromStore := h.queryRelatedHomeProducts(ctx, `p.merchant_id = ? AND p.id <> ?`, []any{row.MerchantID, pid}, 8)
-	similar := h.queryRelatedHomeProducts(ctx, `p.merchant_id <> ? AND (?::uuid IS NULL OR m.country_id = ?)`, []any{row.MerchantID, row.CountryID, row.CountryID}, 8)
+	isFoodItem := IsFoodRestaurantVertical(row.MerchantVertical, "")
+	moreLimit, similarLimit := RelatedRailsLimits(isFoodItem)
+	moreFromStore := h.queryRelatedHomeProducts(ctx, `p.merchant_id = ? AND p.id <> ?`, []any{row.MerchantID, pid}, moreLimit)
+	similar := []homeProduct{}
+	if !isFoodItem && similarLimit > 0 {
+		similar = h.queryRelatedHomeProducts(
+			ctx,
+			`p.merchant_id <> ? AND (?::uuid IS NULL OR m.country_id = ?) AND `+sqlNotFoodRestaurantMerchant,
+			[]any{row.MerchantID, row.CountryID, row.CountryID},
+			similarLimit,
+		)
+	}
 
 	response.Success(w, http.StatusOK, "Product detail loaded", map[string]any{
+		"is_food_item": isFoodItem,
 		"product": PublicProductDTO{
 			ID: row.ID, Name: row.Name, NameBn: row.NameBn, ShortName: row.ShortName, SKU: row.SKU,
 			CategoryID: row.CategoryID, CategoryName: row.CategoryName, BrandName: row.BrandName,

@@ -53,7 +53,16 @@ export interface StoreBasket {
 	restaurantId: string;
 	restaurantName: string;
 	currency?: string;
+	isFood?: boolean;
 	items: CartItem[];
+}
+
+export interface PendingFoodConflict {
+	existingRestaurantId: string;
+	existingRestaurantName: string;
+	nextRestaurantId: string;
+	nextRestaurantName: string;
+	commit: () => void;
 }
 
 export interface SourcingCartItem {
@@ -81,13 +90,16 @@ export interface SourcingCartItem {
 }
 
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'curbside';
+export type CheckoutMode = 'food' | 'shopping';
 
-class CartStore {
+export class CartStore {
 	restaurantId = $state<string | null>(null);
 	restaurantName = $state<string>('');
 	items = $state<CartItem[]>([]);
 	baskets = $state<Record<string, StoreBasket>>({});
 	sourcingItems = $state<SourcingCartItem[]>([]);
+	checkoutMode = $state<CheckoutMode>('shopping');
+	pendingFoodConflict = $state<PendingFoodConflict | null>(null);
 	/**
 	 * Server-quoted fees only -- no hardcoded flat fee. Both start at 0 and are populated by
 	 * `POST /orders/quote` (see checkout-state.svelte.ts); a cart that hasn't been quoted yet
@@ -190,6 +202,78 @@ class CartStore {
 
 	get basketsList(): StoreBasket[] {
 		return Object.values(this.baskets);
+	}
+
+	/** Single active cooked-food restaurant basket, if any (strictly max 1 restaurant). */
+	get foodBasket(): StoreBasket | null {
+		return this.basketsList.find((b) => b.isFood === true && b.items.length > 0) ?? null;
+	}
+
+	/** Non-food store baskets (Grocery, Pharmacy, Retail, Electronics, etc.). */
+	get shoppingBaskets(): StoreBasket[] {
+		return this.basketsList.filter((b) => !b.isFood && b.items.length > 0);
+	}
+
+	get foodItemCount(): number {
+		return (this.foodBasket?.items ?? []).reduce((sum, i) => sum + i.quantity, 0);
+	}
+
+	get shoppingItemCount(): number {
+		return (
+			this.shoppingBaskets.reduce((sum, b) => sum + b.items.reduce((s, i) => s + i.quantity, 0), 0) +
+			this.sourcingCount
+		);
+	}
+
+	get effectiveCheckoutMode(): CheckoutMode {
+		const hasFood = Boolean(this.foodBasket);
+		const hasShop = this.shoppingBaskets.length > 0 || this.sourcingItems.length > 0;
+		if (this.checkoutMode === 'food' && hasFood) return 'food';
+		if (this.checkoutMode === 'shopping' && hasShop) return 'shopping';
+		if (hasFood && !hasShop) return 'food';
+		return 'shopping';
+	}
+
+	get activeBaskets(): StoreBasket[] {
+		if (this.effectiveCheckoutMode === 'food') {
+			return this.foodBasket ? [this.foodBasket] : [];
+		}
+		return this.shoppingBaskets;
+	}
+
+	get activeItems(): CartItem[] {
+		return this.activeBaskets.flatMap((b) => b.items);
+	}
+
+	get activeRestaurantId(): string | null {
+		return this.activeBaskets[0]?.restaurantId ?? null;
+	}
+
+	get activeItemsTotal(): number {
+		const localTotal = this.activeItems.reduce((sum, item) => {
+			return sum + this.getItemTierEval(item).effectiveLineMinor / 100;
+		}, 0);
+		return this.effectiveCheckoutMode === 'food' ? localTotal : localTotal + this.sourcingTotal;
+	}
+
+	get isActiveMultiMerchant(): boolean {
+		return this.effectiveCheckoutMode !== 'food' && this.activeBaskets.length > 1;
+	}
+
+	setCheckoutMode(mode: CheckoutMode) {
+		this.checkoutMode = mode;
+	}
+
+	cancelFoodConflict() {
+		this.pendingFoodConflict = null;
+	}
+
+	confirmReplaceFoodBasket() {
+		const pending = this.pendingFoodConflict;
+		if (!pending) return;
+		delete this.baskets[pending.existingRestaurantId];
+		this.pendingFoodConflict = null;
+		pending.commit();
 	}
 
 	get currency(): string | undefined {
@@ -343,17 +427,40 @@ class CartStore {
 		modifiers: CartItemModifier[] = [],
 		countryId?: string | null,
 		countryCode?: string | null,
-		zoneId?: string | null
+		zoneId?: string | null,
+		isFood?: boolean,
+		onConfirmed?: () => void
 	): boolean {
+		const foodFlag = Boolean(isFood);
+		// Single-Restaurant Food Cart Guard: never silently mix two restaurants in the food basket.
+		if (foodFlag && this.foodBasket && this.foodBasket.restaurantId !== restId) {
+			this.pendingFoodConflict = {
+				existingRestaurantId: this.foodBasket.restaurantId,
+				existingRestaurantName: this.foodBasket.restaurantName,
+				nextRestaurantId: restId,
+				nextRestaurantName: restName,
+				commit: () => {
+					this.addItem(restId, restName, item, quantity, addons, modifiers, countryId, countryCode, zoneId, true);
+					onConfirmed?.();
+				}
+			};
+			return false;
+		}
 		if (!this.baskets[restId]) {
 			this.baskets[restId] = {
 				restaurantId: restId,
 				restaurantName: restName,
 				...(item.currency ? { currency: item.currency } : {}),
+				isFood: foodFlag,
 				items: []
 			};
-		} else if (item.currency && !this.baskets[restId].currency) {
-			this.baskets[restId].currency = item.currency;
+		} else {
+			if (item.currency && !this.baskets[restId].currency) {
+				this.baskets[restId].currency = item.currency;
+			}
+			if (foodFlag) {
+				this.baskets[restId].isFood = true;
+			}
 		}
 		// Stamp the cart with whichever country/zone this item belongs to the first time it goes
 		// from empty to non-empty. Cross-country mixing itself is prevented upstream by
@@ -500,6 +607,22 @@ class CartStore {
 	removeCoupon() {
 		this.couponCode = '';
 		this.discountAmount = 0;
+		this.persist();
+	}
+
+	clearActiveMode() {
+		if (this.effectiveCheckoutMode === 'food') {
+			const fb = this.foodBasket;
+			if (fb) delete this.baskets[fb.restaurantId];
+		} else {
+			for (const b of this.shoppingBaskets) {
+				delete this.baskets[b.restaurantId];
+			}
+			this.sourcingItems = [];
+		}
+		this.discountAmount = 0;
+		this.couponCode = '';
+		this.syncLegacyFromBaskets();
 		this.persist();
 	}
 

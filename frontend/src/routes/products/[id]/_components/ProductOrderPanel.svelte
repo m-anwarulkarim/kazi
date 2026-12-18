@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import ProductSaveShareBar from '$lib/components/product/ProductSaveShareBar.svelte';
+	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import { cn } from '$lib/utils.js';
 	import { toast } from 'svelte-sonner';
 	import type { ProductMerchantInfo } from './ProductMerchantCard.svelte';
@@ -13,16 +14,32 @@
 	let {
 		product,
 		merchant,
+		isFood,
 		modifierGroups = [],
 		variants = [],
 		addons = []
 	}: {
 		product: any;
 		merchant: ProductMerchantInfo;
+		isFood?: boolean;
 		modifierGroups?: any[];
 		variants?: any[];
 		addons?: any[];
 	} = $props();
+
+	const foodItem = $derived(typeof isFood === 'boolean' ? isFood : isFoodVertical(merchant?.vertical));
+
+	// Deduplicate standalone addons against modifier group option names so add-ons never show twice
+	const dedupedAddons = $derived.by(() => {
+		const modNames = new Set<string>();
+		for (const g of modifierGroups) {
+			for (const o of g.options || []) {
+				const n = String(o?.name || '').trim().toLowerCase();
+				if (n) modNames.add(n);
+			}
+		}
+		return (addons || []).filter((a) => !modNames.has(String(a?.name || '').trim().toLowerCase()));
+	});
 
 	let qty = $state(1);
 	let selectedVariantId = $state<string>('');
@@ -139,7 +156,8 @@
 			.filter((m) => m.option_ids.length > 0);
 
 		const itemTitle = activeVariant ? `${product.name} (${activeVariant.name})` : product.name;
-		cart.addItem(
+		const nextUrl = `/checkout?mode=${foodItem ? 'food' : 'shopping'}`;
+		const added = cart.addItem(
 			merchant.id,
 			merchant.name,
 			{
@@ -159,11 +177,17 @@
 			cartModifiers,
 			merchant.country_id,
 			merchant.country_code,
-			merchant.zone_id
+			merchant.zone_id,
+			foodItem,
+			() => {
+				if (goCheckout) void goto(nextUrl);
+				else toast.success(`Added ${qty} × "${itemTitle}" to cart`);
+			}
 		);
+		if (!added) return;
 
 		if (goCheckout) {
-			void goto('/cart');
+			void goto(nextUrl);
 		} else {
 			toast.success(`Added ${qty} × "${itemTitle}" to cart`);
 		}
@@ -229,85 +253,8 @@
 		</p>
 	{/if}
 
-	{#if variants.length > 0}
-		<div class="space-y-2 pt-1">
-			<span class="block text-xs font-black uppercase tracking-wider text-slate-500">Select Option</span>
-			<div class="flex flex-wrap gap-2">
-				{#each variants as v (v.id)}
-					<Button
-						type="button"
-						size="sm"
-						variant={selectedVariantId === v.id ? 'default' : 'outline'}
-						onclick={() => (selectedVariantId = v.id)}
-						class={cn('h-9 rounded-xl text-xs font-bold cursor-pointer', selectedVariantId === v.id && 'bg-[#5845eb] hover:bg-[#4937d6] text-white')}
-					>
-						<span>{v.name}</span>
-						<span class="font-mono opacity-85">· {i18n.formatMinorPrice(v.price_minor, currency)}</span>
-					</Button>
-				{/each}
-			</div>
-		</div>
-	{/if}
-
-	{#each modifierGroups as g (g.id)}
-		<div class="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
-			<div class="flex items-center justify-between gap-2">
-				<span class="text-xs font-black text-slate-900 dark:text-white">{g.name}</span>
-				<Badge variant="outline" class="text-[10px] font-bold">
-					{g.is_required ? 'Required' : 'Optional'}
-				</Badge>
-			</div>
-			<div class="flex flex-wrap gap-1.5">
-				{#each (g.options || []) as opt (opt.id)}
-					{@const active = (selectedMods[g.id] || []).includes(opt.id)}
-					<Button
-						type="button"
-						size="xs"
-						variant={active ? 'default' : 'outline'}
-						onclick={() => toggleModOption(g, opt.id)}
-						class={cn('h-8 rounded-xl text-xs font-semibold cursor-pointer gap-1', active && 'bg-[#5845eb] hover:bg-[#4937d6] text-white')}
-					>
-						{#if active}<Check class="h-3 w-3" />{/if}
-						<span>{opt.name}</span>
-						{#if opt.price_delta_minor > 0}
-							<span class="font-mono text-[10px] opacity-85">+{i18n.formatMinorPrice(opt.price_delta_minor, currency)}</span>
-						{/if}
-					</Button>
-				{/each}
-			</div>
-		</div>
-	{/each}
-
-	{#if addons.length > 0}
-		<div class="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
-			<span class="block text-xs font-black text-slate-900 dark:text-white">Optional Add-ons</span>
-			<div class="flex flex-wrap gap-1.5">
-				{#each addons as a (a.id)}
-					{@const active = selectedAddonIds.includes(a.id)}
-					<Button
-						type="button"
-						size="xs"
-						variant={active ? 'default' : 'outline'}
-						onclick={() => toggleAddon(a.id)}
-						class={cn('h-8 rounded-xl text-xs font-semibold cursor-pointer gap-1', active && 'bg-emerald-600 hover:bg-emerald-700 text-white')}
-					>
-						{#if active}<Check class="h-3 w-3" />{/if}
-						<span>{a.name}</span>
-						{#if a.price_minor > 0}
-							<span class="font-mono text-[10px] opacity-85">+{i18n.formatMinorPrice(a.price_minor, currency)}</span>
-						{/if}
-					</Button>
-				{/each}
-			</div>
-		</div>
-	{/if}
-
-	{#if validationError}
-		<p class="text-xs font-bold text-rose-600">{validationError}</p>
-	{/if}
-
-	<!-- Quantity + Primary Add to Cart / Order Now CTAs -->
-	<div class="flex flex-wrap items-center gap-3 pt-2">
+	<!-- Primary Quantity + Add to Cart / Order Now CTAs placed up top for instant ordering -->
+	<div class="flex flex-wrap items-center gap-3 pt-1">
 		<div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
 			<Button type="button" size="icon-xs" variant="ghost" onclick={() => (qty = Math.max(1, qty - 1))} aria-label="Decrease quantity" class="cursor-pointer">
 				<Minus class="h-3.5 w-3.5" />
@@ -339,4 +286,86 @@
 			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
+
+	{#if validationError}
+		<p class="text-xs font-bold text-rose-600">{validationError}</p>
+	{/if}
+
+	<!-- Neatly Organized Customization Options Card below CTAs -->
+	{#if variants.length > 0 || modifierGroups.length > 0 || dedupedAddons.length > 0}
+		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 divide-y divide-slate-200/70 dark:divide-slate-800 overflow-hidden">
+			{#if variants.length > 0}
+				<div class="p-3.5 space-y-2">
+					<span class="block text-[11px] font-black uppercase tracking-wider text-slate-500">Select Option</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each variants as v (v.id)}
+							<Button
+								type="button"
+								size="xs"
+								variant={selectedVariantId === v.id ? 'default' : 'outline'}
+								onclick={() => (selectedVariantId = v.id)}
+								class={cn('h-8 rounded-xl text-xs font-bold cursor-pointer', selectedVariantId === v.id && 'bg-[#5845eb] hover:bg-[#4937d6] text-white')}
+							>
+								<span>{v.name}</span>
+								<span class="font-mono text-[10px] opacity-85">· {i18n.formatMinorPrice(v.price_minor, currency)}</span>
+							</Button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			{#each modifierGroups as g (g.id)}
+				<div class="p-3.5 space-y-2">
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-black text-slate-900 dark:text-white">{g.name}</span>
+						<Badge variant="outline" class="text-[10px] font-bold">
+							{g.is_required ? 'Required' : 'Optional'}
+						</Badge>
+					</div>
+					<div class="flex flex-wrap gap-1.5">
+						{#each (g.options || []) as opt (opt.id)}
+							{@const active = (selectedMods[g.id] || []).includes(opt.id)}
+							<Button
+								type="button"
+								size="xs"
+								variant={active ? 'default' : 'outline'}
+								onclick={() => toggleModOption(g, opt.id)}
+								class={cn('h-8 rounded-xl text-xs font-semibold cursor-pointer gap-1', active && 'bg-[#5845eb] hover:bg-[#4937d6] text-white')}
+							>
+								{#if active}<Check class="h-3 w-3" />{/if}
+								<span>{opt.name}</span>
+								{#if opt.price_delta_minor > 0}
+									<span class="font-mono text-[10px] opacity-85">+{i18n.formatMinorPrice(opt.price_delta_minor, currency)}</span>
+								{/if}
+							</Button>
+						{/each}
+					</div>
+				</div>
+			{/each}
+
+			{#if dedupedAddons.length > 0}
+				<div class="p-3.5 space-y-2">
+					<span class="block text-xs font-black text-slate-900 dark:text-white">Optional Add-ons</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each dedupedAddons as a (a.id)}
+							{@const active = selectedAddonIds.includes(a.id)}
+							<Button
+								type="button"
+								size="xs"
+								variant={active ? 'default' : 'outline'}
+								onclick={() => toggleAddon(a.id)}
+								class={cn('h-8 rounded-xl text-xs font-semibold cursor-pointer gap-1', active && 'bg-emerald-600 hover:bg-emerald-700 text-white')}
+							>
+								{#if active}<Check class="h-3 w-3" />{/if}
+								<span>{a.name}</span>
+								{#if a.price_minor > 0}
+									<span class="font-mono text-[10px] opacity-85">+{i18n.formatMinorPrice(a.price_minor, currency)}</span>
+								{/if}
+							</Button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </div>

@@ -140,6 +140,11 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 			cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
 			where = append(where, cond)
 			args = append(args, bargs...)
+		} else {
+			// General homepage product rails ("Recommended for you", "Picked for you", "Trending now")
+			// show Non-Food Products (Grocery, Pharmacy, Retail, Electronics, etc.) so cooked restaurant
+			// dishes live cleanly under the dedicated "Popular Restaurants" store rail.
+			where = append(where, sqlNotFoodRestaurantMerchant)
 		}
 
 		userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`

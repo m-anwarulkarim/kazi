@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import SeoHead from '$lib/components/shared/SeoHead.svelte';
 	import {
 		Zap,
@@ -944,7 +945,7 @@
 						<!-- Product Visual -->
 						<button
 							type="button"
-							onclick={() => (quickViewProduct = product)}
+							onclick={() => goto(`/products/${product.id}`)}
 							class="relative overflow-hidden rounded-xl bg-slate-100 dark:bg-emerald-950/40 aspect-square w-full text-left cursor-pointer"
 							aria-label={`View ${product.name}`}
 						>

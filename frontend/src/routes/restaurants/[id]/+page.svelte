@@ -13,6 +13,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { callStore } from "$lib/stores/call.svelte";
   import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
+  import { isFoodVertical } from "$lib/utils/food-vertical";
   import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
   import ProductImageGallery from "$lib/components/shared/ProductImageGallery.svelte";
   import StoreReelsStrip from "$lib/components/shared/StoreReelsStrip.svelte";
@@ -480,11 +481,10 @@
       return;
     }
     if (
-      detailItem?.id !== item.id &&
-      (item.modifier_groups?.some((g) => g.is_mandatory || (g.min_select ?? 0) > 0) ||
-        item.variants?.some((v) => v.is_required))
+      item.modifier_groups?.some((g) => g.is_mandatory || (g.min_select ?? 0) > 0) ||
+      item.variants?.some((v) => v.is_required)
     ) {
-      detailItem = item;
+      void goto(`/products/${item.id}`);
       return;
     }
     if (item.modifier_groups?.length && detailItem?.id === item.id && !modalModifierValid) {
@@ -573,6 +573,7 @@
       itemCountryId,
       country.code,
       userLocation.zoneId,
+      isFoodVertical(restaurant?.business_type),
     );
 
     if (ok) {
@@ -969,7 +970,7 @@
                       <!-- Dish Image with Serial Badge -->
                       <button
                         type="button"
-                        onclick={() => (detailItem = item)}
+                        onclick={() => goto(`/products/${item.id}`)}
                         class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 cursor-pointer text-left"
                         title={t("view_details_165")}
                       >
@@ -1007,7 +1008,7 @@
                       <div class="flex-1 min-w-0 space-y-1.5">
                         <button
                           type="button"
-                          onclick={() => (detailItem = item)}
+                          onclick={() => goto(`/products/${item.id}`)}
                           class="text-left cursor-pointer block w-full"
                         >
                           <h4

@@ -12,6 +12,7 @@
 	import { ArrowLeft, ArrowRight, Loader2, PackageX } from 'lucide-svelte';
 
 	interface DetailPayload {
+		is_food_item?: boolean;
 		product: any;
 		merchant: ProductMerchantInfo;
 		modifier_groups: any[];
@@ -66,11 +67,23 @@
 </svelte:head>
 
 <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-	<div class="flex items-center justify-between gap-2">
-		<Button variant="outline" size="sm" href="/" class="h-8 rounded-xl text-xs font-bold gap-1.5">
-			<ArrowLeft class="h-3.5 w-3.5" />
-			<span>Back to Home</span>
-		</Button>
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		{#if detail?.merchant}
+			<Button
+				variant="outline"
+				size="sm"
+				href={`/restaurants/${detail.merchant.slug || detail.merchant.id}`}
+				class="h-9 rounded-xl text-xs font-bold gap-1.5"
+			>
+				<ArrowLeft class="h-3.5 w-3.5" />
+				<span>Back to {detail.merchant.name}</span>
+			</Button>
+		{:else}
+			<Button variant="outline" size="sm" href="/" class="h-9 rounded-xl text-xs font-bold gap-1.5">
+				<ArrowLeft class="h-3.5 w-3.5" />
+				<span>Back to Home</span>
+			</Button>
+		{/if}
 	</div>
 
 	{#if loading}
@@ -103,6 +116,7 @@
 				<ProductOrderPanel
 					product={detail.product}
 					merchant={detail.merchant}
+					isFood={Boolean(detail.is_food_item)}
 					modifierGroups={detail.modifier_groups || []}
 					variants={detail.variants || []}
 					addons={detail.addons || []}
@@ -140,8 +154,8 @@
 			</section>
 		{/if}
 
-		<!-- Recommended Similar Products -->
-		{#if (detail.similar_products || []).length > 0}
+		<!-- Recommended Similar Products (strictly hidden on cooked restaurant food pages) -->
+		{#if !detail.is_food_item && (detail.similar_products || []).length > 0}
 			<section class="space-y-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white">
 					Recommended Similar Products

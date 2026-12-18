@@ -30,6 +30,32 @@ func TestComputeDiscountPct(t *testing.T) {
 	}
 }
 
+func TestIsFoodRestaurantVertical(t *testing.T) {
+	foodCases := []string{"food", "restaurant", "restaurants", "dine-in", "bakery-cafe", "cloud_kitchen", "RESTAURANT"}
+	for _, tc := range foodCases {
+		if !IsFoodRestaurantVertical(tc, "") {
+			t.Fatalf("expected %q to be classified as food restaurant vertical", tc)
+		}
+	}
+	nonFoodCases := []string{"pharmacy", "grocery", "retail", "electronics", "turbo_mart", ""}
+	for _, tc := range nonFoodCases {
+		if IsFoodRestaurantVertical(tc, "") {
+			t.Fatalf("expected %q to be non-food vertical", tc)
+		}
+	}
+}
+
+func TestRelatedRailsLimits(t *testing.T) {
+	moreFood, simFood := RelatedRailsLimits(true)
+	if moreFood != 12 || simFood != 0 {
+		t.Fatalf("expected food limits (12, 0), got (%d, %d)", moreFood, simFood)
+	}
+	moreShop, simShop := RelatedRailsLimits(false)
+	if moreShop != 8 || simShop != 8 {
+		t.Fatalf("expected non-food limits (8, 8), got (%d, %d)", moreShop, simShop)
+	}
+}
+
 func TestApplyPinnedAndFeaturedPriority(t *testing.T) {
 	idRegular := uuid.New()
 	idFeat2 := uuid.New()

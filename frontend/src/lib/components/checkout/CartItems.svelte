@@ -38,7 +38,7 @@
 	let voucherDrawerOpen = $state(false);
 
 	const subtotalMinor = $derived(
-		quote?.subtotal != null ? quote.subtotal : Math.round((cart.itemsTotal || 0) * 100)
+		quote?.subtotal != null ? quote.subtotal : Math.round((cart.activeItemsTotal || 0) * 100)
 	);
 	const deliveryFeeMinor = $derived(
 		quote?.delivery_fee != null ? quote.delivery_fee : Math.round((cart.deliveryFee || 0) * 100)
@@ -58,7 +58,7 @@
 	async function loadWalletVouchers() {
 		loadingVouchers = true;
 		try {
-			const mids = cart.basketsList.map((b) => b.restaurantId).filter(Boolean).join(',');
+			const mids = cart.activeBaskets.map((b) => b.restaurantId).filter(Boolean).join(',');
 			const qs = mids ? `?merchant_ids=${encodeURIComponent(mids)}` : '';
 			const res = await api.get<{ vouchers: DrawerVoucher[] }>(`/offers/wallet/eligible${qs}`);
 			walletVouchers = res.data?.vouchers ?? [];
@@ -71,7 +71,7 @@
 
 	$effect(() => {
 		void country.code;
-		void cart.basketsList.length;
+		void cart.activeBaskets.length;
 		loadWalletVouchers();
 	});
 
@@ -101,7 +101,7 @@
 		try {
 			const res = await api.post<{ code: string; discount_amount?: number; is_valid?: boolean }>('/orders/coupons/validate', {
 				code,
-				order_amount: cart.itemsTotal
+				order_amount: cart.activeItemsTotal
 			});
 			if (res.success && res.data) {
 				const found = eligibleCoupons.find((c) => c.code.toUpperCase() === code);
@@ -126,9 +126,9 @@
 				savings_bdt: number;
 				eligible_coupons: EligibleCoupon[];
 			}>('/orders/coupons/best', {
-				subtotal: cart.itemsTotal,
+				subtotal: cart.activeItemsTotal,
 				delivery_fee: cart.deliveryFee,
-				merchant_ids: cart.basketsList.map((b) => b.restaurantId)
+				merchant_ids: cart.activeBaskets.map((b) => b.restaurantId)
 			});
 			if (res.success && res.data) {
 				eligibleCoupons = res.data.eligible_coupons || [];
@@ -202,7 +202,7 @@
 	{/if}
 
 	<!-- Multi-Merchant Grouped Cart Cards -->
-	{#each cart.basketsList as basket (basket.restaurantId)}
+	{#each cart.activeBaskets as basket (basket.restaurantId)}
 		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
 			<CardHeader class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-2">
 				<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

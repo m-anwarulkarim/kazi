@@ -4,10 +4,36 @@ import (
 	"encoding/json"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// sqlNotFoodRestaurantMerchant excludes cooked-food restaurant verticals from general non-food product rails.
+const sqlNotFoodRestaurantMerchant = `LOWER(COALESCE(m.business_type, '')) NOT IN ('food', 'restaurant', 'restaurants', 'dine-in', 'dine_in', 'bakery-cafe', 'bakery_cafe', 'cloud_kitchen', 'cafe', 'bakery')`
+
+// IsFoodRestaurantVertical returns true when a merchant vertical or service slug represents a cooked-food restaurant.
+func IsFoodRestaurantVertical(vertical, serviceSlug string) bool {
+	check := func(v string) bool {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "food", "restaurant", "restaurants", "dine-in", "dine_in", "bakery-cafe", "bakery_cafe", "cloud_kitchen", "cafe", "bakery":
+			return true
+		default:
+			return false
+		}
+	}
+	return check(vertical) || check(serviceSlug)
+}
+
+// RelatedRailsLimits returns (moreFromStoreLimit, similarProductsLimit).
+// Food items strictly isolate to the single restaurant (12 same-store dishes, 0 outside similar products).
+func RelatedRailsLimits(isFood bool) (int, int) {
+	if isFood {
+		return 12, 0
+	}
+	return 8, 8
+}
 
 type PublicProductDTO struct {
 	ID                   uuid.UUID       `json:"id"`
