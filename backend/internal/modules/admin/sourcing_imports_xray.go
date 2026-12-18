@@ -63,11 +63,12 @@ func (h *AdminHandler) ListMerchantSourcingImportsHydrated(w http.ResponseWriter
 			p.id, p.merchant_id,
 			COALESCE(NULLIF(TRIM(m.business_name), ''), 'Store') AS merchant_name,
 			COALESCE(m.phone, '') AS merchant_phone,
-			m.owner_id AS owner_user_id,
+			m.user_id AS owner_user_id,
 			p.name, COALESCE(p.brand, '') AS brand,
 			COALESCE(
 				NULLIF(p.image_urls[1], ''),
 				NULLIF(epc.images->>0, ''),
+				NULLIF(eso_match.product_snapshot->>'image_url', ''),
 				(SELECT sp.image_urls[1] FROM products sp
 				 WHERE sp.deleted_at IS NULL AND sp.id <> p.id
 				   AND LOWER(TRIM(sp.name)) = LOWER(TRIM(p.name))
@@ -84,20 +85,23 @@ func (h *AdminHandler) ListMerchantSourcingImportsHydrated(w http.ResponseWriter
 			COALESCE(p.sourcing_eta_label, '') AS sourcing_eta_label,
 			COALESCE(p.sourcing_markup_pct, 0) AS sourcing_markup_pct,
 			COALESCE(NULLIF(UPPER(p.currency), ''), 'BDT') AS currency,
-			COALESCE(NULLIF(p.sourcing_source_domain, ''), NULLIF(epc.source_domain, ''), '') AS sourcing_source_domain,
-			COALESCE(NULLIF(p.sourcing_source_url, ''), NULLIF(epc.source_url, ''), '') AS sourcing_source_url,
+			COALESCE(NULLIF(p.sourcing_source_domain, ''), NULLIF(epc.source_domain, ''), NULLIF(eso_match.source_domain, ''), '') AS sourcing_source_domain,
+			COALESCE(NULLIF(p.sourcing_source_url, ''), NULLIF(epc.source_url, ''), NULLIF(eso_match.source_url, ''), '') AS sourcing_source_url,
 			p.sourcing_approval_status,
 			COALESCE(p.sourcing_rejection_reason, '') AS sourcing_rejection_reason,
 			COALESCE(p.is_available, false) AS is_available,
 			p.sourcing_reviewed_at,
 			p.created_at,
-			COALESCE(epc.raw_price_minor, 0) AS raw_price_minor,
-			COALESCE(NULLIF(UPPER(epc.currency), ''), NULLIF(UPPER(p.currency), ''), 'BDT') AS raw_currency,
-			COALESCE(epc.delivery_price_unconfirmed, false) AS delivery_price_unconfirmed,
-			(SELECT eso.id FROM external_sourcing_orders eso
-			 WHERE eso.merchant_id = p.merchant_id
-			   AND eso.product_snapshot->>'import_product_id' = p.id::text
-			 ORDER BY eso.created_at DESC LIMIT 1) AS linked_order_id
+			COALESCE(NULLIF(epc.raw_price_minor, 0), NULLIF(eso_match.raw_source_price_minor, 0), 0) AS raw_price_minor,
+			COALESCE(NULLIF(UPPER(epc.currency), ''), NULLIF(UPPER(eso_match.raw_source_currency), ''), NULLIF(UPPER(p.currency), ''), 'BDT') AS raw_currency,
+			COALESCE(epc.delivery_price_unconfirmed, eso_match.delivery_price_unconfirmed, false) AS delivery_price_unconfirmed,
+			COALESCE(
+				(SELECT eso.id FROM external_sourcing_orders eso
+				 WHERE eso.merchant_id = p.merchant_id
+				   AND eso.product_snapshot->>'import_product_id' = p.id::text
+				 ORDER BY eso.created_at DESC LIMIT 1),
+				eso_match.id
+			) AS linked_order_id
 		FROM products p
 		LEFT JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN LATERAL (
@@ -106,7 +110,7 @@ func (h *AdminHandler) ListMerchantSourcingImportsHydrated(w http.ResponseWriter
 			WHERE (p.sourcing_cache_id IS NOT NULL AND c.id = p.sourcing_cache_id)
 			   OR (COALESCE(p.sourcing_source_url, '') <> '' AND c.source_url = p.sourcing_source_url)
 			   OR LOWER(TRIM(c.title)) = LOWER(TRIM(p.name))
-			   OR similarity(LOWER(c.title), LOWER(p.name)) >= 0.55
+			   OR similarity(LOWER(c.title), LOWER(p.name)) >= 0.35
 			ORDER BY
 				(CASE WHEN p.sourcing_cache_id IS NOT NULL AND c.id = p.sourcing_cache_id THEN 0
 				      WHEN COALESCE(p.sourcing_source_url, '') <> '' AND c.source_url = p.sourcing_source_url THEN 1
@@ -116,6 +120,18 @@ func (h *AdminHandler) ListMerchantSourcingImportsHydrated(w http.ResponseWriter
 				c.updated_at DESC
 			LIMIT 1
 		) epc ON true
+		LEFT JOIN LATERAL (
+			SELECT id, source_domain, source_url, raw_source_price_minor, raw_source_currency,
+			       delivery_price_unconfirmed, product_snapshot
+			FROM external_sourcing_orders eso
+			WHERE eso.product_snapshot->>'import_product_id' = p.id::text
+			   OR (COALESCE(p.sourcing_source_url, '') <> '' AND eso.source_url = p.sourcing_source_url)
+			   OR LOWER(TRIM(COALESCE(eso.product_snapshot->>'title', ''))) = LOWER(TRIM(p.name))
+			ORDER BY
+				(CASE WHEN eso.product_snapshot->>'import_product_id' = p.id::text THEN 0 ELSE 1 END),
+				eso.created_at DESC
+			LIMIT 1
+		) eso_match ON true
 		WHERE p.deleted_at IS NULL
 		  AND p.sourcing_approval_status IS NOT NULL
 	`
@@ -209,7 +225,7 @@ func (h *AdminHandler) EnsureMerchantImportNegotiation(w http.ResponseWriter, r 
 		SELECT p.id, p.merchant_id,
 		       COALESCE(NULLIF(TRIM(m.business_name), ''), 'Store') AS merchant_name,
 		       COALESCE(m.phone, '') AS merchant_phone,
-		       m.owner_id AS owner_user_id,
+		       m.user_id AS owner_user_id,
 		       m.country_id,
 		       p.name,
 		       COALESCE(NULLIF(p.image_urls[1], ''), NULLIF(epc.images->>0, ''), '') AS image_url,
