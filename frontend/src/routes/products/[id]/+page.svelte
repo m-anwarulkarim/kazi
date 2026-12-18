@@ -8,6 +8,7 @@
 	import ProductDetailMedia from './_components/ProductDetailMedia.svelte';
 	import ProductMerchantCard, { type ProductMerchantInfo } from './_components/ProductMerchantCard.svelte';
 	import ProductOrderPanel from './_components/ProductOrderPanel.svelte';
+	import ProductDetailTabs from '$lib/components/product/ProductDetailTabs.svelte';
 	import { ArrowLeft, ArrowRight, Loader2, PackageX } from 'lucide-svelte';
 
 	interface DetailPayload {
@@ -110,6 +111,9 @@
 				<ProductMerchantCard merchant={detail.merchant} />
 			</div>
 		</div>
+
+		<!-- Structured Product Details Tabs -->
+		<ProductDetailTabs product={detail.product} merchant={detail.merchant} />
 
 		<!-- More from this Store -->
 		{#if (detail.more_from_store || []).length > 0}

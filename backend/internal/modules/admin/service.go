@@ -50,6 +50,7 @@ type AdminService interface {
 	UpdateProduct(ctx context.Context, id uuid.UUID, req *ProductFormInput) (*models.Product, error)
 	EnsureMasterProductForProduct(ctx context.Context, item *models.Product)
 	ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error)
+	ToggleProductFeatured(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error)
@@ -1581,6 +1582,19 @@ func (s *adminService) ToggleProductAvailability(ctx context.Context, id uuid.UU
 		return nil, err
 	}
 	item.IsAvailable = !item.IsAvailable
+	err = s.repo.UpdateProduct(ctx, item)
+	if err == nil {
+		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+	}
+	return item, err
+}
+
+func (s *adminService) ToggleProductFeatured(ctx context.Context, id uuid.UUID) (*models.Product, error) {
+	item, err := s.repo.GetProductByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	item.IsFeatured = !item.IsFeatured
 	err = s.repo.UpdateProduct(ctx, item)
 	if err == nil {
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)

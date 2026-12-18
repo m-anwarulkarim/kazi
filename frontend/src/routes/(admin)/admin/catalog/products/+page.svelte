@@ -39,6 +39,7 @@
     ChevronLeft,
     ChevronRight,
     SlidersHorizontal,
+    Star,
     X,
   } from "lucide-svelte";
 
@@ -522,6 +523,33 @@
       toast.error(t('p4_toast_d910c26b'));
     } finally {
       togglingId = null;
+    }
+  }
+
+  let featuringId = $state<string | null>(null);
+  async function handleToggleFeatured(prod: ProductItem) {
+    if (prod.is_template) return;
+    featuringId = prod.id;
+    const prev = prod.is_featured;
+    prod.is_featured = !prev;
+    try {
+      const res = await api.put<{ is_featured: boolean }>(
+        `/admin/catalog/products/${prod.id}/featured`,
+        {},
+      );
+      if (res.success) {
+        toast.success(
+          `"${prod.name}" ${prod.is_featured ? "marked as Featured" : "removed from Featured"}`,
+        );
+      } else {
+        prod.is_featured = prev;
+        toast.error("Failed to update featured status");
+      }
+    } catch {
+      prod.is_featured = prev;
+      toast.error("Failed to update featured status");
+    } finally {
+      featuringId = null;
     }
   }
 
@@ -1023,9 +1051,25 @@
                   </button>
                 </Table.Cell>
 
-                <!-- 8. Actions (Assign, Edit & Delete) -->
+                <!-- 8. Actions (Featured, Assign, Edit & Delete) -->
                 <Table.Cell class="text-right pr-4">
                   <div class="inline-flex items-center gap-1.5">
+                    {#if !prod.is_template}
+                      <Button
+                        type="button"
+                        variant={prod.is_featured ? "default" : "outline"}
+                        size="xs"
+                        disabled={featuringId === prod.id}
+                        onclick={() => handleToggleFeatured(prod)}
+                        class="h-8 rounded-xl px-2.5 text-xs font-bold gap-1 cursor-pointer {prod.is_featured
+                          ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+                        title={prod.is_featured ? "Remove from Recommended Featured" : "Feature in Recommended for You"}
+                      >
+                        <Star class="w-3.5 h-3.5 {prod.is_featured ? 'fill-current' : ''}" />
+                        <span>{prod.is_featured ? "Featured" : "Feature"}</span>
+                      </Button>
+                    {/if}
                     <button
                       type="button"
                       onclick={() => openAssignModal(prod)}

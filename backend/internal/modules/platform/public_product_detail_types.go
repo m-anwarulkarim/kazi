@@ -15,12 +15,16 @@ type PublicProductDTO struct {
 	NameBn               string          `json:"name_bn,omitempty"`
 	ShortName            string          `json:"short_name,omitempty"`
 	SKU                  string          `json:"sku,omitempty"`
+	CategoryID           *uuid.UUID      `json:"category_id,omitempty"`
+	CategoryName         string          `json:"category_name,omitempty"`
+	BrandName            string          `json:"brand_name,omitempty"`
 	Description          string          `json:"description,omitempty"`
 	DescriptionBn        string          `json:"description_bn,omitempty"`
 	AIDescription        string          `json:"ai_description,omitempty"`
 	PriceMinor           int64           `json:"price_minor"`
 	PriceMajor           float64         `json:"price_major"`
 	CompareAtPriceMinor  int64           `json:"compare_at_price_minor,omitempty"`
+	DiscountPct          int             `json:"discount_pct,omitempty"`
 	Currency             string          `json:"currency"`
 	Unit                 string          `json:"unit,omitempty"`
 	UnitValue            float64         `json:"unit_value,omitempty"`
@@ -110,6 +114,21 @@ type PublicVariantDTO struct {
 // MinorToMajor safely converts minor integer currency units to 2-decimal major units.
 func MinorToMajor(minor int64) float64 {
 	return math.Round(float64(minor)) / 100.0
+}
+
+// ComputeDiscountPct computes the integer discount percentage when compare_at_price > price.
+func ComputeDiscountPct(priceMinor, compareAtMinor int64) int {
+	if compareAtMinor <= priceMinor || compareAtMinor <= 0 || priceMinor < 0 {
+		return 0
+	}
+	pct := int(math.Round(float64(compareAtMinor-priceMinor) * 100.0 / float64(compareAtMinor)))
+	if pct < 1 {
+		return 0
+	}
+	if pct > 99 {
+		return 99
+	}
+	return pct
 }
 
 // ApplyPinnedAndFeaturedPriority orders pinned product IDs first (in exact pinned order),

@@ -18,6 +18,18 @@ func TestMinorToMajor(t *testing.T) {
 	}
 }
 
+func TestComputeDiscountPct(t *testing.T) {
+	if got := ComputeDiscountPct(8000, 10000); got != 20 {
+		t.Fatalf("expected 20%%, got %d", got)
+	}
+	if got := ComputeDiscountPct(10000, 10000); got != 0 {
+		t.Fatalf("expected 0%% when equal, got %d", got)
+	}
+	if got := ComputeDiscountPct(12000, 10000); got != 0 {
+		t.Fatalf("expected 0%% when price > compare, got %d", got)
+	}
+}
+
 func TestApplyPinnedAndFeaturedPriority(t *testing.T) {
 	idRegular := uuid.New()
 	idFeat2 := uuid.New()

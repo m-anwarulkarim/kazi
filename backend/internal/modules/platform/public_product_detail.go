@@ -88,6 +88,9 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 		NameBn               string         `gorm:"column:name_bn"`
 		ShortName            string         `gorm:"column:short_name"`
 		SKU                  string         `gorm:"column:sku"`
+		CategoryID           *uuid.UUID     `gorm:"column:category_id"`
+		CategoryName         string         `gorm:"column:category_name"`
+		BrandName            string         `gorm:"column:brand_name"`
 		Description          string         `gorm:"column:description"`
 		DescriptionBn        string         `gorm:"column:description_bn"`
 		AIDescription        string         `gorm:"column:ai_description"`
@@ -135,7 +138,9 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 	err = h.db.WithContext(ctx).Raw(`
 		SELECT
 			p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, COALESCE(p.short_name, '') AS short_name,
-			COALESCE(p.sku, '') AS sku, COALESCE(p.description, '') AS description,
+			COALESCE(p.sku, '') AS sku, p.category_id, COALESCE(cat.name, '') AS category_name,
+			COALESCE(NULLIF(br.name, ''), NULLIF(p.brand, ''), '') AS brand_name,
+			COALESCE(p.description, '') AS description,
 			COALESCE(p.description_bn, '') AS description_bn, COALESCE(p.ai_description, '') AS ai_description,
 			COALESCE(p.price, 0) AS price, COALESCE(p.compare_at_price, 0) AS compare_at_price,
 			COALESCE(NULLIF(UPPER(p.currency), ''), NULLIF(UPPER(c.currency_code), ''), 'GBP') AS currency,
@@ -160,6 +165,8 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
 		LEFT JOIN countries c ON c.id = m.country_id
+		LEFT JOIN categories cat ON cat.id = p.category_id
+		LEFT JOIN brands br ON br.id = p.brand_id
 		WHERE p.id = ? AND p.deleted_at IS NULL AND p.status = 'active'
 		LIMIT 1
 	`, pid).Scan(&row).Error
@@ -277,14 +284,16 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 		})
 	}
 
-	moreFromStore := h.queryRelatedHomeProducts(ctx, `p.merchant_id = ? AND p.id <> ?`, []any{row.MerchantID, pid}, 6)
-	similar := h.queryRelatedHomeProducts(ctx, `p.merchant_id <> ? AND (?::uuid IS NULL OR m.country_id = ?)`, []any{row.MerchantID, row.CountryID, row.CountryID}, 6)
+	moreFromStore := h.queryRelatedHomeProducts(ctx, `p.merchant_id = ? AND p.id <> ?`, []any{row.MerchantID, pid}, 8)
+	similar := h.queryRelatedHomeProducts(ctx, `p.merchant_id <> ? AND (?::uuid IS NULL OR m.country_id = ?)`, []any{row.MerchantID, row.CountryID, row.CountryID}, 8)
 
 	response.Success(w, http.StatusOK, "Product detail loaded", map[string]any{
 		"product": PublicProductDTO{
 			ID: row.ID, Name: row.Name, NameBn: row.NameBn, ShortName: row.ShortName, SKU: row.SKU,
+			CategoryID: row.CategoryID, CategoryName: row.CategoryName, BrandName: row.BrandName,
 			Description: row.Description, DescriptionBn: row.DescriptionBn, AIDescription: row.AIDescription,
 			PriceMinor: row.Price, PriceMajor: MinorToMajor(row.Price), CompareAtPriceMinor: row.CompareAtPrice,
+			DiscountPct: ComputeDiscountPct(row.Price, row.CompareAtPrice),
 			Currency: row.Currency, Unit: row.Unit, UnitValue: row.UnitValue,
 			ImageURLs: []string(row.ImageURLs), VideoURL: row.VideoURL, ReelID: row.ReelID,
 			IsAvailable: row.IsAvailable, IsFeatured: row.IsFeatured,

@@ -926,7 +926,7 @@
           class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3.5 hover:shadow-md hover:border-[#00EB79]/40 transition-all group"
         >
           <a
-            href="/restaurants/{p.merchant_id}"
+            href="/products/{p.id}"
             class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 block"
           >
             <img
@@ -944,7 +944,7 @@
                 {prodAny.merchant_name}
               </a>
             {/if}
-            <a href="/restaurants/{p.merchant_id}" class="block">
+            <a href="/products/{p.id}" class="block">
               <h4
                 class="font-bold text-xs text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] transition-colors"
               >

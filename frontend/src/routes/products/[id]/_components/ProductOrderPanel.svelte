@@ -4,6 +4,7 @@
 	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import ProductSaveShareBar from '$lib/components/product/ProductSaveShareBar.svelte';
 	import { cn } from '$lib/utils.js';
 	import { toast } from 'svelte-sonner';
 	import type { ProductMerchantInfo } from './ProductMerchantCard.svelte';
@@ -170,6 +171,16 @@
 </script>
 
 <div class="space-y-4">
+	<nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+		<a href="/" class="hover:text-[#5845eb] transition-colors">Home</a>
+		<span>/</span>
+		<a href={`/restaurants/${merchant.slug || merchant.id}`} class="hover:text-[#5845eb] transition-colors truncate max-w-[180px]">{merchant.name}</a>
+		{#if product.category_name || merchant.vertical}
+			<span>/</span>
+			<span class="text-slate-700 dark:text-slate-300 capitalize">{product.category_name || merchant.vertical}</span>
+		{/if}
+	</nav>
+
 	<div class="space-y-2">
 		<div class="flex flex-wrap items-center gap-1.5">
 			{#if product.is_featured}
@@ -194,18 +205,21 @@
 			{product.name}
 		</h1>
 
-		<div class="flex flex-wrap items-baseline gap-2.5">
-			<span class="text-2xl font-black text-slate-900 dark:text-white font-mono">
-				{i18n.formatMinorPrice(baseMinor, currency)}
-			</span>
-			{#if compareMinor > baseMinor}
-				<span class="text-sm font-semibold text-slate-400 line-through font-mono">
-					{i18n.formatMinorPrice(compareMinor, currency)}
+		<div class="flex flex-wrap items-center justify-between gap-2.5">
+			<div class="flex flex-wrap items-baseline gap-2.5">
+				<span class="text-2xl font-black text-slate-900 dark:text-white font-mono">
+					{i18n.formatMinorPrice(baseMinor, currency)}
 				</span>
-				<Badge class="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-black">
-					Save {discountPct}%
-				</Badge>
-			{/if}
+				{#if compareMinor > baseMinor}
+					<span class="text-sm font-semibold text-slate-400 line-through font-mono">
+						{i18n.formatMinorPrice(compareMinor, currency)}
+					</span>
+					<Badge class="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-black">
+						Save {discountPct}%
+					</Badge>
+				{/if}
+			</div>
+			<ProductSaveShareBar productId={product.id} productName={product.name} />
 		</div>
 	</div>
 

@@ -91,6 +91,20 @@ func (h *AdminHandler) ToggleProductAvailability(w http.ResponseWriter, r *http.
 	response.Success(w, http.StatusOK, "Product availability updated", item)
 }
 
+func (h *AdminHandler) ToggleProductFeatured(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	item, err := h.service.ToggleProductFeatured(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle product featured status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product featured status updated", item)
+}
+
 func (h *AdminHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

@@ -108,6 +108,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("catalog.edit")).Delete("/catalog/products/{id}/stores/{merchantId}", h.UnassignProductFromStore)
 		r.With(h.requirePerm("catalog.edit")).Post("/catalog/products/{id}/move-to-master", h.MoveProductToMasterCatalog)
 		r.With(h.requirePerm("catalog.edit")).Put("/catalog/products/{id}/availability", h.ToggleProductAvailability)
+		r.With(h.requirePerm("catalog.edit")).Put("/catalog/products/{id}/featured", h.ToggleProductFeatured)
 		r.With(h.requirePerm("catalog.delete")).Delete("/catalog/products/{id}", h.DeleteProduct)
 		r.With(h.requirePerm("catalog.view")).Get("/catalog/brands", h.ListBrands)
 		r.With(h.requirePerm("catalog.view")).Get("/catalog/brands/{id}", h.GetBrandByID)

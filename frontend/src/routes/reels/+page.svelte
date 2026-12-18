@@ -448,17 +448,19 @@
 										<div class="flex gap-2 overflow-x-auto pb-1">
 											{#each reel.products as prod (prod.id)}
 												<div class="flex min-w-[210px] items-center gap-2.5 rounded-2xl border border-white/15 bg-slate-950/85 p-2 backdrop-blur-md">
-													{#if prod.image_url}
-														<img src={prod.image_url} alt={prod.name} class="h-12 w-12 shrink-0 rounded-xl object-cover" />
-													{:else}
-														<div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-500/20 text-emerald-400">
-															<ShoppingBag class="h-5 w-5" />
+													<a href={`/products/${prod.id}`} class="flex min-w-0 flex-1 items-center gap-2.5 group">
+														{#if prod.image_url}
+															<img src={prod.image_url} alt={prod.name} class="h-12 w-12 shrink-0 rounded-xl object-cover" />
+														{:else}
+															<div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-500/20 text-emerald-400">
+																<ShoppingBag class="h-5 w-5" />
+															</div>
+														{/if}
+														<div class="min-w-0 flex-1">
+															<p class="truncate text-xs font-bold text-white group-hover:text-emerald-300 transition-colors">{isBn && prod.name_bn ? prod.name_bn : prod.name}</p>
+															<p class="text-xs font-extrabold text-emerald-400">{formatPrice(Math.round((prod.price || 0) / 100))}</p>
 														</div>
-													{/if}
-													<div class="min-w-0 flex-1">
-														<p class="truncate text-xs font-bold text-white">{isBn && prod.name_bn ? prod.name_bn : prod.name}</p>
-														<p class="text-xs font-extrabold text-emerald-400">{formatPrice(Math.round((prod.price || 0) / 100))}</p>
-													</div>
+													</a>
 													<button
 														type="button"
 														onclick={() => addProductToCart(reel, prod)}
@@ -542,10 +544,10 @@
 				<div class="mt-3 space-y-2">
 					{#each activeStory.products as prod}
 						<div class="flex items-center justify-between rounded-xl bg-white/5 p-2.5">
-							<div>
-								<p class="text-xs font-bold text-white">{prod.name}</p>
+							<a href={`/products/${prod.id}`} class="min-w-0 flex-1 pr-2 group">
+								<p class="truncate text-xs font-bold text-white group-hover:text-emerald-300 transition-colors">{prod.name}</p>
 								<p class="text-xs font-bold text-emerald-400">{formatPrice(Math.round((prod.price || 0) / 100))}</p>
-							</div>
+							</a>
 							<Button size="sm" class="h-7 bg-emerald-500 text-xs text-slate-950" onclick={() => addProductToCart(activeStory, prod)}>
 								{t('ui_add_4')}
 							</Button>
