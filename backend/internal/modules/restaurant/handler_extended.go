@@ -210,12 +210,16 @@ func (h *RestaurantHandler) effectiveOnboardingUserID(r *http.Request) uuid.UUID
 	}
 	if mid, ok := middleware.GetManagedMerchantID(r.Context()); ok && mid != uuid.Nil {
 		if db := h.service.GetDB(); db != nil {
-			var ownerID uuid.UUID
+			var row struct {
+				UserID string `gorm:"column:user_id"`
+			}
 			if err := db.WithContext(r.Context()).Raw(
-				`SELECT user_id FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+				`SELECT user_id::text AS user_id FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
 				mid,
-			).Scan(&ownerID).Error; err == nil && ownerID != uuid.Nil {
-				return ownerID
+			).Scan(&row).Error; err == nil {
+				if parsed, pErr := uuid.Parse(strings.TrimSpace(row.UserID)); pErr == nil && parsed != uuid.Nil {
+					return parsed
+				}
 			}
 		}
 	}

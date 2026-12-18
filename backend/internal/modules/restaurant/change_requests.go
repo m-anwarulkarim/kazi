@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -339,7 +338,7 @@ func (h *RestaurantHandler) changeReqSvc(w http.ResponseWriter) (changeRequestSe
 }
 
 func (h *RestaurantHandler) SubmitChangeRequest(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -365,7 +364,7 @@ func (h *RestaurantHandler) SubmitChangeRequest(w http.ResponseWriter, r *http.R
 }
 
 func (h *RestaurantHandler) SubmitServiceScopeChangeRequest(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -388,7 +387,7 @@ func (h *RestaurantHandler) SubmitServiceScopeChangeRequest(w http.ResponseWrite
 }
 
 func (h *RestaurantHandler) GetMyChangeRequest(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
@@ -406,7 +405,7 @@ func (h *RestaurantHandler) GetMyChangeRequest(w http.ResponseWriter, r *http.Re
 }
 
 func (h *RestaurantHandler) WithdrawChangeRequest(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
+	userID := h.effectiveOnboardingUserID(r)
 	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
