@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
+	import { backgroundSeekStore } from '$lib/stores/background-seek.svelte';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
@@ -8,7 +11,8 @@
 	import CameraOrFilePicker from '$lib/components/shared/CameraOrFilePicker.svelte';
 	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import MerchantSourcingDetailPanel from './_components/MerchantSourcingDetailPanel.svelte';
-	import MerchantSeekQueue from './_components/MerchantSeekQueue.svelte';
+	import MerchantSeekQueue, { type SeekTaskRow } from './_components/MerchantSeekQueue.svelte';
+	import MerchantSourcingProductCard from './_components/MerchantSourcingProductCard.svelte';
 	import SourcingMarkupTermsBanner from '$lib/components/sourcing/SourcingMarkupTermsBanner.svelte';
 	import { fetchMenu, fetchMerchantId, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 	import { merchantStore } from '../../_lib/merchant.svelte';
@@ -321,6 +325,65 @@
 			importingUrl = null;
 		}
 	}
+
+	let bulkMode = $state(false);
+	let bulkQty = $state('20');
+	let queueingBg = $state(false);
+	let activeTaskId = $state(page.url.searchParams.get('seek_id') || '');
+	let activeTaskLabel = $state('');
+	let seekQueueRef = $state<{ refresh: (autoSelectId?: string) => Promise<void> } | null>(null);
+
+	async function queueBackgroundSeek() {
+		const q = query.trim();
+		if (q.length < 2 || queueingBg) {
+			toast.info('Enter a product name to seek in the background.');
+			return;
+		}
+		queueingBg = true;
+		try {
+			const res = await api.post<{ tasks: SeekTaskRow[] }>('/merchant/sourcing/seek', {
+				items: [
+					{
+						query: q,
+						is_bulk: bulkMode,
+						bulk_qty: bulkMode ? Math.max(10, Number.parseInt(bulkQty, 10) || 20) : 0
+					}
+				]
+			});
+			if (res.success) {
+				const created = res.data?.tasks?.[0];
+				if (created?.id) {
+					activeTaskId = created.id;
+					backgroundSeekStore.trackMerchantSeek(created.id, q, country.code || 'GB');
+				}
+				toast.success("Searching in background — keep browsing, we'll ring your bell when matches arrive!");
+				await seekQueueRef?.refresh();
+			} else {
+				toast.error(res.message || 'Could not queue background seek');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Could not queue background seek');
+		} finally {
+			queueingBg = false;
+		}
+	}
+
+	function loadTaskIntoGrid(task: SeekTaskRow) {
+		activeTaskId = task.id;
+		activeTaskLabel = task.query;
+		query = task.query;
+		const list = Array.isArray(task.results) ? task.results : [];
+		candidates = list;
+		const nextPrices: Record<string, number> = { ...priceDrafts };
+		for (const item of list) {
+			const k = candidateId(item);
+			if (nextPrices[k] == null) {
+				nextPrices[k] = Number(((item.suggested_price_minor || item.source_cost_minor || 0) / 100).toFixed(2));
+			}
+		}
+		priceDrafts = nextPrices;
+		toast.success(`Loaded ${list.length} match${list.length === 1 ? '' : 'es'} for "${task.query}" into grid`);
+	}
 </script>
 
 <svelte:head>
@@ -426,14 +489,55 @@
 					<span>Seek Now</span>
 				{/if}
 			</Button>
+			<Button
+				type="button"
+				variant="outline"
+				disabled={queueingBg || analyzingPhoto || query.trim().length < 2}
+				onclick={queueBackgroundSeek}
+				class="h-10 px-4 rounded-xl border-indigo-200 dark:border-indigo-700 text-[#5845eb] dark:text-indigo-300 text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
+			>
+				{#if queueingBg}
+					<Loader2 class="h-3.5 w-3.5 animate-spin" />
+				{:else}
+					<Clock class="h-3.5 w-3.5" />
+				{/if}
+				<span>Seek in Background</span>
+			</Button>
 		</form>
+
+		<div class="flex flex-wrap items-center gap-3 pt-1 text-xs">
+			<div class="inline-flex items-center gap-2">
+				<Switch size="sm" bind:checked={bulkMode} />
+				<span class="font-bold text-slate-700 dark:text-slate-200">Bulk Wholesale Mode</span>
+			</div>
+			{#if bulkMode}
+				<div class="inline-flex items-center gap-1.5">
+					<span class="text-[11px] font-semibold text-muted-foreground">Target Qty:</span>
+					<Input
+						type="text"
+						inputmode="numeric"
+						bind:value={bulkQty}
+						class="h-7 w-20 rounded-lg px-2 text-xs font-mono font-bold"
+					/>
+				</div>
+			{/if}
+			{#if activeTaskLabel}
+				<Badge variant="outline" class="text-[10px] font-bold text-[#5845eb] border-indigo-200 dark:border-indigo-700">
+					Viewing background matches for "{activeTaskLabel}"
+				</Badge>
+			{/if}
+		</div>
 	</div>
 
-	<!-- Background Multi-Item Seek Queue & Bulk Wholesale Watchdog -->
 	<!-- Admin-Configurable Fair Pricing & Sourcing T&Cs Banner -->
 	<SourcingMarkupTermsBanner />
 
-	<MerchantSeekQueue onSelectCandidate={(c) => (selectedCandidate = c)} />
+	<!-- Input-Free Active & Completed Background Seek Tasks Strip -->
+	<MerchantSeekQueue
+		bind:this={seekQueueRef}
+		{activeTaskId}
+		onLoadResultsInGrid={loadTaskIntoGrid}
+	/>
 
 	{#if disabledReason}
 		<div class="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">
@@ -456,166 +560,20 @@
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 		{#each candidates as item (candidateId(item))}
 			{@const key = candidateId(item)}
-			{@const sellMajor = priceDrafts[key] ?? Number((item.suggested_price_minor / 100).toFixed(2))}
-			{@const markup = calcMarkupPct(item.source_cost_minor, sellMajor)}
-			{@const overCap = markup > maxMarkupPct + 0.01}
-			{@const importedState = importedUrls[key]}
-			<div class="rounded-2xl border border-border/80 bg-background p-4 space-y-3.5 shadow-2xs hover:border-primary/40 transition-colors">
-				<div class="flex gap-3">
-					<button
-						type="button"
-						onclick={() => (selectedCandidate = item)}
-						class="shrink-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-						aria-label={`Inspect ${item.title}`}
-					>
-						{#if item.image_url}
-							<img
-								src={proxyCardImage(item.image_url, item.candidate_key)}
-								alt={item.title}
-								class="h-16 w-16 rounded-xl border border-border object-cover bg-muted hover:opacity-90 transition-opacity"
-							/>
-						{:else}
-							<div class="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-border bg-muted text-muted-foreground">
-								<Package class="h-6 w-6" />
-							</div>
-						{/if}
-					</button>
-					<div class="min-w-0 flex-1 space-y-1">
-						<div class="flex flex-wrap items-center gap-1.5">
-							<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold gap-0.5">
-								<ShieldCheck class="h-2.5 w-2.5" />
-								KAZI Verified Sourcing
-							</Badge>
-							<Badge variant="outline" class="text-[10px] font-bold">Match {item.confidence_score}%</Badge>
-							{#if item.origin_country}
-								<Badge class="bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold">
-									Origin: {item.origin_country}
-								</Badge>
-							{/if}
-							{#if item.eta_label}
-								<Badge variant="outline" class="text-[10px] font-bold gap-0.5">
-									<Clock class="h-2.5 w-2.5" />
-									{item.eta_label}
-								</Badge>
-							{/if}
-						</div>
-						<button
-							type="button"
-							onclick={() => (selectedCandidate = item)}
-							class="block text-left text-xs font-black text-foreground dark:text-white line-clamp-2 hover:text-primary transition-colors cursor-pointer"
-						>
-							{item.title}
-						</button>
-						{#if item.brand}
-							<p class="text-[11px] text-muted-foreground">{item.brand}</p>
-						{/if}
-					</div>
-				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl bg-muted/70 border border-border p-3 text-xs">
-					<div>
-						<span class="block text-[10px] font-bold text-muted-foreground">Source Cost</span>
-						<span class="font-mono font-black text-foreground dark:text-white">
-							{fmtMinor(item.source_cost_minor, item.currency)}
-						</span>
-						<div class="mt-0.5">
-							{#if item.delivery_charge_minor === 0}
-								<span class="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-300">
-									<Truck class="h-2.5 w-2.5" />
-									Free Delivery
-								</span>
-							{:else if (item.delivery_charge_minor ?? 0) > 0}
-								<span class="block text-[10px] font-mono text-muted-foreground">
-									+ Delivery: {fmtMinor(item.delivery_charge_minor!, item.currency)}
-								</span>
-							{/if}
-						</div>
-						<span class="block text-[10px] text-muted-foreground mt-0.5">
-							Max: {fmtMinor(item.max_allowed_price_minor, item.currency)}
-						</span>
-					</div>
-					<div>
-						<label for={`price-${key}`} class="block text-[10px] font-bold text-muted-foreground">Your Selling Price</label>
-						<Input
-							id={`price-${key}`}
-							type="number"
-							min="0"
-							step="1"
-							bind:value={priceDrafts[key]}
-							class="h-8 text-xs font-mono mt-0.5 {overCap ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}"
-						/>
-						<span class="block text-[10px] font-bold mt-0.5 {overCap ? 'text-rose-600' : 'text-emerald-600'}">
-							Markup: {markup.toFixed(1)}% {overCap ? `(max ${maxMarkupPct}%)` : ''}
-						</span>
-					</div>
-					<div>
-						<span class="block text-[10px] font-bold text-muted-foreground mb-0.5">Store Category</span>
-						<FilterDropdown
-							value={categoryDrafts[key] || 'ALL'}
-							options={categories.map((c): FilterOption => ({ value: c.id, label: c.name }))}
-							allLabel="Uncategorized"
-							placeholder="Search category..."
-							widthClass="w-full"
-							menuWidthClass="w-64"
-							onchange={(val) => (categoryDrafts[key] = val === 'ALL' ? '' : val)}
-						/>
-					</div>
-				</div>
-
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<Button
-						type="button"
-						size="sm"
-						variant="outline"
-						onclick={() => (selectedCandidate = item)}
-						class="h-8 rounded-xl border-primary/30 text-primary hover:bg-primary/5 text-xs font-bold gap-1 cursor-pointer"
-					>
-						<Eye class="h-3.5 w-3.5" />
-						<span>Inspect &amp; Actions</span>
-					</Button>
-
-					{#if importedState}
-						{#if importedState.status === 'approved'}
-							<Badge class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold gap-1">
-								<CheckCircle2 class="h-3.5 w-3.5" />
-								Published to Store
-							</Badge>
-						{:else}
-							<Badge class="bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 text-[11px] font-bold gap-1">
-								<AlertTriangle class="h-3.5 w-3.5" />
-								Routed to Admin Review
-							</Badge>
-						{/if}
-					{:else}
-						<Button
-							type="button"
-							size="sm"
-							disabled={overCap || importingUrl === key}
-							onclick={() => handleImport(item)}
-							class="h-8 rounded-xl bg-primary hover:bg-[#493CE8] text-white text-xs font-bold gap-1 cursor-pointer"
-						>
-							<Plus class="h-3.5 w-3.5" />
-							<span>{importingUrl === key ? 'Adding...' : 'Add to My Store'}</span>
-						</Button>
-					{/if}
-				</div>
-
-				{#if importedState && importedState.status !== 'approved'}
-					<div class="flex items-start gap-2 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
-						<AlertTriangle class="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-						<div>
-							<p class="font-black">Pending Admin Review &amp; Quotation</p>
-							<p class="opacity-85">
-								{#if importedState.exceededThreshold && autoApproveLimitMinor != null && autoApproveLimitMinor > 0}
-									This item exceeded your store's auto-approve threshold ({fmtMinor(autoApproveLimitMinor, item.currency)}) and has been routed to KAZI Admin for review and final quotation.
-								{:else}
-									This item has been routed to KAZI Admin for review and final quotation before going live in your store.
-								{/if}
-							</p>
-						</div>
-					</div>
-				{/if}
-			</div>
+			<MerchantSourcingProductCard
+				{item}
+				keyId={key}
+				bind:priceValue={priceDrafts[key]}
+				bind:categoryId={categoryDrafts[key]}
+				{categories}
+				{maxMarkupPct}
+				importing={importingUrl === key}
+				importedState={importedUrls[key] ?? null}
+				proxyImage={proxyCardImage}
+				{fmtMinor}
+				onInspect={() => (selectedCandidate = item)}
+				onImport={() => handleImport(item)}
+			/>
 		{/each}
 	</div>
 </div>

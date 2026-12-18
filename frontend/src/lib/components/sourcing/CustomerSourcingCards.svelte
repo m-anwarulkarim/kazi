@@ -36,12 +36,14 @@
 		countryCode = '',
 		compact = false,
 		refreshKey = 0,
+		extraItems = [],
 		onStateChange
 	}: {
 		query: string;
 		countryCode?: string;
 		compact?: boolean;
 		refreshKey?: number;
+		extraItems?: CustomerSourcingCard[];
 		onStateChange?: (state: { loading: boolean; count: number }) => void;
 	} = $props();
 
@@ -56,6 +58,11 @@
 	let deliveryUnavailable = $state(false);
 	let undeliverableCount = $state(0);
 	let items = $state<CustomerSourcingCard[]>([]);
+	const displayItems = $derived.by(() => {
+		if (!extraItems.length) return items;
+		const seen = new Set(items.map((x) => x.candidate_key || x.title.toLowerCase()));
+		return [...items, ...extraItems.filter((x) => !seen.has(x.candidate_key || x.title.toLowerCase()))];
+	});
 	let selectedItem = $state<CustomerSourcingCard | null>(null);
 	let visibleCount = $state(4);
 	let lastQueryKey = $state('');
@@ -191,7 +198,7 @@
 			</div>
 		</div>
 	</section>
-{:else if enabled && items.length > 0}
+{:else if (enabled || displayItems.length > 0) && displayItems.length > 0}
 	<section class="{compact ? 'p-4' : 'mt-6'} space-y-3">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-2">
@@ -212,7 +219,7 @@
 		</div>
 
 		<div class="grid grid-cols-1 {compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3">
-			{#each items.slice(0, visibleCount) as item, idx (item.candidate_key)}
+			{#each displayItems.slice(0, visibleCount) as item, idx (item.candidate_key || item.title)}
 				{@const isBestPrice = idx === 0 || item.badge === 'Best Price'}
 				{@const qty = sourcingQty(item.candidate_key)}
 				<div class="flex flex-col justify-between gap-3 rounded-2xl border {isBestPrice ? 'border-emerald-400/70 dark:border-emerald-500/60 ring-1 ring-emerald-400/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-3.5 shadow-2xs hover:border-[#00EB79]/50 transition-all">
@@ -353,14 +360,14 @@
 			{/each}
 		</div>
 
-		{#if items.length > visibleCount}
+		{#if displayItems.length > visibleCount}
 			<div class="flex justify-center pt-1">
 				<button
 					type="button"
 					onclick={() => (visibleCount += 4)}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 shadow-2xs transition-colors cursor-pointer"
 				>
-					Load More ({items.length - visibleCount} more options)
+					Load More ({displayItems.length - visibleCount} more options)
 				</button>
 			</div>
 		{/if}

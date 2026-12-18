@@ -77,6 +77,7 @@
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
+  import GlobalBackgroundSeekPill from "$lib/components/sourcing/GlobalBackgroundSeekPill.svelte";
 
   let { children }: LayoutProps = $props();
   setupPortalViewTransition();
@@ -1203,6 +1204,7 @@
 
       <!-- Unified Merchant AI Copilot -->
       <KaziCopilotWidget portal="merchant" />
+<GlobalBackgroundSeekPill portal="merchant" />
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav

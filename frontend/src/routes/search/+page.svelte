@@ -57,6 +57,7 @@
   let query = $state("");
   let submittedQuery = $state("");
   let sourcingRefreshKey = $state(0);
+  let bgSeekResults = $state<any[]>([]);
   let activeTab = $state<"merchants" | "products">("merchants");
   let merchants = $state<Merchant[]>([]);
   let products = $state<Product[]>([]);
@@ -1007,12 +1008,16 @@
           <CustomerBackgroundSeekBar
             query={submittedQuery || query}
             scope={searchScope}
-            onResultsReady={() => (sourcingRefreshKey += 1)}
+            onResultsReady={(res) => {
+              bgSeekResults = res;
+              sourcingRefreshKey += 1;
+            }}
           />
           <CustomerSourcingCards
             query={submittedQuery}
             countryCode={country.code}
             refreshKey={sourcingRefreshKey}
+            extraItems={bgSeekResults}
             onStateChange={(st) => {
               sourcingLoading = st.loading;
               sourcingCount = st.count;

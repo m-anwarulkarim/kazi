@@ -25,6 +25,7 @@
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import PortalThemeScene from "$lib/components/shared/portal-theme-scene.svelte";
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
+  import GlobalBackgroundSeekPill from "$lib/components/sourcing/GlobalBackgroundSeekPill.svelte";
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import { installToastI18n } from "$lib/utils/toast-i18n";
@@ -382,6 +383,7 @@
     <FloatingStack />
     <FloatingCartDock />
     <KaziCopilotWidget portal="customer" docked />
+  <GlobalBackgroundSeekPill portal="customer" />
     <ChatWidget />
     {#if auth.isLoggedIn}
       <PushPermissionPrompt

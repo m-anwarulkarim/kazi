@@ -26,11 +26,14 @@ func (h *Handler) notifyUserBell(ctx context.Context, userID uuid.UUID, title, b
 
 	if h.notifHub != nil {
 		payload, _ := json.Marshal(map[string]interface{}{
-			"type":     "notification",
-			"id":       nid.String(),
-			"title":    title,
-			"body":     body,
-			"link_url": linkURL,
+			"type":       "notification",
+			"notif_type": "sourcing_seek",
+			"id":         nid.String(),
+			"title":      title,
+			"body":       body,
+			"link_url":   linkURL,
+			"data":       map[string]interface{}{"entity_type": "sourcing_seek", "link_url": linkURL},
+			"timestamp":  time.Now().Unix(),
 		})
 		h.notifHub.SendToUser(userID, payload)
 	}
