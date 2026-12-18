@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { cn } from '$lib/utils.js';
 	import { CheckCircle2, Loader2, Sparkles } from 'lucide-svelte';
 
 	type SpellingMode = 'on_demand' | 'auto_on_save_unknown' | 'local_only';
@@ -82,37 +85,40 @@
 					<Loader2 class="w-3.5 h-3.5 animate-spin" /> {saving ? 'Saving...' : 'Loading...'}
 				</span>
 			{/if}
-			<label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
-				<input
-					type="checkbox"
+			<div class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+				<Switch
+					size="sm"
 					checked={autoRegisterMaster}
 					disabled={saving}
-					onchange={(e) => save(mode, (e.currentTarget as HTMLInputElement).checked)}
-					class="w-3.5 h-3.5 accent-emerald-600 rounded"
+					onCheckedChange={(val) => save(mode, val)}
 				/>
 				<span>Auto-register verified canonical names into Master</span>
-			</label>
+			</div>
 		</div>
 	</div>
 
 	<div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 		{#each MODES as opt (opt.id)}
-			<button
+			<Button
 				type="button"
+				variant="outline"
 				disabled={saving}
 				onclick={() => save(opt.id, autoRegisterMaster)}
-				class="text-left p-3 rounded-xl border transition-all cursor-pointer {mode === opt.id
-					? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-					: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}"
+				class={cn(
+					'h-auto w-full flex-col items-start justify-start text-left whitespace-normal p-3 rounded-xl border transition-all cursor-pointer',
+					mode === opt.id
+						? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 hover:bg-emerald-50/80'
+						: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+				)}
 			>
-				<div class="flex items-center justify-between gap-1.5 mb-0.5">
+				<div class="flex w-full items-center justify-between gap-1.5 mb-0.5">
 					<span class="text-xs font-bold text-slate-900 dark:text-white">{opt.title}</span>
 					{#if mode === opt.id}
 						<CheckCircle2 class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
 					{/if}
 				</div>
-				<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{opt.desc}</p>
-			</button>
+				<p class="text-[11px] font-normal text-slate-500 dark:text-slate-400 leading-snug">{opt.desc}</p>
+			</Button>
 		{/each}
 	</div>
 </div>

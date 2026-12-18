@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { cn } from '$lib/utils.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { resizeImageFile } from '$lib/utils/image-resize';
@@ -104,13 +106,16 @@
 <div class="inline-flex items-center gap-1.5 shrink-0">
 	<input bind:this={fileInputEl} type="file" accept="image/*" class="hidden" onchange={handlePhotoPick} />
 
-	<button
+	<Button
 		type="button"
+		size="sm"
+		variant={listening ? 'default' : 'outline'}
 		onclick={toggleVoice}
 		title={listening ? 'Stop listening' : 'Speak product name'}
-		class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer {listening
-			? 'bg-rose-500 border-rose-500 text-white animate-pulse'
-			: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-400'}"
+		class={cn(
+			'h-9 rounded-xl px-2.5 text-xs font-bold gap-1 cursor-pointer',
+			listening && 'bg-rose-500 hover:bg-rose-600 border-rose-500 text-white animate-pulse'
+		)}
 	>
 		{#if listening}
 			<MicOff class="w-3.5 h-3.5" />
@@ -119,14 +124,16 @@
 			<Mic class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
 			<span class="hidden sm:inline">Voice</span>
 		{/if}
-	</button>
+	</Button>
 
-	<button
+	<Button
 		type="button"
+		size="sm"
+		variant="outline"
 		disabled={analyzingPhoto}
 		onclick={() => fileInputEl?.click()}
 		title="Upload or snap product photo"
-		class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+		class="h-9 rounded-xl px-2.5 text-xs font-bold gap-1 cursor-pointer"
 	>
 		{#if analyzingPhoto}
 			<Loader2 class="w-3.5 h-3.5 animate-spin text-indigo-500" />
@@ -134,7 +141,7 @@
 			<Camera class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
 		{/if}
 		<span class="hidden sm:inline">Photo</span>
-	</button>
+	</Button>
 
 	{#if previewUrl}
 		<div class="relative w-8 h-8 rounded-lg overflow-hidden border border-indigo-300 shrink-0">

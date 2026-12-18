@@ -78,6 +78,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("settings.edit")).Post("/sourcing/block-domain", h.BlockSourcingDomain)
 		r.With(h.requirePerm("settings.view")).Get("/sourcing/imports", h.ListMerchantSourcingImportsHydrated)
 		r.With(h.requirePerm("settings.edit")).Post("/sourcing/imports/{id}/negotiation", h.EnsureMerchantImportNegotiation)
+		r.With(h.requirePerm("settings.edit")).Put("/sourcing/imports/{id}/source-url", h.UpdateMerchantImportSourceURL)
 		r.With(h.requirePerm("settings.edit")).Post("/sourcing/imports/{id}/approve", h.ApproveMerchantSourcingImport)
 		r.With(h.requirePerm("settings.edit")).Post("/sourcing/imports/{id}/reject", h.RejectMerchantSourcingImport)
 		r.With(h.requirePerm("settings.view")).Get("/sourcing/orders", h.ListAdminConciergeOrders)

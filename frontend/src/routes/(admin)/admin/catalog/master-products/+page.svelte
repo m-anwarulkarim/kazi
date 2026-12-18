@@ -21,6 +21,7 @@
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import SpellingModeCard from '$lib/components/catalog/SpellingModeCard.svelte';
+	import UniversalSpellingGuard from '$lib/components/catalog/UniversalSpellingGuard.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
@@ -445,6 +446,16 @@
 
 	<!-- Universal AI Spelling Guard Policy (Admin Control) -->
 	<SpellingModeCard />
+	{#if search.trim().length >= 3}
+		<UniversalSpellingGuard
+			name={search}
+			vertical={verticalFilter === 'all' ? '' : verticalFilter}
+			onApplyCanonical={(payload) => {
+				search = payload.name;
+				void loadMasterProducts();
+			}}
+		/>
+	{/if}
 
 	<!-- Filters -->
 	<div class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

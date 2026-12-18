@@ -204,13 +204,26 @@ func (s *Service) findMasterCandidates(ctx context.Context, query string, limit 
 		SELECT id, name, COALESCE(name_bn, '') AS name_bn, COALESCE(short_name, '') AS short_name,
 		       COALESCE(description, '') AS description, COALESCE(unit, '') AS unit,
 		       COALESCE(images[1], '') AS image_url, default_price, COALESCE(vertical, '') AS vertical,
-		       similarity(LOWER(TRIM(name)), LOWER(TRIM(?))) AS similarity
+		       GREATEST(
+		           similarity(LOWER(TRIM(name)), LOWER(TRIM(?))),
+		           word_similarity(LOWER(TRIM(?)), LOWER(TRIM(name))) * 0.92
+		       ) AS similarity
 		FROM master_products
 		WHERE is_active = true
-		  AND (LOWER(TRIM(name)) = LOWER(TRIM(?)) OR similarity(LOWER(TRIM(name)), LOWER(TRIM(?))) >= 0.35)
-		ORDER BY (LOWER(TRIM(name)) = LOWER(TRIM(?))) DESC, similarity DESC, created_at ASC
+		  AND (
+		      LOWER(TRIM(name)) = LOWER(TRIM(?))
+		      OR GREATEST(
+		          similarity(LOWER(TRIM(name)), LOWER(TRIM(?))),
+		          word_similarity(LOWER(TRIM(?)), LOWER(TRIM(name))) * 0.92
+		      ) >= 0.28
+		  )
+		ORDER BY
+		    (LOWER(TRIM(name)) = LOWER(TRIM(?))) DESC,
+		    similarity DESC,
+		    ABS(LENGTH(TRIM(name)) - LENGTH(TRIM(?))) ASC,
+		    created_at ASC
 		LIMIT ?
-	`, query, query, query, query, limit).Scan(&rows).Error
+	`, query, query, query, query, query, query, query, limit).Scan(&rows).Error
 	if rows == nil {
 		return []MasterCandidate{}
 	}
@@ -272,7 +285,7 @@ func (s *Service) LocalMatch(ctx context.Context, rawQuery, vertical string) Loc
 			if top.ShortName != "" {
 				out.SuggestedShortName = top.ShortName
 			}
-		} else if top.Similarity >= 0.45 {
+		} else if top.Similarity >= 0.35 {
 			out.IsLikelyTypo = true
 			out.TopSuggestion = &top
 			if top.ShortName != "" {

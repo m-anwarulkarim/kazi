@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
@@ -136,15 +137,16 @@
 		</div>
 
 		{#if status === 'seeking'}
-			<button
+			<Button
 				type="button"
+				size="xs"
 				disabled={ending}
 				onclick={handleEndSeek}
-				class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+				class="rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-3 cursor-pointer shrink-0 gap-1"
 			>
 				<StopCircle class="w-3.5 h-3.5" />
 				<span>{ending ? 'Stopping...' : 'End Seek'}</span>
-			</button>
+			</Button>
 		{/if}
 	</div>
 {/if}

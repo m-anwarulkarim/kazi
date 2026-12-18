@@ -335,3 +335,39 @@ func (h *AdminHandler) EnsureMerchantImportNegotiation(w http.ResponseWriter, r 
 
 	response.Success(w, http.StatusCreated, "Negotiation thread ready", map[string]any{"order_id": orderID})
 }
+
+// UpdateMerchantImportSourceURL lets an Admin attach or correct the original supplier URL/domain
+// on any Merchant Import product (especially legacy rows missing sourcing_source_url).
+func (h *AdminHandler) UpdateMerchantImportSourceURL(w http.ResponseWriter, r *http.Request) {
+	productID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid import product ID")
+		return
+	}
+	var req struct {
+		SourceURL string `json:"source_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid payload")
+		return
+	}
+	rawURL := strings.TrimSpace(req.SourceURL)
+	if rawURL != "" && !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
+		rawURL = "https://" + rawURL
+	}
+	domain := sourcing.NormalizeDomain(rawURL)
+	if err := h.db().WithContext(r.Context()).Exec(`
+		UPDATE products
+		SET sourcing_source_url = NULLIF(?, ''),
+		    sourcing_source_domain = NULLIF(?, ''),
+		    updated_at = NOW()
+		WHERE id = ? AND deleted_at IS NULL
+	`, rawURL, domain, productID).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update source URL")
+		return
+	}
+	response.Success(w, http.StatusOK, "Source URL updated", map[string]any{
+		"source_url":    rawURL,
+		"source_domain": domain,
+	})
+}

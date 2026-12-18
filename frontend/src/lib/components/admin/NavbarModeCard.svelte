@@ -4,6 +4,8 @@
 	import { getPublicSettings, invalidatePublicSettingsCache } from '$lib/utils/public-settings';
 	import { navbarIntent } from '$lib/stores/navbar-intent.svelte';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { cn } from '$lib/utils.js';
 	import { CheckCircle2, LayoutTemplate, Loader2, Sparkles } from 'lucide-svelte';
 
 	let mode = $state<'ai_dynamic' | 'classic'>('ai_dynamic');
@@ -76,15 +78,19 @@
 	</div>
 
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-		<button
+		<Button
 			type="button"
+			variant="outline"
 			disabled={saving}
 			onclick={() => selectMode('ai_dynamic')}
-			class="text-left p-4 rounded-xl border transition-all cursor-pointer {mode === 'ai_dynamic'
-				? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-				: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}"
+			class={cn(
+				'h-auto w-full flex-col items-start justify-start text-left whitespace-normal p-4 rounded-xl border transition-all cursor-pointer',
+				mode === 'ai_dynamic'
+					? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 hover:bg-emerald-50/80'
+					: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+			)}
 		>
-			<div class="flex items-center justify-between gap-2 mb-1">
+			<div class="flex w-full items-center justify-between gap-2 mb-1">
 				<span class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
 					<Sparkles class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 					AI Dynamic (Clean Hero — Intent CTA Only)
@@ -93,20 +99,24 @@
 					<CheckCircle2 class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
 				{/if}
 			</div>
-			<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+			<p class="text-xs font-normal text-slate-500 dark:text-slate-400 leading-relaxed">
 				Hides static Food / Rides / All Services on the homepage until the customer types, speaks, drops a photo, or asks for all services.
 			</p>
-		</button>
+		</Button>
 
-		<button
+		<Button
 			type="button"
+			variant="outline"
 			disabled={saving}
 			onclick={() => selectMode('classic')}
-			class="text-left p-4 rounded-xl border transition-all cursor-pointer {mode === 'classic'
-				? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-				: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}"
+			class={cn(
+				'h-auto w-full flex-col items-start justify-start text-left whitespace-normal p-4 rounded-xl border transition-all cursor-pointer',
+				mode === 'classic'
+					? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20 hover:bg-indigo-50/80'
+					: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+			)}
 		>
-			<div class="flex items-center justify-between gap-2 mb-1">
+			<div class="flex w-full items-center justify-between gap-2 mb-1">
 				<span class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
 					<LayoutTemplate class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
 					Classic (Always Show Top Service Links)
@@ -115,9 +125,9 @@
 					<CheckCircle2 class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
 				{/if}
 			</div>
-			<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+			<p class="text-xs font-normal text-slate-500 dark:text-slate-400 leading-relaxed">
 				Always displays Food, Rides, and All Services in the desktop header while still showing live intent CTA pills on the right.
 			</p>
-		</button>
+		</Button>
 	</div>
 </section>

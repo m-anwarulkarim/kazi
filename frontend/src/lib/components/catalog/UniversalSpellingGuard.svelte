@@ -2,6 +2,8 @@
 	import { onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Check, CheckCircle2, Loader2, Sparkles, Wand2 } from 'lucide-svelte';
 
 	interface MasterCandidate {
@@ -217,11 +219,13 @@
 <div class="mt-1.5 space-y-2">
 	<!-- Action Row: On-Demand Check Spelling Button + Master Linked Status -->
 	<div class="flex flex-wrap items-center gap-2">
-		<button
+		<Button
 			type="button"
+			size="xs"
+			variant="outline"
 			disabled={checkingAI || trimmedName.length < 2}
 			onclick={handleAIVerify}
-			class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 hover:bg-indigo-100/80 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-colors disabled:opacity-45 cursor-pointer"
+			class="h-7 rounded-lg border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 hover:bg-indigo-100/80 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold gap-1.5 cursor-pointer"
 		>
 			{#if checkingAI}
 				<Loader2 class="w-3 h-3 animate-spin" />
@@ -230,15 +234,17 @@
 				<Sparkles class="w-3 h-3" />
 				<span>Check Spelling</span>
 			{/if}
-		</button>
+		</Button>
 
 		{#if exactMaster}
-			<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+			<Badge variant="outline" class="bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
 				<CheckCircle2 class="w-3 h-3" /> Master SKU Matched · 0 tokens
-			</span>
+			</Badge>
 			{#if exactMaster.description || exactMaster.image_url}
-				<button
+				<Button
 					type="button"
+					size="xs"
+					variant="outline"
 					onclick={() =>
 						onApplyCanonical({
 							name: exactMaster.name,
@@ -250,15 +256,15 @@
 							unit: exactMaster.unit,
 							imageUrl: exactMaster.image_url
 						})}
-					class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-emerald-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+					class="h-6 rounded-full text-[11px] font-semibold cursor-pointer gap-1"
 				>
 					<Wand2 class="w-3 h-3 text-emerald-600" /> Prefill Master Info
-				</button>
+				</Button>
 			{/if}
 		{:else if linkedMasterName}
-			<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+			<Badge variant="outline" class="bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
 				<CheckCircle2 class="w-3 h-3" /> Master Linked: {linkedMasterName}
-			</span>
+			</Badge>
 		{/if}
 	</div>
 
@@ -269,9 +275,9 @@
 				<span class="font-semibold">Did you mean</span>
 				<strong class="mx-1 text-emerald-700 dark:text-emerald-300">"{suggestion.canonicalName}"</strong>
 				{#if suggestion.shortName}
-					<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900 border border-amber-200 dark:border-amber-700 text-slate-700 dark:text-slate-200">
+					<Badge variant="outline" class="text-[10px] font-bold bg-white/80 dark:bg-slate-900 border-amber-200 dark:border-amber-700 text-slate-700 dark:text-slate-200">
 						Code: {suggestion.shortName}
-					</span>
+					</Badge>
 				{/if}
 				{#if suggestion.cached}
 					<span class="ml-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Cached · 0 tokens</span>
@@ -279,21 +285,24 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-1.5">
-				<button
+				<Button
 					type="button"
+					size="xs"
 					onclick={applyCanonical}
-					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs cursor-pointer"
+					class="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs cursor-pointer gap-1"
 				>
 					<Check class="w-3 h-3" /> Use "{suggestion.canonicalName}"
-				</button>
+				</Button>
 				{#if isStoreForm && onKeepStoreNameLinkMaster}
-					<button
+					<Button
 						type="button"
+						size="xs"
+						variant="outline"
 						onclick={keepCustomStoreName}
-						class="px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-600 bg-white dark:bg-slate-900 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[11px] font-semibold cursor-pointer"
+						class="h-7 rounded-lg border-amber-300 dark:border-amber-600 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[11px] font-semibold cursor-pointer"
 					>
 						Keep "{trimmedName}" & Link Master
-					</button>
+					</Button>
 				{/if}
 			</div>
 		</div>

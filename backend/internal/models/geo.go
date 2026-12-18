@@ -8,7 +8,7 @@ import (
 
 type Country struct {
 	ID   uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Code string    `gorm:"size:3;uniqueIndex;not null" json:"code"`
+	Code string    `gorm:"size:3;index;not null" json:"code"`
 	Name string    `gorm:"size:100;not null" json:"name"`
 	// Currency is the legacy currency column; CurrencyCode is the canonical one.
 	// A DB trigger (added in migration 000138) keeps the two in sync, so either

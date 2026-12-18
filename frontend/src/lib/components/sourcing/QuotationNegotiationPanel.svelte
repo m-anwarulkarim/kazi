@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Send, CheckCircle2, XCircle, Clock, RefreshCw, MessageSquare } from '@lucide/svelte';
 	import QuoteSupplierFxXRayCard, { type AdminSupplierXRay } from './QuoteSupplierFxXRayCard.svelte';
 	import QuoteVendorCallButton from './QuoteVendorCallButton.svelte';
@@ -281,69 +284,54 @@
 				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 					<label class="space-y-1">
 						<span class="block text-[10px] font-bold uppercase text-slate-500">Unit Price ({data.order.currency})</span>
-						<input type="text" inputmode="decimal" bind:value={unitMajor} class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-mono font-bold text-slate-900 dark:text-white" />
+						<Input type="text" inputmode="decimal" bind:value={unitMajor} class="h-8 rounded-lg px-2.5 text-xs font-mono font-bold bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
 					</label>
 					<label class="space-y-1">
 						<span class="block text-[10px] font-bold uppercase text-slate-500">Quantity</span>
-						<input type="text" inputmode="numeric" bind:value={qtyInput} class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-mono font-bold text-slate-900 dark:text-white" />
+						<Input type="text" inputmode="numeric" bind:value={qtyInput} class="h-8 rounded-lg px-2.5 text-xs font-mono font-bold bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
 					</label>
 					<label class="space-y-1">
 						<span class="block text-[10px] font-bold uppercase text-slate-500">Shipping ({data.order.currency})</span>
-						<input type="text" inputmode="decimal" bind:value={shippingMajor} class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-mono font-bold text-slate-900 dark:text-white" />
+						<Input type="text" inputmode="decimal" bind:value={shippingMajor} class="h-8 rounded-lg px-2.5 text-xs font-mono font-bold bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
 					</label>
 					<label class="space-y-1">
 						<span class="block text-[10px] font-bold uppercase text-slate-500">ETA Label</span>
-						<input type="text" bind:value={etaInput} placeholder="e.g. 7-12 days" class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white" />
+						<Input type="text" bind:value={etaInput} placeholder="e.g. 7-12 days" class="h-8 rounded-lg px-2.5 text-xs bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
 					</label>
 				</div>
 
-				<input
+				<Input
 					type="text"
 					bind:value={noteInput}
 					placeholder="Add a note for this round (optional)..."
-					class="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white"
+					class="h-8 rounded-lg px-2.5 text-xs bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white"
 				/>
 
 				{#if role === 'admin' && data.order.delivery_price_unconfirmed}
-					<label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer">
-						<input type="checkbox" bind:checked={confirmDeliveryCost} class="rounded border-rose-300" />
+					<div class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+						<Switch size="sm" bind:checked={confirmDeliveryCost} />
 						<span>Mark delivery price as confirmed with this offer</span>
-					</label>
+					</div>
 				{/if}
 
 				<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
 					<div class="flex flex-wrap items-center gap-2">
-						<button
-							type="button"
-							disabled={submitting}
-							onclick={sendCounterOffer}
-							class="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#5B4DFF] hover:bg-indigo-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
-						>
+						<Button type="button" size="sm" disabled={submitting} onclick={sendCounterOffer} class="h-8 rounded-xl bg-[#5B4DFF] hover:bg-indigo-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer gap-1.5">
 							<Send class="h-3.5 w-3.5" />
 							<span>Send Counter-Offer (Round {data.order.negotiation_round + 1})</span>
-						</button>
+						</Button>
 						{#if data.can_approve}
-							<button
-								type="button"
-								disabled={submitting}
-								onclick={() => sendDecision('approve')}
-								class="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
-							>
+							<Button type="button" size="sm" disabled={submitting} onclick={() => sendDecision('approve')} class="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer gap-1.5">
 								<CheckCircle2 class="h-3.5 w-3.5" />
 								<span>Approve / Accept Offer</span>
-							</button>
+							</Button>
 						{/if}
 					</div>
 					{#if data.can_reject}
-						<button
-							type="button"
-							disabled={submitting}
-							onclick={() => sendDecision('reject')}
-							class="inline-flex h-8 items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-3 text-xs font-bold cursor-pointer disabled:opacity-50"
-						>
+						<Button type="button" size="sm" variant="outline" disabled={submitting} onclick={() => sendDecision('reject')} class="h-8 rounded-xl border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-3 text-xs font-bold cursor-pointer gap-1.5">
 							<XCircle class="h-3.5 w-3.5" />
 							<span>Reject</span>
-						</button>
+						</Button>
 					{/if}
 				</div>
 			</div>
