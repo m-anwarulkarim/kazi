@@ -165,7 +165,7 @@ func (h *Handler) PublicGetProductDetail(w http.ResponseWriter, r *http.Request)
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
 		LEFT JOIN countries c ON c.id = m.country_id
-		LEFT JOIN categories cat ON cat.id = p.category_id
+		LEFT JOIN product_categories cat ON cat.id = p.category_id
 		LEFT JOIN brands br ON br.id = p.brand_id
 		WHERE p.id = ? AND p.deleted_at IS NULL AND p.status = 'active'
 		LIMIT 1
