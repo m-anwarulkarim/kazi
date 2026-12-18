@@ -319,6 +319,7 @@ func main() {
 	adminHandler.SetSourcingEngine(sourcingEngine)
 	aiHandler := ai.NewAIHandler(aiService)
 	aiHandler.SetRedis(rdb)
+	aiHandler.SetNotifHub(notifHub)
 	catalogSpellHandler := catalogspell.NewHandler(catalogspell.NewService(db, aiProvider))
 	platformHandler := platform.NewHandler(db, rdb, aiService)
 	platformHandler.SetNotifHub(notifHub)
@@ -653,6 +654,7 @@ func main() {
 			r.Use(authMiddleware)
 			r.With(middleware.RequireAdminPermission(db, rdb, "catalog.create")).Post("/admin/ai/generate-product-image", aiHandler.AdminGenerateProductImage)
 		})
+		aiHandler.RegisterAdminLiveChatRoutes(api, authMiddleware)
 
 		api.Route("/home", func(r chi.Router) {
 			platformHandler.RegisterHomeRoutes(r, authMiddleware, optionalAuthMiddleware)

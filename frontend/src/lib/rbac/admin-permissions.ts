@@ -113,7 +113,7 @@ export const ADMIN_PERMISSION_MODULES: AdminPermissionModule[] = [
 		label: 'Support Tickets',
 		group: 'Users & Support',
 		actions: ['view', 'create', 'edit', 'delete'],
-		routePrefixes: ['/admin/support-tickets']
+		routePrefixes: ['/admin/support-tickets', '/admin/live-chat']
 	},
 	{
 		key: 'refunds',

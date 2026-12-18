@@ -165,15 +165,28 @@
 				{t('manage_customer_complaints_queries_and_assistance')}
 			</p>
 		</div>
-		<Button
-			variant="outline"
-			class="rounded-xl border-slate-200 h-10 px-4 text-xs gap-2 self-start cursor-pointer hover:bg-slate-50"
-			onclick={loadTickets}
-			disabled={loading}
-		>
-			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{t('refresh')}
-		</Button>
+		<div class="flex flex-wrap items-center gap-2 self-start">
+			<div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
+				<a
+					href="/admin/live-chat"
+					class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+				>
+					<MessageSquare class="h-3.5 w-3.5 text-[#5845eb]" /> Live &amp; AI Chat
+				</a>
+				<span class="inline-flex items-center gap-1.5 rounded-lg bg-[#5845eb] px-3 py-1.5 text-xs font-bold text-white">
+					<Headphones class="h-3.5 w-3.5" /> Support Tickets
+				</span>
+			</div>
+			<Button
+				variant="outline"
+				class="rounded-xl border-slate-200 h-10 px-4 text-xs gap-2 cursor-pointer hover:bg-slate-50"
+				onclick={loadTickets}
+				disabled={loading}
+			>
+				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+				{t('refresh')}
+			</Button>
+		</div>
 	</div>
 
 	<!-- Stats -->

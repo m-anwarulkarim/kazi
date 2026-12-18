@@ -14,19 +14,25 @@ import (
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
 	"github.com/redis/go-redis/v9"
 )
 
 type AIHandler struct {
-	service *AIService
-	s3      *storage.S3Client
-	rdb     *redis.Client
+	service  *AIService
+	s3       *storage.S3Client
+	rdb      *redis.Client
+	notifHub *notification.NotificationHub
 }
 
 func NewAIHandler(service *AIService) *AIHandler {
 	return &AIHandler{service: service}
+}
+
+func (h *AIHandler) SetNotifHub(hub *notification.NotificationHub) {
+	h.notifHub = hub
 }
 
 func (h *AIHandler) SetStorage(s3 *storage.S3Client) {
@@ -84,6 +90,8 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 
 	// Unified 4-Role KAZI AI Copilot chat (guests allowed for customer portal; IP-rate-limited + per-user daily quota)
 	r.With(middleware.RateLimitMiddleware(h.rdb, "ai_copilot_ip", 25, 10*time.Minute), h.rateLimitMiddleware).Post("/copilot/chat", h.CopilotChat)
+	r.Get("/copilot/threads/current", h.GetCopilotCurrentThread)
+	r.Get("/copilot/threads/{id}/messages", h.GetCopilotThreadMessages)
 
 	r.Group(func(r chi.Router) {
 		r.Use(authMw)
@@ -660,10 +668,56 @@ func (h *AIHandler) CopilotChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Persist Customer, Merchant & Rider threads in ai_conversations + ai_messages and enforce AI ON/OFF gate
+	persistLive := caller.Portal == "customer" || caller.Portal == "merchant" || caller.Portal == "rider"
+	var convID uuid.UUID
+	var liveThread LiveChatThreadSummary
+	if persistLive && h.service != nil && h.service.db != nil {
+		convID = NormalizeConversationUUID(req.ConversationID)
+		req.ConversationID = convID.String()
+		thread, userMsg, hasAdminReply, upErr := h.service.UpsertLiveChatUserMessage(
+			r.Context(), caller, convID, req.SessionKey, req.Message, req.ImageURL,
+		)
+		if upErr == nil {
+			liveThread = thread
+			BroadcastLiveChatEvent(h.notifHub, "live_chat_message", thread, &userMsg)
+			policy := LoadLiveChatPolicy(r.Context(), h.service.db)
+			if !ShouldAIReply(caller.Portal, thread.AIEnabled, thread.HandledBy, policy) {
+				replyText := ""
+				if !hasAdminReply {
+					replyText = policy.HumanWaitReply
+				}
+				response.Success(w, http.StatusOK, "Message received by live support", &CopilotChatResponse{
+					Reply:             replyText,
+					ConversationID:    convID.String(),
+					Portal:            caller.Portal,
+					AIEnabled:         false,
+					HandledBy:         "human_admin",
+					AssignedAdminName: thread.AssignedAdminName,
+					SkipAutoBubble:    hasAdminReply,
+				})
+				return
+			}
+		}
+	}
+
+	started := time.Now()
 	resp, err := h.service.HandleCopilotChat(r.Context(), caller, req)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Copilot failed to respond", err.Error())
 		return
+	}
+	resp.AIEnabled = true
+	resp.HandledBy = "ai"
+	if persistLive && convID != uuid.Nil && h.service != nil && h.service.db != nil {
+		resp.ConversationID = convID.String()
+		updatedThread, aiMsg, saveErr := h.service.SaveLiveChatReply(
+			r.Context(), convID, "ai", nil, "Kazi AI", resp.Reply, "", 0, int(time.Since(started).Milliseconds()), false,
+		)
+		if saveErr == nil {
+			liveThread = updatedThread
+			BroadcastLiveChatEvent(h.notifHub, "live_chat_message", liveThread, &aiMsg)
+		}
 	}
 	response.Success(w, http.StatusOK, "Copilot response generated", resp)
 }

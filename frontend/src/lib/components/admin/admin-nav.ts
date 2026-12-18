@@ -376,6 +376,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			sectionLabel: t('users')
 		},
 		{
+			title: 'Live & AI Chat',
+			href: '/admin/live-chat',
+			icon: Headphones,
+			badge: 'LIVE',
+			badgeType: 'default'
+		},
+		{
 			title: t('admin_nav_support_tickets'),
 			href: '/admin/support-tickets',
 			icon: Headphones,
@@ -619,6 +626,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/admin/loyalty')) return t('ui_loyalty_tiers_missions');
 	if (pathname.includes('/admin/subscriptions')) return t('ui_subscription_boxes_mrr');
 	if (pathname.includes('/admin/reels')) return t('ui_reels_creators_wet_market');
+	if (pathname.includes('/admin/live-chat')) return 'Live & AI Chat';
 	if (pathname.includes('/support-tickets')) return t('admin_nav_support_tickets');
 	if (pathname.includes('/refund-claims')) return t('admin_nav_refund_claims');
 	if (pathname.includes('/commission-rules')) return t('admin_nav_commission_rules');

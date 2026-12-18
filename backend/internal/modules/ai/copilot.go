@@ -24,6 +24,7 @@ type CopilotChatRequest struct {
 	Portal         string                  `json:"portal"` // "customer" | "merchant" | "rider" | "admin"
 	CurrentPath    string                  `json:"current_path,omitempty"`
 	ConversationID string                  `json:"conversation_id,omitempty"`
+	SessionKey     string                  `json:"session_key,omitempty"`
 	History        []CopilotHistoryMessage `json:"history,omitempty"`
 	ImageURL       string                  `json:"image_url,omitempty"`
 }
@@ -33,6 +34,10 @@ type CopilotChatResponse struct {
 	Reply             string             `json:"reply"`
 	ConversationID    string             `json:"conversation_id"`
 	Portal            string             `json:"portal"`
+	AIEnabled         bool               `json:"ai_enabled"`
+	HandledBy         string             `json:"handled_by,omitempty"`
+	AssignedAdminName string             `json:"assigned_admin_name,omitempty"`
+	SkipAutoBubble    bool               `json:"skip_auto_bubble,omitempty"`
 	NavChips          []NavChip          `json:"nav_chips,omitempty"`
 	ConfirmationCards []ConfirmationCard `json:"confirmation_cards,omitempty"`
 	ToolsUsed         []string           `json:"tools_used,omitempty"`

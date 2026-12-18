@@ -3,6 +3,14 @@ import { auth } from '$lib/stores/auth.svelte';
 import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 import { country } from '$lib/stores/country.svelte';
 import { SESSION_RESET_EVENT } from '$lib/utils/session-events';
+import {
+	getCopilotSessionKey,
+	getStoredConversationId,
+	mergeServerMessagesIntoSession,
+	setStoredConversationId,
+	syncPortalSessionFromServer,
+	type LiveChatWSEvent
+} from '$lib/stores/copilot-live-sync';
 import { toast } from 'svelte-sonner';
 
 export type CopilotPortal = 'admin' | 'merchant' | 'rider' | 'customer';
@@ -39,6 +47,8 @@ export interface CopilotConfirmationCard {
 export interface CopilotMessage {
 	id: string;
 	role: 'user' | 'assistant';
+	senderType?: 'user' | 'ai' | 'admin' | 'system';
+	senderName?: string;
 	content: string;
 	imageUrl?: string;
 	navChips?: CopilotNavChip[];
@@ -49,6 +59,10 @@ export interface CopilotMessage {
 
 interface PortalSession {
 	conversationId: string;
+	aiEnabled: boolean;
+	handledBy: 'ai' | 'human_admin';
+	assignedAdminName: string;
+	lastSyncedAt: string;
 	messages: CopilotMessage[];
 }
 
@@ -56,6 +70,10 @@ interface CopilotChatApiResponse {
 	reply: string;
 	conversation_id: string;
 	portal: CopilotPortal;
+	ai_enabled?: boolean;
+	handled_by?: 'ai' | 'human_admin';
+	assigned_admin_name?: string;
+	skip_auto_bubble?: boolean;
 	nav_chips?: CopilotNavChip[];
 	confirmation_cards?: CopilotConfirmationCard[];
 	tools_used?: string[];
@@ -81,10 +99,10 @@ class KaziCopilotStore {
 	busyActionId = $state<string | null>(null);
 	sessionVersion = $state(0);
 	sessions = $state<Record<CopilotPortal, PortalSession>>({
-		admin: { conversationId: '', messages: [] },
-		merchant: { conversationId: '', messages: [] },
-		rider: { conversationId: '', messages: [] },
-		customer: { conversationId: '', messages: [] }
+		admin: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+		merchant: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+		rider: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+		customer: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] }
 	});
 
 	constructor() {
@@ -113,7 +131,8 @@ class KaziCopilotStore {
 	}
 
 	clearPortal(portal: CopilotPortal) {
-		this.sessions[portal] = { conversationId: '', messages: [] };
+		setStoredConversationId(portal, '');
+		this.sessions[portal] = { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] };
 	}
 
 	resetAll() {
@@ -121,12 +140,29 @@ class KaziCopilotStore {
 		this.loading = false;
 		this.busyActionId = null;
 		this.sessions = {
-			admin: { conversationId: '', messages: [] },
-			merchant: { conversationId: '', messages: [] },
-			rider: { conversationId: '', messages: [] },
-			customer: { conversationId: '', messages: [] }
+			admin: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+			merchant: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+			rider: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] },
+			customer: { conversationId: '', aiEnabled: true, handledBy: 'ai', assignedAdminName: '', lastSyncedAt: '', messages: [] }
 		};
 		this.sessionVersion += 1;
+	}
+
+	async hydratePortal(portal: CopilotPortal) {
+		await syncPortalSessionFromServer(portal, this.sessions[portal]);
+	}
+
+	applyLiveEvent(portal: CopilotPortal, ev: LiveChatWSEvent) {
+		const session = this.sessions[portal];
+		if (!session || (session.conversationId && session.conversationId !== ev.conversation_id)) return;
+		session.conversationId = ev.conversation_id;
+		setStoredConversationId(portal, ev.conversation_id);
+		session.aiEnabled = ev.ai_enabled;
+		session.handledBy = ev.handled_by;
+		if (ev.assigned_admin) session.assignedAdminName = ev.assigned_admin;
+		if (ev.message && ev.message.sender_type === 'admin') {
+			mergeServerMessagesIntoSession(session, [ev.message]);
+		}
 	}
 
 	async sendMessage(
@@ -159,7 +195,8 @@ class KaziCopilotStore {
 				message: userMsg.content,
 				portal,
 				current_path: currentPath,
-				conversation_id: session.conversationId || undefined,
+				conversation_id: session.conversationId || getStoredConversationId(portal) || undefined,
+				session_key: getCopilotSessionKey() || undefined,
 				history,
 				image_url: userMsg.imageUrl || undefined
 			});
@@ -170,23 +207,32 @@ class KaziCopilotStore {
 
 			if (res.data.conversation_id) {
 				session.conversationId = res.data.conversation_id;
+				setStoredConversationId(portal, res.data.conversation_id);
 			}
-			const cards = (res.data.confirmation_cards ?? []).map((c) => ({
-				...c,
-				status: 'pending' as const
-			}));
-			session.messages = [
-				...session.messages,
-				{
-					id: makeId('a'),
-					role: 'assistant',
-					content: res.data.reply || 'Here is what I found.',
-					navChips: res.data.nav_chips ?? [],
-					confirmationCards: cards,
-					toolsUsed: res.data.tools_used ?? [],
-					timestamp: Date.now()
-				}
-			];
+			if (typeof res.data.ai_enabled === 'boolean') session.aiEnabled = res.data.ai_enabled;
+			if (res.data.handled_by) session.handledBy = res.data.handled_by;
+			if (res.data.assigned_admin_name) session.assignedAdminName = res.data.assigned_admin_name;
+
+			if (!res.data.skip_auto_bubble && (res.data.reply || (res.data.confirmation_cards?.length ?? 0) > 0)) {
+				const cards = (res.data.confirmation_cards ?? []).map((c) => ({
+					...c,
+					status: 'pending' as const
+				}));
+				session.messages = [
+					...session.messages,
+					{
+						id: makeId('a'),
+						role: 'assistant',
+						senderType: res.data.handled_by === 'human_admin' ? 'system' : 'ai',
+						senderName: res.data.handled_by === 'human_admin' ? 'KAZI Support' : 'Kazi AI',
+						content: res.data.reply || 'Here is what I found.',
+						navChips: res.data.nav_chips ?? [],
+						confirmationCards: cards,
+						toolsUsed: res.data.tools_used ?? [],
+						timestamp: Date.now()
+					}
+				];
+			}
 		} catch (err) {
 			const msg =
 				err instanceof ApiError

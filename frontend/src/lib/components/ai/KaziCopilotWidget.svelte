@@ -6,6 +6,7 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { copilotStore, type CopilotPortal } from '$lib/stores/copilot.svelte';
+	import { subscribeLiveChatWS } from '$lib/stores/copilot-live-sync';
 	import CopilotActionCard from './CopilotActionCard.svelte';
 	import AiProactiveNudge from './AiProactiveNudge.svelte';
 	import { toast } from 'svelte-sonner';
@@ -219,7 +220,25 @@
 	});
 
 	const messages = $derived(copilotStore.getMessages(portal));
+	const activeSession = $derived(copilotStore.sessions[portal]);
+	const isHumanSupport = $derived(portal !== 'admin' && (!activeSession?.aiEnabled || activeSession?.handledBy === 'human_admin'));
 	const currentPath = $derived(page.url.pathname);
+
+	$effect(() => {
+		if (portal === 'admin') return;
+		const unsub = subscribeLiveChatWS((ev) => copilotStore.applyLiveEvent(portal, ev));
+		return () => unsub();
+	});
+
+	$effect(() => {
+		if (portal === 'admin') return;
+		if (!copilotStore.isOpen && !isHumanSupport) return;
+		void copilotStore.hydratePortal(portal);
+		const timer = setInterval(() => {
+			if (copilotStore.isOpen || isHumanSupport) void copilotStore.hydratePortal(portal);
+		}, 3500);
+		return () => clearInterval(timer);
+	});
 
 	const portalLabel = $derived(
 		portal === 'admin'
@@ -232,13 +251,17 @@
 	);
 
 	const portalSubtitle = $derived(
-		portal === 'admin'
-			? 'Admin Assistant • English & বাংলা'
-			: portal === 'merchant'
-				? 'Merchant Assistant • English & বাংলা'
-				: portal === 'rider'
-					? 'Rider Assistant • English & বাংলা'
-					: 'Online • English & বাংলা'
+		isHumanSupport
+			? activeSession?.assignedAdminName
+				? `${activeSession.assignedAdminName} • Live Support`
+				: 'Live Support Agent • Online'
+			: portal === 'admin'
+				? 'Admin Assistant • English & বাংলা'
+				: portal === 'merchant'
+					? 'Merchant Assistant • English & বাংলা'
+					: portal === 'rider'
+						? 'Rider Assistant • English & বাংলা'
+						: 'Online • English & বাংলা'
 	);
 
 	const quickPrompts = $derived.by<string[]>(() => {
@@ -631,6 +654,11 @@
 						</div>
 
 						<div class="min-w-0 max-w-[84%] space-y-2">
+							{#if msg.senderType === 'admin'}
+								<span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+									Support Agent · {msg.senderName || 'KAZI Support'}
+								</span>
+							{/if}
 							<div
 								class="rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words shadow-2xs {msg.role === 'user'
 									? 'bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white rounded-br-sm'
