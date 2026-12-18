@@ -660,6 +660,10 @@ func main() {
 			platformHandler.RegisterHomeRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
+		api.Route("/products", func(r chi.Router) {
+			platformHandler.RegisterPublicProductRoutes(r, optionalAuthMiddleware)
+		})
+
 		api.Route("/personalization", func(r chi.Router) {
 			platformHandler.RegisterPersonalizationRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})

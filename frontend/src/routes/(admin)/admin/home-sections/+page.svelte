@@ -52,7 +52,7 @@
 	};
 
 	/** products when the rail lists products (explicitly, or by default for Global / Collection and Order again) */
-	const cardsOf = (s: HomeSection): 'stores' | 'products' => {
+	const cardsOf = (s: HomeSection): 'stores' | 'products' | 'products_and_stores' => {
 		const c = (s.config ?? {}) as HomeSectionConfig;
 		if (s.type === 'reorder') return 'products';
 		return c.cards ?? (scopeOf(s) === 'local' ? 'stores' : 'products');
@@ -336,6 +336,8 @@
 									{/if}
 									{#if cardsOf(s) === 'products'}
 										<Badge variant="outline" class="text-[10px]">Products</Badge>
+									{:else if cardsOf(s) === 'products_and_stores'}
+										<Badge variant="outline" class="text-[10px]">Products + Stores</Badge>
 									{/if}
 									{#if s.is_system}
 										<Badge variant="outline" class="text-[10px]">Built-in</Badge>

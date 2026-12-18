@@ -10,6 +10,7 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Check, Calendar } from 'lucide-svelte';
+	import PinnedProductsPicker from './PinnedProductsPicker.svelte';
 	import type { HomeScope, HomeSection, HomeSectionConfig } from '$lib/components/home/home-types';
 
 	export interface HomeSectionBusinessType {
@@ -64,8 +65,9 @@
 
 	const CARD_KINDS = {
 		auto: { label: 'Automatic', hint: 'Stores in the Local part; products in Global and Collection' },
-		stores: { label: 'Stores', hint: 'Store cards: logo, rating, distance' },
-		products: { label: 'Products', hint: 'Product cards: photo, price and the store that sells it' }
+		products: { label: 'Products (Default)', hint: 'Product cards: photo, price, store and 1-click Order Now' },
+		products_and_stores: { label: 'Products + Stores Tabs', hint: 'Visitor can toggle between Products and Nearby Stores tabs' },
+		stores: { label: 'Stores Only', hint: 'Store cards: logo, rating, distance' }
 	} as const;
 
 	const CREATABLE: HomeSection['type'][] = [
@@ -103,7 +105,8 @@
 	let limit = $state(12);
 	let scope = $state<HomeScope>('local');
 	/** 'auto' keeps the default: stores for Local, products for Global and Collection */
-	let cards = $state<'auto' | 'stores' | 'products'>('auto');
+	let cards = $state<'auto' | 'stores' | 'products' | 'products_and_stores'>('auto');
+	let pinnedProductIds = $state<string[]>([]);
 	let business_type = $state('');
 	let placement = $state<'banner' | 'featured'>('banner');
 	let href = $state('');
@@ -155,6 +158,7 @@
 			limit = c.limit ?? 12;
 			scope = c.scope ?? 'local';
 			cards = c.cards ?? 'auto';
+			pinnedProductIds = Array.isArray(c.pinned_product_ids) ? [...c.pinned_product_ids] : [];
 			business_type = c.business_type ?? '';
 			placement = c.placement ?? 'banner';
 			href = c.href ?? '';
@@ -165,7 +169,7 @@
 
 			const rest: Record<string, unknown> = {};
 			for (const [k, v] of Object.entries(c)) {
-				if (!['limit', 'scope', 'cards', 'business_type', 'placement', 'href'].includes(k)) {
+				if (!['limit', 'scope', 'cards', 'pinned_product_ids', 'business_type', 'placement', 'href'].includes(k)) {
 					rest[k] = v;
 				}
 			}
@@ -225,6 +229,7 @@
 		if (spec.limit || spec.ad) config.limit = Number(limit);
 		if (spec.scope) config.scope = scope;
 		if (spec.cards && cards !== 'auto') config.cards = cards;
+		if (spec.cards && pinnedProductIds.length > 0) config.pinned_product_ids = pinnedProductIds;
 		if (spec.category) config.business_type = business_type;
 		if (spec.ad) config.placement = placement;
 		if (spec.href && href.trim()) config.href = href.trim();
@@ -389,6 +394,9 @@
 						</Select.Root>
 						<p class="text-[11px] text-slate-500">{CARD_KINDS[cards].hint}</p>
 					</div>
+					{#if cards !== 'stores'}
+						<PinnedProductsPicker bind:pinnedIds={pinnedProductIds} />
+					{/if}
 				{/if}
 
 				{#if spec.category}

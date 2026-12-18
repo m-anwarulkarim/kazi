@@ -297,10 +297,11 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 		}
 		rule = &rl
 	}
+	sectionID := strings.TrimSpace(q.Get("section_id"))
 	countryID, countryKey := h.resolveHomeCountry(r)
 	cacheKey := ""
 	if h.rdb != nil && userID == nil {
-		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%s:%s:%.2f:%.2f:%t:%d", countryKey, scope, mode, businessType, service, lat, lng, hasGeo, limit)
+		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%s:%s:%s:%.2f:%.2f:%t:%d", countryKey, scope, mode, businessType, service, sectionID, lat, lng, hasGeo, limit)
 		if raw, err := h.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Cache", "HIT")
@@ -354,6 +355,11 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 		cands = kept
 	default: // recommended, category
 		sort.SliceStable(cands, func(i, j int) bool { return homeProductScore(cands[i], radius) > homeProductScore(cands[j], radius) })
+		if mode == "recommended" {
+			pinnedIDs := h.loadSectionPinnedProductIDs(ctx, sectionID)
+			featuredOrder := h.loadFeaturedProductOrder(ctx, cands)
+			cands = ApplyPinnedAndFeaturedPriority(cands, pinnedIDs, featuredOrder)
+		}
 	}
 	out := homeLimitPerMerchant(cands, homeProductPerMerchant, limit)
 	if mode == "recommended" {

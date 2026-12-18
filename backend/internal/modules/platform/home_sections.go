@@ -621,11 +621,11 @@ func validateHomeConfig(typ string, raw json.RawMessage) (json.RawMessage, strin
 	}
 	switch typ {
 	case "recommended", "trending", "popular", "category_stores":
-		// the admin chooses whether the rail lists stores or the products inside them
+		// the admin chooses whether the rail lists stores, products, or both tabs
 		if v, present := cfg["cards"]; present {
 			cd, _ := v.(string)
-			if cd != "stores" && cd != "products" {
-				return nil, "cards must be stores or products"
+			if cd != "stores" && cd != "products" && cd != "products_and_stores" {
+				return nil, "cards must be stores, products, or products_and_stores"
 			}
 		}
 	case "reorder":

@@ -8,8 +8,10 @@ export interface HomeSectionConfig {
 	href?: string;
 	business_type?: string;
 	placement?: 'banner' | 'featured';
-	/** what a rail lists: the stores themselves or the products inside them; missing = stores for local, products otherwise */
-	cards?: 'stores' | 'products';
+	/** what a rail lists: products, stores, or both with a tab toggle; missing = products for recommended/global/collection */
+	cards?: 'stores' | 'products' | 'products_and_stores';
+	/** optional admin-pinned product UUIDs shown first in exact order */
+	pinned_product_ids?: string[];
 }
 
 export interface HomeSection {
@@ -104,7 +106,7 @@ export interface HomeProduct {
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
 	// Local part: stores near the visitor
 	sec('reorder-products', 'reorder', 5, ['Order again', 'আবার অর্ডার করুন'], { limit: 12 }, ['Things you ordered before, ready to add in one tap', 'আগে যা অর্ডার করেছেন, এক ট্যাপে আবার নিন']),
-	sec('recommended', 'recommended', 10, ['Recommended for you', 'Recommended for you'], { limit: 12 }, ['Stores picked from what you like and what is near you', 'Stores picked from what you like and what is near you']),
+	sec('recommended', 'recommended', 10, ['Recommended for you', 'Recommended for you'], { scope: 'local', cards: 'products', limit: 12 }, ['Products picked from what you like and what is near you', 'Products picked from what you like and what is near you']),
 	sec('recommended-products', 'recommended', 15, ['Picked for you', 'আপনার জন্য বাছাই'], { scope: 'local', cards: 'products', limit: 12 }, ['Products from stores near you', 'আপনার কাছের দোকানের পণ্য']),
 	sec('services', 'services', 20),
 	sec('ad-home-1', 'ad_slot', 30, ['', ''], { placement: 'banner', limit: 3 }),

@@ -1,0 +1,46 @@
+package platform
+
+import (
+	"testing"
+
+	"github.com/google/uuid"
+)
+
+func TestMinorToMajor(t *testing.T) {
+	if got := MinorToMajor(995); got != 9.95 {
+		t.Fatalf("expected 9.95, got %v", got)
+	}
+	if got := MinorToMajor(25000); got != 250 {
+		t.Fatalf("expected 250, got %v", got)
+	}
+	if got := MinorToMajor(0); got != 0 {
+		t.Fatalf("expected 0, got %v", got)
+	}
+}
+
+func TestApplyPinnedAndFeaturedPriority(t *testing.T) {
+	idRegular := uuid.New()
+	idFeat2 := uuid.New()
+	idFeat1 := uuid.New()
+	idPin2 := uuid.New()
+	idPin1 := uuid.New()
+
+	input := []homeProduct{
+		{ID: idRegular, Name: "Regular"},
+		{ID: idFeat2, Name: "Featured 2"},
+		{ID: idPin2, Name: "Pinned 2"},
+		{ID: idFeat1, Name: "Featured 1"},
+		{ID: idPin1, Name: "Pinned 1"},
+	}
+
+	pinned := []uuid.UUID{idPin1, idPin2}
+	featured := map[uuid.UUID]int{idFeat1: 1, idFeat2: 5}
+
+	got := ApplyPinnedAndFeaturedPriority(input, pinned, featured)
+	want := []uuid.UUID{idPin1, idPin2, idFeat1, idFeat2, idRegular}
+	for i := range want {
+		if got[i].ID != want[i] {
+			t.Fatalf("pos %d: expected %s, got %s (%s)", i, want[i], got[i].ID, got[i].Name)
+		}
+	}
+}

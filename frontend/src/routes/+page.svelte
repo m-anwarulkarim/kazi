@@ -282,6 +282,7 @@
 	<HomeStoreRail
 		{mode}
 		{scope}
+		sectionId={sec.id}
 		cards={sec.config.cards}
 		{eager}
 		showOutOfZoneFallback={false}

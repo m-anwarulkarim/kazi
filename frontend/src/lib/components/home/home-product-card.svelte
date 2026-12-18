@@ -17,7 +17,7 @@
 	);
 </script>
 
-<a href={`/restaurants/${product.merchant_slug || product.merchant_id}?product=${product.id}`} class="home-product {className}" data-sveltekit-preload-data="hover">
+<a href={`/products/${product.id}`} class="home-product {className}" data-sveltekit-preload-data="hover">
 	<div class="relative">
 		<ProductImage src={product.image_urls?.[0]} alt={name} ratio="4 / 3" />
 		<div class="home-product-badges">

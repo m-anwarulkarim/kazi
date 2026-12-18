@@ -33,6 +33,7 @@
 		eager = false,
 		scope = 'local',
 		cards,
+		sectionId = '',
 		service = '',
 		showOutOfZoneFallback = true
 	}: {
@@ -49,20 +50,28 @@
 		eager?: boolean;
 		/** local = store cards near the visitor; global / collection = product cards */
 		scope?: HomeScope;
-		/** card type; defaults to stores for local and products for global / collection */
-		cards?: 'stores' | 'products';
+		/** card type; supports products, stores, or both tabs */
+		cards?: 'stores' | 'products' | 'products_and_stores';
+		sectionId?: string;
 		/** food | pharmacy: only stores that really serve that service (see the server's relevance rules) */
 		service?: string;
-		/**
-		 * Whether this rail should show its own OutOfZoneState when out of zone. Set to false by
-		 * a page that already shows one shared OutOfZoneState above all its rails (the Home page),
-		 * so the customer doesn't see the same message repeated once per rail.
-		 */
 		showOutOfZoneFallback?: boolean;
 	} = $props();
 
-	// "Order again" is always products: the things this customer bought before
-	const kind = $derived(mode === 'reorder' ? 'products' : (cards ?? (scope === 'local' ? 'stores' : 'products')));
+	let activeSubTab = $state<'products' | 'stores'>('products');
+	// "Order again" is always products; products_and_stores lets the visitor switch tabs
+	const kind = $derived<'stores' | 'products'>(
+		mode === 'reorder'
+			? 'products'
+			: cards === 'products_and_stores'
+				? activeSubTab
+				: (cards ?? (scope === 'local' ? 'stores' : 'products'))
+	);
+	const displaySubtitle = $derived(
+		kind === 'products' && subtitle && /^stores picked/i.test(subtitle.trim())
+			? 'Products picked from what you like and what is near you'
+			: subtitle
+	);
 
 	let root = $state<HTMLElement | null>(null);
 	let pages = $state(1);
@@ -152,7 +161,10 @@
 			params.set('lng', roundCoord(userLocation.lng));
 		}
 		try {
-			if (kind === 'products') params.set('scope', scope);
+			if (kind === 'products') {
+				params.set('scope', scope);
+				if (sectionId && !sectionId.startsWith('default-')) params.set('section_id', sectionId);
+			}
 			const res = await api.get<(HomeStore | HomeProduct)[]>(`/home/${kind}?${params}`);
 			if (mine !== seq) return;
 			stores = Array.isArray(res.data) ? res.data : [];
@@ -203,7 +215,32 @@
 	class:hidden={userLocation.isServiceable === false ? !showOutOfZoneFallback : empty && !explainEmpty}
 	aria-label={title}
 >
-	<SectionHeading {eyebrow} {title} {subtitle} {href} {linkLabel} />
+	<SectionHeading {eyebrow} {title} subtitle={displaySubtitle} {href} {linkLabel} />
+
+	{#if cards === 'products_and_stores'}
+		<div class="mx-auto mt-3 max-w-7xl px-4 sm:px-6 lg:px-8">
+			<div class="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1">
+				<Button
+					type="button"
+					size="xs"
+					variant={activeSubTab === 'products' ? 'default' : 'ghost'}
+					onclick={() => (activeSubTab = 'products')}
+					class="rounded-full px-3.5 text-xs font-bold cursor-pointer"
+				>
+					Products
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant={activeSubTab === 'stores' ? 'default' : 'ghost'}
+					onclick={() => (activeSubTab = 'stores')}
+					class="rounded-full px-3.5 text-xs font-bold cursor-pointer"
+				>
+					Nearby Stores
+				</Button>
+			</div>
+		</div>
+	{/if}
 
 	<div class="relative mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
 		{#if userLocation.isServiceable === false}
