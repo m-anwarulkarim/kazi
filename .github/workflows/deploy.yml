@@ -20,10 +20,25 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          command_timeout: 15m
+          command_timeout: 45m
           script: |
+            set -eu
             cd /opt/kazi
             git fetch origin main
-            git reset --hard origin/main
-            chmod +x /opt/kazi/scripts/ops/deploy.sh
-            /opt/kazi/scripts/ops/deploy.sh ${{ github.sha }}
+            test "$(git rev-parse origin/main)" = "${{ github.sha }}"
+            previous=$(git rev-parse HEAD)
+            git merge --ff-only origin/main
+            docker compose config -q
+            # Rebind the nginx file after git replaces its inode. Do not restart dependencies.
+            if git diff --quiet "$previous" HEAD -- backend frontend && ! git diff --quiet "$previous" HEAD -- docker/nginx.conf; then
+              docker compose up -d --no-deps --force-recreate nginx
+              docker compose exec -T nginx nginx -t
+              for attempt in $(seq 1 60); do
+                if [ "$(docker inspect -f '{{.State.Health.Status}}' kazi_nginx)" = healthy ]; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              exit 1
+            fi
+            bash /opt/kazi/scripts/ops/deploy.sh ${{ github.sha }}

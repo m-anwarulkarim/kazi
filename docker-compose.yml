@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?missing}
       POSTGRES_DB: ${DB_NAME:-kazi_db}
     command:
       - postgres
@@ -60,7 +60,7 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?missing}
       DB_NAME: ${DB_NAME:-kazi_db}
       POOL_MODE: transaction
       MAX_CLIENT_CONN: "200"
@@ -179,7 +179,7 @@ services:
     restart: unless-stopped
     environment:
       MEILI_ENV: ${APP_ENV:-development}
-      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:-kazi_meili_dev_master_key_2024}
+      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:?missing}
       MEILI_NO_ANALYTICS: "true"
       MEILI_UPGRADE_DB: "true"
     ports:
@@ -264,7 +264,7 @@ services:
       MINIO_ENDPOINT: seaweedfs:8333
       SEARXNG_URL: http://searxng:8080
       CRAWL4AI_URL: http://crawl4ai:11235
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?missing}
       CLIENT_URL: ${CLIENT_URL:-http://localhost}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes:
@@ -312,7 +312,7 @@ services:
       MEILISEARCH_URL: http://meilisearch:7700
       SEARXNG_URL: http://searxng:8080
       CRAWL4AI_URL: http://crawl4ai:11235
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?missing}
     volumes:
       - ./serviceAccountKey.json:/home/kazi/serviceAccountKey.json:ro
     deploy:
@@ -459,7 +459,7 @@ services:
     command: --config /etc/livekit.yaml
     environment:
       # Format: "<LIVEKIT_API_KEY>: <LIVEKIT_API_SECRET>" supplied by .env on server
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?missing}: ${LIVEKIT_API_SECRET:?missing}"
     ports:
       - "7880:7880"
       - "7881:7881"
@@ -480,7 +480,7 @@ services:
     restart: unless-stopped
     environment:
       SEARXNG_BASE_URL: http://searxng:8080/
-      SEARXNG_SECRET: ${SEARXNG_SECRET:-kazi-internal-searxng-secret}
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?missing}
     volumes:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
     healthcheck:
@@ -505,7 +505,7 @@ services:
     restart: unless-stopped
     shm_size: 1gb
     environment:
-      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-kazi-internal-crawl4ai-token}
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?missing}
       HOST: "0.0.0.0"
       MAX_CONCURRENT_TASKS: "2"
     healthcheck:
