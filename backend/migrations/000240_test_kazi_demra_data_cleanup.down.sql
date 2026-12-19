@@ -1,0 +1,2 @@
+-- The cleanup intentionally has no automatic destructive rollback.
+-- Restoring personal/test data must be an explicit, reviewed data migration.
