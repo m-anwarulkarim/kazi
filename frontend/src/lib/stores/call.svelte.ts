@@ -153,6 +153,11 @@ class CallStore {
 	private sessionSeq = 0;
 	private cancelledIds = new Set<string>();
 	private guestCallToken = '';
+	private centralTokens = new Map<string, string>();
+	private callPath(id: string, action: string) {
+		const token = this.centralTokens.get(id);
+		return token ? `/calls/central/${id}/${action}?call_token=${encodeURIComponent(token)}` : `/calls/${id}/${action}`;
+	}
 	private syncChannel: BroadcastChannel | null = null;
 
 	private room: Room | null = null;
@@ -554,7 +559,7 @@ class CallStore {
 		if (callIdToEnd) {
 			this.cancelledIds.add(callIdToEnd);
 			const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
-			void api.post(`/calls/${callIdToEnd}/end${q}`, {}).catch(() => {});
+			void api.post(this.centralTokens.has(callIdToEnd) ? this.callPath(callIdToEnd, 'end') : `/calls/${callIdToEnd}/end${q}`, {}).catch(() => {});
 		}
 		setTimeout(() => {
 			if (this.sessionSeq === unavailSeq && this.callState === 'unavailable') {
@@ -594,13 +599,14 @@ class CallStore {
 				livekit_url: string;
 				token: string;
 				guest_token?: string;
-			}>('/calls/start', opts);
+			}>('/calls/start', { ...opts, entry_path: window.location.pathname });
+			if (res.success && res.data?.call?.id && res.data.guest_token) this.centralTokens.set(res.data.call.id, res.data.guest_token);
 
 			if (this.sessionSeq !== mySeq) {
 				if (res.success && res.data?.call?.id) {
 					this.cancelledIds.add(res.data.call.id);
 					const q = res.data.guest_token ? `?call_token=${encodeURIComponent(res.data.guest_token)}` : '';
-					void api.post(`/calls/${res.data.call.id}/end${q}`, {}).catch(() => {});
+					void api.post(this.callPath(res.data.call.id, 'end'), {}).catch(() => {});
 				}
 				return;
 			}
@@ -621,6 +627,8 @@ class CallStore {
 				await this.joinLiveKitRoom(res.data.livekit_url, res.data.token, mySeq);
 			} catch (err) {
 				console.warn('[call] LiveKit connect failed:', err);
+				this.showUnavailable('Unable to connect microphone/audio. Please try again.', callId);
+				return;
 			}
 
 			if (this.sessionSeq !== mySeq || !this.activeCall || this.activeCall.id !== callId) {
@@ -633,7 +641,7 @@ class CallStore {
 				}
 				try {
 					const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
-					const st = await api.get<CallSession>(`/calls/${callId}/status${q}`);
+					const st = await api.get<CallSession>(this.callPath(callId, 'status'));
 					if (
 						this.sessionSeq !== mySeq ||
 						this.cancelledIds.has(callId) ||
@@ -944,7 +952,7 @@ class CallStore {
 	async submitRating(callId: string, rating: number) {
 		this.ratingPromptCall = null;
 		try {
-			await api.post(`/calls/${callId}/rating`, { rating });
+			await api.post(this.callPath(callId, 'rating'), { rating });
 			toast.success('Thank you! Your rating has been submitted');
 		} catch {
 			// ignore
@@ -999,7 +1007,7 @@ class CallStore {
 		if (id) {
 			try {
 				const q = this.guestCallToken ? `?call_token=${encodeURIComponent(this.guestCallToken)}` : '';
-				await api.post(`/calls/${id}/end${q}`, {});
+				await api.post(this.centralTokens.has(id) ? this.callPath(id, 'end') : `/calls/${id}/end${q}`, {});
 			} catch {
 				// ignore
 			}

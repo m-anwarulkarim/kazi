@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { floatingSlot } from '$lib/actions/floating-slot';
@@ -36,6 +37,8 @@
 	} = $props();
 
 	let inputText = $state('');
+	let callName = $state('');
+	let callPhone = $state('');
 	let attachedImageUrl = $state('');
 	let uploadingImage = $state(false);
 	let expanded = $state(false);
@@ -604,6 +607,18 @@
 			</div>
 		</div>
 
+		<div class="px-4 py-3 border-b border-indigo-100 bg-indigo-50/70 dark:bg-indigo-950/20 space-y-2">
+			<details class="text-xs text-slate-600 dark:text-slate-300">
+				<summary class="cursor-pointer">Guest caller details · অতিথির তথ্য</summary>
+				<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+					<input bind:value={callName} maxlength="80" autocomplete="name" placeholder="Your name / নাম" aria-label="Caller name" class="min-w-0 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-slate-900" />
+					<input bind:value={callPhone} maxlength="30" autocomplete="tel" type="tel" placeholder="Phone / ফোন" aria-label="Caller phone" class="min-w-0 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-slate-900" />
+				</div>
+			</details>
+			<button type="button" disabled={callStore.callState !== 'idle'} onclick={() => { copilotStore.close(); void callStore.startCall({ caller_name: callName, caller_phone: callPhone, topic: 'Call from AI assistant' }); }} class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+				Call KAZI support · সাপোর্টে কল করুন
+			</button>
+		</div>
 		<!-- Messages Scroll Area -->
 		<div bind:this={scrollContainer} class="flex-1 overflow-y-auto px-3.5 py-4 space-y-3.5 bg-slate-50/70 dark:bg-slate-950">
 			{#if messages.length === 0}
