@@ -2,68 +2,58 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
-	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
+	import { Activity, Plus, RefreshCw, Search, Shield, ShieldCheck, Users } from 'lucide-svelte';
+	import { api } from '$lib/api';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import {
-		Plus, Pencil, Trash2, Shield, UserPlus, RefreshCw, Search, Users, Crown,
-		Lock, Unlock, KeyRound, LogOut, Activity, Mail, Phone, Clock, Globe2
-	} from 'lucide-svelte';
-	import AdminDrawer, { type EditableAdminUser } from './_components/AdminDrawer.svelte';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
+	import { assignedRoleIds } from './_components/access';
+	import AdminDialog from './_components/AdminDialog.svelte';
+	import AdminTable from './_components/AdminTable.svelte';
+	import RolesPanel from './_components/RolesPanel.svelte';
+	import ActivityPanel from './_components/ActivityPanel.svelte';
+	import type { ActivityRow, AdminRole, AdminUser } from './_components/types';
 
-	interface AdminRole { id: string; name: string; display_name: string; description?: string; permissions: string[]; is_system: boolean }
-	interface AdminUser extends EditableAdminUser {
-		last_login_at?: string | null; created_at: string;
-		email_verified: boolean;
-		role_name?: string | null; role_display?: string | null;
-		role_names?: string[];
-	}
-	interface ActivityRow {
-		id: string; user_id: string; action: string; resource_type?: string;
-		resource_id?: string; new_value: string; created_at: string;
-		actor_name: string; actor_email: string;
-	}
+	type Tab = 'admins' | 'roles' | 'activity';
+	type StatusView = 'all' | 'active' | 'suspended';
+
+	const TABS = [
+		{ key: 'admins', Icon: Users, label: 'adm_team_tab_admins' },
+		{ key: 'roles', Icon: Shield, label: 'adm_team_tab_roles' },
+		{ key: 'activity', Icon: Activity, label: 'adm_team_tab_activity' }
+	] as const;
+	const STATUS_VIEWS: StatusView[] = ['all', 'active', 'suspended'];
 
 	let roles = $state<AdminRole[]>([]);
 	let admins = $state<AdminUser[]>([]);
 	let activity = $state<ActivityRow[]>([]);
 	let loading = $state(true);
 
-	let tab = $state<'admins' | 'roles' | 'activity'>('admins');
+	let tab = $state<Tab>('admins');
 	let search = $state('');
 	let roleFilter = $state('');
+	let statusView = $state<StatusView>('all');
 
-	let drawerOpen = $state(false);
+	let dialogOpen = $state(false);
 	let editingAdmin = $state<AdminUser | null>(null);
 
-	let canCreate = $derived(auth.hasPermission('admin.roles.create'));
-	let canEdit = $derived(auth.hasPermission('admin.roles.edit'));
-	let canDelete = $derived(auth.hasPermission('admin.roles.delete'));
-
-	// Sync tab from URL query param (?tab=roles|admins|activity) and drawer (?new=admin)
+	// Sync tab from URL query param (?tab=roles|admins|activity) and dialog (?new=admin)
 	$effect(() => {
-		const tParam = page.url.searchParams.get('tab');
-		if (tParam === 'admins' || tParam === 'roles' || tParam === 'activity') {
-			tab = tParam;
-		}
-		if (page.url.searchParams.get('new') === 'admin') {
-			editingAdmin = null;
-			drawerOpen = true;
-		}
+		const param = page.url.searchParams.get('tab');
+		if (param === 'admins' || param === 'roles' || param === 'activity') tab = param;
+		if (page.url.searchParams.get('new') === 'admin') openDialog(null);
 	});
-	function openCreate() {
-		editingAdmin = null;
-		drawerOpen = true;
+
+	function openDialog(admin: AdminUser | null) {
+		editingAdmin = admin;
+		dialogOpen = true;
 	}
-	function openEdit(a: AdminUser) {
-		editingAdmin = a;
-		drawerOpen = true;
-	}
-	function closeDrawer() {
-		drawerOpen = false;
+
+	function closeDialog() {
+		dialogOpen = false;
 		editingAdmin = null;
 		if (page.url.searchParams.has('new')) {
 			const u = new URL(page.url.href);
@@ -84,288 +74,191 @@
 			admins = adminsRes.data ?? [];
 			activity = activityRes.data ?? [];
 		} catch {
-			toast.error('Could not load admin management data');
+			toast.error(t('adm_team_err_load'));
 		} finally {
 			loading = false;
 		}
 	}
 	onMount(loadAll);
 
+	const matchesRole = (a: AdminUser) =>
+		!roleFilter || a.role === roleFilter || assignedRoleIds(a).includes(roleFilter);
+
+	const inView = (a: AdminUser, view: StatusView) =>
+		view === 'all' || (view === 'suspended') === (a.status === 'suspended');
+
 	const filteredAdmins = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		return admins.filter((a) => {
-			if (roleFilter && a.role !== roleFilter) return false;
+			if (!matchesRole(a) || !inView(a, statusView)) return false;
 			if (!q) return true;
-			return (
-				a.full_name.toLowerCase().includes(q) ||
-				a.email.toLowerCase().includes(q) ||
-				a.phone.includes(q) ||
-				(a.role_display ?? '').toLowerCase().includes(q)
-			);
+			return [a.full_name, a.email, a.phone, a.role, a.role_display ?? '']
+				.some((value) => value.toLowerCase().includes(q));
 		});
 	});
 
-	const summary = $derived.by(() => ({
-		total: admins.length,
-		active: admins.filter((a) => a.status === 'active').length,
-		suspended: admins.filter((a) => a.status === 'suspended').length,
-		roles: roles.length,
-		systemRoles: roles.filter((r) => r.is_system).length
-	}));
-
-	function relTime(iso?: string | null): string {
-		if (!iso) return 'never';
-		const d = new Date(iso).getTime(); const now = Date.now();
-		const s = Math.floor((now - d) / 1000);
-		if (s < 60) return 'just now';
-		if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-		if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-		if (s < 2592000) return `${Math.floor(s / 86400)}d ago`;
-		return new Date(iso).toLocaleDateString();
+	async function run(request: () => Promise<{ success: boolean; error?: string }>, done: () => void) {
+		try {
+			const res = await request();
+			if (res.success) done();
+			else toast.error(res.error ?? t('adm_team_err_request'));
+		} catch (e) {
+			toast.error(e instanceof Error ? e.message : t('adm_team_err_request'));
+		}
 	}
 
-	async function toggleStatus(a: AdminUser) {
+	function toggleStatus(a: AdminUser) {
 		const next = a.status === 'suspended' ? 'active' : 'suspended';
-		if (!confirm(`${next === 'suspended' ? 'Suspend' : 'Reactivate'} ${a.full_name}?`)) return;
-		try {
-			const res = await api.patch(`/admin/admins/${a.id}/status`, { status: next });
-			if (res.success) {
-				toast.success(`${a.full_name} ${next === 'suspended' ? 'suspended' : 'reactivated'}`);
-				await loadAll();
-			} else toast.error(res.error ?? 'Status update failed');
-		} catch (e) { toast.error(e instanceof Error ? e.message : 'Request failed'); }
+		const question = next === 'suspended' ? 'adm_team_confirm_lock' : 'adm_team_confirm_unlock';
+		if (!confirm(t(question, { name: a.full_name }))) return;
+		run(() => api.patch(`/admin/admins/${a.id}/status`, { status: next }), () => {
+			toast.success(t('adm_team_status_updated'));
+			loadAll();
+		});
 	}
 
 	async function resetPassword(a: AdminUser) {
-		if (!confirm(`Reset password for ${a.full_name}? A new temporary password will be generated.`)) return;
+		if (!confirm(t('adm_team_confirm_reset', { name: a.full_name }))) return;
 		try {
 			const res = await api.post<{ temporary_password: string }>(`/admin/admins/${a.id}/reset-password`, {});
-			if (res.success && res.data) {
-				const txt = `New password for ${a.email}: ${res.data.temporary_password}\nUser must change it on first login.`;
-				await navigator.clipboard.writeText(txt).catch(() => {});
-				toast.success('Password reset — new password copied to clipboard');
-			} else toast.error(res.error ?? 'Reset failed');
-		} catch (e) { toast.error(e instanceof Error ? e.message : 'Request failed'); }
-	}
-
-	async function revokeSessions(a: AdminUser) {
-		if (!confirm(`Sign ${a.full_name} out of every device?`)) return;
-		try {
-			const res = await api.delete(`/admin/admins/${a.id}/sessions`);
-			if (res.success) toast.success('All sessions revoked'); else toast.error(res.error ?? 'Failed');
-		} catch (e) { toast.error(e instanceof Error ? e.message : 'Request failed'); }
-	}
-
-	async function deleteAdmin(a: AdminUser) {
-		if (!confirm(`Remove admin access for ${a.full_name}? Their account will be demoted and all sessions revoked.`)) return;
-		try {
-			const res = await api.delete(`/admin/admins/${a.id}`);
-			if (res.success) {
-				toast.success(`${a.full_name} removed from Admin Team`);
-				await loadAll();
-			} else {
-				toast.error(res.error || res.message || 'Could not remove admin');
-			}
+			if (!res.success || !res.data) return toast.error(res.error ?? t('adm_team_err_request'));
+			const password = res.data.temporary_password;
+			const text = `New password for ${a.email}: ${password}\nUser must change it on first login.`;
+			await navigator.clipboard
+				.writeText(text)
+				.then(() => toast.success(t('adm_team_reset_done')))
+				// The server shows this password only once, so it must not be lost if copying is blocked.
+				.catch(() => window.prompt(t('adm_team_copy_failed'), password));
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Request failed');
+			toast.error(e instanceof Error ? e.message : t('adm_team_err_request'));
 		}
 	}
 
-	async function deleteRole(r: AdminRole) {
-		if (r.is_system) return toast.error('System roles cannot be deleted');
-		if (!confirm(`Delete role "${r.display_name}"?`)) return;
-		try {
-			await api.delete(`/admin/roles/${r.id}`);
-			toast.success('Role deleted'); await loadAll();
-		} catch (e) { toast.error(e instanceof Error ? e.message : 'Delete failed'); }
+	function revokeSessions(a: AdminUser) {
+		if (!confirm(t('adm_team_confirm_logout', { name: a.full_name }))) return;
+		run(() => api.delete(`/admin/admins/${a.id}/sessions`), () => toast.success(t('adm_team_logged_out')));
 	}
 
-	function formatActivity(a: ActivityRow): string {
-		const subject = a.actor_name || a.actor_email || 'Someone';
-		switch (a.action) {
-			case 'admin.user.create': return `${subject} created an admin user`;
-			case 'admin.user.status_change': return `${subject} changed an admin's status`;
-			case 'admin.user.reset_password': return `${subject} reset an admin's password`;
-			case 'admin.user.sessions_revoked': return `${subject} revoked all sessions of an admin`;
-			default: return `${subject} · ${a.action}`;
-		}
+	function removeAdmin(a: AdminUser) {
+		if (!confirm(t('adm_team_confirm_remove', { name: a.full_name }))) return;
+		run(() => api.delete(`/admin/admins/${a.id}`), () => {
+			toast.success(t('adm_team_removed', { name: a.full_name }));
+			loadAll();
+		});
+	}
+
+	function deleteRole(r: AdminRole) {
+		if (r.is_system) return toast.error(t('adm_team_system_locked'));
+		if (!confirm(t('adm_team_confirm_delete_role', { name: r.display_name }))) return;
+		run(() => api.delete(`/admin/roles/${r.id}`), () => {
+			toast.success(t('adm_team_role_deleted'));
+			loadAll();
+		});
 	}
 </script>
 
-<svelte:head><title>Roles & Admins | KAZI Admin</title></svelte:head>
+<svelte:head><title>{t('adm_team_title')} | KAZI Admin</title></svelte:head>
 
-<div class="space-y-4 p-4 sm:p-6 max-w-7xl mx-auto">
-	<!-- Header -->
-	<div class="flex items-center justify-between flex-wrap gap-3">
-		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-				<Shield class="w-6 h-6 text-emerald-600" /> Roles & Admins
-			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">Create admins, control which menus they see, and audit who did what.</p>
+<div class="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+	<header class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6">
+		<div class="flex min-w-0 items-center gap-4">
+			<span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary" aria-hidden="true">
+				<ShieldCheck class="size-7" />
+			</span>
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-2">
+					<h1 class="text-xl font-black text-foreground sm:text-2xl">{t('adm_team_title')}</h1>
+					<Badge variant="outline" class="h-auto border-primary/30 bg-primary/10 whitespace-normal text-primary">{t('adm_team_badge')}</Badge>
+				</div>
+				<p class="mt-0.5 text-sm text-muted-foreground">{t('adm_team_subtitle')}</p>
+			</div>
 		</div>
-		<div class="flex items-center gap-2">
-			<Button variant="outline" onclick={loadAll} class="h-9 px-3 text-xs cursor-pointer gap-1.5"><RefreshCw class="w-3.5 h-3.5" /> Refresh</Button>
-			<Button onclick={openCreate} class="h-9 px-3 text-xs cursor-pointer gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"><UserPlus class="w-3.5 h-3.5" /> Invite admin</Button>
+		<div class="flex w-full items-center gap-2 sm:w-auto">
+			<Button variant="outline" size="icon-lg" class="cursor-pointer" aria-label={t('adm_team_refresh')} onclick={loadAll}>
+				<RefreshCw class={loading ? 'size-4 animate-spin' : 'size-4'} />
+			</Button>
+			<Button size="lg" class="h-auto min-h-10 flex-1 cursor-pointer gap-2 py-2 whitespace-normal sm:flex-none" onclick={() => openDialog(null)}>
+				<Plus class="size-4" /> {t('adm_team_add')}
+			</Button>
 		</div>
-	</div>
+	</header>
 
-	<!-- Summary chips -->
-	<div class="flex flex-wrap gap-2 text-xs">
-		<span class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold">{summary.total} admins</span>
-		<span class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-bold">{summary.active} active</span>
-		<span class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-bold">{summary.suspended} suspended</span>
-		<span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 font-bold">{summary.roles} roles ({summary.systemRoles} system)</span>
-	</div>
-
-	<!-- Tabs -->
-	<div class="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
-		{#each [{ k: 'admins', Icon: Users, label: 'Admins' }, { k: 'roles', Icon: Shield, label: 'Roles & permissions' }, { k: 'activity', Icon: Activity, label: 'Activity log' }] as { k, Icon, label } (k)}
+	<nav class="flex flex-wrap gap-x-1 border-b border-border" aria-label={t('adm_team_title')}>
+		{#each TABS as { key, Icon, label } (key)}
 			<button
 				type="button"
-				onclick={() => (tab = k as any)}
-				class={['inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 -mb-px cursor-pointer transition', tab === k ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : 'border-transparent text-slate-500 hover:text-slate-700'].join(' ')}
+				aria-current={tab === key ? 'page' : undefined}
+				onclick={() => (tab = key)}
+				class={[
+					'-mb-px inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-colors',
+					tab === key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+				]}
 			>
-				<Icon class="w-3.5 h-3.5" /> {label}
+				<Icon class="size-4" /> {t(label)}
+				{#if key === 'roles' && !loading}<Badge variant="secondary">{roles.length}</Badge>{/if}
 			</button>
 		{/each}
-	</div>
+	</nav>
 
 	{#if loading}
-		<div class="py-16 flex items-center justify-center gap-2 text-slate-400">
-			<RefreshCw class="w-5 h-5 animate-spin" /> <span class="text-sm">Loading…</span>
+		<div class="flex items-center justify-center gap-2 py-16 text-muted-foreground" role="status">
+			<RefreshCw class="size-5 animate-spin" /> <span class="text-sm">{t('adm_team_loading')}</span>
 		</div>
 	{:else if tab === 'admins'}
-		<!-- Toolbar -->
-		<div class="flex items-center gap-2 flex-wrap">
-			<div class="relative flex-1 min-w-[220px] max-w-sm">
-				<Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-				<input type="text" bind:value={search} placeholder="Search admins…" class="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
+				<div class="relative min-w-52 flex-1 sm:max-w-sm">
+					<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+					<Input type="search" bind:value={search} class="h-10 bg-card pl-9 text-foreground hover:bg-card focus:bg-card" placeholder={t('adm_team_search')} aria-label={t('adm_team_search')} />
+				</div>
+				<NativeSelect.Root bind:value={roleFilter} aria-label={t('adm_team_filter_role')}>
+					<NativeSelect.Option value="">{t('adm_team_all_roles')}</NativeSelect.Option>
+					<NativeSelect.Option value="super_admin">{t('adm_team_super_admin')}</NativeSelect.Option>
+					<NativeSelect.Option value="admin">{t('adm_team_admin')}</NativeSelect.Option>
+					{#each roles.filter((r) => r.name !== 'super_admin') as r (r.id)}
+						<NativeSelect.Option value={r.id}>{r.display_name}</NativeSelect.Option>
+					{/each}
+				</NativeSelect.Root>
 			</div>
-			<select bind:value={roleFilter} class="px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-				<option value="">All account tiers</option>
-				<option value="super_admin">Super admin</option>
-				<option value="admin">Admin</option>
-				<option value="manager">Manager</option>
-				<option value="support">Support</option>
-				<option value="finance">Finance</option>
-				<option value="catalog_editor">Catalog editor</option>
-			</select>
-		</div>
-
-		{#if filteredAdmins.length === 0}
-			<Card class="rounded-3xl border-dashed border-slate-300 dark:border-slate-700">
-				<CardContent class="py-12 text-center space-y-3">
-					<Users class="w-10 h-10 text-slate-300 mx-auto" />
-					<p class="text-sm font-bold text-slate-600">No admins match the current filter.</p>
-					<Button onclick={openCreate} class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white"><UserPlus class="w-3.5 h-3.5 mr-1.5" /> Add the first admin</Button>
-				</CardContent>
-			</Card>
-		{:else}
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-				{#each filteredAdmins as a (a.id)}
-					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
-						<CardContent class="p-4 space-y-2.5">
-							<div class="flex items-start justify-between gap-2">
-								<div class="min-w-0">
-									<p class="font-bold text-sm text-slate-900 dark:text-white truncate">{a.full_name || '(no name)'}</p>
-									<p class="text-[11px] text-slate-500 truncate flex items-center gap-1"><Mail class="w-3 h-3" />{a.email || '—'}</p>
-									<p class="text-[11px] text-slate-500 truncate flex items-center gap-1"><Phone class="w-3 h-3" />{a.phone}</p>
-								</div>
-								{#if a.role === 'super_admin'}<Crown class="w-4 h-4 text-amber-500 shrink-0" />{/if}
-							</div>
-							<div class="flex items-center gap-1.5 flex-wrap">
-								<Badge class="bg-indigo-100 text-indigo-700 border-indigo-200 text-[10px] font-bold uppercase">{a.role}</Badge>
-								{#if a.role_display}<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">{a.role_display}</Badge>{/if}
-								{#if a.status === 'suspended'}<Badge class="bg-red-100 text-red-700 border-red-200 text-[10px] font-bold">Suspended</Badge>
-								{:else}<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">Active</Badge>{/if}
-								{#if a.is_global_scope}
-									<Badge class="bg-sky-50 text-sky-700 border-sky-200 text-[10px] font-semibold"><Globe2 class="w-2.5 h-2.5 mr-0.5" /> Global</Badge>
-								{:else if (a.scoped_country_ids?.length ?? 0) > 0}
-									<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-semibold"><Globe2 class="w-2.5 h-2.5 mr-0.5" /> {a.scoped_country_ids?.length} countr{a.scoped_country_ids?.length === 1 ? 'y' : 'ies'}</Badge>
-								{/if}
-							</div>
-							<p class="text-[11px] text-slate-500 flex items-center gap-1"><Clock class="w-3 h-3" /> Last login {relTime(a.last_login_at)}</p>
-							<div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-								{#if canEdit && (a.role !== 'super_admin' || auth.isSuperUser)}
-									<button type="button" onclick={() => openEdit(a)} title="Edit permissions & scope" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 cursor-pointer"><Pencil class="w-3.5 h-3.5" /></button>
-									<button type="button" onclick={() => resetPassword(a)} title="Reset password" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><KeyRound class="w-3.5 h-3.5" /></button>
-									<button type="button" onclick={() => revokeSessions(a)} title="Revoke all sessions" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><LogOut class="w-3.5 h-3.5" /></button>
-									{#if auth.user?.id !== a.id}
-										<button type="button" onclick={() => toggleStatus(a)} title={a.status === 'suspended' ? 'Reactivate' : 'Suspend'} class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer {a.status === 'suspended' ? 'text-emerald-600' : 'text-amber-600'}">
-											{#if a.status === 'suspended'}<Unlock class="w-3.5 h-3.5" />{:else}<Lock class="w-3.5 h-3.5" />{/if}
-										</button>
-									{/if}
-								{/if}
-								{#if canDelete && auth.user?.id !== a.id && (a.role !== 'super_admin' || auth.isSuperUser)}
-									<button type="button" onclick={() => deleteAdmin(a)} title="Remove admin access" class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer ml-auto"><Trash2 class="w-3.5 h-3.5" /></button>
-								{/if}
-							</div>
-						</CardContent>
-					</Card>
+			<div class="flex gap-1 rounded-2xl border border-border bg-card p-1" role="group" aria-label={t('adm_team_col_status')}>
+				{#each STATUS_VIEWS as view (view)}
+					<Button
+						variant={statusView === view ? 'default' : 'ghost'}
+						size="sm"
+						class="cursor-pointer rounded-xl"
+						aria-pressed={statusView === view}
+						onclick={() => (statusView = view)}
+					>
+						{t(`adm_team_${view}`)} ({t('adm_team_count', { n: admins.filter((a) => inView(a, view)).length })})
+					</Button>
 				{/each}
 			</div>
-		{/if}
-	{:else if tab === 'roles'}
-		<div class="flex items-center justify-between">
-			<p class="text-xs text-slate-500">{roles.length} role{roles.length === 1 ? '' : 's'} defined. System roles cannot be deleted.</p>
-			<a href="/admin/roles/new">
-				<Button class="h-9 cursor-pointer bg-slate-900 text-white"><Plus class="w-3.5 h-3.5 mr-1.5" /> New role</Button>
-			</a>
 		</div>
 
-		<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-			{#each roles as r (r.id)}
-				{@const usage = admins.filter((a) => a.role_id === r.id).length}
-				<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
-					<CardContent class="p-4 space-y-2">
-						<div class="flex items-start justify-between gap-2">
-							<div>
-								<p class="font-bold text-sm text-slate-900 dark:text-white">{r.display_name}</p>
-								<code class="text-[11px] text-slate-400 font-mono">{r.name}</code>
-								{#if r.description}<p class="text-[11px] text-slate-500 mt-1">{r.description}</p>{/if}
-							</div>
-							<div class="flex items-center gap-1 shrink-0">
-								{#if r.is_system}<Badge class="bg-slate-100 text-slate-600 text-[10px] font-bold">System</Badge>{/if}
-								{#if !r.is_system && canEdit}<a href="/admin/roles/{r.id}/edit" class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer inline-flex items-center justify-center" title="Edit"><Pencil class="w-3.5 h-3.5" /></a>{/if}
-								{#if !r.is_system && canDelete}<button type="button" onclick={() => deleteRole(r)} class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer" title="Delete"><Trash2 class="w-3.5 h-3.5" /></button>{/if}
-							</div>
-						</div>
-						<div class="flex items-center gap-1.5 flex-wrap">
-							{#each (r.permissions ?? []).slice(0, 6) as p}
-								<code class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">{p}</code>
-							{/each}
-							{#if (r.permissions?.length ?? 0) > 6}<span class="text-[10px] text-slate-400 font-bold">+{r.permissions.length - 6}</span>{/if}
-						</div>
-						<p class="text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 dark:border-slate-800">{usage} admin{usage === 1 ? '' : 's'} assigned</p>
-					</CardContent>
-				</Card>
-			{/each}
+		<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+			{#if filteredAdmins.length === 0}
+				<div class="space-y-3 py-12 text-center">
+					<Users class="mx-auto size-10 text-muted-foreground" />
+					<p class="text-sm font-bold text-muted-foreground">{t('adm_team_empty')}</p>
+					<Button class="cursor-pointer gap-1.5" onclick={() => openDialog(null)}><Plus class="size-4" /> {t('adm_team_add')}</Button>
+				</div>
+			{:else}
+				<AdminTable
+					admins={filteredAdmins}
+					{roles}
+					onedit={openDialog}
+					onreset={resetPassword}
+					onrevoke={revokeSessions}
+					ontogglestatus={toggleStatus}
+					onremove={removeAdmin}
+				/>
+			{/if}
 		</div>
-	{:else if tab === 'activity'}
-		{#if activity.length === 0}
-			<Card class="rounded-3xl border-dashed">
-				<CardContent class="py-12 text-center space-y-2">
-					<Activity class="w-10 h-10 text-slate-300 mx-auto" />
-					<p class="text-sm text-slate-500">No admin activity logged yet.</p>
-				</CardContent>
-			</Card>
-		{:else}
-			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
-				<CardContent class="p-0 divide-y divide-slate-100 dark:divide-slate-800">
-					{#each activity as a (a.id)}
-						<div class="flex items-start justify-between gap-3 p-3">
-							<div class="min-w-0">
-								<p class="text-xs font-bold text-slate-900 dark:text-white">{formatActivity(a)}</p>
-								<code class="text-[10px] text-slate-500 font-mono">{a.action}</code>
-								{#if a.new_value && a.new_value !== '{}'}<p class="text-[11px] text-slate-500 truncate mt-0.5">{a.new_value}</p>{/if}
-							</div>
-							<span class="text-[11px] text-slate-400 shrink-0">{relTime(a.created_at)}</span>
-						</div>
-					{/each}
-				</CardContent>
-			</Card>
-		{/if}
+	{:else if tab === 'roles'}
+		<RolesPanel {roles} {admins} ondelete={deleteRole} />
+	{:else}
+		<ActivityPanel {activity} />
 	{/if}
 </div>
 
-<AdminDrawer open={drawerOpen} {roles} editTarget={editingAdmin} onclose={closeDrawer} onsaved={loadAll} />
+<AdminDialog open={dialogOpen} {roles} editTarget={editingAdmin} onclose={closeDialog} onsaved={loadAll} />
