@@ -2,15 +2,24 @@ package upload
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/shared/imageproc"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
@@ -56,6 +65,7 @@ var adminOnlyFolders = map[string]bool{
 	"brands":     true,
 	"filters":    true,
 	"riders":     true,
+	"gallery":    true,
 }
 
 var merchantOrAdminFolders = map[string]bool{
@@ -69,8 +79,26 @@ var merchantOrAdminFolders = map[string]bool{
 }
 
 type UploadHandler struct {
-	s3  *storage.S3Client
-	rdb *redis.Client
+	s3      *storage.S3Client
+	rdb     *redis.Client
+	gallery interface {
+		SaveGalleryMedia(context.Context, *admin.GalleryMedia) (*admin.GalleryMedia, error)
+		GetGalleryMedia(context.Context, admin.GalleryListQuery) (*admin.GalleryListResponse, error)
+	}
+}
+
+var galleryFolders = map[string]string{
+	"products": "PRODUCT", "menu": "PRODUCT", "categories": "CATEGORY",
+	"stores": "STORE", "restaurants": "STORE", "banners": "BANNER",
+	"brands": "BRAND", "filters": "CATEGORY", "ads": "BANNER",
+	"verticals": "BANNER", "gallery": "MANUAL_UPLOAD",
+}
+
+func (h *UploadHandler) SetGallery(gallery interface {
+	SaveGalleryMedia(context.Context, *admin.GalleryMedia) (*admin.GalleryMedia, error)
+	GetGalleryMedia(context.Context, admin.GalleryListQuery) (*admin.GalleryListResponse, error)
+}) {
+	h.gallery = gallery
 }
 
 func NewUploadHandler(s3 *storage.S3Client) *UploadHandler {
@@ -88,6 +116,8 @@ func (h *UploadHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Ha
 		protected.With(rl).Post("/", h.Upload)
 		protected.With(rl).Post("/image", h.Upload)
 		protected.With(rl).Post("/video", h.UploadVideo)
+		protected.Get("/gallery", h.ListMyGallery)
+		protected.With(rl).Post("/gallery/url", h.AddGalleryURL)
 	})
 }
 
@@ -208,6 +238,32 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to upload file")
 		return
 	}
+	if h.gallery != nil {
+		if sourceType, ok := galleryFolders[folder]; ok {
+			hash := sha256.Sum256(raw)
+			fileName := filepath.Base(header.Filename)
+			if len(fileName) > 255 {
+				fileName = fileName[:255]
+			}
+			title := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+			if len(title) > 200 {
+				title = title[:200]
+			}
+			item := &admin.GalleryMedia{
+				Title:    title,
+				FileName: fileName, FileURL: fileURL,
+				FileSizeBytes:     int64(len(result.Data)),
+				FileSizeFormatted: admin.FormatFileSize(int64(len(result.Data))),
+				FileHash:          hex.EncodeToString(hash[:]), MimeType: imageproc.ContentTypeOut,
+				Dimensions: fmt.Sprintf("%d × %d", result.Width, result.Height),
+				SourceType: sourceType, SourceName: folder,
+				UploadedByID: &userID, UploadedByName: role,
+			}
+			if _, galleryErr := h.gallery.SaveGalleryMedia(r.Context(), item); galleryErr != nil {
+				fmt.Printf("gallery indexing failed for %s: %v\n", objectPath, galleryErr)
+			}
+		}
+	}
 
 	response.Success(w, http.StatusCreated, "File uploaded successfully", map[string]interface{}{
 		"url":           fileURL,
@@ -222,6 +278,82 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		"animated":      result.Animated,
 		"source_format": result.SourceFormat,
 	})
+}
+
+func (h *UploadHandler) ListMyGallery(w http.ResponseWriter, r *http.Request) {
+	role := middleware.GetUserRole(r)
+	if role != "merchant" && role != "admin" && role != "super_admin" {
+		response.Error(w, http.StatusForbidden, "Merchant or admin access required")
+		return
+	}
+	if h.gallery == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Gallery unavailable")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	query := admin.GalleryListQuery{Search: r.URL.Query().Get("search"), Limit: limit, Page: page}
+	if role == "merchant" {
+		userID := middleware.GetUserID(r)
+		query.MerchantUserID = &userID
+	}
+	items, err := h.gallery.GetGalleryMedia(r.Context(), query)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load gallery")
+		return
+	}
+	response.Success(w, http.StatusOK, "Gallery retrieved", items)
+}
+
+func (h *UploadHandler) AddGalleryURL(w http.ResponseWriter, r *http.Request) {
+	role := middleware.GetUserRole(r)
+	if role != "merchant" && role != "admin" && role != "super_admin" {
+		response.Error(w, http.StatusForbidden, "Merchant or admin access required")
+		return
+	}
+	if h.gallery == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Gallery unavailable")
+		return
+	}
+	var input struct {
+		URL        string `json:"url"`
+		Title      string `json:"title"`
+		SourceType string `json:"source_type"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid image URL")
+		return
+	}
+	parsed, err := url.Parse(input.URL)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		response.Error(w, http.StatusBadRequest, "A public HTTP(S) image URL is required")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	hash := sha256.Sum256([]byte(input.URL))
+	title := strings.TrimSpace(input.Title)
+	if title == "" {
+		title = filepath.Base(parsed.Path)
+	}
+	if title == "" || title == "." || title == "/" {
+		title = "Web image"
+	}
+	if len(title) > 200 {
+		title = title[:200]
+	}
+	sourceType := "PRODUCT"
+	if input.SourceType == "CATEGORY" {
+		sourceType = "CATEGORY"
+	}
+	item := &admin.GalleryMedia{Title: title, FileName: title, FileURL: input.URL,
+		FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", SourceType: sourceType,
+		SourceName: "URL upload", UploadedByID: &userID, UploadedByName: role}
+	saved, err := h.gallery.SaveGalleryMedia(r.Context(), item)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save gallery image")
+		return
+	}
+	response.Success(w, http.StatusCreated, "Image added to gallery", saved)
 }
 
 // ImageInfoFromBytes is used by the gallery handler to get dimensions from a WebP result.

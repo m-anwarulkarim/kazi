@@ -20,6 +20,7 @@
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
+	import MediaPicker from '$lib/components/shared/MediaPicker.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -152,6 +153,7 @@
 	let slugManuallyEdited = $state(false);
 	let description = $state('');
 	let iconUrl = $state('');
+	let categoryImages = $state<string[]>([]);
 	let iconPreviewError = $state(false);
 	let parentId = $state('');
 	let sortOrder = $state(1);
@@ -197,6 +199,7 @@
 			slugManuallyEdited = Boolean(initial.slug);
 			description = resolveLocalized(initial, 'description', 'en') || initial.description || '';
 			iconUrl = initial.icon_url || '';
+			categoryImages = iconUrl ? [iconUrl] : [];
 			iconPreviewError = false;
 			parentId = initial.parent_id || '';
 			sortOrder = initial.sort_order ?? 0;
@@ -889,46 +892,16 @@
 				<h2 class="text-sm font-black text-slate-900">Category Icon</h2>
 			</div>
 
-			<div class="flex items-center gap-3">
-				<div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
-					{#if iconUrl.trim() && !iconPreviewError}
-						<img
-							src={mediaUrl(iconUrl.trim())}
-							alt="Category icon preview"
-							class="h-full w-full object-cover"
-							onerror={() => (iconPreviewError = true)}
-						/>
-					{:else}
-						<FolderTree class="h-6 w-6" />
-					{/if}
-				</div>
-				<div class="min-w-0 flex-1 space-y-2">
-					<label class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">
-						{#if uploadingIcon}
-							<Loader2 class="h-3.5 w-3.5 animate-spin" />
-							<span>Uploading...</span>
-						{:else}
-							<Upload class="h-3.5 w-3.5" />
-							<span>Upload Image</span>
-						{/if}
-						<input type="file" accept="image/*" class="hidden" onchange={handleIconUpload} />
-					</label>
-					<p class="text-[11px] text-slate-400">PNG, JPG, or WebP square icon recommended.</p>
-				</div>
-			</div>
-
-			<div>
-				<label for="gc-icon-url" class="mb-1.5 block text-xs font-bold text-slate-700">
-					Or paste Icon URL
-				</label>
-				<Input
-					id="gc-icon-url"
-					bind:value={iconUrl}
-					oninput={() => (iconPreviewError = false)}
-					placeholder="https://example.com/icons/category.png"
-					class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-900 focus-visible:ring-[#5B4DFF]"
-				/>
-			</div>
+			<MediaPicker
+				bind:selected={categoryImages}
+				multiple={false}
+				sourceType="CATEGORY"
+				sourceName={name}
+				title="Add category image"
+				folder="categories"
+				onChange={(urls) => { iconUrl = urls[0] || ''; iconPreviewError = false; }}
+			/>
+			<p class="text-[11px] text-slate-400">Choose an image from your computer, add a public URL, or reuse the central gallery.</p>
 		</section>
 
 		<!-- Status & Merchant Governance -->

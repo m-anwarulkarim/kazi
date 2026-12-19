@@ -300,76 +300,76 @@ type AdminSKUVariantInput struct {
 }
 
 type ProductFormInput struct {
-	MerchantID         uuid.UUID            `json:"merchant_id"`
-	MerchantIDs        []uuid.UUID          `json:"merchant_ids,omitempty"`
-	CategoryID         *uuid.UUID           `json:"category_id"`
-	CategoryIDs        []uuid.UUID          `json:"category_ids,omitempty"`
-	Name               string               `json:"name" validate:"required,min=1,max=200"`
-	NameBn             string               `json:"name_bn"`
-	ShortName          string               `json:"short_name"`
-	Description        string               `json:"description"`
-	DescriptionBn      string               `json:"description_bn"`
-	AIDescription      string               `json:"ai_description"`
-	SpiceLevel         string               `json:"spice_level"`
-	UnitID             *uuid.UUID           `json:"unit_id"`
-	ImageURL           string               `json:"image_url"`
-	ImageURLs          []string             `json:"image_urls"`
-	VideoURL           *string              `json:"video_url,omitempty"`
-	ReelID             *uuid.UUID           `json:"reel_id,omitempty"`
-	BasePrice          float64              `json:"base_price" validate:"gte=0"`
-	CompareAt          float64                      `json:"compare_at_price"`
-	DiscountReason     string                       `json:"discount_reason"`
-	DiscountMode       string                       `json:"discount_mode"`
-	DiscountTiers      []models.ProductDiscountTier `json:"discount_tiers"`
-	DiscountStartsAt   *string                      `json:"discount_starts_at"`
-	DiscountEndsAt     *string                      `json:"discount_ends_at"`
-	CostPrice          float64                      `json:"cost_price"`
-	Currency           string               `json:"currency"`
-	SKU                string               `json:"sku"`
-	Barcode            string               `json:"barcode"`
-	Brand              string               `json:"brand"`
-	BrandID            *uuid.UUID           `json:"brand_id"`
-	Unit               string               `json:"unit"`
-	UnitValue          *float64             `json:"unit_value"`
-	StockQty           *int                 `json:"stock_quantity"`
-	TrackStock         bool                 `json:"track_stock"`
-	IsAvailable        bool                 `json:"is_available"`
-	IsFeatured         bool                 `json:"is_featured"`
-	PrepTimeMin        *int                 `json:"prep_time_min"`
-	DietaryTags        []string             `json:"dietary_tags"`
-	Allergens          []string             `json:"allergens"`
-	SortOrder          int                  `json:"sort_order"`
-	IsGlobalShippable  *bool                `json:"is_global_shippable"`
-	ShippingWeightGram *int                 `json:"shipping_weight_gram"`
-	ShippingCategory   string               `json:"shipping_category"`
-	ShelfLifeDays        *int                 `json:"shelf_life_days"`
-	RequiresPrescription *bool                `json:"requires_prescription"`
-	GenericName          string               `json:"generic_name"`
-	DosageStrength       string               `json:"dosage_strength"`
-	StorageType          string               `json:"storage_type"`
-	WarrantyText         string               `json:"warranty_text"`
-	CountryOfOrigin    string               `json:"country_of_origin"`
-	GlobalPrice        *float64             `json:"global_price"`
-	GlobalCurrency     string               `json:"global_currency"`
-	Variants           *[]AdminVariantInput       `json:"variants"`
-	SKUVariants        *[]AdminSKUVariantInput    `json:"sku_variants"`
-	Addons             *[]AdminAddonInput         `json:"addons"`
-	ModifierGroups     *[]AdminModifierGroupInput `json:"modifier_groups"`
-	Translations       json.RawMessage            `json:"translations,omitempty"`
-	Slug               string                     `json:"slug,omitempty"`
-	MetaTitle          string                     `json:"meta_title,omitempty"`
-	MetaDescription    string                     `json:"meta_description,omitempty"`
-	MetaKeywords       []string                   `json:"meta_keywords,omitempty"`
+	MerchantID           uuid.UUID                    `json:"merchant_id"`
+	MerchantIDs          []uuid.UUID                  `json:"merchant_ids,omitempty"`
+	CategoryID           *uuid.UUID                   `json:"category_id"`
+	CategoryIDs          []uuid.UUID                  `json:"category_ids,omitempty"`
+	Name                 string                       `json:"name" validate:"required,min=1,max=200"`
+	NameBn               string                       `json:"name_bn"`
+	ShortName            string                       `json:"short_name"`
+	Description          string                       `json:"description"`
+	DescriptionBn        string                       `json:"description_bn"`
+	AIDescription        string                       `json:"ai_description"`
+	SpiceLevel           string                       `json:"spice_level"`
+	UnitID               *uuid.UUID                   `json:"unit_id"`
+	ImageURL             string                       `json:"image_url"`
+	ImageURLs            []string                     `json:"image_urls"`
+	VideoURL             *string                      `json:"video_url,omitempty"`
+	ReelID               *uuid.UUID                   `json:"reel_id,omitempty"`
+	BasePrice            float64                      `json:"base_price" validate:"gte=0"`
+	CompareAt            float64                      `json:"compare_at_price"`
+	DiscountReason       string                       `json:"discount_reason"`
+	DiscountMode         string                       `json:"discount_mode"`
+	DiscountTiers        []models.ProductDiscountTier `json:"discount_tiers"`
+	DiscountStartsAt     *string                      `json:"discount_starts_at"`
+	DiscountEndsAt       *string                      `json:"discount_ends_at"`
+	CostPrice            float64                      `json:"cost_price"`
+	Currency             string                       `json:"currency"`
+	SKU                  string                       `json:"sku"`
+	Barcode              string                       `json:"barcode"`
+	Brand                string                       `json:"brand"`
+	BrandID              *uuid.UUID                   `json:"brand_id"`
+	Unit                 string                       `json:"unit"`
+	UnitValue            *float64                     `json:"unit_value"`
+	StockQty             *int                         `json:"stock_quantity"`
+	TrackStock           bool                         `json:"track_stock"`
+	IsAvailable          bool                         `json:"is_available"`
+	IsFeatured           bool                         `json:"is_featured"`
+	PrepTimeMin          *int                         `json:"prep_time_min"`
+	DietaryTags          []string                     `json:"dietary_tags"`
+	Allergens            []string                     `json:"allergens"`
+	SortOrder            int                          `json:"sort_order"`
+	IsGlobalShippable    *bool                        `json:"is_global_shippable"`
+	ShippingWeightGram   *int                         `json:"shipping_weight_gram"`
+	ShippingCategory     string                       `json:"shipping_category"`
+	ShelfLifeDays        *int                         `json:"shelf_life_days"`
+	RequiresPrescription *bool                        `json:"requires_prescription"`
+	GenericName          string                       `json:"generic_name"`
+	DosageStrength       string                       `json:"dosage_strength"`
+	StorageType          string                       `json:"storage_type"`
+	WarrantyText         string                       `json:"warranty_text"`
+	CountryOfOrigin      string                       `json:"country_of_origin"`
+	GlobalPrice          *float64                     `json:"global_price"`
+	GlobalCurrency       string                       `json:"global_currency"`
+	Variants             *[]AdminVariantInput         `json:"variants"`
+	SKUVariants          *[]AdminSKUVariantInput      `json:"sku_variants"`
+	Addons               *[]AdminAddonInput           `json:"addons"`
+	ModifierGroups       *[]AdminModifierGroupInput   `json:"modifier_groups"`
+	Translations         json.RawMessage              `json:"translations,omitempty"`
+	Slug                 string                       `json:"slug,omitempty"`
+	MetaTitle            string                       `json:"meta_title,omitempty"`
+	MetaDescription      string                       `json:"meta_description,omitempty"`
+	MetaKeywords         []string                     `json:"meta_keywords,omitempty"`
 }
 
 type CategoryFormInput struct {
-	MerchantID      uuid.UUID  `json:"merchant_id" validate:"required"`
-	ParentID        *uuid.UUID `json:"parent_id"`
-	Name            string     `json:"name" validate:"required,min=2,max=100"`
-	NameBn          string     `json:"name_bn"`
-	Slug            string     `json:"slug"`
-	IconURL         string     `json:"icon_url"`
-	SortOrder       int        `json:"sort_order"`
+	MerchantID      uuid.UUID       `json:"merchant_id" validate:"required"`
+	ParentID        *uuid.UUID      `json:"parent_id"`
+	Name            string          `json:"name" validate:"required,min=2,max=100"`
+	NameBn          string          `json:"name_bn"`
+	Slug            string          `json:"slug"`
+	IconURL         string          `json:"icon_url"`
+	SortOrder       int             `json:"sort_order"`
 	IsActive        bool            `json:"is_active"`
 	IsLockedByAdmin *bool           `json:"is_locked_by_admin"`
 	Translations    json.RawMessage `json:"translations,omitempty"`
@@ -727,11 +727,13 @@ type GalleryStatsResponse struct {
 }
 
 type GalleryListQuery struct {
-	Search        string `json:"search"`
-	SourceType    string `json:"source_type"`
-	DuplicateOnly bool   `json:"duplicate_only"`
-	Page          int    `json:"page"`
-	Limit         int    `json:"limit"`
+	Search        string     `json:"search"`
+	SourceType    string     `json:"source_type"`
+	DuplicateOnly bool       `json:"duplicate_only"`
+	UploadedByID  *uuid.UUID `json:"-"`
+	MerchantUserID *uuid.UUID `json:"-"`
+	Page          int        `json:"page"`
+	Limit         int        `json:"limit"`
 }
 
 type GalleryListResponse struct {
@@ -765,26 +767,26 @@ type AdminStoreZone struct {
 }
 
 type AdminStoreItem struct {
-	ID                uuid.UUID       `json:"id"`
-	UserID            uuid.UUID       `json:"user_id"`
-	BusinessName      string          `json:"business_name"`
-	Slug              string          `json:"slug"`
-	BusinessType      *string         `json:"business_type,omitempty"`
-	Description       *string         `json:"description,omitempty"`
-	LogoURL           *string         `json:"logo_url,omitempty"`
-	CoverImageURL     *string         `json:"cover_image_url,omitempty"`
-	Phone             *string         `json:"phone,omitempty"`
-	Email             *string         `json:"email,omitempty"`
-	OwnerName         *string         `json:"owner_name,omitempty"`
-	OwnerRole         *string         `json:"owner_role,omitempty"`
-	OwnerPhone        *string         `json:"owner_phone,omitempty"`
-	OwnerEmail        *string         `json:"owner_email,omitempty"`
-	TaxID             *string         `json:"tax_id,omitempty"`
-	VATRateOverride   *float64        `json:"vat_rate_override,omitempty"`
-	FullAddress       *string         `json:"full_address,omitempty"`
-	Postcode          *string         `json:"postcode,omitempty"`
-	Latitude          *float64        `json:"latitude,omitempty"`
-	Longitude         *float64        `json:"longitude,omitempty"`
+	ID                   uuid.UUID       `json:"id"`
+	UserID               uuid.UUID       `json:"user_id"`
+	BusinessName         string          `json:"business_name"`
+	Slug                 string          `json:"slug"`
+	BusinessType         *string         `json:"business_type,omitempty"`
+	Description          *string         `json:"description,omitempty"`
+	LogoURL              *string         `json:"logo_url,omitempty"`
+	CoverImageURL        *string         `json:"cover_image_url,omitempty"`
+	Phone                *string         `json:"phone,omitempty"`
+	Email                *string         `json:"email,omitempty"`
+	OwnerName            *string         `json:"owner_name,omitempty"`
+	OwnerRole            *string         `json:"owner_role,omitempty"`
+	OwnerPhone           *string         `json:"owner_phone,omitempty"`
+	OwnerEmail           *string         `json:"owner_email,omitempty"`
+	TaxID                *string         `json:"tax_id,omitempty"`
+	VATRateOverride      *float64        `json:"vat_rate_override,omitempty"`
+	FullAddress          *string         `json:"full_address,omitempty"`
+	Postcode             *string         `json:"postcode,omitempty"`
+	Latitude             *float64        `json:"latitude,omitempty"`
+	Longitude            *float64        `json:"longitude,omitempty"`
 	CityID               *uuid.UUID      `json:"city_id,omitempty"`
 	ZoneID               *uuid.UUID      `json:"zone_id,omitempty"`
 	CountryID            *uuid.UUID      `json:"country_id,omitempty"`
@@ -795,52 +797,52 @@ type AdminStoreItem struct {
 	ExtraPerMileCharge   int64           `json:"extra_per_mile_charge"`
 	MaxDeliveryRadius    *float64        `json:"max_delivery_radius,omitempty"`
 	BankAccount          models.JSON     `json:"bank_account,omitempty"`
-	IsVerified        bool            `json:"is_verified"`
-	IsFeatured        bool            `json:"is_featured"`
-	IsBusy            bool            `json:"is_busy"`
-	Status            string          `json:"status"`
-	RatingAvg         float64         `json:"rating_avg"`
-	RatingCount       int             `json:"rating_count"`
-	PrepTimeAvg       *int            `json:"prep_time_avg,omitempty"`
-	AutoAcceptOrders  bool            `json:"auto_accept_orders"`
-	KDSEnabled        bool            `json:"kds_enabled"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	Zone              *AdminStoreZone `json:"zone,omitempty"`
-	ZoneName          string          `json:"zone_name"`
-	CityName          string          `json:"city_name"`
-	CategoryCount     int64           `json:"category_count"`
-	ProductCount      int64           `json:"product_count"`
-	OrderCount        int64           `json:"order_count"`
-	AcceptanceRate    float64         `json:"acceptance_rate"`
-	CancellationRate  float64         `json:"cancellation_rate"`
-	CompletedOrders   int64           `json:"completed_orders"`
-	GlobalCategoryIDs []string        `json:"global_category_ids"`
-	ServiceZoneIDs    []string        `json:"service_zone_ids"`
+	IsVerified           bool            `json:"is_verified"`
+	IsFeatured           bool            `json:"is_featured"`
+	IsBusy               bool            `json:"is_busy"`
+	Status               string          `json:"status"`
+	RatingAvg            float64         `json:"rating_avg"`
+	RatingCount          int             `json:"rating_count"`
+	PrepTimeAvg          *int            `json:"prep_time_avg,omitempty"`
+	AutoAcceptOrders     bool            `json:"auto_accept_orders"`
+	KDSEnabled           bool            `json:"kds_enabled"`
+	CreatedAt            time.Time       `json:"created_at"`
+	UpdatedAt            time.Time       `json:"updated_at"`
+	Zone                 *AdminStoreZone `json:"zone,omitempty"`
+	ZoneName             string          `json:"zone_name"`
+	CityName             string          `json:"city_name"`
+	CategoryCount        int64           `json:"category_count"`
+	ProductCount         int64           `json:"product_count"`
+	OrderCount           int64           `json:"order_count"`
+	AcceptanceRate       float64         `json:"acceptance_rate"`
+	CancellationRate     float64         `json:"cancellation_rate"`
+	CompletedOrders      int64           `json:"completed_orders"`
+	GlobalCategoryIDs    []string        `json:"global_category_ids"`
+	ServiceZoneIDs       []string        `json:"service_zone_ids"`
 	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
 	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.
-	ServiceSlugs      []string `json:"service_ids"`
-	PrimaryServiceIDs []string `json:"primary_service_ids,omitempty"`
-	DrugLicenseNumber *string  `json:"drug_license_number,omitempty"`
-	BusinessModels    []string `json:"business_models"`
-	Landmark          *string  `json:"landmark,omitempty"`
-	CODEnabled        bool     `json:"cod_enabled"`
-	CODStatus         string   `json:"cod_status"`
-	DineInEnabled     bool       `json:"dine_in_enabled"`
-	DeliveryEnabled   bool       `json:"delivery_enabled"`
-	PickupEnabled     bool       `json:"pickup_enabled"`
-	BrandID           *uuid.UUID `json:"brand_id,omitempty"`
-	BrandName         *string    `json:"brand_name,omitempty"`
-	MetaTitle           *string  `json:"meta_title,omitempty"`
-	MetaDescription     *string  `json:"meta_description,omitempty"`
-	MetaKeywords        []string `json:"meta_keywords"`
-	PendingDocsFollowup bool     `json:"pending_docs_followup"`
+	ServiceSlugs        []string   `json:"service_ids"`
+	PrimaryServiceIDs   []string   `json:"primary_service_ids,omitempty"`
+	DrugLicenseNumber   *string    `json:"drug_license_number,omitempty"`
+	BusinessModels      []string   `json:"business_models"`
+	Landmark            *string    `json:"landmark,omitempty"`
+	CODEnabled          bool       `json:"cod_enabled"`
+	CODStatus           string     `json:"cod_status"`
+	DineInEnabled       bool       `json:"dine_in_enabled"`
+	DeliveryEnabled     bool       `json:"delivery_enabled"`
+	PickupEnabled       bool       `json:"pickup_enabled"`
+	BrandID             *uuid.UUID `json:"brand_id,omitempty"`
+	BrandName           *string    `json:"brand_name,omitempty"`
+	MetaTitle           *string    `json:"meta_title,omitempty"`
+	MetaDescription     *string    `json:"meta_description,omitempty"`
+	MetaKeywords        []string   `json:"meta_keywords"`
+	PendingDocsFollowup bool       `json:"pending_docs_followup"`
 }
 
 type AdminStoreFormInput struct {
-	BusinessName         string                 `json:"business_name" validate:"required,min=2,max=200"`
-	Slug                 string                 `json:"slug,omitempty"`
-	BusinessType         string                 `json:"business_type" validate:"required,min=2,max=64"`
+	BusinessName      string      `json:"business_name" validate:"required,min=2,max=200"`
+	Slug              string      `json:"slug,omitempty"`
+	BusinessType      string      `json:"business_type" validate:"required,min=2,max=64"`
 	CountryID         *uuid.UUID  `json:"country_id,omitempty"`
 	Currency          string      `json:"currency,omitempty"`
 	Description       string      `json:"description"`
@@ -872,11 +874,11 @@ type AdminStoreFormInput struct {
 	// are service slugs such as "grocery"/"pharmacy", not UUIDs - resolved server-side against
 	// the services table. nil means "leave merchant_services untouched" on update; a non-nil
 	// (possibly empty) slice replaces the full set, same semantics as GlobalCategoryIDs.
-	ServiceSlugs      []string `json:"service_ids"`
-	PrimaryServiceIDs []string `json:"primary_service_ids,omitempty"`
-	DrugLicenseNumber string   `json:"drug_license_number"`
-	BusinessModels    []string `json:"business_models,omitempty"`
-	Landmark          string   `json:"landmark"`
+	ServiceSlugs         []string               `json:"service_ids"`
+	PrimaryServiceIDs    []string               `json:"primary_service_ids,omitempty"`
+	DrugLicenseNumber    string                 `json:"drug_license_number"`
+	BusinessModels       []string               `json:"business_models,omitempty"`
+	Landmark             string                 `json:"landmark"`
 	CODEnabled           *bool                  `json:"cod_enabled,omitempty"`
 	CODStatus            string                 `json:"cod_status,omitempty" validate:"omitempty,oneof=disabled pending_approval approved rejected"`
 	DineInEnabled        *bool                  `json:"dine_in_enabled,omitempty"`

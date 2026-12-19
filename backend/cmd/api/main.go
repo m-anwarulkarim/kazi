@@ -24,20 +24,20 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/ai"
-	"github.com/kazi/delivery-platform/internal/modules/catalogspell"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/blog"
 	"github.com/kazi/delivery-platform/internal/modules/calling"
+	"github.com/kazi/delivery-platform/internal/modules/catalogspell"
 	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/importexport"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
-	"github.com/kazi/delivery-platform/internal/modules/presence"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
+	"github.com/kazi/delivery-platform/internal/modules/presence"
 	"github.com/kazi/delivery-platform/internal/modules/promotion"
 	"github.com/kazi/delivery-platform/internal/modules/referral"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
@@ -234,6 +234,14 @@ func main() {
 	adminService := admin.NewAdminService(adminRepo, rdb)
 	adminService.SetOrderStatusService(orderService)
 	adminHandler := admin.NewAdminHandler(adminService, s3Client)
+	uploadHandler.SetGallery(adminService)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		count, err := adminService.SyncExistingMedia(ctx)
+		if err != nil { log.Printf("gallery catalog sync failed: %v", err); return }
+		log.Printf("gallery catalog sync indexed %d images", count)
+	}()
 
 	notifHub := notification.NewNotificationHub(rdb, cfg.JWTAccessSecret)
 	presenceHub := presence.NewHub(db, rdb, cfg.JWTAccessSecret)

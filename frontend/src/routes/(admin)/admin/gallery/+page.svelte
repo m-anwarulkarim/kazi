@@ -79,8 +79,11 @@
 	let stats = $state<GalleryStats | null>(null);
 
 	// Filter & Search State
-	let activeTab = $state<'ALL' | 'DUPLICATES' | 'PRODUCT' | 'STORE' | 'BANNER'>('ALL');
+	let activeTab = $state('ALL');
 	let searchQuery = $state('');
+	let page = $state(1);
+	let total = $state(0);
+	let searchTimer: ReturnType<typeof setTimeout>;
 	let copiedID = $state<number | null>(null);
 	let selectedImage = $state<GalleryMedia | null>(null);
 
@@ -130,7 +133,7 @@
 	let uploadFile = $state<File | null>(null);
 	let uploadPreviewUrl = $state<string | null>(null);
 	let uploadTitle = $state('');
-	let uploadSourceType = $state('PRODUCT');
+	let uploadSourceType = $state('MANUAL_UPLOAD');
 	let uploadSourceName = $state('');
 	let uploadUrlInput = $state('');
 
@@ -161,12 +164,14 @@
 				params.set('search', searchQuery.trim());
 			}
 			params.set('limit', '50');
+			params.set('page', String(page));
 
 			const res = await api.get<{ items: GalleryMedia[]; total: number }>(
 				`/admin/gallery?${params.toString()}`
 			);
 			if (res.success && res.data) {
 				mediaList = res.data.items || [];
+				total = res.data.total || 0;
 			}
 		} catch {
 			toast.error(t('failed_to_load_gallery_media'));
@@ -333,20 +338,16 @@
 				return { label: t('admin_col_category'), color: 'bg-purple-50 text-purple-700 border-purple-200' };
 			case 'BANNER':
 				return { label: t('promo_banner'), color: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+			case 'BRAND':
+				return { label: 'Brand', color: 'bg-pink-50 text-pink-700 border-pink-200' };
 			default:
 				return { label: t('gallery_upload'), color: 'bg-slate-50 text-slate-700 border-slate-200' };
 		}
 	}
 
-	$effect(() => {
-		// Re-fetch when tab changes
-		if (activeTab) {
-			loadGalleryMedia();
-		}
-	});
-
 	onMount(() => {
 		loadGalleryStats();
+		loadGalleryMedia();
 	});
 </script>
 
@@ -372,9 +373,9 @@
 			</div>
 			<div>
 				<div class="flex items-center gap-2.5 flex-wrap">
-					<h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{t('media_central_image_gallery')}</h1>
+					<h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">My Gallery</h1>
 					<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-[#5B4DFF] border border-indigo-200/70">
-						{stats?.total_images ?? mediaList.length} {t('stored_images')}
+						{stats?.total_images ?? total} images
 					</span>
 					{#if (stats?.duplicate_count ?? 0) > 0}
 						<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300 animate-pulse flex items-center gap-1">
@@ -384,7 +385,7 @@
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-1">
-					{t('all_media_uploaded_across_the_platform_is_indexed')}
+					Upload, find, and reuse images across products, categories, stores, and banners.
 				</p>
 			</div>
 		</div>
@@ -422,7 +423,7 @@
 					<span>{t('close_form')}</span>
 				{:else}
 					<UploadCloud class="w-4 h-4" />
-					<span>{t('upload_image')}</span>
+					<span>Upload new image</span>
 				{/if}
 			</Button>
 		</div>
@@ -645,7 +646,7 @@
 							disabled={uploading}
 						>
 							<UploadCloud class="w-4 h-4 {uploading ? 'animate-spin' : ''}" />
-							<span>uploading ? (t('uploading_scanning')) : (t('save_scan_image'))</span>
+							<span>{uploading ? 'Uploading...' : 'Save image'}</span>
 						</Button>
 					</div>
 				</form>
@@ -653,58 +654,25 @@
 		</Card>
 	{/if}
 
-	<!-- Filter Tabs & Search Bar -->
-	<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-2.5 sm:p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-		<!-- Filter Pills -->
-		<div class="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
-			<button
-				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'ALL' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
-				onclick={() => (activeTab = 'ALL')}
-			>
-				{t('all_images')} ({stats?.total_images ?? mediaList.length})
-			</button>
-
-			<!-- Duplicate Only Pill (High Visibility) -->
-			<button
-				class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 {activeTab === 'DUPLICATES' ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs' : 'text-amber-700 bg-amber-50/60 hover:bg-amber-100 border border-amber-200/80'}"
-				onclick={() => (activeTab = 'DUPLICATES')}
-			>
-				<AlertTriangle class="w-3.5 h-3.5 text-amber-600" />
-				<span>{t('duplicates')} ({stats?.duplicate_count ?? 0})</span>
-			</button>
-
-			<button
-				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'PRODUCT' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
-				onclick={() => (activeTab = 'PRODUCT')}
-			>
-				{t('products')} ({stats?.product_count ?? 0})
-			</button>
-
-			<button
-				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'STORE' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
-				onclick={() => (activeTab = 'STORE')}
-			>
-				{t('stores_57')} ({stats?.store_count ?? 0})
-			</button>
-
-			<button
-				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'BANNER' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
-				onclick={() => (activeTab = 'BANNER')}
-			>
-				{t('banners_other')} ({stats?.banner_count ?? 0})
-			</button>
+	<!-- Search and folder filter -->
+	<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center">
+		<div class="relative flex-1">
+			<Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+			<Input bind:value={searchQuery} placeholder="Search images, folders..." class="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm" oninput={() => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 1; loadGalleryMedia(); }, 250); }} />
 		</div>
-
-		<!-- Search Bar -->
-		<div class="relative w-full sm:w-72">
-			<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-			<Input
-				bind:value={searchQuery}
-				placeholder={t('search_by_image_title_file_name_or_source')}
-				class="pl-9 h-9 bg-slate-50/70 border-slate-200/80 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
-				oninput={() => loadGalleryMedia()}
-			/>
-		</div>
+		<label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+			<Layers class="h-4 w-4 text-indigo-600" />
+			<select bind:value={activeTab} onchange={() => { page = 1; loadGalleryMedia(); }} aria-label="Filter gallery folder" class="h-11 min-w-48 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-800">
+				<option value="ALL">All folders</option>
+				<option value="PRODUCT">Products</option>
+				<option value="CATEGORY">Categories</option>
+				<option value="STORE">Stores</option>
+				<option value="BANNER">Banners &amp; carousels</option>
+				<option value="BRAND">Brands</option>
+				<option value="MANUAL_UPLOAD">General &amp; others</option>
+				<option value="DUPLICATES">Duplicates</option>
+			</select>
+		</label>
 	</div>
 
 	<!-- Gallery Grid Section -->
@@ -714,7 +682,7 @@
 			<p class="text-xs font-medium text-slate-500">{t('loading_gallery_media')}</p>
 		</div>
 	{:else if mediaList.length > 0}
-		<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-4">
 			{#each mediaList as item}
 				{@const srcBadge = getSourceBadge(item.source_type)}
 				<!-- Image Card with Duplicate Highlight -->
@@ -722,7 +690,7 @@
 					class="group rounded-2xl bg-white border transition-all duration-200 overflow-hidden flex flex-col justify-between {item.is_duplicate ? 'border-amber-400 ring-2 ring-amber-400/30 shadow-md shadow-amber-500/10 bg-gradient-to-b from-amber-50/20 to-white' : 'border-slate-200/80 hover:border-slate-300 hover:shadow-xs'}"
 				>
 					<!-- Thumbnail Container -->
-					<div class="relative aspect-4/3 bg-slate-100 overflow-hidden cursor-pointer" onclick={() => (selectedImage = item)}>
+					<button type="button" class="relative aspect-square w-full bg-slate-100 overflow-hidden text-left" onclick={() => (selectedImage = item)} aria-label={`View ${item.title}`}>
 						<img
 							src={item.file_url}
 							alt={item.title}
@@ -747,39 +715,8 @@
 							</span>
 						</div>
 
-						<!-- Hover Quick Preview Overlay -->
-						<div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-							<Button
-								size="icon"
-								variant="secondary"
-								class="h-8 w-8 rounded-xl bg-white/90 text-slate-800 hover:bg-white shadow-xs"
-								onclick={(e) => {
-									e.stopPropagation();
-									selectedImage = item;
-								}}
-								title={t('view_details')}
-							>
-								<Eye class="w-3.5 h-3.5" />
-							</Button>
-
-							<Button
-								size="icon"
-								variant="secondary"
-								class="h-8 w-8 rounded-xl bg-white/90 text-slate-800 hover:bg-white shadow-xs"
-								onclick={(e) => {
-									e.stopPropagation();
-									copyImageURL(item);
-								}}
-								title={t('copy_image_url')}
-							>
-								{#if copiedID === item.id}
-									<Check class="w-3.5 h-3.5 text-emerald-600" />
-								{:else}
-									<Copy class="w-3.5 h-3.5" />
-								{/if}
-							</Button>
-						</div>
-					</div>
+						<div class="absolute inset-0 flex items-center justify-center bg-slate-950/35 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">View details</div>
+					</button>
 
 					<!-- Content Info -->
 					<div class="p-4 flex-1 flex flex-col justify-between space-y-3">
@@ -803,7 +740,7 @@
 						<!-- Meta Stats & Actions Row -->
 						<div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
 							<div class="flex items-center gap-2">
-								<span class="font-medium text-slate-700">item.file_size_formatted || (t('normal_size'))</span>
+								<span class="font-medium text-slate-700">{item.file_size_formatted || t('normal_size')}</span>
 								{#if item.dimensions}
 									<span>•</span>
 									<span>{item.dimensions}</span>
@@ -836,6 +773,15 @@
 				</div>
 			{/each}
 		</div>
+		{#if total > 50}
+			<div class="flex items-center justify-between text-xs text-slate-500">
+				<span>Showing {(page - 1) * 50 + 1}–{Math.min(page * 50, total)} of {total} images</span>
+				<div class="flex gap-2">
+					<Button type="button" variant="outline" size="sm" disabled={page === 1} onclick={() => { page--; loadGalleryMedia(); }}>Previous</Button>
+					<Button type="button" variant="outline" size="sm" disabled={page * 50 >= total} onclick={() => { page++; loadGalleryMedia(); }}>Next</Button>
+				</div>
+			</div>
+		{/if}
 	{:else}
 		<!-- Empty State -->
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-16 text-center space-y-3">

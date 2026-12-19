@@ -17,6 +17,7 @@
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import ProductReelField from '$lib/components/shared/ProductReelField.svelte';
+	import MediaPicker from '$lib/components/shared/MediaPicker.svelte';
 	import type { ProductDiscountMode, ProductDiscountTierMajor } from '$lib/utils/product-tiers';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
@@ -1706,50 +1707,14 @@
 				</div>
 			{/if}
 
-			<label
-				class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-violet-200 bg-violet-50 text-primary hover:bg-violet-100 text-xs font-bold cursor-pointer transition-colors"
-			>
-				<input
-					type="file"
-					accept="image/jpeg,image/png,image/webp,image/gif"
-					multiple
-					class="hidden"
-					disabled={uploading}
-					onchange={handleImageUpload}
-				/>
-				{#if uploading}
-					<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-					<span>{t('uploading')}</span>
-				{:else}
-					<Upload class="w-3.5 h-3.5" />
-					<span>Upload Images</span>
-				{/if}
-			</label>
-
-			<div>
-				<label for="pf-img" class={labelCls}>{t('ui_or_photo_image_url')}</label>
-				<div class="flex gap-1.5">
-					<input
-						id="pf-img"
-						bind:value={imageUrlInput}
-						onkeydown={(e) => {
-							if (e.key === 'Enter') {
-								e.preventDefault();
-								addImageUrlFromInput();
-							}
-						}}
-						placeholder="https://..."
-						class={inputCls}
-					/>
-					<button
-						type="button"
-						onclick={addImageUrlFromInput}
-						class="h-10 px-3 rounded-xl border border-border bg-muted hover:bg-muted text-xs font-bold text-foreground shrink-0 cursor-pointer"
-					>
-						Add
-					</button>
-				</div>
-			</div>
+			<MediaPicker
+				selected={galleryUrls}
+				multiple={true}
+				sourceType="PRODUCT"
+				sourceName={form.name || ''}
+				title="Add images"
+				onChange={setGalleryUrls}
+			/>
 		</section>
 	</div>
 

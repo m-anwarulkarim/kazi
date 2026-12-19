@@ -9,7 +9,6 @@ import (
 	"gorm.io/gorm"
 	"math"
 	"strings"
-	"time"
 )
 
 func FormatFileSize(bytes int64) string {
@@ -32,6 +31,16 @@ func (r *adminRepo) GetGalleryMedia(ctx context.Context, q GalleryListQuery) (*G
 	}
 
 	tx := r.db.WithContext(ctx).Model(&GalleryMedia{})
+	if q.UploadedByID != nil {
+		tx = tx.Where("uploaded_by_id = ?", *q.UploadedByID)
+	}
+	if q.MerchantUserID != nil {
+		tx = tx.Where(`(uploaded_by_id = ? OR
+			(source_type = 'PRODUCT' AND source_id IN (SELECT p.id FROM products p JOIN merchants m ON m.id = p.merchant_id WHERE m.user_id = ?)) OR
+			(source_type = 'CATEGORY' AND source_id IN (SELECT c.id FROM product_categories c JOIN merchants m ON m.id = c.merchant_id WHERE m.user_id = ?)) OR
+			(source_type = 'STORE' AND source_id IN (SELECT m.id FROM merchants m WHERE m.user_id = ?)))`,
+			*q.MerchantUserID, *q.MerchantUserID, *q.MerchantUserID, *q.MerchantUserID)
+	}
 
 	if q.Search != "" {
 		s := "%" + strings.ToLower(q.Search) + "%"
@@ -155,86 +164,65 @@ func (r *adminRepo) DeleteGalleryMedia(ctx context.Context, id uuid.UUID) error 
 }
 
 func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
-	var count int64
-	_ = r.db.WithContext(ctx).Model(&GalleryMedia{}).Count(&count).Error
-	if count > 0 {
-		return int(count), nil
+	type seedMedia struct {
+		ID         uuid.UUID `gorm:"column:id"`
+		Title      string    `gorm:"column:title"`
+		FileURL    string    `gorm:"column:file_url"`
+		SourceType string    `gorm:"column:source_type"`
 	}
-
-	type SeedMedia struct {
-		Title, FileName, FileURL, MimeType, Dimensions, SourceType, SourceName string
-		SizeBytes                                                              int64
+	var records []seedMedia
+	query := `
+		SELECT p.id, p.name AS title, image.file_url, 'PRODUCT' AS source_type
+		FROM products p CROSS JOIN LATERAL unnest(p.image_urls) AS image(file_url)
+		UNION ALL SELECT p.id, p.name, image.file_url, 'PRODUCT' FROM master_products p CROSS JOIN LATERAL unnest(p.images) AS image(file_url)
+		UNION ALL SELECT c.id, c.name, c.icon_url, 'CATEGORY' FROM product_categories c WHERE c.icon_url IS NOT NULL
+		UNION ALL SELECT c.id, c.name, c.icon_url, 'CATEGORY' FROM merchant_categories c WHERE c.icon_url IS NOT NULL
+		UNION ALL SELECT c.id, c.name, c.cover_url, 'CATEGORY' FROM merchant_categories c WHERE c.cover_url IS NOT NULL
+		UNION ALL SELECT m.id, m.business_name, m.cover_image_url, 'STORE' FROM merchants m WHERE m.cover_image_url IS NOT NULL
+		UNION ALL SELECT m.id, m.business_name, m.logo_url, 'STORE' FROM merchants m WHERE m.logo_url IS NOT NULL
+		UNION ALL SELECT b.id, b.title, b.image_url, 'BANNER' FROM banners b WHERE b.image_url IS NOT NULL
+	`
+	if err := r.db.WithContext(ctx).Raw(query).Scan(&records).Error; err != nil {
+		return 0, err
 	}
-
-	seeds := []SeedMedia{
-		{"Special Kacchi Biryani Platter", "kacchi-biryani-pro.webp", "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 800", "PRODUCT", "Basmati Mutton Kacchi Biryani", 348160},
-		{"Gourmet Beef Cheese Burger", "double-cheese-burger.webp", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "Beef Cheese Blast Burger", 225280},
-		{"Mega Discount Promo Banner", "super-offer-banner.webp", "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&auto=format&fit=crop&q=80", "image/webp", "1600 × 600", "BANNER", "Homepage Hero Banner", 491520},
-		{"Farm Fresh Brown Eggs", "farm-fresh-eggs.webp", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=800&auto=format&fit=crop&q=80", "image/webp", "900 × 1200", "PRODUCT", "Farm Brown Eggs (1 Dozen)", 286720},
-		{"Aarong Dairy Pasteurized Liquid Milk", "dairy-milk-fresh.webp", "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 900", "PRODUCT", "Aarong Dairy Milk (1 Liter)", 317440},
-		{"Special Morog Polao", "morog-polao-delight.webp", "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "Special Morog Polao", 266240},
-		{"Kacchi Bhai Dhanmondi Shop Front", "kacchi-bhai-store.webp", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", "image/webp", "1280 × 720", "STORE", "Kacchi Bhai - Dhanmondi", 412000},
-		{"Turbo Express Mart Logo Banner", "turbo-mart-logo.webp", "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=80", "image/webp", "800 × 800", "STORE", "Turbo Express Mart", 194560},
-	}
-
-	createdCount := 0
-	var firstBurgerID, firstKacchiID uuid.UUID
-
-	for _, s := range seeds {
-		hash := sha256.Sum256([]byte(s.FileURL))
-		item := &GalleryMedia{
-			Title:             s.Title,
-			FileName:          s.FileName,
-			FileURL:           s.FileURL,
-			FileSizeBytes:     s.SizeBytes,
-			FileSizeFormatted: FormatFileSize(s.SizeBytes),
-			FileHash:          hex.EncodeToString(hash[:]),
-			MimeType:          s.MimeType,
-			Dimensions:        s.Dimensions,
-			SourceType:        s.SourceType,
-			SourceName:        s.SourceName,
-			UploadedByName:    "Super Admin",
-			CreatedAt:         time.Now().Add(-time.Duration(createdCount*15) * time.Minute),
-			UpdatedAt:         time.Now(),
+	created := 0
+	seen := make(map[string]bool)
+	for _, record := range records {
+		url := strings.TrimSpace(record.FileURL)
+		if url == "" || seen[url] {
+			continue
 		}
-		saved, err := r.SaveGalleryMedia(ctx, item)
-		if err == nil {
-			createdCount++
-			if s.FileName == "double-cheese-burger.webp" {
-				firstBurgerID = saved.ID
-			} else if s.FileName == "kacchi-biryani-pro.webp" {
-				firstKacchiID = saved.ID
-			}
+		seen[url] = true
+		var existing int64
+		if err := r.db.WithContext(ctx).Model(&GalleryMedia{}).Where("file_url = ?", url).Count(&existing).Error; err != nil {
+			return created, err
 		}
-	}
-
-	if firstBurgerID != uuid.Nil {
-		burgerURL := "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80"
-		hash := sha256.Sum256([]byte(burgerURL))
-		dup1 := &GalleryMedia{
-			Title: "Double Cheese Burger Special (Copy Upload)", FileName: "double-cheese-burger-copy2.webp",
-			FileURL: burgerURL, FileSizeBytes: 225280, FileSizeFormatted: "220 KB",
-			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1080 × 1080",
-			SourceType: "PRODUCT", SourceName: "Beef Cheese Burger Special Offer", UploadedByName: "Merchant Staff",
-			CreatedAt: time.Now().Add(-5 * time.Minute), UpdatedAt: time.Now(),
+		if existing > 0 {
+			continue
 		}
-		_, _ = r.SaveGalleryMedia(ctx, dup1)
-		createdCount++
-	}
-
-	if firstKacchiID != uuid.Nil {
-		kacchiURL := "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80"
-		hash := sha256.Sum256([]byte(kacchiURL))
-		dup2 := &GalleryMedia{
-			Title: "Kacchi Biryani Banner (Duplicate Upload)", FileName: "kacchi-platter-duplicate.webp",
-			FileURL: kacchiURL, FileSizeBytes: 348160, FileSizeFormatted: "340 KB",
-			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1200 × 800",
-			SourceType: "BANNER", SourceName: "Restaurant Promo Slider", UploadedByName: "Marketing Team",
-			CreatedAt: time.Now().Add(-2 * time.Minute), UpdatedAt: time.Now(),
+		hash := sha256.Sum256([]byte(url))
+		name := url
+		if pos := strings.LastIndex(name, "/"); pos >= 0 {
+			name = name[pos+1:]
 		}
-		_, _ = r.SaveGalleryMedia(ctx, dup2)
-		createdCount++
+		if pos := strings.Index(name, "?"); pos >= 0 {
+			name = name[:pos]
+		}
+		if len(name) > 255 {
+			name = name[:255]
+		}
+		title := record.Title
+		if len(title) > 200 {
+			title = title[:200]
+		}
+		item := &GalleryMedia{Title: title, FileName: name, FileURL: url,
+			FileHash: hex.EncodeToString(hash[:]), SourceType: record.SourceType,
+			SourceName: record.Title, SourceID: &record.ID, MimeType: "image/webp",
+			UploadedByName: "Catalog sync"}
+		if _, err := r.SaveGalleryMedia(ctx, item); err != nil {
+			return created, err
+		}
+		created++
 	}
-
-	return createdCount, nil
+	return created, nil
 }

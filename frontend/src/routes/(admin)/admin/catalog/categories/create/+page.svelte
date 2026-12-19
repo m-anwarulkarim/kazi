@@ -9,7 +9,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import MediaPicker from '$lib/components/shared/MediaPicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import StorePicker from '$lib/components/shared/StorePicker.svelte';
 	import SeoMetadataSection from '$lib/components/shared/SeoMetadataSection.svelte';
@@ -62,6 +62,7 @@
 	let merchantId = $state<string>('');
 	let parentId = $state<string>('');
 	let iconUrl = $state<string>('');
+	let categoryImages = $state<string[]>([]);
 	let sortOrder = $state<number>(0);
 	let isActive = $state(true);
 	let isLockedByAdmin = $state(false);
@@ -190,6 +191,7 @@
 					metaDescription = '';
 					metaKeywords = [];
 					iconUrl = '';
+					categoryImages = [];
 					sortOrder = Math.max(0, (Number(sortOrder) || 0) + 1);
 					const nameEl = document.getElementById('category-name');
 					nameEl?.focus();
@@ -437,12 +439,14 @@
 					</div>
 
 					<div class="pt-1">
-						<ImageUploadField
-							id="category-icon"
-							label="Category Icon or Image (Optional)"
-							bind:value={iconUrl}
+						<MediaPicker
+							bind:selected={categoryImages}
+							multiple={false}
+							sourceType="CATEGORY"
+							sourceName={name}
+							title="Add category image"
 							folder="categories"
-							isBn={i18n.isBangla}
+							onChange={(urls) => (iconUrl = urls[0] || '')}
 						/>
 					</div>
 				</CardContent>

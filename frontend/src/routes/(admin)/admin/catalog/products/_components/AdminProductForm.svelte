@@ -18,6 +18,7 @@
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import ProductReelField from '$lib/components/shared/ProductReelField.svelte';
+	import MediaPicker from '$lib/components/shared/MediaPicker.svelte';
 	import {
 		dateTimeLocalToIso,
 		isoToDateTimeLocal,
@@ -1519,22 +1520,13 @@
 									AI Generate Image
 								{/if}
 							</Button>
-							<input
-								bind:this={fileInput}
-								type="file"
-								accept="image/*"
-								multiple
-								class="hidden"
-								onchange={handleImageUpload}
+							<MediaPicker
+								bind:selected={imageUrls}
+								multiple={true}
+								sourceType="PRODUCT"
+								sourceName={name}
+								title="Add images"
 							/>
-							<Button type="button" size="sm" variant="outline" disabled={uploadingImage} onclick={() => fileInput?.click()}>
-								{#if uploadingImage}
-									<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
-								{:else}
-									<Upload class="mr-1.5 h-3.5 w-3.5" />
-								{/if}
-								Upload Images
-							</Button>
 						</div>
 					</CardHeader>
 					<CardContent class="space-y-3">
@@ -1596,21 +1588,7 @@
 							</div>
 						{/if}
 
-						<div class="flex gap-2">
-							<Input
-								bind:value={newImageUrlInput}
-								placeholder="Or paste an image URL..."
-								onkeydown={(e) => {
-									if (e.key === 'Enter') {
-										e.preventDefault();
-										addImageByUrl();
-									}
-								}}
-							/>
-							<Button type="button" variant="outline" size="sm" onclick={addImageByUrl}>
-								<Plus class="mr-1 h-3.5 w-3.5" />Add
-							</Button>
-						</div>
+						<p class="text-xs text-slate-500">Use <span class="font-semibold text-slate-700">Add images</span> to upload from your computer, add a public URL, or reuse an image from the central gallery.</p>
 					</CardContent>
 				</Card>
 
