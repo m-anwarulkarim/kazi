@@ -91,7 +91,7 @@ func (h *Handler) StartCentralCall(w http.ResponseWriter, r *http.Request) {
 	// Public store/product references are resolved from database, not trusted labels.
 	merchantID := input.MerchantID
 	parts := strings.Split(strings.Trim(entry, "/"), "/")
-	if len(parts) >= 2 && parts[0] == "product" {
+	if len(parts) >= 2 && parts[0] == "products" {
 		if pid, err := uuid.Parse(parts[1]); err == nil {
 			var mid string
 			h.db.WithContext(r.Context()).Raw("SELECT merchant_id::text FROM products WHERE id = ? AND deleted_at IS NULL", pid).Scan(&mid)
@@ -101,8 +101,15 @@ func (h *Handler) StartCentralCall(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if merchantID == "" && len(parts) >= 2 && parts[0] == "restaurants" {
-		h.db.WithContext(r.Context()).Raw("SELECT id::text FROM merchants WHERE (id::text = ? OR slug = ?) AND deleted_at IS NULL LIMIT 1", parts[1], parts[1]).Scan(&merchantID)
+	storeRef := ""
+	if len(parts) >= 2 && (parts[0] == "restaurants" || parts[0] == "grocery" || parts[0] == "turbo-mart") {
+		storeRef = parts[1]
+	}
+	if len(parts) >= 3 && parts[0] == "pharmacy" && parts[1] == "store" {
+		storeRef = parts[2]
+	}
+	if merchantID == "" && storeRef != "" {
+		h.db.WithContext(r.Context()).Raw("SELECT id::text FROM merchants WHERE (id::text = ? OR slug = ?) AND deleted_at IS NULL LIMIT 1", storeRef, storeRef).Scan(&merchantID)
 	}
 	if role == "merchant" && merchantID == "" {
 		h.db.WithContext(r.Context()).Raw("SELECT id::text FROM merchants WHERE user_id = ? AND deleted_at IS NULL LIMIT 1", uid).Scan(&merchantID)
