@@ -25,12 +25,12 @@ ON CONFLICT DO NOTHING;
 -- ================================================================== USERS
 -- 5 original + 8 new merchant users + 2 new drivers + 2 extra customers = 17 users
 INSERT INTO users (id, phone, email, password_hash, full_name, role, status, email_verified, phone_verified) VALUES
-('a0000000-0000-0000-0000-000000000099', '+8801700000099', 'master.admin@kazi.local', crypt('Password@123', gen_salt('bf', 10)), 'Anwarul Karim (Super Admin)', 'super_admin', 'active', true, true),
+('a0000000-0000-0000-0000-000000000099', '+8801700000099', 'kazi@gmail.com', crypt('Password@123', gen_salt('bf', 10)), 'Test Kazi', 'super_admin', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000001', '+8801700000000', 'admin@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Super Admin',               'super_admin', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000002', '+8801711111111', 'kacchi@kazi.local',   crypt('Password@123', gen_salt('bf')), 'Kacchi Bhai Manager',       'merchant',    'active', true, true),
 ('a0000000-0000-0000-0000-000000000003', '+8801722222222', 'mart@kazi.local',     crypt('Password@123', gen_salt('bf')), 'Turbo Mart Manager',        'merchant',    'active', true, true),
 ('a0000000-0000-0000-0000-000000000004', '+8801733333333', 'rider@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Rakib Hossain',             'driver',      'active', true, true),
-('a0000000-0000-0000-0000-000000000005', '+8801744444444', 'customer@kazi.local', crypt('Password@123', gen_salt('bf')), 'Anwarul Karim',             'customer',    'active', true, true),
+('a0000000-0000-0000-0000-000000000005', '+8801744444444', 'customer@kazi.local', crypt('Password@123', gen_salt('bf')), 'Test Kazi',             'customer',    'active', true, true),
 -- new merchant users
 ('a0000000-0000-0000-0000-000000000006', '+8801755555555', 'pizza@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Pizza Palace Manager',      'merchant',    'active', true, true),
 ('a0000000-0000-0000-0000-000000000007', '+8801766666666', 'chinese@kazi.local',  crypt('Password@123', gen_salt('bf')), 'Dragon Wok Manager',        'merchant',    'active', true, true),

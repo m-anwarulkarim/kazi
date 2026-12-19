@@ -101,7 +101,7 @@ INSERT INTO driver_incentive_progress (
 ('f0000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000002', CURRENT_DATE, 4, 5, false, false),
 ('f0000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000003', CURRENT_DATE, 21, 30, false, false),
 ('f0000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000004', CURRENT_DATE, 11, 15, false, false),
--- Driver 99 (Anwarul)
+-- Driver 99 (Test Kazi)
 ('f0000000-0000-0000-0000-000000000099', 'e1000000-0000-0000-0000-000000000001', CURRENT_DATE, 8, 10, false, false),
 ('f0000000-0000-0000-0000-000000000002', 'e1000000-0000-0000-0000-000000000002', CURRENT_DATE, 5, 5, true, true),
 ('f0000000-0000-0000-0000-000000000099', 'e1000000-0000-0000-0000-000000000003', CURRENT_DATE, 24, 30, false, false),
@@ -120,10 +120,10 @@ INSERT INTO driver_cashout_requests (
 ('f0000000-0000-0000-0000-000000000001', 250000, 'bkash', '01711223344', 'রাকিব হাসান', 'completed', 'TXN-BK-9847291', now() - interval '2 days', now() - interval '2 days'),
 ('f0000000-0000-0000-0000-000000000001', 120000, 'nagad', '01811223344', 'রাকিব হাসান', 'completed', 'TXN-NG-4829103', now() - interval '5 days', now() - interval '5 days'),
 ('f0000000-0000-0000-0000-000000000001', 85000, 'bkash', '01711223344', 'রাকিব হাসান', 'pending', NULL, NULL, now() - interval '2 hours'),
--- Driver 99 (Anwarul)
-('f0000000-0000-0000-0000-000000000099', 500000, 'bkash', '01700000099', 'Anwarul Karim', 'completed', 'TXN-BK-1100223', now() - interval '3 days', now() - interval '3 days'),
-('f0000000-0000-0000-0000-000000000099', 150000, 'bank', '1029384756', 'Anwarul Karim', 'completed', 'TXN-BRAC-778899', now() - interval '7 days', now() - interval '7 days'),
-('f0000000-0000-0000-0000-000000000099', 125000, 'bkash', '01700000099', 'Anwarul Karim', 'processing', 'TXN-BK-998811', NULL, now() - interval '1 hour');
+-- Driver 99 (Test Kazi)
+('f0000000-0000-0000-0000-000000000099', 500000, 'bkash', '01700000099', 'Test Kazi', 'completed', 'TXN-BK-1100223', now() - interval '3 days', now() - interval '3 days'),
+('f0000000-0000-0000-0000-000000000099', 150000, 'bank', '1029384756', 'Test Kazi', 'completed', 'TXN-BRAC-778899', now() - interval '7 days', now() - interval '7 days'),
+('f0000000-0000-0000-0000-000000000099', 125000, 'bkash', '01700000099', 'Test Kazi', 'processing', 'TXN-BK-998811', NULL, now() - interval '1 hour');
 
 -- 5. Seed Onboarding Applications
 DELETE FROM driver_onboarding_applications WHERE user_id IN ('a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000099');
@@ -146,7 +146,7 @@ INSERT INTO driver_onboarding_applications (
 ),
 (
     'a0000000-0000-0000-0000-000000000099',
-    'Anwarul Karim (Super Admin)',
+    'Test Kazi',
     '01700000099',
     'c1000000-0000-0000-0000-000000000001',
     'motorcycle',

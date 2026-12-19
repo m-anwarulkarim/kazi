@@ -6,9 +6,9 @@ INSERT INTO users (
 ) VALUES (
     'a0000000-0000-0000-0000-000000000099',
     '+8801700000099',
-    'master.admin@kazi.local',
+    'kazi@gmail.com',
     crypt('Password@123', gen_salt('bf', 10)),
-    'Anwarul Karim (Super Admin)',
+    'Test Kazi',
     'super_admin',
     'active',
     true,

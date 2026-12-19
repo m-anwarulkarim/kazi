@@ -15,7 +15,7 @@ UPDATE users SET full_name = 'Super Admin' WHERE id = 'a0000000-0000-0000-0000-0
 UPDATE users SET full_name = 'Kacchi Bhai Manager' WHERE id = 'a0000000-0000-0000-0000-000000000002';
 UPDATE users SET full_name = 'Turbo Mart Manager' WHERE id = 'a0000000-0000-0000-0000-000000000003';
 UPDATE users SET full_name = 'Rakib Hossain (Rider)' WHERE id = 'a0000000-0000-0000-0000-000000000004';
-UPDATE users SET full_name = 'Anwarul Karim' WHERE id = 'a0000000-0000-0000-0000-000000000005';
+UPDATE users SET full_name = 'Test Kazi' WHERE id = 'a0000000-0000-0000-0000-000000000005';
 
 -- Merchants
 UPDATE merchants SET
@@ -79,9 +79,9 @@ UPDATE merchants SET
 WHERE id = 'b0000000-0000-0000-0000-000000000028';
 
 UPDATE merchants SET
-  business_name = 'Turbo Mart (Rangpur Central)',
-  description   = 'Rangpur City''s fastest express delivery mart — groceries, fresh fruits, and daily essentials',
-  full_address  = 'Jahaj Company Mor, Rangpur Central'
+  business_name = 'Turbo Mart (Demra Dhaka)',
+  description   = 'Demra Dhaka''s fastest express delivery mart — groceries, fresh fruits, and daily essentials',
+  full_address  = 'Demra, Dhaka'
 WHERE id = 'b0000000-0000-0000-0000-000000000029';
 
 UPDATE merchants SET

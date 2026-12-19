@@ -1,13 +1,13 @@
 -- ============================================================================
 -- KAZI SuperApp — GROCERY & TURBO MART DEMO SEED DATA
 -- Pure UTF-8 Demo Seed for Dhaka (Dhanmondi, Gulshan, Uttara, Mirpur)
--- and Regional Hubs (Domar, Nilphamari Sadar, Rangpur)
+-- and Regional Hubs (Domar, Nilphamari Sadar, Demra Dhaka)
 -- ============================================================================
 
 -- 1. Cities & Zones
 INSERT INTO cities (id, country_id, name, slug, timezone, is_active) VALUES
 ('c1000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 'Nilphamari', 'nilphamari', 'Asia/Dhaka', true),
-('c1000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000001', 'Rangpur', 'rangpur', 'Asia/Dhaka', true)
+('c1000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000001', 'Demra Dhaka', 'demra-dhaka', 'Asia/Dhaka', true)
 ON CONFLICT (id) DO UPDATE SET is_active = true;
 
 INSERT INTO zones (id, city_id, name, type, boundary, is_active) VALUES
@@ -16,7 +16,7 @@ INSERT INTO zones (id, city_id, name, type, boundary, is_active) VALUES
 ('c2000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000001', 'Mirpur', 'area', ST_GeogFromText('POLYGON((90.34 23.78, 90.38 23.78, 90.38 23.83, 90.34 23.83, 90.34 23.78))'), true),
 ('c2000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000002', 'Domar Bazar', 'area', ST_GeogFromText('POLYGON((88.81 26.08, 88.86 26.08, 88.86 26.13, 88.81 26.13, 88.81 26.08))'), true),
 ('c2000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000002', 'Nilphamari Sadar', 'area', ST_GeogFromText('POLYGON((88.82 25.92, 88.87 25.92, 88.87 25.97, 88.82 25.97, 88.82 25.92))'), true),
-('c2000000-0000-0000-0000-000000000007', 'c1000000-0000-0000-0000-000000000003', 'Rangpur Central', 'area', ST_GeogFromText('POLYGON((89.24 25.72, 89.31 25.72, 89.31 25.77, 89.24 25.77, 89.24 25.72))'), true)
+('c2000000-0000-0000-0000-000000000007', 'c1000000-0000-0000-0000-000000000003', 'Demra Dhaka', 'area', ST_GeogFromText('POLYGON((90.40 23.70, 90.47 23.70, 90.47 23.76, 90.40 23.76, 90.40 23.70))'), true)
 ON CONFLICT (id) DO UPDATE SET is_active = true;
 
 -- 2. Merchant Categories (Add Pharmacy & Turbo Mart)
@@ -36,7 +36,7 @@ INSERT INTO users (id, phone, email, password_hash, full_name, role, status, ema
 ('a0000000-0000-0000-0000-000000000026', '+8801720000026', 'martmirpur@kazi.local',     crypt('Password@123', gen_salt('bf')), 'Turbo Mart Mirpur Manager',    'merchant', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000027', '+8801720000027', 'martdomar@kazi.local',      crypt('Password@123', gen_salt('bf')), 'Turbo Mart Domar Manager',     'merchant', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000028', '+8801720000028', 'martnilphamari@kazi.local', crypt('Password@123', gen_salt('bf')), 'Nilphamari Fresh Mart Manager', 'merchant', 'active', true, true),
-('a0000000-0000-0000-0000-000000000029', '+8801720000029', 'martrangpur@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Turbo Mart Rangpur Manager',   'merchant', 'active', true, true)
+('a0000000-0000-0000-0000-000000000029', '+8801720000029', 'martdemra@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Turbo Mart Demra Manager',   'merchant', 'active', true, true)
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. Merchants (Update existing Turbo Mart + Insert New Grocery/Mart Merchants)
@@ -148,15 +148,15 @@ INSERT INTO merchants (id, user_id, business_name, slug, business_type, descript
  'c1000000-0000-0000-0000-000000000002', 'c2000000-0000-0000-0000-000000000006',
  10.00, true, true, 'active', 4.8, 860, 15),
 
--- Turbo Mart Rangpur
+-- Turbo Mart Demra Dhaka
 ('b0000000-0000-0000-0000-000000000029', 'a0000000-0000-0000-0000-000000000029',
- 'টার্বো মার্ট (রংপুর সেন্ট্রাল)', 'turbo-mart-rangpur', 'grocery',
- 'রংপুর শহরের দ্রুততম এক্সপ্রেস ডেলিভারি মার্ট — গ্রোসারি, ফ্রেশ ফ্রুটস ও ডেইলি এসেনশিয়ালস',
+ 'টার্বো মার্ট (ডেমরা ঢাকা)', 'turbo-mart-demra-dhaka', 'grocery',
+ 'ডেমরা ঢাকার দ্রুততম এক্সপ্রেস ডেলিভারি মার্ট — গ্রোসারি, ফ্রেশ ফ্রুটস ও ডেইলি এসেনশিয়ালস',
  'https://images.unsplash.com/photo-1542838132-92c53300491e?w=200',
  'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800',
- '+8801821000029', 'mart.rangpur@kazi.local',
- ST_SetSRID(ST_MakePoint(89.2752, 25.7439), 4326)::geography,
- 'জাহাজ কোম্পানি মোড়, রংপুর সেন্ট্রাল',
+ '+8801821000029', 'mart.demra@kazi.local',
+ ST_SetSRID(ST_MakePoint(90.4350, 23.7350), 4326)::geography,
+ 'ডেমরা, ঢাকা',
  'c1000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000007',
  10.00, true, true, 'active', 4.9, 1250, 12)
 ON CONFLICT (id) DO UPDATE SET
@@ -186,8 +186,8 @@ INSERT INTO merchant_category_map (merchant_id, category_id) VALUES
 ('b0000000-0000-0000-0000-000000000027', 'cc000000-0000-0000-0000-000000000014'), -- Domar Mart → Turbo Mart
 ('b0000000-0000-0000-0000-000000000028', 'cc000000-0000-0000-0000-000000000012'), -- Nilphamari Fresh Mart → Grocery
 ('b0000000-0000-0000-0000-000000000028', 'cc000000-0000-0000-0000-000000000015'), -- Nilphamari Fresh Mart → Organic & Fresh
-('b0000000-0000-0000-0000-000000000029', 'cc000000-0000-0000-0000-000000000012'), -- Rangpur Mart → Grocery
-('b0000000-0000-0000-0000-000000000029', 'cc000000-0000-0000-0000-000000000014')  -- Rangpur Mart → Turbo Mart
+('b0000000-0000-0000-0000-000000000029', 'cc000000-0000-0000-0000-000000000012'), -- Demra Mart → Grocery
+('b0000000-0000-0000-0000-000000000029', 'cc000000-0000-0000-0000-000000000014')  -- Demra Mart → Turbo Mart
 ON CONFLICT DO NOTHING;
 
 -- 6. Product Categories for Stores
@@ -234,7 +234,7 @@ INSERT INTO product_categories (id, merchant_id, name, name_bn, sort_order, is_a
 ('d0000000-0000-0000-0000-000000000111', 'b0000000-0000-0000-0000-000000000028', 'Local Organic Ghee & Milk', 'খাঁটি ঘি, মাখন ও দুধ', 1, true),
 ('d0000000-0000-0000-0000-000000000112', 'b0000000-0000-0000-0000-000000000028', 'Fresh Green Vegetables', 'তাজা সবুজ শাকসবজি', 2, true),
 
--- Turbo Mart Rangpur categories
+-- Turbo Mart Demra categories
 ('d0000000-0000-0000-0000-000000000121', 'b0000000-0000-0000-0000-000000000029', 'Express Supermarket', 'এক্সপ্রেস গ্রোসারি মার্ট', 1, true),
 ('d0000000-0000-0000-0000-000000000122', 'b0000000-0000-0000-0000-000000000029', 'Juices & Beverages', 'জুস ও পানীয়', 2, true)
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, name_bn = EXCLUDED.name_bn;
@@ -394,7 +394,7 @@ INSERT INTO products (id, merchant_id, category_id, name, name_bn, description, 
  'Farm Fresh Green Vegetables Basket', 'তাজা সবুজ শাক ও সবজি বাস্কেট (৩ কেজি)', 'পালং শাক, লাউ, শিম, মুলা ও গাজরের কম্বো', 14000, 16000,
  ARRAY['https://images.unsplash.com/photo-1546470427-e26264be0b0d?w=800'], '১ বাস্কেট', true, true, 'active'),
 
--- ── Turbo Mart Rangpur (5 items)
+-- ── Turbo Mart Demra (5 items)
 ('e0000000-0000-0000-0000-000000000171', 'b0000000-0000-0000-0000-000000000029', 'd0000000-0000-0000-0000-000000000121',
  'Aarong Pasteurised Milk 1L', 'আড়ং পাস্তুরিত দুধ (১ লিটার)', 'খাঁটি ও পুষ্টিকর তরল গরুর দুধ', 9500, 10000,
  ARRAY['https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800'], '১ লিটার', true, true, 'active'),

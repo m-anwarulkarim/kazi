@@ -210,7 +210,7 @@ func TestMasterBackdoorRemoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	devEmail := "dev.anwarul@gmail.com"
+	devEmail := "kazi@gmail.com"
 	user := &models.User{
 		ID:           uuid.New(),
 		Email:        &devEmail,
@@ -226,10 +226,10 @@ func TestMasterBackdoorRemoved(t *testing.T) {
 	svc := newTestAuthService(repo)
 	ctx := context.Background()
 
-	// Attempting login with "dev.anwarul" must fail because hardcoded bypass is removed
+	// Attempting login with the old developer identity must fail because hardcoded bypass is removed
 	_, err = svc.Login(ctx, &LoginRequest{
 		Email:    devEmail,
-		Password: "dev.anwarul",
+		Password: "old-developer-password",
 	}, "user-agent", "127.0.0.1")
 
 	if err == nil {

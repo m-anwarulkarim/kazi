@@ -1,7 +1,7 @@
 -- ====================================================================
 -- Hub Merchants Seed: Complete Multi-Zone Seed for Popular Hubs
 -- Covers Dhaka (Dhanmondi, Gulshan, Uttara, Mirpur, Old Dhaka)
--- & Northern Hubs (Domar, Nilphamari Sadar, Saidpur, Debiganj, Rangpur)
+-- & Dhaka Hubs (Domar, Nilphamari Sadar, Saidpur, Debiganj, Demra)
 -- ====================================================================
 
 -- 1. Ensure Zones Exist with valid Polygons
@@ -15,8 +15,8 @@ INSERT INTO zones (id, city_id, name, type, boundary, is_active) VALUES
 ('c2000000-0000-0000-0000-000000000010', 'c1000000-0000-0000-0000-000000000002', 'Debiganj', 'area',
  ST_GeomFromText('POLYGON((88.73 26.10,88.78 26.10,88.78 26.15,88.73 26.15,88.73 26.10))', 4326)::geography, true),
 
-('c2000000-0000-0000-0000-000000000008', 'c1000000-0000-0000-0000-000000000003', 'Rangpur Sadar', 'area',
- ST_GeomFromText('POLYGON((89.24 25.72,89.30 25.72,89.30 25.77,89.24 25.77,89.24 25.72))', 4326)::geography, true)
+('c2000000-0000-0000-0000-000000000008', 'c1000000-0000-0000-0000-000000000003', 'Demra Dhaka', 'area',
+ ST_GeomFromText('POLYGON((90.40 23.70,90.47 23.70,90.47 23.76,90.40 23.76,90.40 23.70))', 4326)::geography, true)
 ON CONFLICT (id) DO UPDATE SET is_active = true;
 
 -- 2. Update existing Dhanmondi Kacchi Bhai to Active
@@ -313,32 +313,32 @@ INSERT INTO merchants (id, user_id, business_name, slug, business_type, descript
  'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=200&fit=crop&q=80',
  'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&fit=crop&q=80'),
 
--- =================== RANGPUR (25.7439, 89.2752) ===================
+-- =================== DEMRA DHAKA (23.7350, 90.4350) ===================
 ('b0000000-0000-0000-0000-000000000091', 'a0000000-0000-0000-0000-000000000013',
- 'The Wok - Rangpur', 'the-wok-rangpur', 'restaurant',
+ 'The Wok - Demra', 'the-wok-demra', 'restaurant',
  'Thai soup, chili chicken chowmein, crispy wontons & fried rice', '+8801899999997',
- ST_SetSRID(ST_MakePoint(89.2745, 25.7445), 4326)::geography,
- 'Jahaz Company Mor, Rangpur City',
+ ST_SetSRID(ST_MakePoint(90.4345, 23.7355), 4326)::geography,
+ 'Demra, Dhaka',
  'c1000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000008',
  15.00, true, true, 'active', 4.8, 1420, 25,
  'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=200&fit=crop&q=80',
  'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&fit=crop&q=80'),
 
 ('b0000000-0000-0000-0000-000000000092', 'a0000000-0000-0000-0000-000000000013',
- 'Tajhat Sweets & Dine - Rangpur', 'tajhat-sweets-rangpur', 'restaurant',
+ 'Tajhat Sweets & Dine - Demra', 'tajhat-sweets-demra', 'restaurant',
  'Famous traditional Haribhanga mango curd, special Doi, Rasmalai & Bengali lunch', '+8801899999998',
- ST_SetSRID(ST_MakePoint(89.2760, 25.7430), 4326)::geography,
- 'GL Roy Road, Rangpur',
+ ST_SetSRID(ST_MakePoint(90.4360, 23.7340), 4326)::geography,
+ 'Demra Road, Dhaka',
  'c1000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000008',
  15.00, true, true, 'active', 4.9, 1680, 15,
  'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=200&fit=crop&q=80',
  'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=800&fit=crop&q=80'),
 
 ('b0000000-0000-0000-0000-000000000093', 'a0000000-0000-0000-0000-000000000013',
- 'Rangpur Central Superstore', 'rangpur-central-superstore', 'grocery',
+ 'Demra Dhaka Central Superstore', 'demra-dhaka-central-superstore', 'grocery',
  'Complete family grocery, beverage, fresh meat, bakery & home care supplies', '+8801899999999',
- ST_SetSRID(ST_MakePoint(89.2740, 25.7435), 4326)::geography,
- 'Station Road, Rangpur',
+ ST_SetSRID(ST_MakePoint(90.4340, 23.7345), 4326)::geography,
+ 'Station Road, Demra, Dhaka',
  'c1000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000008',
  10.00, true, true, 'active', 4.8, 920, 15,
  'https://images.unsplash.com/photo-1542838132-92c53300491e?w=200&fit=crop&q=80',
