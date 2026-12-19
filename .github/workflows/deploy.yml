@@ -20,6 +20,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          timeout: 90s
           command_timeout: 45m
           script: |
             set -eu
@@ -27,6 +28,9 @@ jobs:
             git fetch origin main
             test "$(git rev-parse origin/main)" = "${{ github.sha }}"
             previous=$(git rev-parse HEAD)
+            if [ "$previous" = "$(git rev-parse origin/main)" ]; then
+              previous=$(git rev-parse HEAD^)
+            fi
             git merge --ff-only origin/main
             docker compose config -q
             # Rebind the nginx file after git replaces its inode. Do not restart dependencies.
