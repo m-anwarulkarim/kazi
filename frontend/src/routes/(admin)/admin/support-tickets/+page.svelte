@@ -24,6 +24,15 @@
 		sender_role: string;
 		message: string;
 		created_at: string;
+		is_admin?: boolean;
+		sender?: { full_name?: string; email?: string; phone?: string };
+	}
+
+	interface TicketUser {
+		id?: string;
+		full_name?: string;
+		email?: string;
+		phone?: string;
 	}
 
 	interface Ticket {
@@ -36,6 +45,10 @@
 		status: string;
 		created_at: string;
 		updated_at: string;
+		order_id?: string | null;
+		assigned_to?: string | null;
+		resolved_at?: string | null;
+		user?: TicketUser | null;
 		messages?: TicketMessage[];
 	}
 
@@ -47,20 +60,72 @@
 	let tickets = $state<Ticket[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
-	let activeFilter = $state<'all' | 'open' | 'in_progress' | 'resolved' | 'closed'>('all');
+	let activeFilter = $state<'all' | 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'>('all');
 	let searchQuery = $state('');
 	let selectedTicket = $state<Ticket | null>(null);
+	let selectedLoading = $state(false);
+	let selectedError = $state('');
+	let statusDraft = $state('');
+	let priorityDraft = $state('');
+	let savingTicket = $state(false);
 	let replyText = $state('');
 	let sendingReply = $state(false);
 
+	async function openTicket(ticket: Ticket) {
+		selectedTicket = ticket;
+		statusDraft = ticket.status;
+		priorityDraft = ticket.priority;
+		replyText = '';
+		selectedError = '';
+		selectedLoading = true;
+		try {
+			const res = await api.get<Ticket>(`/admin/support-tickets/${ticket.id}`);
+			if (res.success && res.data) {
+				selectedTicket = res.data;
+				statusDraft = res.data.status;
+				priorityDraft = res.data.priority;
+			} else {
+				selectedError = res.error || 'Failed to load ticket details';
+			}
+		} catch (error) {
+			selectedError = error instanceof Error ? error.message : 'Failed to load ticket details';
+		} finally {
+			selectedLoading = false;
+		}
+	}
+
+	async function saveTicketDetails() {
+		if (!selectedTicket) return;
+		savingTicket = true;
+		try {
+			await api.put(`/admin/support-tickets/${selectedTicket.id}`, {
+				status: statusDraft,
+				priority: priorityDraft
+			});
+			selectedTicket.status = statusDraft;
+			selectedTicket.priority = priorityDraft;
+			tickets = tickets.map((ticket) =>
+				ticket.id === selectedTicket?.id
+					? { ...ticket, status: statusDraft, priority: priorityDraft }
+					: ticket
+			);
+			toast.success('Ticket details updated');
+		} catch {
+			toast.error('Failed to update ticket details');
+		} finally {
+			savingTicket = false;
+		}
+	}
+
 	async function sendTicketReply(resolveAfter = false) {
-		if (!selectedTicket || !replyText.trim()) return;
+		const ticket = selectedTicket;
+		if (!ticket || !replyText.trim()) return;
 		sendingReply = true;
 		try {
-			await api.post(`/admin/support-tickets/${selectedTicket.id}/reply`, { message: replyText.trim() });
+			await api.post(`/admin/support-tickets/${ticket.id}/reply`, { message: replyText.trim() });
 			if (resolveAfter) {
-				await api.put(`/admin/support-tickets/${selectedTicket.id}`, { status: 'resolved' });
-				selectedTicket.status = 'resolved';
+				await api.put(`/admin/support-tickets/${ticket.id}`, { status: 'resolved' });
+				ticket.status = 'resolved';
 			}
 			toast.success(
 				resolveAfter
@@ -69,6 +134,7 @@
 			);
 			replyText = '';
 			if (resolveAfter) selectedTicket = null;
+			else await openTicket(ticket);
 			await loadTickets();
 		} catch {
 			toast.error(t('failed_to_send_reply'));
@@ -133,6 +199,7 @@
 			urgent: { label: t('urgent'), cls: 'bg-rose-50 text-rose-700 border-rose-200' },
 			high: { label: t('high'), cls: 'bg-orange-50 text-orange-700 border-orange-200' },
 			medium: { label: t('medium'), cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+			normal: { label: 'Normal', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
 			low: { label: t('low'), cls: 'bg-slate-50 text-slate-600 border-slate-200' }
 		};
 		return map[priority] ?? { label: priority, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
@@ -142,6 +209,7 @@
 		['all', t('ref_tab_all')],
 		['open', t('open')],
 		['in_progress', t('in_progress')],
+		['waiting', 'Waiting'],
 		['resolved', t('resolved')],
 		['closed', t('closed')]
 	]);
@@ -338,7 +406,7 @@
 								<Table.Cell class="text-right">
 									<button
 										type="button"
-										onclick={() => (selectedTicket = ticket)}
+										onclick={() => openTicket(ticket)}
 										class="inline-flex items-center gap-1 text-xs text-[#5B4DFF] font-semibold hover:underline cursor-pointer"
 									>
 										{t('reply_resolve')}
@@ -372,13 +440,53 @@
 					{t('close_79')}
 				</button>
 			</div>
+			{#if selectedLoading}
+				<div class="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Loading full ticket details...</div>
+			{:else if selectedError}
+				<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">{selectedError}</div>
+			{:else}
+				<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-4">
+					<div class="space-y-4 min-w-0">
+						<div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+							<h4 class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Customer request</h4>
+							<p class="text-sm leading-6 text-slate-700 whitespace-pre-wrap">{selectedTicket.description || t('customer_support_request')}</p>
+						</div>
+						<div>
+							<div class="flex items-center justify-between mb-2"><h4 class="text-[11px] font-black uppercase tracking-wider text-slate-500">Conversation</h4><span class="text-[11px] text-slate-400">{selectedTicket.messages?.length ?? 0} messages</span></div>
+							{#if selectedTicket.messages && selectedTicket.messages.length > 0}
+								<div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+									{#each selectedTicket.messages as message (message.id)}
+										<div class="rounded-xl border p-3 {message.is_admin || message.sender_role === 'admin' ? 'border-violet-200 bg-violet-50/60 ml-6' : 'border-slate-200 bg-white mr-6'}">
+											<div class="flex justify-between gap-2 mb-1"><span class="text-[11px] font-bold text-slate-700">{message.sender?.full_name || (message.is_admin || message.sender_role === 'admin' ? 'KAZI Support' : 'Customer')}</span><span class="text-[10px] text-slate-400">{new Date(message.created_at).toLocaleString(isBn ? 'bn-BD' : 'en-US')}</span></div>
+											<p class="text-xs leading-5 text-slate-700 whitespace-pre-wrap">{message.message}</p>
+										</div>
+									{/each}
+								</div>
+							{:else}
+								<div class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400">No messages yet.</div>
+							{/if}
+						</div>
+					</div>
+					<aside class="rounded-xl bg-slate-50 p-4 space-y-4">
+						<div><h4 class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Ticket controls</h4>
+							<label class="block text-[11px] font-bold text-slate-600">Status<select bind:value={statusDraft} class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+							<label class="block text-[11px] font-bold text-slate-600 mt-2">Priority<select bind:value={priorityDraft} class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"><option value="low">Low</option><option value="normal">Normal</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+							<Button size="sm" disabled={savingTicket} onclick={saveTicketDetails} class="w-full mt-3 rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer">{savingTicket ? 'Saving...' : 'Save ticket details'}</Button>
+						</div>
+						<div class="border-t border-slate-200 pt-3"><h4 class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Customer</h4><p class="text-xs font-bold text-slate-800">{selectedTicket.user?.full_name || 'Unknown customer'}</p><p class="text-xs text-slate-600">{selectedTicket.user?.email || 'No email provided'}</p><p class="text-xs text-slate-600">{selectedTicket.user?.phone || 'No phone provided'}</p></div>
+						<div class="border-t border-slate-200 pt-3 space-y-1 text-xs text-slate-600"><div class="flex justify-between gap-2"><span>Category</span><b class="text-slate-800">{selectedTicket.category}</b></div><div class="flex justify-between gap-2"><span>Order ID</span><span class="font-mono text-[10px] text-right">{selectedTicket.order_id || 'Not linked'}</span></div><div class="flex justify-between gap-2"><span>Assigned</span><span class="font-mono text-[10px] text-right">{selectedTicket.assigned_to || 'Unassigned'}</span></div></div>
+					</aside>
+				</div>
+			{/if}
+			<div class="border-t border-slate-200 pt-4">
+				<h4 class="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Reply to customer</h4>
 			<textarea
 				bind:value={replyText}
 				rows="3"
 				placeholder={t('write_your_response_to_the_customer')}
 				class="w-full p-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 			></textarea>
-			<div class="flex justify-end gap-2">
+			<div class="flex justify-end gap-2 mt-2">
 				<Button
 					variant="outline"
 					size="sm"
@@ -396,6 +504,7 @@
 				>
 					{t('reply_resolve_80')}
 				</Button>
+			</div>
 			</div>
 		</div>
 	{/if}

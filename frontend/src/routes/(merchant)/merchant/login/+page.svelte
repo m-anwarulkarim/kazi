@@ -281,6 +281,8 @@
 								<button
 									type="button"
 									onclick={() => (showPassword = !showPassword)}
+									aria-label={showPassword ? 'Hide password' : 'Show password'}
+									title={showPassword ? 'Hide password' : 'Show password'}
 									class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
 								>
 									{#if showPassword}
