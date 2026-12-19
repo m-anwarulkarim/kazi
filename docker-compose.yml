@@ -457,6 +457,9 @@ services:
     container_name: kazi_livekit
     restart: unless-stopped
     command: --config /etc/livekit.yaml
+    environment:
+      # Format: "<LIVEKIT_API_KEY>: <LIVEKIT_API_SECRET>" supplied by .env on server
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
     ports:
       - "7880:7880"
       - "7881:7881"

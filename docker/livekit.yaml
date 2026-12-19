@@ -10,7 +10,7 @@ turn:
   udp_port: 3478
   relay_range_start: 30000
   relay_range_end: 30100
-keys:
-  kazi_lk_key: kazi_lk_secret_2026_superapp_secure_key_32chars
+# Credentials are injected via LIVEKIT_KEYS env var from .env ("<key>: <secret>")
+# Never commit real LiveKit API keys or secrets to this file.
 logging:
   level: info

@@ -79,4 +79,5 @@ connect-vps.bat
 scripts/connect-vps.bat
 *manual VPS update steps*
 *.docx
+CALL_CENTER_INTEGRATION_PLAN.md
 
