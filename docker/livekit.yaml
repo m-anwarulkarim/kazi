@@ -10,6 +10,10 @@ turn:
   udp_port: 3478
   relay_range_start: 30000
   relay_range_end: 30100
+# Redis DB 5 is shared with kazi-voice-sip so LiveKit SIP APIs connect cleanly
+redis:
+  address: redis:6379
+  db: 5
 # Credentials are injected via LIVEKIT_KEYS env var from .env ("<key>: <secret>")
 # Never commit real LiveKit API keys or secrets to this file.
 logging:
