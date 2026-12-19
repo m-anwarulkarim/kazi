@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cart } from '$lib/stores/cart.svelte';
+	import { cartDrawer } from '$lib/stores/cart-drawer.svelte';
 	import { t, formatNumber } from '$lib/i18n/index.svelte.js';
 	import { Flame, Menu, Receipt, ShoppingBag, Store } from 'lucide-svelte';
 
@@ -50,9 +51,11 @@
 		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('food')}</span>
 	</a>
 
-	<a
-		href="/cart"
-		onclick={onNavigate}
+	<button
+		type="button"
+		onclick={() => { onNavigate(); cartDrawer.openCart(); }}
+		aria-label={t('cart')}
+		aria-haspopup="dialog"
 		class="relative flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isCartActive
 			? 'text-[#5B4DFF] dark:text-[#00EB79]'
 			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
@@ -66,7 +69,7 @@
 			{/if}
 		</div>
 		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('cart')}</span>
-	</a>
+	</button>
 
 	<a
 		href="/orders"

@@ -25,7 +25,7 @@
 </script>
 
 <Sheet.Root bind:open={cartDrawer.open}>
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 sm:max-w-md">
+	<Sheet.Content side="right" class="flex w-full flex-col gap-0 duration-300 ease-out motion-reduce:animate-none motion-reduce:transition-none sm:max-w-md">
 		<Sheet.Header class="border-b">
 			<Sheet.Title class="flex items-center gap-2">
 				<ShoppingBag class="h-5 w-5 text-primary" />

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { cartDrawer } from '$lib/stores/cart-drawer.svelte';
 	import { groupOrder } from '$lib/stores/group-order.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
@@ -217,11 +218,12 @@
 				</a>
 			{/if}
 
-			<a
-				href="/cart"
-				onclick={closeAll}
+			<button
+				type="button"
+				onclick={() => { closeAll(); cartDrawer.openCart(); }}
 				title={t('cart')}
 				aria-label={t('cart')}
+				aria-haspopup="dialog"
 				class="relative inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:px-3.5 md:py-1.5 rounded-full border border-emerald-200/90 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[13px] font-semibold shadow-[0_2px_10px_-4px_rgba(16,185,129,0.28)] transition-all whitespace-nowrap shrink-0"
 			>
 				<ShoppingBag class="w-4 h-4 md:w-3.5 md:h-3.5" />
@@ -231,7 +233,7 @@
 						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
 					</span>
 				{/if}
-			</a>
+			</button>
 
 			<a
 				href="/reels"

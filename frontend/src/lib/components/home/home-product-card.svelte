@@ -4,7 +4,6 @@
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { countryFlag, countryName } from '$lib/data/countries';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { cartDrawer } from '$lib/stores/cart-drawer.svelte';
 	import { isFoodVertical } from '$lib/utils/food-vertical';
 	import type { HomeProduct } from './home-types';
 
@@ -19,8 +18,7 @@
 		product.distance_km == null ? '' : product.distance_km < 1 ? `${Math.round(product.distance_km * 1000)} m` : `${product.distance_km.toFixed(1)} km`
 	);
 
-	// Quick add straight from the rail card: adds one unit, then opens the mini-cart sidebar
-	// instead of navigating away, so the shopper sees it landed without losing their place.
+	// Quick add keeps the shopper on the product rail. The cart opens only on request.
 	function quickAddToCart() {
 		cart.addItem(
 			product.merchant_id,
@@ -34,7 +32,6 @@
 			undefined,
 			isFoodVertical(product.business_type)
 		);
-		cartDrawer.openCart();
 	}
 </script>
 
