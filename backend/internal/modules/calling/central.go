@@ -90,6 +90,16 @@ func (h *Handler) StartCentralCall(w http.ResponseWriter, r *http.Request) {
 	}
 	// Public store/product references are resolved from database, not trusted labels.
 	merchantID := input.MerchantID
+	if strings.HasPrefix(entry, "/merchant/") || entry == "/merchant" {
+		if managedMerchantID, ok := middleware.GetManagedMerchantID(r.Context()); ok {
+			merchantID = managedMerchantID.String()
+		}
+	}
+	if strings.HasPrefix(entry, "/rider/") || entry == "/rider" {
+		if managedRiderID, ok := middleware.GetManagedRiderID(r.Context()); ok {
+			context["riderId"] = managedRiderID.String()
+		}
+	}
 	parts := strings.Split(strings.Trim(entry, "/"), "/")
 	if len(parts) >= 2 && parts[0] == "products" {
 		if pid, err := uuid.Parse(parts[1]); err == nil {
