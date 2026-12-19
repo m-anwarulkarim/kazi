@@ -60,6 +60,8 @@
 	// Homepage layout (admin-managed).
 	let sections = $state<HomeSection[]>(DEFAULT_HOME_SECTIONS);
 	const parts = $derived(splitHome(sections));
+	// Off by default; an admin turns the "Deals & Rewards" strip on from /admin/home-sections.
+	const dealsRewardsEnabled = $derived(sections.some((s) => s.type === 'deals_rewards'));
 
 	// Worldwide and Collection are closed until chosen
 	let opened = $state<Part[]>(parseOpened(page.url.searchParams.get('show')));
@@ -262,7 +264,7 @@
 		{@render homeSection(sec)}
 	{/each}
 
-	{#if userLocation.isServiceable !== false && ![...parts.before, ...parts.after].some((s) => s.type === 'recommended')}
+	{#if dealsRewardsEnabled && userLocation.isServiceable !== false && ![...parts.before, ...parts.after].some((s) => s.type === 'recommended')}
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
 			<PromoClaimStrip />
 		</div>
@@ -310,7 +312,7 @@
 {#snippet homeSection(sec: HomeSection)}
 	{#if sec.type === 'recommended'}
 		{@render railOf(sec, 'recommended', t('ui_recommended_for_you'), (sec.config.scope ?? 'local') === 'local')}
-		{#if userLocation.isServiceable !== false && sec.id === [...parts.before, ...parts.after].find((s) => s.type === 'recommended')?.id}
+		{#if dealsRewardsEnabled && userLocation.isServiceable !== false && sec.id === [...parts.before, ...parts.after].find((s) => s.type === 'recommended')?.id}
 			<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
 				<PromoClaimStrip />
 			</div>

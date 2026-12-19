@@ -50,6 +50,12 @@ class RiderDutyStore {
 			const res = await api.get<DriverProfileLite>('/logistics/drivers/profile');
 			if (res.success && res.data) {
 				const p = res.data;
+				// The API may return the related user as `user` rather than flattening
+				// identity fields. Normalize it here so every rider-panel surface uses the
+				// managed rider identity consistently.
+				const relatedUser = p.user as { full_name?: string; phone?: string } | undefined;
+				p.name = p.name || relatedUser?.full_name || '';
+				p.phone = p.phone || relatedUser?.phone || '';
 				// Flatten the preloaded `zone` relation into zone_name/assigned_zone_ids so call
 				// sites don't need to know the nested API shape.
 				p.zone_name = p.zone?.name || p.zone_name;

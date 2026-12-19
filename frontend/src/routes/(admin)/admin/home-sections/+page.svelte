@@ -5,6 +5,7 @@
 		ArrowDown,
 		ArrowUp,
 		ExternalLink,
+		Gift,
 		Globe,
 		Heart,
 		LayoutGrid,
@@ -42,7 +43,8 @@
 			trending: { label: 'Trending stores', icon: TrendingUp, scope: true },
 			popular: { label: 'All-time popular', icon: Trophy, scope: true },
 			reorder: { label: 'Order again (customer\'s past products)', icon: Repeat },
-			trust: { label: 'Trust & partner portals', icon: ShieldCheck }
+			trust: { label: 'Trust & partner portals', icon: ShieldCheck },
+			deals_rewards: { label: 'Deals & Rewards strip', icon: Gift }
 		};
 
 	const SCOPES: Record<HomeScope, { label: string }> = {

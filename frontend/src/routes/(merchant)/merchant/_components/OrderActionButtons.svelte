@@ -172,7 +172,7 @@
 					onclick={() =>
 						callStore.startCall({
 							caller_name: merchantStore.profile?.name || auth.user?.full_name || 'Store',
-							caller_phone: auth.user?.phone || '',
+							caller_phone: merchantStore.profile?.phone || auth.user?.phone || '',
 							caller_role: 'merchant',
 							target_type: 'customer',
 							target_user_id: order.customer_id,
@@ -194,7 +194,7 @@
 					onclick={() =>
 						callStore.startCall({
 							caller_name: merchantStore.profile?.name || auth.user?.full_name || 'Store',
-							caller_phone: auth.user?.phone || '',
+							caller_phone: merchantStore.profile?.phone || auth.user?.phone || '',
 							caller_role: 'merchant',
 							target_type: 'rider',
 							target_driver_id: order.driver_id || order.rider_id,

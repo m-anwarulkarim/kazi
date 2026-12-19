@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedRider } from '$lib/stores/managed-rider.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones } from 'lucide-svelte';
@@ -8,11 +9,13 @@
 	let isBn = $derived(i18n.isBangla);
 	let topIncoming = $derived(callStore.myIncomingCalls[0] ?? null);
 	let activeCall = $derived(callStore.roleMode === 'callee' ? callStore.activeCall : null);
+	let riderName = $derived(managedRider.active?.name || auth.user?.full_name || 'KAZI Rider');
+	let riderPhone = $derived(managedRider.active?.phone || auth.user?.phone || '');
 
 	function callSupport() {
 		callStore.startCall({
-			caller_name: auth.user?.full_name || 'KAZI Rider',
-			caller_phone: auth.user?.phone || '',
+			caller_name: riderName,
+			caller_phone: riderPhone,
 			caller_role: 'rider',
 			target_type: 'admin',
 			target_name: 'KAZI Rider Support',

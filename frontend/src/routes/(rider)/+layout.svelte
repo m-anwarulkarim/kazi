@@ -207,9 +207,18 @@
     rating_count?: number;
     total_deliveries?: number;
     total_earnings?: number;
+    name?: string;
+    phone?: string;
   }
 
   let rider = $derived(riderDuty.profile as RiderProfile | null);
+  // When an admin manages a rider, the managed rider is the visible/action identity.
+  let riderDisplayName = $derived(
+    managedRider.active?.name || rider?.name || auth.user?.full_name || t('ord_rider_assigned_label')
+  );
+  let riderDisplayPhone = $derived(
+    managedRider.active?.phone || rider?.phone || auth.user?.phone || ''
+  );
   let isOnline = $derived(riderDuty.isOnline);
   let isTogglingDuty = $derived(riderDuty.toggling);
   let soundEnabled = $state(notificationSound.enabled);
@@ -782,8 +791,8 @@
               onclick={() => {
                 mobileMenuOpen = false;
                 callStore.startCall({
-                  caller_name: auth.user?.full_name || 'KAZI Rider',
-                  caller_phone: auth.user?.phone || '',
+                  caller_name: riderDisplayName,
+                  caller_phone: riderDisplayPhone,
                   caller_role: 'rider',
                   target_type: 'admin',
                   target_name: 'KAZI Rider Support',
@@ -816,13 +825,12 @@
                 <AvatarFallback
                   class="bg-primary/10 text-primary font-bold text-xs"
                 >
-                  {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
+                  {riderDisplayName.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div class="flex flex-col text-left">
                 <span class="text-xs font-bold text-foreground"
-                  >{auth.user?.full_name ||
-                    (t('ord_rider_assigned_label'))}</span
+                  >{riderDisplayName}</span
                 >
                 <span class="text-[10px] text-muted-foreground">
                   {vehicleLabel(rider?.vehicle_type)} • {formatNumber(
@@ -984,7 +992,7 @@
             class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
             title={t("profile")}
           >
-            {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
+            {riderDisplayName.slice(0, 2).toUpperCase()}
           </a>
         </div>
       </header>
@@ -1114,11 +1122,11 @@
           >
             <Avatar class="w-7 h-7 border border-indigo-100">
               <AvatarFallback class="bg-primary text-white font-bold text-[11px]">
-                {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
+                {riderDisplayName.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <span class="text-xs font-bold text-foreground max-w-[100px] truncate">
-              {auth.user?.full_name || t('ord_rider_assigned_label')}
+              {riderDisplayName}
             </span>
           </a>
 

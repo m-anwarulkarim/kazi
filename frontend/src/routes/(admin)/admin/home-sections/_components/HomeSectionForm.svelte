@@ -48,7 +48,8 @@
 		trending: { label: 'Trending', limit: true, scope: true, cards: true },
 		popular: { label: 'All-time popular', limit: true, scope: true, cards: true },
 		reorder: { label: 'Order again (customer\'s past products)', limit: true },
-		trust: { label: 'Trust & partner portals' }
+		trust: { label: 'Trust & partner portals' },
+		deals_rewards: { label: 'Deals & Rewards strip' }
 	};
 
 	const SCOPES: Record<HomeScope, { label: string; hint: string }> = {

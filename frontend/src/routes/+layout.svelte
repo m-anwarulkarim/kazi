@@ -27,6 +27,7 @@
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
   import GlobalBackgroundSeekPill from "$lib/components/sourcing/GlobalBackgroundSeekPill.svelte";
   import FoodSwitchConfirmSheet from "$lib/components/cart/FoodSwitchConfirmSheet.svelte";
+  import CartSidebar from "$lib/components/cart/CartSidebar.svelte";
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import { installToastI18n } from "$lib/utils/toast-i18n";
@@ -386,6 +387,7 @@
     <KaziCopilotWidget portal="customer" docked />
   <GlobalBackgroundSeekPill portal="customer" />
   <FoodSwitchConfirmSheet />
+  <CartSidebar />
     <ChatWidget />
     {#if auth.isLoggedIn}
       <PushPermissionPrompt

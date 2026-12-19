@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedRider } from '$lib/stores/managed-rider.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { initPushNotifications } from '$lib/utils/push-notifications';
@@ -722,8 +723,8 @@
 								type="button"
 								onclick={() =>
 									callStore.startCall({
-										caller_name: auth.user?.full_name || 'KAZI Captain',
-										caller_phone: auth.user?.phone || '',
+										caller_name: managedRider.active?.name || auth.user?.full_name || 'KAZI Captain',
+										caller_phone: managedRider.active?.phone || auth.user?.phone || '',
 										caller_role: 'rider',
 										target_type: 'customer',
 										target_user_id: activeRide!.rider?.id,

@@ -27,7 +27,8 @@ export interface HomeSection {
 		| 'trending'
 		| 'popular'
 		| 'reorder'
-		| 'trust';
+		| 'trust'
+		| 'deals_rewards';
 	title_en: string;
 	title_bn: string;
 	subtitle_en: string;

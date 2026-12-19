@@ -2,6 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { Bike, Power, Star, Trophy, WifiOff, MapPin, AlertTriangle, Globe2 } from "lucide-svelte";
   import { auth } from "$lib/stores/auth.svelte";
+  import { managedRider } from "$lib/stores/managed-rider.svelte";
   import { formatNumber, formatPrice, i18n } from "$lib/i18n/index.svelte.js";
   import { vehicleLabel } from "../_lib/rider-format";
   import { country } from "$lib/stores/country.svelte";
@@ -20,12 +21,12 @@
 
   let { driverProfile, isOnline, loading, toggleDuty, togglingDuty, earnings, locationSource = 'unknown' }: Props = $props();
 
-  const name = $derived(auth.user?.full_name || driverProfile?.name || (t('ord_rider_assigned_label')));
+  const name = $derived(managedRider.active?.name || driverProfile?.name || auth.user?.full_name || (t('ord_rider_assigned_label')));
   const todayEarnings = $derived(earnings ? Math.round(earnings.today_earnings / 100) : 0);
   const todayDeliveries = $derived(earnings?.today_deliveries ?? 0);
   const bn = $derived(i18n.isBangla);
   const zoneLabel = $derived(driverProfile?.zone_name || (driverProfile?.zone_id ? "Zone assigned" : null));
-  const avatarSrc = $derived(riderAvatarUrl(auth.user?.avatar_url, driverProfile?.id || name));
+  const avatarSrc = $derived(riderAvatarUrl(auth.user?.avatar_url, managedRider.active?.id || driverProfile?.id || name));
 </script>
 
 {#if !isOnline}

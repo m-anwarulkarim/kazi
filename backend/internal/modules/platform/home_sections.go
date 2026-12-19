@@ -47,6 +47,7 @@ var homeSectionTypes = map[string]bool{
 	"popular":           true,
 	"reorder":           true,
 	"trust":             true,
+	"deals_rewards":     true,
 }
 
 var homeSectionKeyRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,59}$`)
@@ -115,6 +116,14 @@ stmts := []string{
 	if err := db.Exec(`UPDATE home_sections SET config = jsonb_set(config, '{href}', '"/food?mode=collection"'), updated_at = now()
 		WHERE config->>'href' = '/food?view=collection'`).Error; err != nil {
 		log.Printf("[home] repair collection link: %v", err)
+	}
+	// Deals & Rewards strip (coupons + mystery-gift banner): admin-togglable, off until an admin turns it on.
+	if err := db.Exec(`
+		INSERT INTO home_sections (key, type, title_en, title_bn, sort_order, is_active, is_system, config)
+		VALUES ('deals-rewards', 'deals_rewards', 'Deals & Rewards', '', 15, false, true, '{}'::jsonb)
+		ON CONFLICT (key) DO NOTHING
+	`).Error; err != nil {
+		log.Printf("[home] seed deals-rewards: %v", err)
 	}
 	seedHomeLayout(db)
 

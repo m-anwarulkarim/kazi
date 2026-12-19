@@ -37,6 +37,7 @@
   } from "$lib/i18n/index.svelte.js";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
+  import { managedRider } from "$lib/stores/managed-rider.svelte";
   import { callStore } from "$lib/stores/call.svelte";
   import { toast } from "svelte-sonner";
   import EmergencyHandoverModal from "./EmergencyHandoverModal.svelte";
@@ -707,8 +708,8 @@
                 type="button"
                 onclick={() =>
                   callStore.startCall({
-                    caller_name: auth.user?.full_name || 'KAZI Rider',
-                    caller_phone: auth.user?.phone || '',
+                    caller_name: managedRider.active?.name || auth.user?.full_name || 'KAZI Rider',
+                    caller_phone: managedRider.active?.phone || auth.user?.phone || '',
                     caller_role: 'rider',
                     target_type: 'merchant',
                     target_merchant_id: activeOrder.merchant?.id || activeOrder.merchant_id || activeOrder.restaurant_id,
@@ -794,8 +795,8 @@
               type="button"
               onclick={() =>
                 callStore.startCall({
-                  caller_name: auth.user?.full_name || 'KAZI Rider',
-                  caller_phone: auth.user?.phone || '',
+                  caller_name: managedRider.active?.name || auth.user?.full_name || 'KAZI Rider',
+                  caller_phone: managedRider.active?.phone || auth.user?.phone || '',
                   caller_role: 'rider',
                   target_type: 'customer',
                   target_user_id: activeOrder.customer_id || activeOrder.user_id,

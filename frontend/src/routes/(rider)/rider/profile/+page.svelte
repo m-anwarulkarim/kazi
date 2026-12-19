@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { managedRider } from '$lib/stores/managed-rider.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { getCountryPlaceholders } from '$lib/utils/country-placeholders';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
@@ -172,7 +173,17 @@
 	}
 
 	function syncAuthUser(updated: DriverProfile) {
-		if (!updated.user || !auth.user) return;
+		if (!updated.user) return;
+		// A managed rider edit must never replace the administrator's auth identity.
+		if (managedRider.active?.id) {
+			managedRider.updateProfileMeta({
+				id: managedRider.active.id,
+				name: updated.user.full_name || managedRider.active.name,
+				phone: updated.user.phone || managedRider.active.phone
+			});
+			return;
+		}
+		if (!auth.user) return;
 		const nextUser = {
 			...auth.user,
 			full_name: updated.user.full_name || auth.user.full_name,
