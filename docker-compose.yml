@@ -248,6 +248,8 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+    # .env also supplies LIVEKIT_URL, LIVEKIT_PUBLIC_URL, LIVEKIT_API_KEY,
+    # LIVEKIT_API_SECRET and CALL_CENTER_BRIDGE_SECRET (see .env.example).
     env_file:
       - .env
     environment:
