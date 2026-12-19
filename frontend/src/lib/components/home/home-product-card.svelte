@@ -131,12 +131,12 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.3rem;
-		width: 100%;
-		margin-top: 0.5rem;
-		padding: 0.5rem 0.75rem;
-		border-radius: 0.75rem;
-		font-size: 0.75rem;
+		gap: 0.25rem;
+		width: fit-content;
+		margin-left: auto;
+		padding: 0.375rem 0.75rem;
+		border-radius: 9999px;
+		font-size: 0.6875rem;
 		font-weight: 800;
 		color: var(--color-primary-foreground);
 		background: var(--color-primary);
