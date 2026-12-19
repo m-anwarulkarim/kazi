@@ -69,6 +69,8 @@ const MAX_CACHED = 200;
 class ApiClient {
 	private cache = new Map<string, { at: number; value: ApiResponse<unknown> }>();
 	private inflight = new Map<string, Promise<ApiResponse<unknown>>>();
+	/** Counts writes; a read that began under an older count may be out of date and is never kept. */
+	private writeEpoch = 0;
 	private refreshing: Promise<boolean> | null = null;
 	private geoHeaderProvider: GeoHeaderProvider | null = null;
 	private merchantHeaderProvider: GeoHeaderProvider | null = null;
@@ -264,6 +266,17 @@ class ApiClient {
 		return payload;
 	}
 
+	/**
+	 * A write may change anything the lists show, so everything kept is dropped and reads still in the air
+	 * are detached: a read made after the write must not join one that began before it. This runs again
+	 * once the write is done, because a read made while it was in flight may have seen either side.
+	 */
+	private invalidateReads(): void {
+		this.cache.clear();
+		this.inflight.clear();
+		this.writeEpoch++;
+	}
+
 	private async request<T>(
 		method: string,
 		endpoint: string,
@@ -271,8 +284,22 @@ class ApiClient {
 		headers: Record<string, string> = {},
 		retry = true
 	): Promise<ApiResponse<T>> {
-		// A write may change anything the lists show, so the next read must go to the server.
-		if (method !== 'GET') this.cache.clear();
+		if (method === 'GET') return this.dispatch<T>(method, endpoint, body, headers, retry);
+		this.invalidateReads();
+		try {
+			return await this.dispatch<T>(method, endpoint, body, headers, retry);
+		} finally {
+			this.invalidateReads();
+		}
+	}
+
+	private async dispatch<T>(
+		method: string,
+		endpoint: string,
+		body?: unknown,
+		headers: Record<string, string> = {},
+		retry = true
+	): Promise<ApiResponse<T>> {
 		const url = this.buildUrl(endpoint);
 		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 		const isLongRunningSourcing =
@@ -345,16 +372,21 @@ class ApiClient {
 
 		let pending = this.inflight.get(key);
 		if (!pending) {
-			pending = this.request<T>('GET', endpoint, undefined, headers)
+			const epoch = this.writeEpoch;
+			const request: Promise<ApiResponse<unknown>> = this.request<T>('GET', endpoint, undefined, headers)
 				.then((value) => {
-					if (CACHEABLE_GET.test(endpoint)) {
+					if (CACHEABLE_GET.test(endpoint) && epoch === this.writeEpoch) {
 						if (this.cache.size >= MAX_CACHED) this.cache.clear();
 						this.cache.set(key, { at: Date.now(), value });
 					}
 					return value;
 				})
-				.finally(() => this.inflight.delete(key));
-			this.inflight.set(key, pending);
+				.finally(() => {
+					// A write may have detached this entry and a newer read may own the key by now.
+					if (this.inflight.get(key) === request) this.inflight.delete(key);
+				});
+			pending = request;
+			this.inflight.set(key, request);
 		}
 		return pending.then((value) => structuredClone(value) as ApiResponse<T>);
 	}
@@ -376,6 +408,15 @@ class ApiClient {
 	}
 
 	async upload<T>(endpoint: string, formData: FormData, headers: Record<string, string> = {}, retry = true): Promise<ApiResponse<T>> {
+		this.invalidateReads();
+		try {
+			return await this.performUpload<T>(endpoint, formData, headers, retry);
+		} finally {
+			this.invalidateReads();
+		}
+	}
+
+	private async performUpload<T>(endpoint: string, formData: FormData, headers: Record<string, string>, retry: boolean): Promise<ApiResponse<T>> {
 		// Pre-compress images in the browser before uploading (saves bandwidth & time)
 		await compressFormDataImage(formData);
 

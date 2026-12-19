@@ -20,20 +20,15 @@
 		Search
 	} from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
+	import * as Alert from '$lib/components/ui/alert';
+	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Switch } from '$lib/components/ui/switch';
+	import { fetchRidePenaltySettings, type RidePenaltySettings } from './_lib/settings';
 
-	// Settings
-	let settings = $state({
-		offer_timeout_seconds: 60,
-		max_offer_attempts: 5,
-		timeout_warning_limit: 2,
-		timeout_fine_bdt: 20,
-		cancel_fine_bdt: 50,
-		decline_fine_bdt: 0,
-		daily_reset: true,
-		auto_assign_enabled: false,
-		rides_auto_assign: true,
-		food_auto_assign: true
-	});
+	// Settings: unknown until the server answers, so there are no client-side defaults.
+	let settings = $state<RidePenaltySettings | null>(null);
+	let settingsFailed = $state(false);
 	let savingSettings = $state(false);
 
 	// Penalty records
@@ -84,13 +79,16 @@
 	});
 
 	async function loadSettings() {
+		settingsFailed = false;
 		try {
-			const res = await api.get('/admin/ride-penalty/settings');
-			if (res?.data) settings = { ...settings, ...res.data };
-		} catch {}
+			settings = await fetchRidePenaltySettings((url) => api.get(url));
+		} catch {
+			settingsFailed = true;
+		}
 	}
 
 	async function saveSettings() {
+		if (!settings) return;
 		savingSettings = true;
 		try {
 			await api.put('/admin/ride-penalty/settings', settings);
@@ -184,6 +182,43 @@
 
 	<!-- Settings Tab -->
 	{#if activeTab === 'settings'}
+		{#if settingsFailed}
+			<Alert.Root variant="destructive">
+				<AlertTriangle />
+				<Alert.Title>Could not load settings</Alert.Title>
+				<Alert.Description>
+					<p>The saved Auto-Assign state is unknown. Nothing was changed.</p>
+					<Button variant="outline" size="sm" class="mt-2" onclick={loadSettings}>
+						<RefreshCw />
+						Try again
+					</Button>
+				</Alert.Description>
+			</Alert.Root>
+		{:else if !settings}
+			<div class="bg-white rounded-xl shadow-sm border p-6 space-y-6" role="status" aria-busy="true">
+				<span class="sr-only">Loading settings…</span>
+				<div class="border rounded-xl p-5 flex items-center justify-between gap-4">
+					<div class="space-y-2">
+						<Skeleton class="h-6 w-48" />
+						<Skeleton class="h-4 w-72 max-w-full" />
+					</div>
+					<Skeleton class="h-6 w-11 rounded-full" />
+				</div>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+					<Skeleton class="h-16" />
+					<Skeleton class="h-16" />
+				</div>
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+					<Skeleton class="h-16" />
+					<Skeleton class="h-16" />
+					<Skeleton class="h-16" />
+				</div>
+				<Button disabled>
+					<Save />
+					Save Settings
+				</Button>
+			</div>
+		{:else}
 		<div class="bg-white rounded-xl shadow-sm border p-6 space-y-6">
 			<!-- Master toggle -->
 			<div class="bg-gradient-to-r {settings.auto_assign_enabled ? 'from-green-50 to-emerald-50 border-green-200' : 'from-red-50 to-orange-50 border-red-200'} border rounded-xl p-5 mb-6">
@@ -195,12 +230,7 @@
 						</h2>
 						<p class="text-sm {settings.auto_assign_enabled ? 'text-green-600' : 'text-red-600'} mt-1">When enabled, rides/orders are automatically assigned to riders</p>
 					</div>
-					<button
-						onclick={() => (settings.auto_assign_enabled = !settings.auto_assign_enabled)}
-						class="relative w-14 h-7 rounded-full transition-colors {settings.auto_assign_enabled ? 'bg-green-500' : 'bg-gray-300'}"
-					>
-						<span class="absolute top-0.5 {settings.auto_assign_enabled ? 'left-7.5' : 'left-0.5'} w-6 h-6 bg-white rounded-full shadow transition-all"></span>
-					</button>
+					<Switch bind:checked={settings.auto_assign_enabled} aria-label="Auto-Assign" />
 				</div>
 
 				{#if settings.auto_assign_enabled}
@@ -346,6 +376,7 @@
 				</button>
 			</div>
 		</div>
+		{/if}
 	{/if}
 
 	<!-- Penalties Tab -->

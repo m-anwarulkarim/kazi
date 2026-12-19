@@ -57,4 +57,58 @@ describe('api.get', () => {
 		await api.get('/home/sections');
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
+
+	it('does not let a read made after a write join a read that started before it', async () => {
+		const api = await client();
+		let releaseOld!: () => void;
+		fetchMock.mockImplementationOnce(
+			() => new Promise<Response>((resolve) => (releaseOld = () => resolve(reply({ items: ['before-write'] }))))
+		);
+		const old = api.get<{ items: string[] }>('/admin/settings');
+
+		fetchMock.mockImplementationOnce(async () => reply({ ok: true }));
+		await api.put('/admin/settings', { on: true });
+		fetchMock.mockImplementationOnce(async () => reply({ items: ['after-write'] }));
+		const fresh = await api.get<{ items: string[] }>('/admin/settings');
+		releaseOld();
+		await old;
+
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+		expect(fresh.data!.items).toEqual(['after-write']);
+	});
+
+	it('does not keep a public answer that was requested before a write', async () => {
+		const api = await client();
+		let releaseOld!: () => void;
+		fetchMock.mockImplementationOnce(
+			() => new Promise<Response>((resolve) => (releaseOld = () => resolve(reply({ items: ['before-write'] }))))
+		);
+		const old = api.get('/home/sections?country=BD');
+
+		fetchMock.mockImplementationOnce(async () => reply({ ok: true }));
+		await api.post('/admin/home/sections', {});
+		releaseOld();
+		await old;
+		fetchMock.mockImplementationOnce(async () => reply({ items: ['after-write'] }));
+		const next = await api.get<{ items: string[] }>('/home/sections?country=BD');
+
+		expect(next.data!.items).toEqual(['after-write']);
+	});
+
+	it('does not keep an answer read while a write was still in flight', async () => {
+		const api = await client();
+		let finishWrite!: () => void;
+		fetchMock.mockImplementationOnce(
+			() => new Promise<Response>((resolve) => (finishWrite = () => resolve(reply({ ok: true }))))
+		);
+		const write = api.put('/admin/home/sections/1', {});
+		fetchMock.mockImplementationOnce(async () => reply({ items: ['maybe-stale'] }));
+		await api.get('/home/sections?country=BD');
+		finishWrite();
+		await write;
+		fetchMock.mockImplementationOnce(async () => reply({ items: ['fresh'] }));
+		const next = await api.get<{ items: string[] }>('/home/sections?country=BD');
+
+		expect(next.data!.items).toEqual(['fresh']);
+	});
 });

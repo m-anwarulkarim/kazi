@@ -1,5 +1,14 @@
 <script lang="ts">
 	import type { CommissionRule, MerchantCommissionRequest, RuleTargets, SimulationResult } from './types';
+	import {
+		buildSimulationPayload,
+		createSimulationRunner,
+		simulationKey,
+		type SimulationBasketItem,
+		type SimulationState
+	} from './_lib/simulation';
+	import { createRevalidator } from './_lib/revalidate';
+	import { country } from '$lib/stores/country.svelte';
 	import RulesKpiCards from './_components/RulesKpiCards.svelte';
 	import CommissionSimulator from './_components/CommissionSimulator.svelte';
 	import RulesTable from './_components/RulesTable.svelte';
@@ -12,14 +21,6 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Plus, BadgeDollarSign, RefreshCw, MessageSquare } from 'lucide-svelte';
-
-	interface SimBasketItem {
-		name: string;
-		product_id: string;
-		product_category_id: string;
-		quantity: number;
-		unit_price_major: number;
-	}
 
 	let activeView = $state<'rules' | 'requests'>('rules');
 	let rules = $state<CommissionRule[]>([]);
@@ -39,17 +40,31 @@
 	let simMerchantId = $state('');
 	let simZoneId = $state('');
 	let simCategoryId = $state('');
-	let simItems = $state<SimBasketItem[]>([]);
-	let simulating = $state(false);
-	let simResult = $state<SimulationResult | null>(null);
+	let simItems = $state<SimulationBasketItem[]>([]);
+	let simState = $state.raw<SimulationState>({ status: 'idle' });
+	let rulesRevision = $state(0);
+	// What the page currently shows, to tell whether a quiet re-read brought anything new.
+	let shownSignature = '';
+	const REVALIDATE_MIN_GAP_MS = 15_000;
 
 	// Delete modal state
 	let deleteModalOpen = $state(false);
 	let deleteTarget = $state<CommissionRule | null>(null);
 	let deleting = $state(false);
 
+	function normalizeTargets(data: Partial<RuleTargets>): RuleTargets {
+		return {
+			zones: data.zones ?? [],
+			merchants: data.merchants ?? [],
+			categories: data.categories ?? [],
+			products: data.products ?? [],
+			product_categories: data.product_categories ?? []
+		};
+	}
+
 	async function loadAll() {
 		loading = true;
+		rulesRevision++;
 		try {
 			const [rulesRes, targetsRes, requestsRes] = await Promise.all([
 				api.get<CommissionRule[]>('/admin/commission-rules'),
@@ -76,14 +91,9 @@
 			}
 
 			if (targetsRes.success && targetsRes.data) {
-				targets = {
-					zones: targetsRes.data.zones ?? [],
-					merchants: targetsRes.data.merchants ?? [],
-					categories: targetsRes.data.categories ?? [],
-					products: targetsRes.data.products ?? [],
-					product_categories: targetsRes.data.product_categories ?? []
-				};
+				targets = normalizeTargets(targetsRes.data);
 			}
+			shownSignature = JSON.stringify([rules, targets]);
 
 			if (requestsRes.success && Array.isArray(requestsRes.data)) {
 				commissionRequests = requestsRes.data;
@@ -207,55 +217,42 @@
 		}
 	}
 
+	const simulationRunner = createSimulationRunner({
+		send: (payload) => api.post<SimulationResult>('/admin/commission-rules/simulate', payload),
+		onState: (next) => (simState = next),
+		onError: (message) => toast.error(message),
+		fallbackError: () => t('simulation_failed')
+	});
+
+	const simInputs = $derived({
+		amount: simAmountBDT,
+		merchantId: simMerchantId,
+		zoneId: simZoneId,
+		categoryId: simCategoryId,
+		items: simItems
+	});
+
+	// A result only stands for the inputs, currency and rules it was calculated with.
+	const simKey = $derived(
+		simulationKey(simInputs, [
+			targets.merchants.find((m) => m.id === simMerchantId)?.currency ?? '',
+			targets.zones.find((z) => z.id === simZoneId)?.currency ?? '',
+			country.current?.currency_code ?? '',
+			rulesRevision
+		])
+	);
+
+	$effect(() => {
+		simulationRunner.setKey(simKey);
+	});
+
 	async function runSimulation() {
-		const validItems = simItems.filter((it) => it.quantity > 0 && it.unit_price_major > 0);
-		const amt =
-			validItems.length > 0
-				? validItems.reduce((sum, it) => sum + it.quantity * it.unit_price_major, 0)
-				: Number(simAmountBDT);
-		if (!Number.isFinite(amt) || amt <= 0) {
-			toast.error(
-				t('enter_a_valid_order_amount')
-			);
+		const payload = buildSimulationPayload(simInputs);
+		if (!payload) {
+			toast.error(t('enter_a_valid_order_amount'));
 			return;
 		}
-		simulating = true;
-		try {
-			const payload: Record<string, unknown> = {
-				order_amount_paisa: Math.round(amt * 100)
-			};
-			if (simMerchantId) payload.merchant_id = simMerchantId;
-			if (simZoneId) payload.zone_id = simZoneId;
-			if (simCategoryId) payload.category_id = simCategoryId;
-			if (validItems.length > 0) {
-				payload.items = validItems.map((it) => ({
-					name: it.name || 'Item',
-					product_id: it.product_id || undefined,
-					product_category_id: it.product_category_id || undefined,
-					quantity: Math.max(1, Math.round(it.quantity)),
-					unit_price: Math.round(it.unit_price_major * 100)
-				}));
-			}
-
-			const res = await api.post<SimulationResult>('/admin/commission-rules/simulate', payload);
-			if (res.success && res.data) {
-				simResult = res.data;
-			} else {
-				toast.error(
-					res.error ||
-						res.message ||
-						(t('simulation_failed'))
-				);
-			}
-		} catch (err: unknown) {
-			const msg =
-				err instanceof Error
-					? err.message
-					: t('simulation_failed');
-			toast.error(msg);
-		} finally {
-			simulating = false;
-		}
+		await simulationRunner.run(payload);
 	}
 
 	// Derived KPIs & filtering
@@ -337,13 +334,51 @@
 		return found?.name || merchantIdFilter.slice(0, 8);
 	});
 
+	// Rules or stores changed in another tab or by another admin: a result calculated before that must say so.
+	const revalidate = createRevalidator({
+		minGapMs: REVALIDATE_MIN_GAP_MS,
+		canRun: () => !loading && !togglingId && !deleting,
+		knownSignature: () => shownSignature,
+		read: async () => {
+			const [rulesRes, targetsRes] = await Promise.all([
+				api.get<CommissionRule[]>('/admin/commission-rules'),
+				api.get<RuleTargets>('/admin/commission-rules/targets')
+			]);
+			if (!rulesRes.success || !Array.isArray(rulesRes.data) || !targetsRes.success || !targetsRes.data) {
+				return null;
+			}
+			const nextRules = rulesRes.data;
+			const nextTargets = normalizeTargets(targetsRes.data);
+			return {
+				signature: JSON.stringify([nextRules, nextTargets]),
+				apply: () => {
+					rules = nextRules;
+					targets = nextTargets;
+					shownSignature = JSON.stringify([nextRules, nextTargets]);
+					rulesRevision++;
+				}
+			};
+		}
+	});
+
 	onMount(() => {
+		const onReturn = () => {
+			if (document.visibilityState === 'visible') void revalidate();
+		};
+		document.addEventListener('visibilitychange', onReturn);
+		window.addEventListener('focus', onReturn);
+
 		const mid = page.url.searchParams.get('merchant_id')?.trim() || '';
 		if (mid) {
 			merchantIdFilter = mid;
 			simMerchantId = mid;
 		}
 		void loadAll();
+
+		return () => {
+			document.removeEventListener('visibilitychange', onReturn);
+			window.removeEventListener('focus', onReturn);
+		};
 	});
 </script>
 
@@ -451,8 +486,7 @@
 			bind:simZoneId
 			bind:simCategoryId
 			bind:simItems
-			{simulating}
-			{simResult}
+			{simState}
 			{runSimulation}
 		/>
 

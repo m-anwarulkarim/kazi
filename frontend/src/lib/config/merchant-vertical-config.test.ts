@@ -1,9 +1,10 @@
 /**
  * Automated verification test for Merchant Portal vertical adaptation.
- * Run: npx tsx src/lib/config/merchant-vertical-config.test.ts
- *  or: node --experimental-strip-types src/lib/config/merchant-vertical-config.test.ts
+ * Run: npx vitest run src/lib/config/merchant-vertical-config.test.ts
+ * (It used to be a bare script that only ran when executed by hand, so `vitest` reported "No test suite found".)
  */
 import assert from 'node:assert/strict';
+import { it as test } from 'vitest';
 import {
 	MERCHANT_VERTICAL_CONFIG,
 	getMerchantVerticalConfig,
@@ -34,15 +35,6 @@ function collectStrings(obj: unknown, out: string[] = []): string[] {
 	}
 	return out;
 }
-
-let passed = 0;
-function test(name: string, fn: () => void) {
-	fn();
-	passed++;
-	console.log(`  PASS  ${name}`);
-}
-
-console.log('Running Merchant Vertical Config Verification...');
 
 // 1. Slug resolution & alias coverage
 test('Food aliases resolve to "food"', () => {
@@ -164,5 +156,3 @@ test('All 4 verticals have non-empty EN and BN strings for navOverrides & orderL
 		assert.ok(pickVerticalText(cfg.orderLabels.startAction, true).length > 0);
 	}
 });
-
-console.log(`\nALL ${passed} VERTICAL VERIFICATION TESTS PASSED.`);

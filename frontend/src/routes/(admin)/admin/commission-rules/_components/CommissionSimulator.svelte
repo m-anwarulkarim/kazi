@@ -5,7 +5,7 @@
 	import FilterDropdown, { type FilterOption } from '$lib/components/admin/FilterDropdown.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { RefreshCw, Calculator, ChevronDown, ChevronUp, Plus, Trash2, Store, MapPin, Tag, Package } from 'lucide-svelte';
+	import { RefreshCw, Calculator, ChevronDown, ChevronUp, Plus, Trash2, Store, MapPin, Tag, Package, CircleAlert } from 'lucide-svelte';
 	import {
 		categoryDisplayName,
 		cleanRuleText,
@@ -14,15 +14,10 @@
 		ruleTypeBadgeClass,
 		ruleTypeLabel
 	} from '../helpers';
-	import type { RuleTargets, SimulationResult } from '../types';
-
-	interface BasketItemDraft {
-		name: string;
-		product_id: string;
-		product_category_id: string;
-		quantity: number;
-		unit_price_major: number;
-	}
+	import type { RuleTargets } from '../types';
+	import type { SimulationBasketItem, SimulationState } from '../_lib/simulation';
+	import * as Alert from '$lib/components/ui/alert/index.js';
+	import { Spinner } from '$lib/components/ui/spinner/index.js';
 
 	let {
 		targets,
@@ -31,9 +26,8 @@
 		simMerchantId = $bindable(),
 		simZoneId = $bindable(),
 		simCategoryId = $bindable(),
-		simItems = $bindable<BasketItemDraft[]>([]),
-		simulating,
-		simResult,
+		simItems = $bindable<SimulationBasketItem[]>([]),
+		simState,
 		runSimulation
 	}: {
 		targets: RuleTargets;
@@ -42,11 +36,13 @@
 		simMerchantId: string;
 		simZoneId: string;
 		simCategoryId: string;
-		simItems?: BasketItemDraft[];
-		simulating: boolean;
-		simResult: SimulationResult | null;
+		simItems?: SimulationBasketItem[];
+		simState: SimulationState;
 		runSimulation: () => void | Promise<void>;
 	} = $props();
+
+	const simulating = $derived(simState.status === 'loading');
+	const simResult = $derived(simState.status === 'success' ? simState.result : null);
 
 	const selectedMerchant = $derived(
 		simMerchantId ? targets.merchants.find((m) => m.id === simMerchantId) ?? null : null
@@ -310,7 +306,26 @@
 				</div>
 			{/if}
 
-			{#if simResult}
+			<div aria-live="polite" aria-busy={simulating}>
+				{#if simState.status === 'loading'}
+					<div class="flex items-center gap-2 p-4 rounded-xl border border-slate-200/80 bg-slate-50 text-xs font-semibold text-slate-600">
+						<Spinner aria-hidden="true" />
+						{t('comm_sim_calculating')}
+					</div>
+				{:else if simState.status === 'outdated'}
+					<Alert.Root>
+						<RefreshCw />
+						<Alert.Description>{t('comm_sim_outdated')}</Alert.Description>
+					</Alert.Root>
+				{:else if simState.status === 'error'}
+					<Alert.Root variant="destructive">
+						<CircleAlert />
+						<Alert.Title>{t('simulation_failed')}</Alert.Title>
+						{#if simState.error !== t('simulation_failed')}
+							<Alert.Description>{simState.error}</Alert.Description>
+						{/if}
+					</Alert.Root>
+				{:else if simResult}
 				<div class="p-4 rounded-xl bg-gradient-to-r from-[#5B4DFF]/5 via-violet-50/50 to-emerald-50/40 border border-[#5B4DFF]/20 space-y-3">
 					<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
 						<div class="col-span-2 lg:col-span-1">
@@ -372,7 +387,8 @@
 						</div>
 					{/if}
 				</div>
-			{/if}
+				{/if}
+			</div>
 		</div>
 	{/if}
 </div>

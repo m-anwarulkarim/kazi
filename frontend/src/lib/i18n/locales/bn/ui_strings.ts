@@ -1145,6 +1145,8 @@ const uiStrings = {
 	ui_mini_app_governance_smart_lockers_ev_telem: "মিনি-অ্যাপ গভর্ন্যান্স, স্মার্ট লকার ও EV ইকোসিস্টেম",
 	ui_approve_submitted_mini_apps_and_monitor_sm: "থার্ড-পার্টি মিনি-অ্যাপ অনুমোদন ও স্মার্ট সিটি অবকাঠামো মনিটর করুন",
 	ui_could_not_load_feature_flags_showing_defau: "ফিচার ফ্ল্যাগ লোড করা যায়নি, ডিফল্ট দেখানো হচ্ছে",
+	ui_could_not_load_feature_flags: "ফিচার ফ্ল্যাগ লোড করা যায়নি",
+	ui_feature_flags_not_loaded_hint: "সার্ভার থেকে সংরক্ষিত সেটিংস না আসা পর্যন্ত কিছু দেখানো হচ্ছে না এবং পরিবর্তন বন্ধ আছে।",
 	ui_failed_to_load_matrix: "ম্যাট্রিক্স লোড করা যায়নি",
 	ui_failed_to_update_flag: "আপডেট ব্যর্থ হয়েছে",
 	ui_all_feature_flags_saved: "সব ফিচার ফ্ল্যাগ একসাথে সেভ হয়েছে",

@@ -41,6 +41,13 @@
 	} from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
+	import {
+		createTypeFlagsLoader,
+		mergeTypeFlagRows,
+		type TypeFlagsState
+	} from '$lib/config/type-feature-flags';
+	import { Alert, AlertTitle, AlertDescription } from '$lib/components/ui/alert/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -315,8 +322,12 @@
 
 	let typeFlags = $state<Record<string, boolean>>({});
 	let initialTypeFlags = $state<Record<string, boolean>>({});
-	let typeFlagsLoading = $state(false);
 	let typeFlagsSaving = $state(false);
+	// Raw so each load is a distinct object: "did the selection change meanwhile?" is an identity check.
+	let typeState = $state.raw<TypeFlagsState>({ status: 'loading', typeId: '' });
+	let copyingInto = $state.raw<TypeFlagsState | null>(null);
+	const typeReady = $derived(typeState.status === 'ready' && typeState.typeId === selectedTypeId);
+	const canEditType = $derived(typeReady && !typeFlagsSaving && copyingInto !== typeState);
 	let typeFlagsDirty = $state(false);
 
 	// Summary: per-type merchant counts + audit trail
@@ -328,6 +339,9 @@
 	// Matrix state (all business types x all features)
 	let matrixMap = $state<Record<string, Record<string, boolean>>>({});
 	let matrixLoading = $state(false);
+	// Unknown is not "everything ON": a failed load shows an error, never the built-in defaults as saved values.
+	let matrixFailed = $state(false);
+	let matrixLoadSeq = 0;
 	let matrixBusyCell = $state<string | null>(null);
 	let matrixScrollEl = $state<HTMLDivElement | null>(null);
 	let matrixScrollAtStart = $state(true);
@@ -437,36 +451,33 @@
 		return map;
 	}
 
-	async function fetchFlagsMapForType(typeId: string): Promise<Record<string, boolean>> {
-		const base = computeDefaultFlags(typeId);
-		try {
-			const res = await api.get<any>(`/admin/feature-flags?business_type=${encodeURIComponent(typeId)}`);
-			if (res.success && Array.isArray(res.data)) {
-				for (const f of res.data) {
-					base[f.feature_key] = Boolean(f.enabled);
-				}
-			}
-		} catch {
-			// fall back to computed defaults
-		}
-		return base;
+	/** Saved flags for a type over the built-in defaults. Throws when the server cannot be read. */
+	async function fetchSavedFlagsForType(typeId: string): Promise<Record<string, boolean>> {
+		const res = await api.get<unknown>(`/admin/feature-flags?business_type=${encodeURIComponent(typeId)}`);
+		return mergeTypeFlagRows(computeDefaultFlags(typeId), res);
 	}
 
-	async function loadTypeFlags(typeId: string) {
-		typeFlagsLoading = true;
-		typeFlagsDirty = false;
+	// Merchant Override tab: keeps showing built-in defaults when the request fails.
+	async function fetchFlagsMapForType(typeId: string): Promise<Record<string, boolean>> {
 		try {
-			const loaded = await fetchFlagsMapForType(typeId);
-			typeFlags = loaded;
-			initialTypeFlags = { ...loaded };
+			return await fetchSavedFlagsForType(typeId);
 		} catch {
-			const fallback = computeDefaultFlags(typeId);
-			typeFlags = fallback;
-			initialTypeFlags = { ...fallback };
-			toast.warning(t('ui_could_not_load_feature_flags_showing_defau'));
-		} finally {
-			typeFlagsLoading = false;
+			return computeDefaultFlags(typeId);
 		}
+	}
+
+	const runTypeFlagsLoad = createTypeFlagsLoader(fetchSavedFlagsForType, (next) => {
+		typeState = next;
+		const flags = next.status === 'ready' ? next.flags : {};
+		typeFlags = flags;
+		initialTypeFlags = { ...flags };
+	});
+
+	function loadTypeFlags(typeId: string) {
+		typeFlagsDirty = false;
+		showImpactConfirm = false;
+		copyFromTypeId = '';
+		return runTypeFlagsLoad(typeId);
 	}
 
 	function toggleTypeFlag(key: string) {
@@ -502,7 +513,9 @@
 	}
 
 	async function loadMatrix() {
+		const mine = ++matrixLoadSeq;
 		matrixLoading = true;
+		matrixFailed = false;
 		try {
 			const base: Record<string, Record<string, boolean>> = {};
 			for (const bt of businessTypes) {
@@ -511,24 +524,29 @@
 			const res = await api.get<Array<{ business_type: string; feature_key: string; enabled: boolean }>>(
 				'/admin/feature-flags/types'
 			);
-			if (res.success && Array.isArray(res.data)) {
-				for (const f of res.data) {
-					if (!base[f.business_type]) base[f.business_type] = computeDefaultFlags(f.business_type);
-					base[f.business_type][f.feature_key] = Boolean(f.enabled);
-				}
+			if (!res.success || !Array.isArray(res.data)) throw new Error('Feature matrix response was not usable');
+			for (const f of res.data) {
+				if (!base[f.business_type]) base[f.business_type] = computeDefaultFlags(f.business_type);
+				base[f.business_type][f.feature_key] = Boolean(f.enabled);
 			}
-			matrixMap = base;
+			// A newer load (the admin left and came back to the tab) owns the table now.
+			if (mine === matrixLoadSeq) matrixMap = base;
 		} catch {
-			toast.error(t('ui_failed_to_load_matrix'));
+			if (mine === matrixLoadSeq) {
+				matrixFailed = true;
+				toast.error(t('ui_failed_to_load_matrix'));
+			}
 		} finally {
-			matrixLoading = false;
-			setTimeout(updateMatrixScrollState, 50);
+			if (mine === matrixLoadSeq) {
+				matrixLoading = false;
+				setTimeout(updateMatrixScrollState, 50);
+			}
 		}
 	}
 
 	async function toggleMatrixCell(btId: string, key: string) {
 		const cellId = `${btId}:${key}`;
-		if (matrixBusyCell) return;
+		if (matrixBusyCell || matrixLoading || matrixFailed) return;
 		matrixBusyCell = cellId;
 		const next = !(matrixMap[btId]?.[key] !== false);
 		try {
@@ -543,10 +561,17 @@
 					[btId]: { ...(matrixMap[btId] || {}), [key]: next }
 				};
 				if (btId === selectedTypeId) {
-					typeFlags = { ...typeFlags, [key]: next };
-					initialTypeFlags = { ...initialTypeFlags, [key]: next };
+					if (typeReady) {
+						typeFlags = { ...typeFlags, [key]: next };
+						initialTypeFlags = { ...initialTypeFlags, [key]: next };
+					} else {
+						// A load for this type began before the write and may bring back the old value.
+						void loadTypeFlags(btId);
+					}
 				}
 				void loadSummary();
+			} else {
+				toast.error(res.error || res.message || t('ui_failed_to_update_flag'));
 			}
 		} catch {
 			toast.error(t('ui_failed_to_update_flag'));
@@ -556,14 +581,23 @@
 	}
 
 	async function copyFlagsFromType() {
-		if (!copyFromTypeId || copyFromTypeId === selectedTypeId) return;
-		const src = await fetchFlagsMapForType(copyFromTypeId);
-		typeFlags = { ...src };
-		typeFlagsDirty = true;
-		toast.info(
-			t('ui_copied_defaults_from_click_save_to_apply', { p0: copyFromTypeId })
-		);
-		copyFromTypeId = '';
+		if (!canEditType || !copyFromTypeId || copyFromTypeId === selectedTypeId) return;
+		const sourceId = copyFromTypeId;
+		const target = typeState;
+		copyingInto = target;
+		try {
+			const src = await fetchSavedFlagsForType(sourceId);
+			// The admin picked another type while this was in flight: leave that one alone.
+			if (typeState !== target) return;
+			typeFlags = src;
+			typeFlagsDirty = true;
+			toast.info(t('ui_copied_defaults_from_click_save_to_apply', { p0: sourceId }));
+		} catch {
+			if (typeState === target) toast.error(t('ui_could_not_load_feature_flags'));
+		} finally {
+			if (copyingInto === target) copyingInto = null;
+			if (typeState === target) copyFromTypeId = '';
+		}
 	}
 
 	function applyPreset(preset: 'minimal' | 'standard' | 'pro') {
@@ -580,6 +614,7 @@
 	}
 
 	function requestSaveTypeFlags() {
+		if (!canEditType) return;
 		const newlyDisabled = ALL_FEATURE_KEYS.filter(
 			(k) => initialTypeFlags[k] !== false && typeFlags[k] === false
 		);
@@ -594,15 +629,20 @@
 
 	async function saveTypeFlags() {
 		showImpactConfirm = false;
+		if (!canEditType) return;
+		const target = typeState;
+		const flags = { ...typeFlags };
 		typeFlagsSaving = true;
 		try {
 			const res = await api.put('/admin/feature-flags/bulk', {
-				business_type: selectedTypeId,
-				flags: typeFlags
+				business_type: target.typeId,
+				flags
 			});
 			if (res.success) {
-				initialTypeFlags = { ...typeFlags };
-				typeFlagsDirty = false;
+				if (typeState === target) {
+					initialTypeFlags = flags;
+					typeFlagsDirty = false;
+				}
 				toast.success(t('ui_all_feature_flags_saved'));
 				void loadSummary();
 			} else {
@@ -885,6 +925,7 @@
 							{@const isVActive = defaultsVerticalFilter === vf.key}
 							<button
 								type="button"
+								disabled={typeFlagsSaving}
 								onclick={() => {
 									defaultsVerticalFilter = vf.key;
 									const nextList = vf.key === 'all' ? businessTypes : businessTypes.filter((b) => inferVerticalBucket(b.id).key === vf.key);
@@ -926,6 +967,7 @@
 					<select
 						id="mobile-bt-select"
 						value={selectedTypeId}
+						disabled={typeFlagsSaving}
 						onchange={(e) => {
 							const nextId = (e.currentTarget as HTMLSelectElement).value;
 							selectedTypeId = nextId;
@@ -946,6 +988,8 @@
 						{@const active = selectedTypeId === bt.id}
 						<button
 							type="button"
+							disabled={typeFlagsSaving}
+							aria-pressed={active}
 							onclick={() => {
 								selectedTypeId = bt.id;
 								void loadTypeFlags(bt.id);
@@ -969,14 +1013,23 @@
 		<!-- Balanced Action Toolbar right above Feature Groups -->
 		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
 			<div class="flex items-center gap-2 flex-wrap text-xs font-bold">
-				<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-					<CheckCircle2 class="w-3.5 h-3.5" />
-					{enabledTypeCount} {t('on')}
-				</span>
-				<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
-					<XCircle class="w-3.5 h-3.5" />
-					{disabledTypeCount} {t('ui_off')}
-				</span>
+				{#if typeReady}
+					<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+						<CheckCircle2 class="w-3.5 h-3.5" />
+						{enabledTypeCount} {t('on')}
+					</span>
+					<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+						<XCircle class="w-3.5 h-3.5" />
+						{disabledTypeCount} {t('ui_off')}
+					</span>
+				{:else if typeState.status === 'error'}
+					<span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+						— {t('on')} · — {t('ui_off')}
+					</span>
+				{:else}
+					<Skeleton class="h-6 w-16 rounded-full" />
+					<Skeleton class="h-6 w-16 rounded-full" />
+				{/if}
 				{#if merchantCountsByType[selectedTypeId]}
 					<span class="text-[11px] font-semibold text-slate-400">
 						· {merchantCountsByType[selectedTypeId]} {t('ui_stores_affected')}
@@ -987,13 +1040,13 @@
 			<div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
 				<!-- Quick Presets -->
 				<div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto">
-					<button type="button" onclick={() => applyPreset('minimal')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+					<button type="button" disabled={!canEditType} onclick={() => applyPreset('minimal')} class="disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
 						{t('ui_basic')}
 					</button>
-					<button type="button" onclick={() => applyPreset('standard')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+					<button type="button" disabled={!canEditType} onclick={() => applyPreset('standard')} class="disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
 						{t('ui_standard')}
 					</button>
-					<button type="button" onclick={() => applyPreset('pro')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+					<button type="button" disabled={!canEditType} onclick={() => applyPreset('pro')} class="disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
 						{t('ui_full_pro')}
 					</button>
 				</div>
@@ -1002,8 +1055,9 @@
 				<select
 					bind:value={copyFromTypeId}
 					onchange={copyFlagsFromType}
+					disabled={!canEditType}
 					aria-label="Copy defaults from another type"
-					class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
+					class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 				>
 					<option value="">{t('ui_copy_from_type')}</option>
 					{#each businessTypes.filter((b) => b.id !== selectedTypeId) as b (b.id)}
@@ -1032,10 +1086,35 @@
 			</div>
 		</div>
 
-		{#if typeFlagsLoading}
-			<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-				<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-				<span>{t('ui_loading_feature_flags')}</span>
+		{#if typeState.status === 'error'}
+			<Alert variant="destructive" class="rounded-2xl p-4">
+				<AlertTriangle />
+				<AlertTitle>{t('ui_could_not_load_feature_flags')}</AlertTitle>
+				<AlertDescription>
+					<p>{t('ui_feature_flags_not_loaded_hint')}</p>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="mt-2 w-fit cursor-pointer"
+						onclick={() => loadTypeFlags(selectedTypeId)}
+					>
+						<RefreshCw class="w-3.5 h-3.5 mr-1.5" />
+						{t('ui_retry')}
+					</Button>
+				</AlertDescription>
+			</Alert>
+		{:else if !typeReady}
+			<div role="status" aria-busy="true" class="space-y-3">
+				<div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+					<span>{t('ui_loading_feature_flags')}</span>
+				</div>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+					{#each { length: 6 } as _, i (i)}
+						<Skeleton class="h-[76px] rounded-xl" />
+					{/each}
+				</div>
 			</div>
 		{:else}
 			<div class="space-y-4">
@@ -1058,15 +1137,17 @@
 							<div class="flex items-center gap-1.5">
 								<button
 									type="button"
+									disabled={!canEditType}
 									onclick={() => setGroupFlags(group.keys, true)}
-									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									{t('ui_all_on')}
 								</button>
 								<button
 									type="button"
+									disabled={!canEditType}
 									onclick={() => setGroupFlags(group.keys, false)}
-									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer"
+									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									{t('ui_all_off')}
 								</button>
@@ -1088,7 +1169,12 @@
 											{featureDescription(key)}
 										</p>
 									</div>
-									<Switch checked={isOn} onCheckedChange={() => toggleTypeFlag(key)} />
+									<Switch
+										checked={isOn}
+										disabled={!canEditType}
+										aria-label={featureLabel(key)}
+										onCheckedChange={() => toggleTypeFlag(key)}
+									/>
 								</div>
 							{/each}
 						</div>
@@ -1098,7 +1184,7 @@
 		{/if}
 
 		<!-- Sticky Unsaved Changes Bar -->
-		{#if typeFlagsDirty}
+		{#if typeFlagsDirty && typeReady}
 			<div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl rounded-2xl bg-slate-900 dark:bg-slate-800 text-white px-5 py-3.5 shadow-2xl border border-slate-700 flex items-center justify-between gap-3">
 				<div class="flex items-center gap-2 text-xs font-bold">
 					<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -1118,7 +1204,7 @@
 					<Button
 						type="button"
 						size="sm"
-						disabled={typeFlagsSaving}
+						disabled={!canEditType}
 						onclick={requestSaveTypeFlags}
 						class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl cursor-pointer"
 					>
@@ -1528,6 +1614,20 @@
 				<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
 					<span>{t('ui_loading_matrix')}</span>
+				</div>
+			{:else if matrixFailed}
+				<div class="p-4">
+					<Alert variant="destructive" class="rounded-2xl p-4">
+						<AlertTriangle />
+						<AlertTitle>{t('ui_failed_to_load_matrix')}</AlertTitle>
+						<AlertDescription>
+							<p>{t('ui_feature_flags_not_loaded_hint')}</p>
+							<Button type="button" variant="outline" size="sm" class="mt-2 w-fit cursor-pointer" onclick={loadMatrix}>
+								<RefreshCw class="w-3.5 h-3.5 mr-1.5" />
+								{t('ui_retry')}
+							</Button>
+						</AlertDescription>
+					</Alert>
 				</div>
 			{:else}
 				<div bind:this={matrixScrollEl} onscroll={updateMatrixScrollState} class="overflow-x-auto scroll-smooth">

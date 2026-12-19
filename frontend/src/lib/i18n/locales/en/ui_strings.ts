@@ -1153,6 +1153,8 @@ const uiStrings = {
 	ui_mini_app_governance_smart_lockers_ev_telem: "Mini-App Governance, Smart Lockers & EV Telemetry",
 	ui_approve_submitted_mini_apps_and_monitor_sm: "Approve submitted Mini-Apps and monitor Smart Parcel Lockers & EV Swap Hubs",
 	ui_could_not_load_feature_flags_showing_defau: "Could not load feature flags, showing defaults",
+	ui_could_not_load_feature_flags: "Could not load feature flags",
+	ui_feature_flags_not_loaded_hint: "Nothing is shown and editing is off until the saved settings are read from the server.",
 	ui_failed_to_load_matrix: "Failed to load matrix",
 	ui_failed_to_update_flag: "Failed to update flag",
 	ui_all_feature_flags_saved: "All feature flags saved",
